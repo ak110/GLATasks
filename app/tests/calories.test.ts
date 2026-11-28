@@ -325,6 +325,117 @@ test.describe("calories", () => {
       ).toHaveCount(1);
   });
 
+  test("先の保存を保留したまま次の追加・変更を送れ、同じ行への変更は最後の値で保存される", async ({
+    page,
+  }) => {
+    const holdFirst = async (procedure: string) => {
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let count = 0;
+      await page.route(
+        (url) => isTrpcUrl(url.href, procedure),
+        async (route) => {
+          count++;
+          if (count === 1) await released;
+          await route.continue();
+        },
+      );
+      return { release, count: () => count };
+    };
+    const prefix = `保留_${uniqueTestName("e2e")}`;
+    const [itemA, itemB] = [`${prefix}_A`, `${prefix}_B`];
+    await addItem(page, itemA);
+    await addItem(page, itemB);
+
+    const autoCreate = await holdFirst("calories.createAutoRecord");
+    const autoAdd = page
+      .locator("#calorie-auto-item")
+      .locator("..")
+      .getByRole("button", { name: "追加", exact: true });
+    for (const [time, item] of [
+      ["07:10", itemA],
+      ["07:20", itemB],
+    ]) {
+      await page.locator("#calorie-auto-time").fill(time);
+      await page.locator("#calorie-auto-item").fill(item);
+      await autoAdd.click();
+      await expect(page.locator("#calorie-auto-item")).toHaveValue("");
+    }
+    await expect.poll(autoCreate.count).toBe(2);
+    autoCreate.release();
+    const autoRows = page.getByTestId("calorie-auto-record-row");
+    await expect(autoRows.filter({ hasText: itemA })).toContainText("07:10");
+    await expect(autoRows.filter({ hasText: itemB })).toContainText("07:20");
+
+    const autoUpdate = await holdFirst("calories.updateAutoRecord");
+    for (const [item, quantity] of [
+      [itemA, "3"],
+      [itemB, "4"],
+    ]) {
+      const row = autoRows.filter({ hasText: item });
+      await row.getByTestId("calorie-auto-record-menu-btn").click();
+      await row.getByRole("menuitem", { name: "編集" }).click();
+      const dialog = page.getByRole("dialog", { name: "自動記録の編集" });
+      await dialog.getByLabel("数量").fill(quantity);
+      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect.poll(autoUpdate.count).toBe(2);
+    autoUpdate.release();
+
+    await addRecordNow(page, itemA);
+    await addRecordNow(page, itemB);
+    const recordUpdate = await holdFirst("calories.updateRecord");
+    for (const [item, quantity] of [
+      [itemA, "5"],
+      [itemB, "6"],
+    ]) {
+      const row = page
+        .getByTestId("calorie-record-row")
+        .filter({ hasText: item });
+      await openRecordMenu(row);
+      await row.getByRole("menuitem", { name: "編集" }).click();
+      const dialog = page.getByRole("dialog", { name: "記録の編集" });
+      await dialog.getByLabel("数量").fill(quantity);
+      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect.poll(recordUpdate.count).toBe(2);
+    recordUpdate.release();
+
+    const itemUpdate = await holdFirst("calories.updateItem");
+    const itemRow = page
+      .getByTestId("calorie-item-row")
+      .filter({ hasText: itemA });
+    for (const kcal of ["300", "400"]) {
+      await openItemMenu(itemRow);
+      await itemRow.getByRole("menuitem", { name: "編集" }).click();
+      const dialog = page.getByRole("dialog", { name: "品目の編集" });
+      await dialog.getByLabel("kcal").fill(kcal);
+      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await page.waitForTimeout(500);
+    expect(itemUpdate.count()).toBe(1);
+    itemUpdate.release();
+    await expect.poll(itemUpdate.count).toBe(2);
+    await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
+
+    await openCalories(page);
+    await expect(itemRow).toContainText("400");
+    await expect(autoRows.filter({ hasText: itemA })).toContainText("3");
+    await expect(autoRows.filter({ hasText: itemB })).toContainText("4");
+    for (const [item, quantity] of [
+      [itemA, "5"],
+      [itemB, "6"],
+    ])
+      await expect(
+        page.getByTestId("calorie-record-row").filter({ hasText: item }),
+      ).toContainText(quantity);
+  });
+
   test("自動記録を追加し、ONとOFFを切り替えて削除できる", async ({ page }) => {
     const itemName = `自動_${uniqueTestName("e2e")}`;
     await addItem(page, itemName);
