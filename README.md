@@ -65,3 +65,6 @@ make deploy
 - [はじめに](https://ak110.github.io/GLATasks/guide/getting-started)（セルフホスト手順）
 - [開発手順](docs/development/development.md)
 - [アーキテクチャ](docs/development/architecture.md)
+- [アクセシビリティ](ACCESSIBILITY.md)
+- [貢献案内](https://github.com/ak110/.github/blob/master/CONTRIBUTING.md)
+- [脆弱性の報告](https://github.com/ak110/.github/blob/master/SECURITY.md)
