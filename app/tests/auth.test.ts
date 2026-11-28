@@ -5,6 +5,7 @@ import {
   createListFromPage,
   uniqueTestName,
 } from "./helpers/common";
+import { logoutHistoryTest } from "./helpers/logout-history-diagnostics.ts";
 
 const TEST_USER = "e2etest";
 const TEST_PASSWORD = "e2etestpass123";
@@ -135,25 +136,28 @@ test.describe("ログイン済み状態", () => {
     await expect(page).toHaveURL(/\/auth\/login/);
   });
 
-  test("ログアウトしてから戻っても、ログイン中の画面の内容を表示しない", async ({
-    playwright,
-    browser,
-    baseURL,
-  }) => {
-    const listName = uniqueTestName("bfcache");
-    const taskText = uniqueTestName("bfcache-task");
-    const bfcacheBrowser = await playwright.chromium.launch({
-      channel: "chromium",
-      ignoreDefaultArgs: ["--disable-back-forward-cache"],
-    });
-    try {
+  logoutHistoryTest(
+    "ログアウトしてから戻っても、ログイン中の画面の内容を表示しない",
+    async ({ playwright, browser, baseURL, logoutHistory }) => {
+      const listName = uniqueTestName("bfcache");
+      const taskText = uniqueTestName("bfcache-task");
+      const bfcacheBrowser = await playwright.chromium.launch({
+        channel: "chromium",
+        ignoreDefaultArgs: ["--disable-back-forward-cache"],
+      });
+      logoutHistory.deferCleanup(() => bfcacheBrowser.close());
+      logoutHistory.deferCleanup(() => cleanupTestList(browser, listName));
       const context = await bfcacheBrowser.newContext({
         baseURL,
         ignoreHTTPSErrors: true,
         storageState: { cookies: [], origins: [] },
       });
       const page = await context.newPage();
+      await logoutHistory.watch(page);
+      logoutHistory.start("open-login");
       await page.goto("/auth/login");
+      await logoutHistory.finish();
+      logoutHistory.start("login");
       await page.fill('[name="user"]', TEST_USER);
       await page.fill('[name="password"]', TEST_PASSWORD);
       const protectedDocument = page.waitForResponse(
@@ -170,10 +174,12 @@ test.describe("ログイン済み状態", () => {
       expect((await protectedDocument).headers()["cache-control"]).toBe(
         "no-store",
       );
+      await logoutHistory.finish();
       await createListFromPage(page, listName);
       await addTask(page, taskText);
       await expect(page.getByText(taskText, { exact: true })).toBeVisible();
 
+      logoutHistory.start("logout");
       const logout = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === "/auth/logout" &&
@@ -183,14 +189,14 @@ test.describe("ログイン済み状態", () => {
       await page.getByTestId("account-logout").click();
       expect((await logout).status()).toBe(302);
       await expect(page).toHaveURL(/\/auth\/login/);
+      await logoutHistory.finish();
 
+      logoutHistory.start("back");
       await page.goBack({ waitUntil: "commit" });
       await expect(page).toHaveURL(/\/auth\/login/);
       await expect(page.getByText(taskText)).toHaveCount(0);
       await expect(page.getByText("is not valid JSON")).toHaveCount(0);
-    } finally {
-      await bfcacheBrowser.close();
-      await cleanupTestList(browser, listName);
-    }
-  });
+      await logoutHistory.finish();
+    },
+  );
 });
