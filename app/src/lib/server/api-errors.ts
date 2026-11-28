@@ -37,6 +37,12 @@ export const API_ERRORS = {
     reason: "認証の試行が期限切れか使用済みです。",
     nextAction: "操作の開始ボタンからやり直してください。",
   },
+  unknown_credential: {
+    code: "NOT_FOUND",
+    reason: "選んだパスキーは削除済みのため使えません。",
+    nextAction:
+      "別のパスキーを選ぶか、パスワードか復旧でログインしてください。端末やパスワードマネージャーに残った古いパスキーは、そこから削除できます。",
+  },
   last_passkey: {
     code: "BAD_REQUEST",
     reason: "最後のパスキーは削除できません。",

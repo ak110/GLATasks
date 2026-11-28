@@ -22,6 +22,7 @@
         startConnectivityWatch,
         stopConnectivityWatch,
     } from "#lib/client/sse/connection-recovery.svelte.ts";
+    import { tryAutoAddPasskey } from "#lib/client/passkey-auto-add.ts";
     import TimerAlarmMonitor from "#lib/components/timers/TimerAlarmMonitor.svelte";
     import Toast from "#lib/components/ui/Toast.svelte";
     import UpdateBanner from "#lib/components/ui/UpdateBanner.svelte";
@@ -72,6 +73,7 @@
         window.addEventListener("pagehide", hideBeforeHistoryCache);
         window.addEventListener("pageshow", reloadFromHistoryCache);
 
+        void tryAutoAddPasskey();
         let visibilityHandler: (() => void) | null = null;
         const stopEditedFieldTracking = startEditedFieldTracking();
         let draftNoticeTimer: ReturnType<typeof setTimeout> | undefined;

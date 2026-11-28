@@ -55,6 +55,12 @@ export const ManageSecuritySchema = z.discriminatedUnion("action", [
     response: RegistrationResponseSchema,
     name: PasskeyNameSchema,
   }),
+  z.object({ action: z.literal("beginAutoAdd") }),
+  z.object({
+    action: z.literal("finishAutoAdd"),
+    response: RegistrationResponseSchema,
+    name: PasskeyNameSchema,
+  }),
   z.object({
     action: z.literal("rename"),
     id: encoded,

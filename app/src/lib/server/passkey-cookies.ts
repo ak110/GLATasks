@@ -12,6 +12,14 @@ const attributes = {
 export function setAttempt(cookies: Cookies, purpose: string, id: string) {
   cookies.set(`__Host-gla-${purpose}`, id, { ...attributes, maxAge: 300 });
 }
+export const AUTO_ADD_FLAG_COOKIE = "__Host-gla-auto-passkey";
+export function setAutoAddFlag(cookies: Cookies) {
+  cookies.set(AUTO_ADD_FLAG_COOKIE, "1", {
+    ...attributes,
+    httpOnly: false,
+    maxAge: 300,
+  });
+}
 export function getAttempt(cookies: Cookies, purpose: string) {
   const id = cookies.get(`__Host-gla-${purpose}`);
   if (!id) throw new ApiError("challenge_expired");

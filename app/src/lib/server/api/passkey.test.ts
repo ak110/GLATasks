@@ -4,14 +4,21 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, expect, it, vi } from "vitest";
 import { cleanupFixtures, describeDb } from "../db-test-helpers";
 import { getDb } from "../db";
+import { getEnv } from "../env";
 import { authChallenges, passkeys, users } from "../schema";
 import { publicPasskey, recover } from "./passkey-public";
-import { manageSecurity, listSecurity } from "./security";
-import { authenticator, cookieJar } from "./passkey-test-fixture";
+import { issueAutoAddGrant, manageSecurity, listSecurity } from "./security";
+import {
+  ATTESTED,
+  authenticator,
+  cookieJar,
+  USER_PRESENT,
+} from "./passkey-test-fixture";
 import { beginAuthentication } from "./passkey-webauthn";
 import {
   createSessionToken,
   getSessionCookieName,
+  sessionIdOf,
   verifySessionToken,
 } from "../session";
 import { getSessionGeneration } from "./passkey-common";
@@ -19,10 +26,10 @@ import { readRecoveryCookie, setRecoveryCookie } from "../passkey-cookies";
 import { validateCredentials } from "./auth";
 
 vi.mock("../env", () => ({
-  getEnv: () => ({
+  getEnv: vi.fn(() => ({
     WEBAUTHN_RP_ID: "example.test",
     WEBAUTHN_ORIGINS: "https://example.test",
-  }),
+  })),
   getJwtSecret: () => Buffer.alloc(32, 7).toString("base64"),
 }));
 
@@ -637,5 +644,417 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       "Firefox",
       "Windows Hello",
     ]);
+  });
+  async function loginOptions(jar = cookieJar()) {
+    const login = await publicPasskey({ action: "beginLogin" }, jar.cookies);
+    if (!login.options || !("rpId" in login.options))
+      throw new Error(
+        "認証オプションがない。publicPasskeyのbeginLoginの戻り値を確認する。",
+      );
+    return { jar, options: login.options };
+  }
+  async function signedIn(
+    f: Awaited<ReturnType<typeof registered>>,
+    jar = cookieJar(),
+  ) {
+    const token = await createSessionToken(
+      f.user.id,
+      f.user.session_generation,
+    );
+    jar.values.set(getSessionCookieName(), token);
+    return { jar, sessionId: sessionIdOf(token) };
+  }
+  async function granted(f: Awaited<ReturnType<typeof registered>>) {
+    const session = await signedIn(f);
+    await issueAutoAddGrant(
+      session.jar.cookies,
+      f.user.id,
+      f.user.session_generation,
+      session.sessionId,
+    );
+    return session;
+  }
+  async function beginAutoAdd(
+    f: Awaited<ReturnType<typeof registered>>,
+    jar: ReturnType<typeof cookieJar>,
+  ) {
+    const begin = await manageSecurity(f.user.id, jar.cookies, {
+      action: "beginAutoAdd",
+    });
+    if (!("options" in begin) || !begin.options)
+      throw new Error(
+        "登録オプションがない。manageSecurityのbeginAutoAddの戻り値を確認する。",
+      );
+    return begin.options;
+  }
+  it("未ログインのログインで未登録の資格情報だけをunknown_credentialとし、他の失敗はauth_failedのままにする", async () => {
+    const f = await registered();
+    const other = await registered();
+    const stranger = authenticator();
+    const handle = f.options.user.id;
+
+    const unknown = await loginOptions();
+    await expect(
+      publicPasskey(
+        {
+          action: "finishLogin",
+          response: stranger.authenticate(unknown.options.challenge, handle),
+        },
+        unknown.jar.cookies,
+      ),
+    ).rejects.toThrow("unknown_credential");
+
+    const forged = await loginOptions();
+    const response = f.key.authenticate(forged.options.challenge, handle);
+    response.response.signature = stranger.authenticate(
+      forged.options.challenge,
+      handle,
+    ).response.signature;
+    await expect(
+      publicPasskey({ action: "finishLogin", response }, forged.jar.cookies),
+    ).rejects.toThrow("auth_failed");
+
+    const foreign = await loginOptions();
+    await expect(
+      publicPasskey(
+        {
+          action: "finishLogin",
+          response: f.key.authenticate(
+            foreign.options.challenge,
+            other.options.user.id,
+          ),
+        },
+        foreign.jar.cookies,
+      ),
+    ).rejects.toThrow("auth_failed");
+
+    const start = await beginAuthentication(f.user.id);
+    f.jar.values.set("__Host-gla-reauth", start.id);
+    await expect(
+      manageSecurity(f.user.id, f.jar.cookies, {
+        action: "codes",
+        proof: {
+          response: stranger.authenticate(start.options.challenge, handle),
+        },
+      }),
+    ).rejects.toThrow("auth_failed");
+  });
+  it("削除と復旧は、無効にした資格情報だけをRP IDと共に返す", async () => {
+    const f = await registered();
+    const second = authenticator();
+    const add = await manageSecurity(f.user.id, f.jar.cookies, {
+      action: "beginAdd",
+      proof: await proof(f),
+    });
+    if (!add.options)
+      throw new Error(
+        "登録オプションがない。manageSecurityのbeginAddの戻り値を確認する。",
+      );
+    await manageSecurity(f.user.id, f.jar.cookies, {
+      action: "finishAdd",
+      response: second.register(add.options.challenge),
+      name: "予備",
+    });
+    await expect(
+      manageSecurity(f.user.id, f.jar.cookies, {
+        action: "delete",
+        id: second.id,
+        proof: await proof(f),
+      }),
+    ).resolves.toEqual({
+      success: true,
+      removed: { rpID: "example.test", credentialIds: [second.id] },
+    });
+    await expect(
+      manageSecurity(f.user.id, f.jar.cookies, {
+        action: "delete",
+        id: second.id,
+        proof: await proof(f),
+      }),
+    ).resolves.toEqual({ success: true });
+
+    await recover(f.name, f.codes[0]);
+    await setRecoveryCookie(
+      f.jar.cookies,
+      f.user.id,
+      f.user.session_generation,
+    );
+    const start = await publicPasskey(
+      { action: "beginRecovery" },
+      f.jar.cookies,
+    );
+    if (!start.options || !("user" in start.options))
+      throw new Error(
+        "登録オプションがない。publicPasskeyのbeginRecoveryの戻り値を確認する。",
+      );
+    await expect(
+      publicPasskey(
+        {
+          action: "finishRecovery",
+          response: authenticator().register(start.options.challenge),
+        },
+        f.jar.cookies,
+      ),
+    ).resolves.toMatchObject({
+      removed: { rpID: "example.test", credentialIds: [f.key.id] },
+    });
+  });
+  it("RP未設定でもパスワード確認でパスキーを削除でき、対象不在でも成功する", async () => {
+    const f = await registered();
+    const password = "delete-without-rp";
+    await manageSecurity(f.user.id, f.jar.cookies, {
+      action: "password",
+      password,
+      proof: await proof(f),
+    });
+    const env = getEnv();
+    vi.mocked(getEnv).mockReturnValue({
+      ...env,
+      WEBAUTHN_RP_ID: undefined,
+      WEBAUTHN_ORIGINS: undefined,
+    });
+    try {
+      const remove = () =>
+        manageSecurity(f.user.id, f.jar.cookies, {
+          action: "delete",
+          id: f.key.id,
+          proof: { password },
+        });
+      await expect(remove()).resolves.toEqual({ success: true });
+      expect((await listSecurity(f.user.id)).passkeys).toEqual([]);
+      await expect(remove()).resolves.toEqual({ success: true });
+    } finally {
+      vi.mocked(getEnv).mockReturnValue(env);
+    }
+  });
+  it("自動作成の用途だけUP・UVの無い登録を受理し、他の登録・ログイン・再認証では拒否する", async () => {
+    const f = await registered();
+    const handle = f.options.user.id;
+    const session = await granted(f);
+    const options = await beginAutoAdd(f, session.jar);
+    expect(options.authenticatorSelection?.userVerification).toBe("preferred");
+    expect(options.excludeCredentials?.map((key) => key.id)).toEqual([
+      f.key.id,
+    ]);
+    const created = authenticator();
+    await expect(
+      manageSecurity(f.user.id, session.jar.cookies, {
+        action: "finishAutoAdd",
+        response: created.register(
+          options.challenge,
+          undefined,
+          undefined,
+          ATTESTED,
+        ),
+        name: "Chrome",
+      }),
+    ).resolves.toEqual({ success: true });
+    expect(
+      (await listSecurity(f.user.id)).passkeys.map((key) => key.id).sort(),
+    ).toEqual([f.key.id, created.id].sort());
+    await expect(beginAutoAdd(f, session.jar)).rejects.toThrow(
+      "challenge_expired",
+    );
+
+    const add = await manageSecurity(f.user.id, f.jar.cookies, {
+      action: "beginAdd",
+      proof: await proof(f),
+    });
+    if (!add.options)
+      throw new Error(
+        "登録オプションがない。manageSecurityのbeginAddの戻り値を確認する。",
+      );
+    expect(add.options.authenticatorSelection?.userVerification).toBe(
+      "required",
+    );
+    await expect(
+      manageSecurity(f.user.id, f.jar.cookies, {
+        action: "finishAdd",
+        response: authenticator().register(
+          add.options.challenge,
+          undefined,
+          undefined,
+          ATTESTED,
+        ),
+        name: "予備",
+      }),
+    ).rejects.toThrow("auth_failed");
+
+    const fresh = await begin();
+    await expect(
+      publicPasskey(
+        {
+          action: "finishRegister",
+          response: fresh.key.register(
+            fresh.options.challenge,
+            undefined,
+            undefined,
+            USER_PRESENT | ATTESTED,
+          ),
+        },
+        fresh.jar.cookies,
+      ),
+    ).rejects.toThrow("auth_failed");
+
+    await recover(f.name, f.codes[0]);
+    await setRecoveryCookie(
+      f.jar.cookies,
+      f.user.id,
+      f.user.session_generation,
+    );
+    const recovery = await publicPasskey(
+      { action: "beginRecovery" },
+      f.jar.cookies,
+    );
+    if (!recovery.options || !("user" in recovery.options))
+      throw new Error(
+        "登録オプションがない。publicPasskeyのbeginRecoveryの戻り値を確認する。",
+      );
+    await expect(
+      publicPasskey(
+        {
+          action: "finishRecovery",
+          response: authenticator().register(
+            recovery.options.challenge,
+            undefined,
+            undefined,
+            ATTESTED,
+          ),
+        },
+        f.jar.cookies,
+      ),
+    ).rejects.toThrow("auth_failed");
+
+    const login = await loginOptions();
+    await expect(
+      publicPasskey(
+        {
+          action: "finishLogin",
+          response: created.authenticate(
+            login.options.challenge,
+            handle,
+            undefined,
+            undefined,
+            USER_PRESENT,
+          ),
+        },
+        login.jar.cookies,
+      ),
+    ).rejects.toThrow("auth_failed");
+    const reauth = await beginAuthentication(f.user.id);
+    f.jar.values.set("__Host-gla-reauth", reauth.id);
+    await expect(
+      manageSecurity(f.user.id, f.jar.cookies, {
+        action: "codes",
+        proof: {
+          response: created.authenticate(
+            reauth.options.challenge,
+            handle,
+            undefined,
+            undefined,
+            0,
+          ),
+        },
+      }),
+    ).rejects.toThrow("auth_failed");
+  });
+  it("自動作成の許可は発行したセッションで一度だけ、期限と世代と再認証の期限の内でだけ使える", async () => {
+    const f = await registered();
+    const other = await registered();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Math.floor(Date.now() / 1000) * 1000;
+    vi.setSystemTime(start);
+    try {
+      const noGrant = await signedIn(f);
+      await expect(beginAutoAdd(f, noGrant.jar)).rejects.toThrow(
+        "challenge_expired",
+      );
+
+      const issuer = await granted(f);
+      const sibling = await signedIn(f);
+      expect(sibling.sessionId).not.toBe(issuer.sessionId);
+      sibling.jar.values.set(
+        "__Host-gla-auto-add-grant",
+        issuer.jar.values.get("__Host-gla-auto-add-grant")!,
+      );
+      await expect(beginAutoAdd(f, sibling.jar)).rejects.toThrow("auth_failed");
+      const options = await beginAutoAdd(f, issuer.jar);
+      sibling.jar.values.set(
+        "__Host-gla-auto-add",
+        issuer.jar.values.get("__Host-gla-auto-add")!,
+      );
+      const created = authenticator();
+      await expect(
+        manageSecurity(f.user.id, sibling.jar.cookies, {
+          action: "finishAutoAdd",
+          response: created.register(options.challenge),
+          name: "Chrome",
+        }),
+      ).rejects.toThrow("auth_failed");
+      await manageSecurity(f.user.id, issuer.jar.cookies, {
+        action: "finishAutoAdd",
+        response: created.register(options.challenge),
+        name: "Chrome",
+      });
+
+      const foreign = await granted(other);
+      const own = await signedIn(f);
+      own.jar.values.set(
+        "__Host-gla-auto-add-grant",
+        foreign.jar.values.get("__Host-gla-auto-add-grant")!,
+      );
+      await expect(beginAutoAdd(f, own.jar)).rejects.toThrow(
+        "challenge_expired",
+      );
+
+      const stale = await signedIn(f);
+      await issueAutoAddGrant(
+        stale.jar.cookies,
+        f.user.id,
+        f.user.session_generation + 1,
+        stale.sessionId,
+      );
+      await expect(beginAutoAdd(f, stale.jar)).rejects.toThrow("auth_failed");
+
+      const expired = await granted(f);
+      vi.setSystemTime(start + 300_001);
+      await expect(beginAutoAdd(f, expired.jar)).rejects.toThrow(
+        "challenge_expired",
+      );
+
+      vi.setSystemTime(start);
+      const late = await granted(f);
+      vi.setSystemTime(start + 900_001);
+      await expect(beginAutoAdd(f, late.jar)).rejects.toThrow("auth_failed");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("パスキーでのログインでは自動作成の許可を発行しない", async () => {
+    const f = await registered();
+    const login = await loginOptions();
+    await publicPasskey(
+      {
+        action: "finishLogin",
+        response: f.key.authenticate(
+          login.options.challenge,
+          f.options.user.id,
+        ),
+      },
+      login.jar.cookies,
+    );
+    expect(login.jar.values.has("__Host-gla-auto-add-grant")).toBe(false);
+    expect(login.jar.values.has("__Host-gla-auto-passkey")).toBe(false);
+    expect(
+      await getDb()
+        .select()
+        .from(authChallenges)
+        .where(
+          and(
+            eq(authChallenges.user_id, f.user.id),
+            eq(authChallenges.purpose, "auto-add-grant"),
+          ),
+        ),
+    ).toHaveLength(0);
   });
 });

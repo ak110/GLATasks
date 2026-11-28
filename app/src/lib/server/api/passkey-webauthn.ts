@@ -23,10 +23,11 @@ import {
 import type { AuthTransaction, AuthUser, Challenge } from "./passkey-common";
 
 export async function beginRegistration(
-  purpose: "register" | "add" | "recover-register",
+  purpose: "register" | "add" | "recover-register" | "auto-add",
   userName: string,
   user?: AuthUser,
   db: AuthTransaction | ReturnType<typeof getDb> = getDb(),
+  data?: string,
 ) {
   const config = rpConfig();
   const handle = user?.webauthn_handle ?? randomToken();
@@ -42,7 +43,7 @@ export async function beginRegistration(
     supportedAlgorithmIDs: [-8, -7, -257],
     authenticatorSelection: {
       residentKey: "required",
-      userVerification: "required",
+      userVerification: purpose === "auto-add" ? "preferred" : "required",
     },
     excludeCredentials: existing.map((key) => ({ id: key.id })),
     extensions: { credProps: true },
@@ -55,6 +56,7 @@ export async function beginRegistration(
       user_name: userName,
       handle,
       generation: user?.session_generation ?? 0,
+      data,
     },
     db,
   );
@@ -66,13 +68,15 @@ export async function verifiedRegistration(
   response: RegistrationResponseJSON,
 ) {
   const config = rpConfig();
+  const strict = challenge.purpose !== "auto-add";
   try {
     const result = await verifyRegistrationResponse({
       response,
       expectedChallenge: challenge.challenge,
       expectedRPID: config.rpID,
       expectedOrigin: config.expectedOrigin,
-      requireUserVerification: true,
+      requireUserPresence: strict,
+      requireUserVerification: strict,
     });
     if (
       !result.verified ||
@@ -141,6 +145,7 @@ export async function authenticate(
     .select()
     .from(passkeys)
     .where(eq(passkeys.id, response.id));
+  if (!candidate && !expectedUser) throw new ApiError("unknown_credential");
   if (!candidate || (expectedUser && candidate.user_id !== expectedUser.id))
     throw new ApiError("auth_failed");
   const user = expectedUser ?? (await lockUser(tx, candidate.user_id));

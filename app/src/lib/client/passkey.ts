@@ -1,6 +1,11 @@
 import {
   browserSupportsWebAuthn,
+  sendSignal,
   WebAuthnError,
+} from "@simplewebauthn/browser";
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 import type { z } from "zod";
 import type { PublicPasskeySchema } from "#lib/passkey-schemas.ts";
@@ -60,8 +65,57 @@ export async function publicPasskeyRequest(
   });
   const result = await response.json();
   if (!response.ok)
-    throw new Error(
+    throw new PasskeyRequestError(
       result.error ?? "認証に失敗しました。操作をやり直してください。",
+      result.code,
     );
   return result;
+}
+
+export class PasskeyRequestError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "PasskeyRequestError";
+  }
+}
+
+export function signalRemovedPasskeys(
+  removed: { rpID: string; credentialIds: string[] } | undefined,
+) {
+  if (!removed) return;
+  for (const credentialID of removed.credentialIds) {
+    void sendSignal({
+      signalName: "unknownCredential",
+      rpID: removed.rpID,
+      credentialID,
+    }).catch((error) => {
+      console.warn(
+        "削除済みのパスキーをブラウザーへ伝えられませんでした。ログインと削除の結果には影響しません。",
+        error,
+      );
+    });
+  }
+}
+
+export async function finishPasskeyLogin(
+  options: PublicKeyCredentialRequestOptionsJSON,
+  response: AuthenticationResponseJSON,
+) {
+  try {
+    await publicPasskeyRequest({ action: "finishLogin", response });
+  } catch (error) {
+    if (
+      error instanceof PasskeyRequestError &&
+      error.code === "unknown_credential" &&
+      options.rpId
+    )
+      signalRemovedPasskeys({
+        rpID: options.rpId,
+        credentialIds: [response.id],
+      });
+    throw error;
+  }
 }

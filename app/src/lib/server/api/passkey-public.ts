@@ -10,6 +10,7 @@ import {
   lockUser,
   recoveryDigest,
   replaceRecoveryCodes,
+  rpConfig,
 } from "./passkey-common";
 import {
   authenticate,
@@ -123,6 +124,10 @@ export async function publicPasskey(
         challenge,
         input.response,
       );
+      const removed = await tx
+        .select({ id: passkeys.id })
+        .from(passkeys)
+        .where(eq(passkeys.user_id, user.id));
       await tx.delete(passkeys).where(eq(passkeys.user_id, user.id));
       await insertPasskey(
         tx,
@@ -144,6 +149,7 @@ export async function publicPasskey(
         id: user.id,
         generation: user.session_generation + 1,
         codes: await replaceRecoveryCodes(tx, user.id),
+        removedCredentialIds: removed.map((key) => key.id),
       };
     },
     { isolationLevel: "read committed" },
@@ -153,7 +159,14 @@ export async function publicPasskey(
     await createSessionToken(result.id, result.generation),
   );
   if (input.action === "finishRecovery") clearRecoveryCookie(cookies);
-  return { success: true, codes: "codes" in result ? result.codes : undefined };
+  return {
+    success: true,
+    codes: "codes" in result ? result.codes : undefined,
+    removed:
+      "removedCredentialIds" in result && result.removedCredentialIds
+        ? { rpID: rpConfig().rpID, credentialIds: result.removedCredentialIds }
+        : undefined,
+  };
 }
 
 export async function recover(userName: string, code: string) {

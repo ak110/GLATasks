@@ -2,7 +2,12 @@ import { fail, redirect } from "@sveltejs/kit";
 import * as api from "#lib/server/api.ts";
 import { getSessionGeneration } from "#lib/server/api/passkey-common.ts";
 import { safeReturnTo } from "#lib/server/auth-routes.ts";
-import { createSessionToken, setSessionCookie } from "#lib/server/session.ts";
+import { issueAutoAddGrant } from "#lib/server/api/security.ts";
+import {
+  createSessionToken,
+  sessionIdOf,
+  setSessionCookie,
+} from "#lib/server/session.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -30,12 +35,27 @@ export const actions: Actions = {
       });
     }
 
-    const token = await createSessionToken(
-      userInfo.id,
-      await getSessionGeneration(userInfo.id),
-    );
+    const generation = (await getSessionGeneration(userInfo.id)) ?? 0;
+    const token = await createSessionToken(userInfo.id, generation);
     setSessionCookie(cookies, token);
+    const returnTo = safeReturnTo(url.searchParams.get("returnTo"));
+    const destination = new URL(returnTo, url);
+    if (
+      destination.pathname !== "/share/ingest" ||
+      destination.searchParams.get("in_popup") !== "1"
+    ) {
+      try {
+        await issueAutoAddGrant(
+          cookies,
+          userInfo.id,
+          generation,
+          sessionIdOf(token),
+        );
+      } catch {
+        console.warn("パスキーの自動作成を準備できませんでした。");
+      }
+    }
 
-    redirect(302, safeReturnTo(url.searchParams.get("returnTo")));
+    redirect(302, returnTo);
   },
 };

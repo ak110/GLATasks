@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { CDPSession, Page } from "@playwright/test";
+import type { Browser, CDPSession, Page } from "@playwright/test";
 import {
   makeContextOptions,
   uniqueTestName,
@@ -257,6 +257,7 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
     makeContextOptions({ storageState: { cookies: [], origins: [] } }),
   );
   const page = await context.newPage();
+  await installProbe(page, { autofill: false });
   const auth = await virtualAuthenticator(page);
   const name = uniqueTestName("pk")
     .replace(/[^A-Za-z0-9]/g, "")
@@ -538,3 +539,792 @@ test("パスキー: 埋め込み画面は戻り先を保って新しいタブで
     await context.close();
   }
 });
+
+interface ProbeOptions {
+  autofill?: boolean;
+  deferAutofill?: boolean;
+  conditionalCreate?: boolean | undefined;
+  signal?: "record" | "missing" | "throw" | "pending";
+  cancelCreate?: boolean;
+  forgeCreateChallenge?: boolean;
+}
+type ProbeWindow = Window & {
+  probe: {
+    autofillChecks: number;
+    conditionalGets: number;
+    pendingGets: number;
+    creates: (string | null)[];
+    signals: { rpId: string; credentialId: string }[];
+    failNextModalGet: boolean;
+    selectCandidate: () => void;
+    enableAutofill: () => void;
+  };
+};
+
+async function installProbe(page: Page, options: ProbeOptions = {}) {
+  await page.addInitScript((options: ProbeOptions) => {
+    const pending: (() => void)[] = [];
+    const autofill = Promise.withResolvers<boolean>();
+    const probe: ProbeWindow["probe"] = {
+      autofillChecks: 0,
+      conditionalGets: 0,
+      get pendingGets() {
+        return pending.length;
+      },
+      creates: [],
+      signals: [],
+      failNextModalGet: false,
+      enableAutofill: () => autofill.resolve(true),
+      selectCandidate() {
+        const select = pending.shift();
+        if (!select) throw new Error("入力候補の待ち受けがない");
+        select();
+      },
+    };
+    Object.defineProperty(window, "probe", { value: probe });
+    PublicKeyCredential.isConditionalMediationAvailable = async () => {
+      probe.autofillChecks++;
+      return options.deferAutofill
+        ? autofill.promise
+        : (options.autofill ?? true);
+    };
+    PublicKeyCredential.getClientCapabilities = async () =>
+      (options.conditionalCreate === undefined
+        ? {}
+        : {
+            conditionalCreate: options.conditionalCreate,
+          }) as PublicKeyCredentialClientCapabilities;
+    const signals = PublicKeyCredential as unknown as Record<string, unknown>;
+    if (options.signal === "missing") delete signals.signalUnknownCredential;
+    else
+      signals.signalUnknownCredential = async (value: {
+        rpId: string;
+        credentialId: string;
+      }) => {
+        probe.signals.push(value);
+        if (probe.signals.length === 1) {
+          if (options.signal === "throw") throw new Error("非対応の提供元");
+          if (options.signal === "pending")
+            await Promise.withResolvers<void>().promise;
+        }
+      };
+    const get = CredentialsContainer.prototype.get;
+    CredentialsContainer.prototype.get = function (request) {
+      if (request?.mediation !== "conditional") {
+        if (probe.failNextModalGet) {
+          probe.failNextModalGet = false;
+          return Promise.reject(new DOMException("取消", "NotAllowedError"));
+        }
+        return get.call(this, request);
+      }
+      probe.conditionalGets++;
+      return new Promise((resolve, reject) => {
+        const select = () => {
+          const { mediation: _mediation, ...modal } = request;
+          get.call(this, modal).then(resolve, reject);
+        };
+        pending.push(select);
+        request.signal?.addEventListener("abort", () => {
+          pending.splice(pending.indexOf(select), 1);
+          reject(request.signal?.reason);
+        });
+      });
+    };
+    const create = CredentialsContainer.prototype.create;
+    CredentialsContainer.prototype.create = function (
+      request?: CredentialCreationOptions & { mediation?: string },
+    ) {
+      probe.creates.push(request?.mediation ?? null);
+      if (options.cancelCreate)
+        return Promise.reject(new DOMException("取消", "NotAllowedError"));
+      const { mediation: _mediation, ...modal } = request ?? {};
+      if (options.forgeCreateChallenge && modal.publicKey)
+        modal.publicKey = {
+          ...modal.publicKey,
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+        };
+      return create.call(this, modal);
+    };
+  }, options);
+}
+function probe<T>(page: Page, read: (value: ProbeWindow["probe"]) => T) {
+  return page.evaluate(`(${read.toString()})(window.probe)`) as Promise<T>;
+}
+function serverCredentialId(credentialId: string) {
+  return Buffer.from(credentialId, "base64").toString("base64url");
+}
+function testUserName(prefix: string) {
+  return uniqueTestName(prefix)
+    .replace(/[^A-Za-z0-9]/g, "")
+    .slice(0, 32);
+}
+async function registerWithPasskey(page: Page, name: string) {
+  await page.goto("/auth/regist_user?returnTo=%2Faccount%2Fsecurity");
+  await page.getByTestId("passkey-user").fill(name);
+  await page.getByTestId("passkey-submit").click();
+  await expect(page.getByTestId("recovery-codes")).toBeVisible();
+  const recovery = await codes(page);
+  await expect(page).toHaveURL(/\/account\/security/);
+  return recovery;
+}
+async function registerWithPassword(
+  page: Page,
+  name: string,
+  password: string,
+) {
+  await page.goto("/auth/regist_user");
+  await page.locator('[name="user_id"]').fill(name);
+  await page.locator('[name="password"]').fill(password);
+  await page.locator('[name="password_confirm"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
+}
+async function loginWithPassword(page: Page, name: string, password: string) {
+  await expect(page.getByTestId("passkey-submit")).toBeEnabled();
+  await page.locator('[name="user"]').fill(name);
+  await page.locator('[name="password"]').fill(password);
+  await page.locator('form button[type="submit"]').click();
+}
+async function waitForCandidates(page: Page, conditionalGets: number) {
+  await expect
+    .poll(() =>
+      probe(page, (value) => [value.conditionalGets, value.pendingGets]),
+    )
+    .toEqual([conditionalGets, 1]);
+}
+async function freshContext(browser: Browser) {
+  return browser.newContext(
+    makeContextOptions({ storageState: { cookies: [], origins: [] } }),
+  );
+}
+
+test("パスキー: ユーザーID欄の入力候補から選ぶだけでログインし、失効前に待ち受けを取り直す", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page);
+    await virtualAuthenticator(page);
+    await page.clock.install();
+    await registerWithPasskey(page, testUserName("cui"));
+    await logout(page);
+
+    await page.goto("/auth/login?returnTo=%2Faccount%2Fsecurity");
+    await expect(page.locator("#user")).toHaveAttribute(
+      "autocomplete",
+      "username webauthn",
+    );
+    await waitForCandidates(page, 1);
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/auth/passkey") &&
+        response.request().postDataJSON()?.action === "beginLogin",
+    );
+    await page.clock.fastForward(301_000);
+    await refreshed;
+    await waitForCandidates(page, 2);
+    await probe(page, (value) => value.selectCandidate());
+    await expect(page).toHaveURL(/\/account\/security/);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 別タブで待ち受けた後も、元のタブの入力候補からログインできる", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const first = await context.newPage();
+    await installProbe(first);
+    await virtualAuthenticator(first);
+    await registerWithPasskey(first, testUserName("cuitabs"));
+    await logout(first);
+    await waitForCandidates(first, 1);
+
+    await first.evaluate(() => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(() => probe(first, (value) => value.pendingGets)).toBe(0);
+    const second = await context.newPage();
+    await installProbe(second);
+    await second.goto("/auth/login");
+    await waitForCandidates(second, 1);
+    await second.close();
+
+    await first.evaluate(() => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => false,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitForCandidates(first, 2);
+    await probe(first, (value) => value.selectCandidate());
+    await expect(first).toHaveURL((url) => url.pathname === "/");
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 待ち受け中もボタンでログインでき、ボタンの取消の後は入力候補からログインできる", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page);
+    await virtualAuthenticator(page);
+    await registerWithPasskey(page, testUserName("cuibtn"));
+    await logout(page);
+
+    await waitForCandidates(page, 1);
+    await page.getByTestId("passkey-submit").click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await logout(page);
+
+    await waitForCandidates(page, 1);
+    await probe(page, (value) => {
+      value.failNextModalGet = true;
+    });
+    await page.getByTestId("passkey-submit").click();
+    await expect(page.getByRole("alert")).toContainText("取り消された");
+    await waitForCandidates(page, 2);
+    await probe(page, (value) => value.selectCandidate());
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 入力候補の対応判定が遅れてもボタンでのログインを中断しない", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page, { deferAutofill: true });
+    await virtualAuthenticator(page);
+    await registerWithPasskey(page, testUserName("defercui"));
+    await logout(page);
+
+    let begins = 0;
+    await page.route("**/auth/passkey", async (route) => {
+      if (route.request().postDataJSON()?.action === "beginLogin") {
+        begins++;
+        if (begins === 1) await probe(page, (value) => value.enableAutofill());
+      }
+      await route.continue();
+    });
+    await page.getByTestId("passkey-submit").click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    expect(begins).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 入力候補に非対応でもボタンとパスワードでログインできる", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page, { autofill: false });
+    await virtualAuthenticator(page);
+    const name = testUserName("nocui");
+    const password = "nocui-password-123";
+    await registerWithPasskey(page, name);
+    await page.getByTestId("new-password").fill(password);
+    await page.getByTestId("new-password-confirm").fill(password);
+    await securityOperation(page, "password-set");
+    await logout(page);
+
+    await expect
+      .poll(() => probe(page, (value) => value.autofillChecks))
+      .toBe(1);
+    expect(await probe(page, (value) => value.conditionalGets)).toBe(0);
+    await page.getByTestId("passkey-submit").click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await logout(page);
+
+    await page.goto("/auth/login?returnTo=%2Faccount%2Fsecurity");
+    await expect
+      .poll(() => probe(page, (value) => value.autofillChecks))
+      .toBe(1);
+    expect(await probe(page, (value) => value.conditionalGets)).toBe(0);
+    await loginWithPassword(page, name, password);
+    await expect(page).toHaveURL(/\/account\/security$/);
+    await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 埋め込み画面では入力候補の待ち受けを始めない", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page);
+    await page.goto("/auth/login");
+    await page.setContent(
+      '<iframe title="共有の認証" style="width: 500px; height: 500px; border: none" src="/auth/login?returnTo=%2Fshare%2Fingest%3Fin_popup%3D1"></iframe>',
+    );
+    await expect(
+      page.frameLocator("iframe").getByTestId("passkey-open-tab"),
+    ).toBeVisible();
+    const frame = page.frames().find((item) => item !== page.mainFrame());
+    expect(
+      await frame!.evaluate(
+        () => (window as unknown as ProbeWindow).probe.conditionalGets,
+      ),
+    ).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 削除したパスキーは削除後とログイン時にブラウザーへ伝え、選んだ時は削除済みと案内する", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page);
+    const auth = await virtualAuthenticator(page);
+    await registerWithPasskey(page, testUserName("signal"));
+    const [credential] = await credentials(auth.cdp, auth.id);
+    const removed = serverCredentialId(credential.credentialId);
+    const rpId = new URL(page.url()).hostname;
+    await page.getByTestId("new-password").fill("signal-password-123");
+    await page.getByTestId("new-password-confirm").fill("signal-password-123");
+    await securityOperation(page, "password-set");
+
+    await page.getByTestId("passkey-delete").click();
+    await confirmDialog(page, "パスキーの削除", "削除");
+    await expect(page.getByRole("status")).toHaveText(
+      "パスキーを削除しました。",
+    );
+    expect(await probe(page, (value) => value.signals)).toEqual([
+      { rpId, credentialId: removed },
+    ]);
+
+    await logout(page);
+    await page.getByTestId("passkey-submit").click();
+    await expect(page.getByRole("alert")).toContainText("削除済み");
+    expect(await probe(page, (value) => value.signals)).toEqual([
+      { rpId, credentialId: removed },
+    ]);
+
+    await waitForCandidates(page, 2);
+    await probe(page, (value) => value.selectCandidate());
+    await expect
+      .poll(() => probe(page, (value) => value.signals.length))
+      .toBe(2);
+    await expect(page.getByRole("alert")).toContainText("削除済み");
+    await expect(page).toHaveURL(/\/auth\/login/);
+  } finally {
+    await context.close();
+  }
+});
+
+const signalStates = {
+  record: "実行できる",
+  missing: "無い",
+  throw: "例外を投げる",
+  pending: "処理中のまま",
+} as const;
+
+async function beginRecovery(page: Page, name: string, code: string) {
+  await page.goto("/auth/recover?returnTo=%2Faccount%2Fsecurity");
+  await page.getByTestId("passkey-user").fill(name);
+  await page.getByTestId("recovery-code").fill(code);
+  await page.getByTestId("passkey-submit").click();
+  await expect(page.getByTestId("passkey-submit")).toHaveText(
+    "新しいパスキーを登録",
+  );
+}
+
+for (const signal of ["record", "missing", "throw", "pending"] as const)
+  test(`パスキー: 復旧は初回のSignal APIが${signalStates[signal]}環境でも完了し、旧パスキーだけを通知対象にする`, async ({
+    browser,
+  }) => {
+    const context = await freshContext(browser);
+    try {
+      const page = await context.newPage();
+      await installProbe(page, { signal });
+      let auth = await virtualAuthenticator(page);
+      const name = testUserName("recsig");
+      const recovery = await registerWithPasskey(page, name);
+      const [first] = await credentials(auth.cdp, auth.id);
+      const oldIds = [serverCredentialId(first.credentialId)];
+      if (signal === "throw" || signal === "pending") {
+        await auth.cdp.send("WebAuthn.removeVirtualAuthenticator", {
+          authenticatorId: auth.id,
+        });
+        auth = await virtualAuthenticator(page);
+        await page.getByTestId("passkey-add").click();
+        await expect(page.getByTestId("passkey-row")).toHaveCount(2);
+        const [second] = await credentials(auth.cdp, auth.id);
+        oldIds.push(serverCredentialId(second.credentialId));
+      }
+      await logout(page);
+      await auth.cdp.send("WebAuthn.clearCredentials", {
+        authenticatorId: auth.id,
+      });
+      await beginRecovery(page, name, recovery[0]);
+      await page.getByTestId("passkey-submit").click();
+      await expect(page.getByTestId("recovery-codes")).toBeVisible();
+      const rpId = new URL(page.url()).hostname;
+      await expect
+        .poll(() =>
+          probe(page, (value) =>
+            value.signals
+              .map(({ rpId, credentialId }) => `${rpId}/${credentialId}`)
+              .sort(),
+          ),
+        )
+        .toEqual(
+          signal === "missing"
+            ? []
+            : oldIds.map((credentialId) => `${rpId}/${credentialId}`).sort(),
+        );
+      const [next] = await credentials(auth.cdp, auth.id);
+      expect(oldIds).not.toContain(serverCredentialId(next.credentialId));
+      const nextCodes = await codes(page);
+      expect(nextCodes[0]).not.toBe(recovery[0]);
+      await expect(page).toHaveURL(/\/account\/security$/);
+      await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+    } finally {
+      await context.close();
+    }
+  });
+
+for (const failure of ["サーバーエラー", "応答なし"] as const)
+  test(`パスキー: 復旧完了の${failure}はエラーを表示し、旧パスキーを通知しない`, async ({
+    browser,
+  }) => {
+    const context = await freshContext(browser);
+    try {
+      const page = await context.newPage();
+      await installProbe(page);
+      const auth = await virtualAuthenticator(page);
+      const name = testUserName("lostrec");
+      const recovery = await registerWithPasskey(page, name);
+      await logout(page);
+      await auth.cdp.send("WebAuthn.clearCredentials", {
+        authenticatorId: auth.id,
+      });
+      await beginRecovery(page, name, recovery[0]);
+      await page.route("**/auth/passkey", async (route) => {
+        if (route.request().postDataJSON()?.action !== "finishRecovery")
+          return route.continue();
+        if (failure === "応答なし") return route.abort("connectionreset");
+        return route.fulfill({ status: 503, json: {} });
+      });
+      await page.getByTestId("passkey-submit").click();
+      await expect(page.getByRole("alert")).toContainText(
+        failure === "応答なし"
+          ? "サーバーへ接続できませんでした。"
+          : "認証に失敗しました。",
+      );
+      await expect(page.getByTestId("passkey-submit")).toBeEnabled();
+      await expect(page.getByTestId("recovery-codes")).toHaveCount(0);
+      await expect(page).toHaveURL(/\/auth\/recover\?/);
+      expect(await probe(page, (value) => value.signals)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+for (const signal of ["missing", "throw", "pending"] as const)
+  test(`パスキー: Signal APIが${signalStates[signal]}環境でも、削除と削除済みの案内は従来どおり`, async ({
+    browser,
+  }) => {
+    const context = await freshContext(browser);
+    try {
+      const page = await context.newPage();
+      await installProbe(page, { signal });
+      await virtualAuthenticator(page);
+      await registerWithPasskey(page, testUserName("nosig"));
+      await page.getByTestId("new-password").fill("nosig-password-123");
+      await page.getByTestId("new-password-confirm").fill("nosig-password-123");
+      await securityOperation(page, "password-set");
+      await page.getByTestId("passkey-delete").click();
+      await confirmDialog(page, "パスキーの削除", "削除");
+      await expect(page.getByRole("status")).toHaveText(
+        "パスキーを削除しました。",
+      );
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(page.getByTestId("passkey-row")).toHaveCount(0);
+      await logout(page);
+      await page.getByTestId("passkey-submit").click();
+      await expect(page.getByRole("alert")).toContainText("削除済み");
+    } finally {
+      await context.close();
+    }
+  });
+
+test("パスキー: 削除の応答を受け取れなかった時はブラウザーへ伝えない", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page);
+    await virtualAuthenticator(page);
+    await registerWithPasskey(page, testUserName("lostdel"));
+    await page.getByTestId("new-password").fill("lostdel-password-123");
+    await page.getByTestId("new-password-confirm").fill("lostdel-password-123");
+    await securityOperation(page, "password-set");
+    await page.route("**/api/trpc/security.manage**", (route) =>
+      route.abort("connectionreset"),
+    );
+    await page.getByTestId("passkey-delete").click();
+    await confirmDialog(page, "パスキーの削除", "削除");
+    await expect(page.getByRole("alert")).toBeVisible();
+    expect(await probe(page, (value) => value.signals)).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: パスワードでログインした最初の画面で一度だけ自動作成し、以降の画面遷移では試さない", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page, { conditionalCreate: true });
+    await virtualAuthenticator(page);
+    const name = testUserName("auto");
+    const password = "auto-password-123";
+    await registerWithPassword(page, name, password);
+    expect(await probe(page, (value) => value.creates)).toEqual([]);
+    await logout(page);
+    const finished = waitForSuccessfulMutationResponse(page, "security.manage");
+    await loginWithPassword(page, name, password);
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await finished;
+    expect(await probe(page, (value) => value.creates)).toEqual([
+      "conditional",
+    ]);
+    expect(await probe(page, (value) => value.signals)).toEqual([]);
+    await page.goto("/account/security");
+    await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+    expect(await probe(page, (value) => value.creates)).toEqual([]);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    await logout(page);
+    await page.getByTestId("passkey-submit").click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+    expect(await probe(page, (value) => value.creates)).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 通常タブの共有画面に戻るときも一度だけ自動作成する", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page, { conditionalCreate: true });
+    await virtualAuthenticator(page);
+    const name = testUserName("autoshare");
+    const password = "autoshare-password-123";
+    await registerWithPassword(page, name, password);
+    await logout(page);
+
+    const sharedText = "共有するテスト用テキスト";
+    const target = "/share/ingest?" + new URLSearchParams({ text: sharedText });
+    await page.goto("/auth/login?" + new URLSearchParams({ returnTo: target }));
+    const finished = waitForSuccessfulMutationResponse(page, "security.manage");
+    await loginWithPassword(page, name, password);
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/share/ingest" &&
+        url.searchParams.get("text") === sharedText,
+    );
+    await expect(page.getByRole("textbox", { name: "内容" })).toHaveValue(
+      sharedText,
+    );
+    await finished;
+    expect(await probe(page, (value) => value.creates)).toEqual([
+      "conditional",
+    ]);
+    await page.goto("/account/security");
+    await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+    expect(await probe(page, (value) => value.creates)).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+for (const conditionalCreate of [undefined, false])
+  test(`パスキー: 条件付き作成が${conditionalCreate === undefined ? "無い" : "false の"}環境では自動作成を試さない`, async ({
+    browser,
+  }) => {
+    const context = await freshContext(browser);
+    try {
+      const page = await context.newPage();
+      await installProbe(page, { conditionalCreate });
+      await virtualAuthenticator(page);
+      const name = testUserName("noauto");
+      await registerWithPassword(page, name, "noauto-password-123");
+      await logout(page);
+      await loginWithPassword(page, name, "noauto-password-123");
+      await expect(page).toHaveURL((url) => url.pathname === "/");
+      await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+      expect(await probe(page, (value) => value.creates)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+test("パスキー: 埋め込み画面からのログインでは自動作成せず、通常タブにも持ち越さない", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const page = await context.newPage();
+    await installProbe(page, { conditionalCreate: true });
+    await virtualAuthenticator(page);
+    const name = testUserName("autoembed");
+    const password = "autoembed-password-123";
+    await registerWithPassword(page, name, password);
+    await logout(page);
+    await page.setContent(
+      '<iframe title="共有の認証" style="width: 500px; height: 500px; border: none" src="/auth/login?returnTo=%2Fshare%2Fingest%3Fin_popup%3D1"></iframe>',
+    );
+    const frame = page.frameLocator("iframe");
+    await frame.locator('[name="user"]').fill(name);
+    await frame.locator('[name="password"]').fill(password);
+    const landed = page.waitForResponse((response) =>
+      response.url().includes("/share/ingest"),
+    );
+    await frame.locator('form button[type="submit"]').click();
+    await landed;
+    const inner = page.frames().find((item) => item !== page.mainFrame());
+    await expect
+      .poll(() => inner!.evaluate(() => location.pathname + location.search))
+      .toBe("/share/ingest?in_popup=1");
+    expect(
+      await inner!.evaluate(
+        () => (window as unknown as ProbeWindow).probe.creates,
+      ),
+    ).toEqual([]);
+    expect(
+      (await context.cookies()).some(
+        (cookie) => cookie.name === "__Host-gla-auto-passkey",
+      ),
+    ).toBe(false);
+    const normalTab = await context.newPage();
+    await installProbe(normalTab, { conditionalCreate: true });
+    await virtualAuthenticator(normalTab);
+    await normalTab.goto("/account/security");
+    await expect(normalTab).toHaveURL(/\/account\/security$/);
+    await expect(normalTab.getByTestId("passkey-add")).toBeEnabled();
+    await expect(normalTab.getByTestId("passkey-row")).toHaveCount(0);
+    expect(await probe(normalTab, (value) => value.creates)).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+for (const failure of [
+  "cancel",
+  "rejected",
+  "lostRequest",
+  "lostResponse",
+] as const)
+  test(`パスキー: 自動作成の${{ cancel: "取消", rejected: "サーバーの拒否", lostRequest: "完了要求の欠落", lostResponse: "保存後の完了応答の欠落" }[failure]}は表示せず、拒否の時だけブラウザーへ伝える`, async ({
+    browser,
+  }) => {
+    const context = await freshContext(browser);
+    try {
+      const page = await context.newPage();
+      await installProbe(page, {
+        conditionalCreate: true,
+        cancelCreate: failure === "cancel",
+        forgeCreateChallenge: failure === "rejected",
+      });
+      const auth = await virtualAuthenticator(page);
+      const name = testUserName(`autofail${failure}`);
+      const password = "autofail-password-123";
+      await registerWithPassword(page, name, password);
+      await logout(page);
+      let manageRequests = 0;
+      let finishWasSuccessful = false;
+      await page.route("**/api/trpc/security.manage**", async (route) => {
+        manageRequests++;
+        if (manageRequests === 2) {
+          if (failure === "lostRequest") return route.abort("connectionreset");
+          if (failure === "lostResponse") {
+            const response = await route.fetch();
+            finishWasSuccessful = response.ok();
+            return route.abort("connectionreset");
+          }
+        }
+        return route.continue();
+      });
+      const warning = page.waitForEvent(
+        "console",
+        (message) =>
+          message.type() === "warning" &&
+          message
+            .text()
+            .startsWith(
+              failure === "cancel"
+                ? "パスキーは自動で作成されませんでした。"
+                : "自動で作成したパスキーを保存できませんでした。",
+            ),
+      );
+      await loginWithPassword(page, name, password);
+      await expect(page).toHaveURL((url) => url.pathname === "/");
+      await warning;
+      expect(await probe(page, (value) => value.creates)).toEqual([
+        "conditional",
+      ]);
+      if (failure === "rejected") {
+        const [created] = await credentials(auth.cdp, auth.id);
+        expect(await probe(page, (value) => value.signals)).toEqual([
+          {
+            rpId: new URL(page.url()).hostname,
+            credentialId: serverCredentialId(created.credentialId),
+          },
+        ]);
+      } else {
+        expect(await probe(page, (value) => value.signals)).toEqual([]);
+      }
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+      await page.unroute("**/api/trpc/security.manage**");
+      await page.goto("/account/security");
+      if (failure === "lostResponse") {
+        expect(finishWasSuccessful).toBe(true);
+        await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+        await page.reload();
+        await expect(page.getByTestId("passkey-row")).toHaveCount(1);
+        await logout(page);
+        await page.getByTestId("passkey-submit").click();
+        await expect(page).toHaveURL((url) => url.pathname === "/");
+      } else {
+        await expect(page.getByTestId("passkey-row")).toHaveCount(0);
+      }
+    } finally {
+      await context.close();
+    }
+  });

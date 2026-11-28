@@ -11,6 +11,10 @@ import type {
   RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 
+export const USER_PRESENT = 0x01;
+export const USER_VERIFIED = 0x04;
+export const ATTESTED = 0x40;
+
 export function authenticator(aaguid = "00000000-0000-0000-0000-000000000000") {
   const keys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = keys.publicKey.export({ format: "jwk" });
@@ -36,12 +40,13 @@ export function authenticator(aaguid = "00000000-0000-0000-0000-000000000000") {
       challenge: string,
       origin = "https://example.test",
       rp = "example.test",
+      flags = USER_PRESENT | USER_VERIFIED | ATTESTED,
     ): RegistrationResponseJSON {
       const size = Buffer.alloc(2);
       size.writeUInt16BE(id.length);
       const authData = Buffer.concat([
         createHash("sha256").update(rp).digest(),
-        Buffer.from([0x45]),
+        Buffer.from([flags]),
         Buffer.alloc(4),
         Buffer.from(aaguid.replaceAll("-", ""), "hex"),
         size,
@@ -75,11 +80,12 @@ export function authenticator(aaguid = "00000000-0000-0000-0000-000000000000") {
       handle: string,
       origin = "https://example.test",
       rp = "example.test",
+      flags = USER_PRESENT | USER_VERIFIED,
     ): AuthenticationResponseJSON {
       const client = clientData("webauthn.get", challenge, origin);
       const authData = Buffer.concat([
         createHash("sha256").update(rp).digest(),
-        Buffer.from([5]),
+        Buffer.from([flags]),
         Buffer.alloc(4),
       ]);
       return {

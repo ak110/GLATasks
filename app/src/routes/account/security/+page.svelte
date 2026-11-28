@@ -8,6 +8,7 @@
         defaultPasskeyName,
         passkeyError,
         requireWebAuthn,
+        signalRemovedPasskeys,
     } from "#lib/client/passkey.ts";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import Header from "#lib/components/layout/Header.svelte";
@@ -114,6 +115,7 @@
             manage({ action: "delete", id, proof }),
         );
         if (result === CANCELLED) return;
+        if ("removed" in result) signalRemovedPasskeys(result.removed);
         return "パスキーを削除しました。";
     }
     async function submitPassword() {

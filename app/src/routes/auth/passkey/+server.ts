@@ -2,7 +2,11 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { PublicPasskeySchema } from "#lib/passkey-schemas.ts";
 import { publicPasskey } from "#lib/server/api/passkey-public.ts";
-import { getErrorStatus, getPublicError } from "#lib/server/api-errors.ts";
+import {
+  ApiError,
+  getErrorStatus,
+  getPublicError,
+} from "#lib/server/api-errors.ts";
 
 export const GET: RequestHandler = () =>
   json({ available: true }, { headers: { "Cache-Control": "no-store" } });
@@ -21,7 +25,13 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
     });
   } catch (error) {
     return json(
-      { error: getPublicError(error).message },
+      {
+        error: getPublicError(error).message,
+        code:
+          error instanceof ApiError && error.code === "unknown_credential"
+            ? error.code
+            : undefined,
+      },
       {
         status: getErrorStatus(error),
         headers: { "Cache-Control": "no-store" },

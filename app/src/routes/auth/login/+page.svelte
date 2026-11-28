@@ -40,7 +40,7 @@
                 name="user"
                 type="text"
                 required
-                autocomplete="username"
+                autocomplete="username webauthn"
                 class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
         </div>

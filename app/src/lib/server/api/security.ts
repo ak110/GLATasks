@@ -2,16 +2,19 @@ import {
   createSessionToken,
   setSessionCookie,
   getRecentAuthenticationUntil,
+  getRequestSessionId,
 } from "../session";
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import type { Cookies } from "@sveltejs/kit";
+import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { z } from "zod";
 import type {
   ManageSecuritySchema,
   AuthProofSchema,
 } from "#lib/passkey-schemas.ts";
 import { getDb } from "../db";
+import { getEnv } from "../env";
 import { passkeys, users } from "../schema";
 import { ApiError } from "../api-errors";
 import {
@@ -23,7 +26,7 @@ import {
   saveChallenge,
   storeRecoveryDigests,
 } from "./passkey-common";
-import type { AuthTransaction, AuthUser } from "./passkey-common";
+import type { AuthTransaction, AuthUser, Challenge } from "./passkey-common";
 import {
   authenticate,
   beginRegistration,
@@ -31,7 +34,64 @@ import {
   verifiedRegistration,
 } from "./passkey-webauthn";
 import { passkeyName } from "../passkey-providers";
-import { getAttempt, setAttempt } from "../passkey-cookies";
+import { getAttempt, setAttempt, setAutoAddFlag } from "../passkey-cookies";
+
+const AUTO_ADD_GRANT = "auto-add-grant";
+
+export async function issueAutoAddGrant(
+  cookies: Cookies,
+  userId: number,
+  generation: number,
+  sessionId: string,
+) {
+  const id = await saveChallenge({
+    purpose: AUTO_ADD_GRANT,
+    user_id: userId,
+    generation,
+    challenge: randomToken(),
+    data: JSON.stringify({ session: sessionId }),
+  });
+  setAttempt(cookies, AUTO_ADD_GRANT, id);
+  setAutoAddFlag(cookies);
+}
+
+function sessionOf(challenge: Challenge): unknown {
+  return (JSON.parse(challenge.data) as { session?: unknown }).session;
+}
+
+async function requireSameSession(
+  cookies: Cookies,
+  user: AuthUser,
+  challenge: Challenge,
+) {
+  const session = await getRequestSessionId(cookies);
+  if (
+    !session ||
+    challenge.generation !== user.session_generation ||
+    sessionOf(challenge) !== session
+  )
+    throw new ApiError("auth_failed");
+  return session;
+}
+
+async function saveRegistration(
+  tx: AuthTransaction,
+  user: AuthUser,
+  challenge: Challenge,
+  input: { response: RegistrationResponseJSON; name: string },
+) {
+  const { credential, aaguid } = await verifiedRegistration(
+    challenge,
+    input.response,
+  );
+  if (user.webauthn_handle && user.webauthn_handle !== challenge.handle)
+    throw new ApiError("challenge_expired");
+  await tx
+    .update(users)
+    .set({ webauthn_handle: challenge.handle })
+    .where(eq(users.id, user.id));
+  await insertPasskey(tx, user.id, credential, passkeyName(aaguid, input.name));
+}
 
 export async function listSecurity(userId: number, cookies?: Cookies) {
   const [user] = await getDb().select().from(users).where(eq(users.id, userId));
@@ -114,22 +174,44 @@ export async function manageSecurity(
         );
         if (challenge.generation !== user.session_generation)
           throw new ApiError("auth_failed");
-        const { credential, aaguid } = await verifiedRegistration(
-          challenge,
-          input.response,
-        );
-        if (user.webauthn_handle && user.webauthn_handle !== challenge.handle)
-          throw new ApiError("challenge_expired");
-        await tx
-          .update(users)
-          .set({ webauthn_handle: challenge.handle })
-          .where(eq(users.id, userId));
-        await insertPasskey(
+        await saveRegistration(tx, user, challenge, input);
+        return { success: true };
+      }
+      if (input.action === "beginAutoAdd") {
+        if (
+          !(await getRecentAuthenticationUntil(
+            cookies,
+            userId,
+            user.session_generation,
+          ))
+        )
+          throw new ApiError("auth_failed");
+        const grant = await consumeChallenge(
           tx,
+          getAttempt(cookies, AUTO_ADD_GRANT),
+          AUTO_ADD_GRANT,
           userId,
-          credential,
-          passkeyName(aaguid, input.name),
         );
+        const session = await requireSameSession(cookies, user, grant);
+        const result = await beginRegistration(
+          "auto-add",
+          user.user,
+          user,
+          tx,
+          JSON.stringify({ session }),
+        );
+        setAttempt(cookies, "auto-add", result.id);
+        return { options: result.options };
+      }
+      if (input.action === "finishAutoAdd") {
+        const challenge = await consumeChallenge(
+          tx,
+          getAttempt(cookies, "auto-add"),
+          "auto-add",
+          userId,
+        );
+        await requireSameSession(cookies, user, challenge);
+        await saveRegistration(tx, user, challenge, input);
         return { success: true };
       }
       if (input.action === "confirmDisable") {
@@ -169,10 +251,13 @@ export async function manageSecurity(
           .where(eq(passkeys.user_id, userId));
         if (!user.pass_hash && keys.length === 1 && keys[0].id === input.id)
           throw new ApiError("last_passkey");
-        await tx
+        const [deleted] = await tx
           .delete(passkeys)
           .where(and(eq(passkeys.id, input.id), eq(passkeys.user_id, userId)));
-        return { success: true };
+        const rpID = getEnv().WEBAUTHN_RP_ID;
+        return deleted.affectedRows === 1 && rpID
+          ? { success: true, removed: { rpID, credentialIds: [input.id] } }
+          : { success: true };
       }
       if (input.action === "password") {
         await tx

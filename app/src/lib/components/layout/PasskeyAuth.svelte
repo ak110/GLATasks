@@ -1,9 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import {
-        startAuthentication,
-        startRegistration,
-    } from "@simplewebauthn/browser";
+    import { startRegistration } from "@simplewebauthn/browser";
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import { page } from "$app/state";
@@ -12,7 +9,9 @@
         passkeyError,
         publicPasskeyRequest,
         requireWebAuthn,
+        signalRemovedPasskeys,
     } from "#lib/client/passkey.ts";
+    import { createPasskeyLogin } from "#lib/client/passkey-login.ts";
     import { grayButtonClass, inputClass } from "#lib/components/ui/styles.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import RecoveryCodes from "./RecoveryCodes.svelte";
@@ -27,9 +26,16 @@
     let embedded = $state(false);
     let ready = $state(false);
     let codes = $state<string[]>([]);
+    const login = createPasskeyLogin({
+        onBusy: (value) => (busy = value),
+        onSuccess: finish,
+        onError: (e) => (error = passkeyError(e)),
+    });
     onMount(() => {
         embedded = window.self !== window.top;
         ready = true;
+        if (mode === "login" && !embedded) void login.start();
+        return () => login.dispose();
     });
     async function finish() {
         const target = page.url.searchParams.get("returnTo");
@@ -45,8 +51,12 @@
         );
     }
     async function run() {
-        busy = true;
         error = "";
+        if (mode === "login") {
+            await login.loginWithButton();
+            return;
+        }
+        busy = true;
         try {
             requireWebAuthn();
             if (mode === "recover" && !recovering) {
@@ -54,23 +64,6 @@
                 code = "";
                 recovering = true;
                 verified = true;
-                return;
-            }
-            if (mode === "login") {
-                const begin = await publicPasskeyRequest({
-                    action: "beginLogin",
-                });
-                if (!begin.options || !("rpId" in begin.options))
-                    throw new Error(
-                        "認証を開始できませんでした。やり直してください。",
-                    );
-                await publicPasskeyRequest({
-                    action: "finishLogin",
-                    response: await startAuthentication({
-                        optionsJSON: begin.options,
-                    }),
-                });
-                await finish();
                 return;
             }
             const begin = await publicPasskeyRequest(
@@ -90,6 +83,7 @@
                 }),
                 name: defaultPasskeyName(navigator.userAgent),
             });
+            signalRemovedPasskeys(result.removed);
             if ("codes" in result && result.codes) codes = result.codes;
         } catch (e) {
             error = passkeyError(e);

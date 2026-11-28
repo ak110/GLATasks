@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { Cookies } from "@sveltejs/kit";
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, decodeJwt, jwtVerify } from "jose";
 import { getSecret } from "./jwt-key";
 
 const SESSION_AUDIENCE = "glatasks-session";
@@ -10,6 +11,7 @@ export async function createSessionToken(
 ): Promise<string> {
   return new SignJWT({ sub: String(userId), generation })
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(randomUUID())
     .setIssuedAt()
     .setAudience(SESSION_AUDIENCE)
     .setExpirationTime("365d")
@@ -104,5 +106,27 @@ export async function getRecentAuthenticationUntil(
     return now <= until ? until : 0;
   } catch {
     return 0;
+  }
+}
+
+export function sessionIdOf(token: string): string {
+  const { jti } = decodeJwt(token);
+  if (!jti) throw new Error("セッショントークンに識別値がありません。");
+  return jti;
+}
+
+export async function getRequestSessionId(
+  cookies: Cookies,
+): Promise<string | undefined> {
+  const token = cookies.get(getSessionCookieName());
+  if (!token) return undefined;
+  try {
+    const { payload } = await jwtVerify(token, getSecret(), {
+      algorithms: ["HS256"],
+      audience: SESSION_AUDIENCE,
+    });
+    return payload.jti;
+  } catch {
+    return undefined;
   }
 }
