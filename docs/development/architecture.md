@@ -88,7 +88,7 @@ E2Eの`app/tests/csrf-framing.test.ts`が全ルートについて不変条件を
 
 ログアウトした後は、同じブラウザーの「戻る」「進む」でもログイン中の画面の内容を表示しない。
 `handle`がログイン中の画面の文書の応答へ`Cache-Control: no-store`を付け（既に`Cache-Control`を持つ応答と公開の画面は除く）、Chromeはこの文書をCookieが変わった後にバックフォワードキャッシュから復元しない（[Chromeの資料](https://developer.chrome.com/docs/web-platform/bfcache-ccns)）。
-`app/tests/auth.test.ts`の「ログアウト後の戻る操作」が、バックフォワードキャッシュを有効にしたChromiumで確かめる。
+`app/tests/auth.test.ts`の「ログアウトしてから戻っても、ログイン中の画面の内容を表示しない」が、バックフォワードキャッシュを有効にしたChromiumで確かめる。
 
 ### セッションCookie名
 
