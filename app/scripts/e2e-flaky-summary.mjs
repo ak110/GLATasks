@@ -1,55 +1,121 @@
 import * as fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export function analyzeReport(report) {
-    if (
-        typeof report !== "object" ||
-        report === null ||
-        !Array.isArray(report.suites)
-    ) {
+function requireArray(value, where) {
+    if (!Array.isArray(value)) {
         throw new Error(
-            "jsonレポーターの形式ではありません（suitesがありません）",
+            `jsonレポーターの形式ではありません（${where}が配列ではありません）`,
         );
     }
+    return value;
+}
+
+function requireObject(value, where) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        throw new Error(
+            `jsonレポーターの形式ではありません（${where}がありません）`,
+        );
+    }
+    return value;
+}
+
+function requireType(value, type, where) {
+    if (typeof value !== type) {
+        throw new Error(
+            `jsonレポーターの形式ではありません（${where}がありません）`,
+        );
+    }
+    return value;
+}
+
+export function analyzeReport(report) {
+    requireObject(report, "結果の全体");
+    const suites = requireArray(report.suites, "suites");
+    const errors = requireArray(report.errors, "errors");
     const flaky = [];
     let unexpected = 0;
     let interrupted = false;
-    const visit = (suite, titles) => {
-        for (const spec of suite.specs ?? []) {
-            for (const test of spec.tests ?? []) {
-                const results = test.results ?? [];
-                if (results.some((result) => result.status === "interrupted")) {
-                    interrupted = true;
-                }
-                if (test.status === "unexpected") unexpected++;
-                if (test.status !== "flaky") continue;
-                flaky.push({
-                    project: test.projectName ?? "",
-                    location: `${spec.file}:${spec.line}`,
-                    title: [...titles, spec.title].join(" › "),
-                    attempts: results.map((result) => ({
-                        retry: result.retry,
-                        status: result.status,
-                        durationMs: result.duration,
+    const visit = (suite, titles, where) => {
+        requireObject(suite, where);
+        for (const [specIndex, spec] of requireArray(
+            suite.specs,
+            `${where}.specs`,
+        ).entries()) {
+            const specWhere = `${where}.specs[${specIndex}]`;
+            requireObject(spec, specWhere);
+            for (const [testIndex, test] of requireArray(
+                spec.tests,
+                `${specWhere}.tests`,
+            ).entries()) {
+                const testWhere = `${specWhere}.tests[${testIndex}]`;
+                requireObject(test, testWhere);
+                const status = requireType(
+                    test.status,
+                    "string",
+                    `${testWhere}.status`,
+                );
+                const results = requireArray(
+                    test.results,
+                    `${testWhere}.results`,
+                ).map((result, resultIndex) => {
+                    const resultWhere = `${testWhere}.results[${resultIndex}]`;
+                    requireObject(result, resultWhere);
+                    return {
+                        retry: requireType(
+                            result.retry,
+                            "number",
+                            `${resultWhere}.retry`,
+                        ),
+                        status: requireType(
+                            result.status,
+                            "string",
+                            `${resultWhere}.status`,
+                        ),
+                        durationMs: requireType(
+                            result.duration,
+                            "number",
+                            `${resultWhere}.duration`,
+                        ),
                         error: firstLine(
                             result.error?.message ??
                                 result.errors?.[0]?.message,
                         ),
-                    })),
+                    };
+                });
+                if (results.some((result) => result.status === "interrupted")) {
+                    interrupted = true;
+                }
+                if (status === "unexpected") unexpected++;
+                if (status !== "flaky") continue;
+                if (results.length < 2) {
+                    throw new Error(
+                        `jsonレポーターの形式ではありません（${testWhere}は回復したケースですが試行が${results.length}件です）`,
+                    );
+                }
+                flaky.push({
+                    project: test.projectName ?? "",
+                    location: `${spec.file}:${spec.line}`,
+                    title: [...titles, spec.title].join(" › "),
+                    attempts: results,
                 });
             }
         }
-        for (const child of suite.suites ?? []) {
-            visit(child, [...titles, child.title]);
+        if (suite.suites === undefined) return;
+        for (const [childIndex, child] of requireArray(
+            suite.suites,
+            `${where}.suites`,
+        ).entries()) {
+            visit(
+                child,
+                [...titles, child?.title],
+                `${where}.suites[${childIndex}]`,
+            );
         }
     };
-    for (const fileSuite of report.suites) visit(fileSuite, []);
-    return {
-        flaky,
-        unexpected,
-        interrupted,
-        errors: Array.isArray(report.errors) ? report.errors.length : 0,
-    };
+    for (const [index, fileSuite] of suites.entries()) {
+        visit(fileSuite, [], `suites[${index}]`);
+    }
+    return { flaky, unexpected, interrupted, errors: errors.length };
 }
 
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
@@ -117,7 +183,7 @@ export function summarize({ reportPath, e2eOutcome }) {
         const reason = error instanceof Error ? error.message : String(error);
         return {
             exitCode: e2eOutcome === "success" ? 1 : 0,
-            summary: `${HEADING}\n\n結果ファイル（${reportPath}）を読めないため要約を作れませんでした: ${reason}\n`,
+            summary: `${HEADING}\n\n結果ファイル（${reportPath}）を読み取れないため要約を作れませんでした: ${reason}\n\n各ケースの試行の結果は、このジョブの「Run e2e test」のログで確かめてください。\n`,
             annotations: [],
         };
     }

@@ -190,6 +190,15 @@ it.each([
   },
 );
 
+it("テストが1件も無い結果は、形の欠落と区別して0件にする", () => {
+  const reportPath = writeReport({ suites: [], errors: [] });
+
+  const summary = summarize({ reportPath, e2eOutcome: "success" });
+
+  expect(summary.exitCode).toBe(0);
+  expect(summary.summary).toContain("- 再試行で回復したケース: 0件");
+});
+
 it.each([
   ["ファイルが無い", () => path.join(dir, "missing.json")],
   [
@@ -201,6 +210,35 @@ it.each([
     },
   ],
   ["jsonレポーターの形式でない", () => writeReport({ stats: {} })],
+  ["suiteの中身が欠けている", () => writeReport({ suites: [{}], errors: [] })],
+  ["テストに属さないエラーの一覧が無い", () => writeReport({ suites: [] })],
+  [
+    "specにテストの一覧が無い",
+    () =>
+      writeReport({
+        suites: [{ title: "a", specs: [{ title: "b" }] }],
+        errors: [],
+      }),
+  ],
+  [
+    "回復したケースの試行に番号が無い",
+    () => {
+      const broken = report([recovered]);
+      delete (
+        broken.suites[0].suites[0].specs[0].tests[0].results[0] as {
+          retry?: number;
+        }
+      ).retry;
+      return writeReport(broken);
+    },
+  ],
+  [
+    "回復したケースの試行が1件しかない",
+    () =>
+      writeReport(
+        report([{ ...recovered, results: [result(0, "passed", 100)] }]),
+      ),
+  ],
 ])(
   "%sときは件数を書かず、E2Eが成功していれば失敗の終了コードにする",
   (_label, makePath) => {
@@ -213,7 +251,8 @@ it.each([
     expect(afterFailure.exitCode).toBe(0);
     for (const summary of [afterSuccess, afterFailure]) {
       expect(summary.summary).toContain("要約を作れませんでした");
-      expect(summary.summary).not.toContain("件");
+      expect(summary.summary).toContain("「Run e2e test」のログ");
+      expect(summary.summary).not.toContain("再試行で回復したケース:");
       expect(summary.annotations).toEqual([]);
     }
   },
