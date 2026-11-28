@@ -2,6 +2,7 @@ import type { QueryClient, QueryKey } from "@tanstack/svelte-query";
 import { SSE_EVENTS, type SseEventName } from "#lib/sse-events.ts";
 import { subscribeOnMount } from "#lib/client/sse/sse-subscribe.ts";
 import { queryKeys } from "./query-options.ts";
+import { refetchLatest } from "./query-refetch.ts";
 
 export const eventQueryKeys: Record<
   SseEventName | "connected" | "heartbeat",
@@ -34,22 +35,7 @@ export async function invalidateEventQueries(
   client: QueryClient,
   event: SseEventName,
 ): Promise<void> {
-  if (event === SSE_EVENTS.tasksUpdated || event === SSE_EVENTS.listsUpdated) {
-    // TanStack Query はデータのない初回取得を invalidate 時に再利用する。
-    // 更新前のスナップショットが返るのを防ぐため、その取得だけを先に取り消す。
-    await client.cancelQueries({
-      predicate: ({ queryKey, state }) =>
-        state.data === undefined &&
-        state.fetchStatus === "fetching" &&
-        ((queryKey[0] === "tasks" && queryKey[2] === "archived") ||
-          (queryKey[0] === "search" && queryKey.length === 5)),
-    });
-  }
-  await Promise.all(
-    eventQueryKeys[event].map((queryKey) =>
-      client.invalidateQueries({ queryKey }),
-    ),
-  );
+  await refetchLatest(client, eventQueryKeys[event]);
 }
 
 export function subscribeQueryEvents(

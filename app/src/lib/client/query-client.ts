@@ -13,6 +13,7 @@ import {
 import { shouldNotifyFailure } from "#lib/client/operation-error-notice.ts";
 import { CONNECTIVITY_RECOVERED_EVENT } from "#lib/client/sse/connection-recovery.svelte.ts";
 import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+import { refetchLatest } from "#lib/client/query-refetch.ts";
 
 type NotificationQuery = Query<unknown, unknown, unknown>;
 const queryToasts = new WeakMap<object, number>();
@@ -43,7 +44,7 @@ export const queryClient = new QueryClient({
 
 if (browser) {
   window.addEventListener(CONNECTIVITY_RECOVERED_EVENT, () => {
-    void queryClient.invalidateQueries();
+    void refetchLatest(queryClient);
   });
 }
 
