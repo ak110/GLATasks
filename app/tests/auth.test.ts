@@ -150,6 +150,7 @@ test.describe("ログイン済み状態", () => {
       const context = await bfcacheBrowser.newContext({
         baseURL,
         ignoreHTTPSErrors: true,
+        storageState: { cookies: [], origins: [] },
       });
       const page = await context.newPage();
       await page.goto("/auth/login");
