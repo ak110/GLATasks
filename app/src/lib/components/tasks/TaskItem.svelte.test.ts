@@ -36,6 +36,25 @@ describe("TaskItem", () => {
     expect(screen.getByText("買い物リストを作成する")).toBeInTheDocument();
   });
 
+  it.each([
+    { title: "買い物", notes: "メモ", name: "買い物" },
+    { title: "", notes: "1行目\n2行目", name: "1行目" },
+    { title: "", notes: "", name: "空のタスク" },
+  ])(
+    "チェックボックスの名前は$nameになる（title=$title）",
+    ({ title, notes, name }) => {
+      render(TaskItem, {
+        props: {
+          task: makeTask({ title, notes }),
+          onToggle: vi.fn(),
+          onEdit: vi.fn(),
+        },
+      });
+
+      expect(screen.getByRole("checkbox", { name })).toBeInTheDocument();
+    },
+  );
+
   it("タグが指定されているときタグバッジが表示される", () => {
     render(TaskItem, {
       props: {

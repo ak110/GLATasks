@@ -102,6 +102,7 @@
 >
     <input
         type="checkbox"
+        aria-label={task.title || task.notes.split("\n")[0] || "空のタスク"}
         checked={isCompleted}
         indeterminate={isRunning}
         onclick={isTempTask ? (event) => event.preventDefault() : undefined}

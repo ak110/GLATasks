@@ -120,6 +120,7 @@
         {/if}
         {#if page === "tasks" && showType !== undefined && onChangeShowType}
             <select
+                aria-label="表示範囲"
                 value={showType}
                 onchange={(e) =>
                     onChangeShowType(
