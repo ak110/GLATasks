@@ -180,17 +180,19 @@
         </div>
 
         <div class="mt-3 flex min-h-9 shrink-0 flex-wrap items-center gap-3">
-            <p
-                class="text-sm text-gray-500 dark:text-gray-400"
-                aria-live="polite"
-                data-testid="translate-status"
-            >
-                {translation.displayedStatus}
-            </p>
-            <BusyIndicator
-                busy={translation.busyLabel !== ""}
-                label={translation.busyLabel}
-            />
+            <div class="flex items-center gap-2">
+                <p
+                    class="text-sm text-gray-500 dark:text-gray-400"
+                    aria-live="polite"
+                    data-testid="translate-status"
+                >
+                    {translation.displayedStatus}
+                </p>
+                <BusyIndicator
+                    busy={translation.busyLabel !== ""}
+                    label={translation.busyLabel}
+                />
+            </div>
             {#if showsDirectionSelect}
                 <label
                     class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300"

@@ -113,6 +113,9 @@ test.describe("translate", () => {
         "モデルを準備する（母語 → 相手言語）",
         { timeout: 5000 },
       );
+      await expect(page.getByTestId("translate-status")).toHaveText(
+        "準備が必要です",
+      );
       await expect(page.getByTestId("translate-direction-select")).toHaveCount(
         0,
       );
