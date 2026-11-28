@@ -233,6 +233,30 @@ it.each([
     },
   ],
   [
+    "テストの結果区分が未知の値",
+    () => writeReport(report([{ ...passed, status: "unknown" }])),
+  ],
+  [
+    "試行の状態が未知の値",
+    () =>
+      writeReport(
+        report([
+          {
+            ...recovered,
+            results: [result(0, "broken", 100), result(1, "passed", 100)],
+          },
+        ]),
+      ),
+  ],
+  [
+    "specにファイル名が無い",
+    () => {
+      const broken = report([recovered]);
+      delete (broken.suites[0].suites[0].specs[0] as { file?: string }).file;
+      return writeReport(broken);
+    },
+  ],
+  [
     "回復したケースの試行が1件しかない",
     () =>
       writeReport(

@@ -19,6 +19,24 @@ function requireObject(value, where) {
     return value;
 }
 
+function requireOneOf(value, allowed, where) {
+    if (!allowed.includes(value)) {
+        throw new Error(
+            `jsonレポーターの形式ではありません（${where}が${allowed.join("・")}のいずれでもありません）`,
+        );
+    }
+    return value;
+}
+
+const TEST_STATUSES = ["expected", "unexpected", "flaky", "skipped"];
+const RESULT_STATUSES = [
+    "passed",
+    "failed",
+    "timedOut",
+    "skipped",
+    "interrupted",
+];
+
 function requireType(value, type, where) {
     if (typeof value !== type) {
         throw new Error(
@@ -43,16 +61,28 @@ export function analyzeReport(report) {
         ).entries()) {
             const specWhere = `${where}.specs[${specIndex}]`;
             requireObject(spec, specWhere);
+            const file = requireType(spec.file, "string", `${specWhere}.file`);
+            const line = requireType(spec.line, "number", `${specWhere}.line`);
+            const specTitle = requireType(
+                spec.title,
+                "string",
+                `${specWhere}.title`,
+            );
             for (const [testIndex, test] of requireArray(
                 spec.tests,
                 `${specWhere}.tests`,
             ).entries()) {
                 const testWhere = `${specWhere}.tests[${testIndex}]`;
                 requireObject(test, testWhere);
-                const status = requireType(
+                const status = requireOneOf(
                     test.status,
-                    "string",
+                    TEST_STATUSES,
                     `${testWhere}.status`,
+                );
+                const project = requireType(
+                    test.projectName,
+                    "string",
+                    `${testWhere}.projectName`,
                 );
                 const results = requireArray(
                     test.results,
@@ -66,9 +96,9 @@ export function analyzeReport(report) {
                             "number",
                             `${resultWhere}.retry`,
                         ),
-                        status: requireType(
+                        status: requireOneOf(
                             result.status,
-                            "string",
+                            RESULT_STATUSES,
                             `${resultWhere}.status`,
                         ),
                         durationMs: requireType(
@@ -93,9 +123,9 @@ export function analyzeReport(report) {
                     );
                 }
                 flaky.push({
-                    project: test.projectName ?? "",
-                    location: `${spec.file}:${spec.line}`,
-                    title: [...titles, spec.title].join(" › "),
+                    project,
+                    location: `${file}:${line}`,
+                    title: [...titles, specTitle].join(" › "),
                     attempts: results,
                 });
             }
@@ -105,10 +135,15 @@ export function analyzeReport(report) {
             suite.suites,
             `${where}.suites`,
         ).entries()) {
+            const childWhere = `${where}.suites[${childIndex}]`;
+            requireObject(child, childWhere);
             visit(
                 child,
-                [...titles, child?.title],
-                `${where}.suites[${childIndex}]`,
+                [
+                    ...titles,
+                    requireType(child.title, "string", `${childWhere}.title`),
+                ],
+                childWhere,
             );
         }
     };
