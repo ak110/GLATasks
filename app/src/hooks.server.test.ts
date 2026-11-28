@@ -222,3 +222,49 @@ describe("セッションCookie名", () => {
     });
   });
 });
+
+describe("ログアウト後の復元の防止", () => {
+  async function respond(
+    pathname: string,
+    init: ResponseInit,
+    cookieName = "__Host-gla-session",
+  ) {
+    const event = makeEvent(pathname, { method: "GET", cookieName });
+    return handle({ event, resolve: async () => new Response("body", init) });
+  }
+
+  it("ログイン中の画面の文書にno-storeを付ける", async () => {
+    const response = await respond("/", {
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it.each([
+    [
+      "既にCache-Controlを持つ応答",
+      "/api/events",
+      { "Content-Type": "text/html", "Cache-Control": "no-cache" },
+      "no-cache",
+    ],
+    [
+      "文書でない応答",
+      "/api/trpc/lists.list",
+      { "Content-Type": "application/json" },
+      null,
+    ],
+    ["公開の画面", "/offline.html", { "Content-Type": "text/html" }, null],
+  ])("%sは指定を変えない", async (_label, pathname, headers, expected) => {
+    const response = await respond(pathname, { headers });
+    expect(response.headers.get("Cache-Control")).toBe(expected);
+  });
+
+  it("未ログインの公開の画面には付けない", async () => {
+    const response = await respond(
+      "/auth/login",
+      { headers: { "Content-Type": "text/html" } },
+      "other",
+    );
+    expect(response.headers.get("Cache-Control")).toBeNull();
+  });
+});

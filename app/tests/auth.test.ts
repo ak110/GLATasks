@@ -1,4 +1,10 @@
 import { test, expect } from "@playwright/test";
+import {
+  addTask,
+  cleanupTestList,
+  createListFromPage,
+  uniqueTestName,
+} from "./helpers/common";
 
 const TEST_USER = "e2etest";
 const TEST_PASSWORD = "e2etestpass123";
@@ -127,5 +133,44 @@ test.describe("ログイン済み状態", () => {
     await page.getByTestId("account-menu-toggle").click();
     await page.click('button[type="submit"]:has-text("ログアウト")');
     await expect(page).toHaveURL(/\/auth\/login/);
+  });
+});
+
+test.describe("ログアウト後の戻る操作", () => {
+  test.use({
+    storageState: { cookies: [], origins: [] },
+    channel: "chromium",
+    launchOptions: { ignoreDefaultArgs: ["--disable-back-forward-cache"] },
+  });
+
+  test("ログアウトしてから戻っても、ログイン中の画面の内容を表示しない", async ({
+    page,
+    browser,
+  }) => {
+    const listName = uniqueTestName("bfcache");
+    const taskText = uniqueTestName("bfcache-task");
+    try {
+      await page.goto("/auth/login");
+      await page.fill('[name="user"]', TEST_USER);
+      await page.fill('[name="password"]', TEST_PASSWORD);
+      await Promise.all([
+        page.waitForURL("/"),
+        page.click('button[type="submit"]'),
+      ]);
+      await createListFromPage(page, listName);
+      const taskRow = await addTask(page, taskText);
+      await expect(taskRow).toBeVisible();
+
+      await page.getByTestId("account-menu-toggle").click();
+      await page.click('button[type="submit"]:has-text("ログアウト")');
+      await expect(page).toHaveURL(/\/auth\/login/);
+
+      await page.goBack({ waitUntil: "commit" });
+      await expect(page).toHaveURL(/\/auth\/login/);
+      await expect(page.getByText(taskText)).toHaveCount(0);
+      await expect(page.getByText("is not valid JSON")).toHaveCount(0);
+    } finally {
+      await cleanupTestList(browser, listName);
+    }
   });
 });

@@ -84,6 +84,12 @@ SvelteKitが組み込みで行うOriginヘッダーの判定は、リバース�
 `Sec-Fetch-Site`はブラウザーが自分の見ているオリジン同士で判定するため、プロキシ経由でも同じ画面からの送信は`same-origin`になる。
 E2Eの`app/tests/csrf-framing.test.ts`が全ルートについて不変条件を確かめ、フレームワークの版更新や`handle`の構成変更で保護が外れた場合も検出する。
 
+### ログアウト後の戻る操作
+
+ログアウトした後は、同じブラウザーの「戻る」「進む」でもログイン中の画面の内容を表示しない。
+`handle`がログイン中の画面の文書の応答へ`Cache-Control: no-store`を付け（既に`Cache-Control`を持つ応答と公開の画面は除く）、Chromeはこの文書をCookieが変わった後にバックフォワードキャッシュから復元しない（[Chromeの資料](https://developer.chrome.com/docs/web-platform/bfcache-ccns)）。
+`app/tests/auth.test.ts`の「ログアウト後の戻る操作」が、バックフォワードキャッシュを有効にしたChromiumで確かめる。
+
 ### セッションCookie名
 
 未指定時は`__Host-gla-session`とする。

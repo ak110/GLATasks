@@ -71,8 +71,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   const response = await resolve(event);
   setFrameAncestors(response, event.url.pathname);
+  if (event.locals.user_id && !isPublicPath(event.url.pathname)) {
+    preventRestoringAfterLogout(response);
+  }
   return response;
 };
+
+function preventRestoringAfterLogout(response: Response): void {
+  if (response.headers.has("Cache-Control")) return;
+  if (!response.headers.get("Content-Type")?.startsWith("text/html")) return;
+  response.headers.set("Cache-Control", "no-store");
+}
 
 function isExtensionPopupRequest(url: URL): boolean {
   return (
