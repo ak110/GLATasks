@@ -15,6 +15,8 @@
     import { startMinuteTicker } from "#lib/client/minute-ticker.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
+    import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
+    import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
     type Item = Pick<
@@ -236,9 +238,8 @@
     }
 
     async function saveRecord(input: RecordInput) {
-        const recordId = editingId;
         const submitted: Submitted = {
-            recordId,
+            recordId: editingId,
             keepTemporary: form.keepTemporary,
             consumedAt,
             consumedAtEdited,
@@ -246,19 +247,49 @@
             quantity,
         };
         resetForm();
-        const clearedSession = form.session;
-        const cleared = snapshot();
+        await send({ submitted, input }, form.session, snapshot());
+    }
+
+    type Job = { submitted: Submitted; input: RecordInput };
+    let unsaved = $state<UnsavedEntry<Job>[]>([]);
+
+    async function send(job: Job, clearedSession?: symbol, cleared?: string) {
+        const recordId = job.submitted.recordId;
         pending++;
         try {
-            if (recordId === undefined) await onCreate(input);
-            else await onUpdate({ recordId, ...input });
+            if (recordId === undefined) await onCreate(job.input);
+            else await onUpdate({ recordId, ...job.input });
         } catch {
             if (form.session === clearedSession && snapshot() === cleared)
-                restore(submitted);
+                restore(job.submitted);
+            else
+                unsaved = addUnsaved(
+                    unsaved,
+                    job.submitted.itemName.trim(),
+                    job,
+                );
         } finally {
             pending--;
         }
     }
+
+    function retry(entry: UnsavedEntry<Job>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        void send(entry.value);
+    }
+
+    function restoreUnsaved(entry: UnsavedEntry<Job>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        restore(entry.value.submitted);
+    }
+
+    const formBlank = $derived(
+        form.kind === "add" &&
+            !form.keepTemporary &&
+            !consumedAtEdited &&
+            !addItemName &&
+            quantity === DEFAULT_QUANTITY,
+    );
 
     function cancelConversion() {
         if (form.kind === "temporary" || form.kind === "regular") {
@@ -361,6 +392,13 @@
             </button>
         </div>
     </div>
+    <CalorieUnsavedList
+        entries={unsaved}
+        canRestore={formBlank}
+        onRetry={retry}
+        onRestore={restoreUnsaved}
+        onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
+    />
 
     {#snippet datetimeInput()}
         <input

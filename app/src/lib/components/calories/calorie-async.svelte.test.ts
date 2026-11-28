@@ -213,7 +213,7 @@ describe("保存対象と確認対象の寿命", () => {
     "%sの追加に失敗したとき、次の入力を始めていなければ送信した値を戻す（次の入力あり=%s）",
     async (kind, typedNext) => {
       const save = deferred<void>();
-      const onCreate = vi.fn(() =>
+      const onCreate = vi.fn((): Promise<void> =>
         save.promise.then(() => Promise.reject(new Error("失敗"))),
       );
       if (kind === "記録")
@@ -271,6 +271,104 @@ describe("保存対象と確認対象の寿命", () => {
       expect(screen.getByLabelText(label)).toHaveValue(
         typedNext ? "飲料" : "食品",
       );
+      if (!typedNext) {
+        expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
+        return;
+      }
+      const failedLabel = kind === "自動記録" ? "08:30 食品" : "食品";
+      expect(screen.getByTestId("calorie-unsaved")).toHaveTextContent(
+        `「${failedLabel}」を保存できませんでした`,
+      );
+      expect(
+        screen.getByRole("button", { name: "入力欄へ戻す" }),
+      ).toBeDisabled();
+      onCreate.mockImplementationOnce(() => Promise.resolve());
+      await fireEvent.click(screen.getByRole("button", { name: "再送信" }));
+      expect(onCreate).toHaveBeenCalledTimes(2);
+      expect(onCreate.mock.calls[1]).toEqual(onCreate.mock.calls[0]);
+      await waitFor(() =>
+        expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument(),
+      );
+      expect(screen.getByLabelText(label)).toHaveValue("飲料");
+    },
+  );
+
+  it.each(["記録", "品目", "自動記録"])(
+    "%sの戻せなかった送信は、入力欄が空の時だけ入力欄へ戻せる",
+    async (kind) => {
+      const first = deferred<void>();
+      const onCreate = vi.fn((): Promise<void> =>
+        first.promise.then(() => Promise.reject(new Error("失敗"))),
+      );
+      if (kind === "記録")
+        render(CalorieRecordTable, {
+          items,
+          records: [],
+          windowOffset: 0,
+          onWindowChange: vi.fn(),
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else if (kind === "品目")
+        render(CalorieItemTable, {
+          items,
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else
+        render(CalorieAutoRecordPanel, {
+          items,
+          autoRecords: [],
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+        });
+      const label = kind === "品目" ? "品目名" : "品目";
+      const fill = async () => {
+        await fireEvent.input(screen.getByLabelText(label), {
+          target: { value: "食品" },
+        });
+        if (kind === "品目")
+          await fireEvent.input(screen.getByLabelText("kcal"), {
+            target: { value: "120" },
+          });
+        if (kind === "自動記録")
+          await fireEvent.input(screen.getByLabelText("時刻"), {
+            target: { value: "08:30" },
+          });
+      };
+      await fill();
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fill();
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      first.resolve();
+      await waitFor(() =>
+        expect(screen.getAllByRole("button", { name: "破棄" })).toHaveLength(1),
+      );
+      expect(screen.getByLabelText(label)).toHaveValue("食品");
+      expect(
+        screen.getByRole("button", { name: "入力欄へ戻す" }),
+      ).toBeDisabled();
+      onCreate.mockImplementationOnce(() => Promise.resolve());
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      expect(screen.getByLabelText(label)).toHaveValue("");
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "入力欄へ戻す" }),
+        ).toBeEnabled(),
+      );
+      await fireEvent.click(
+        screen.getByRole("button", { name: "入力欄へ戻す" }),
+      );
+      expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
+      expect(screen.getByLabelText(label)).toHaveValue("食品");
+      expect(onCreate).toHaveBeenCalledTimes(3);
     },
   );
 

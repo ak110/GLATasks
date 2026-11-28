@@ -277,6 +277,51 @@ test.describe("calories", () => {
     await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
   });
 
+  test("先に送った品目の保存だけが失敗したとき、その品目を示して再送信できる", async ({
+    page,
+  }) => {
+    const prefix = `失敗_${uniqueTestName("e2e")}`;
+    let created = 0;
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.createItem"),
+      async (route) => {
+        created++;
+        if (created === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      },
+    );
+    const itemName = page.locator("#calorie-item-name");
+    const itemAdd = itemName
+      .locator("..")
+      .getByRole("button", { name: "追加", exact: true });
+    const [failed, saved] = [`${prefix}_1`, `${prefix}_2`];
+    for (const name of [failed, saved]) {
+      await itemName.fill(name);
+      await page.locator("#calorie-item-kcal").fill("100");
+      await itemAdd.click();
+      await expect(itemName).toHaveValue("");
+    }
+    await itemName.fill(`${prefix}_3`);
+    const unsaved = page.getByTestId("calorie-unsaved");
+    await expect(unsaved).toContainText(`「${failed}」を保存できませんでした`);
+    await expect(
+      unsaved.getByRole("button", { name: "入力欄へ戻す" }),
+    ).toBeDisabled();
+    await expect(itemName).toHaveValue(`${prefix}_3`);
+    await unsaved.getByRole("button", { name: "再送信" }).click();
+    await expect(unsaved).toHaveCount(0);
+    await expect(itemName).toHaveValue(`${prefix}_3`);
+    await itemName.fill("");
+    for (const name of [failed, saved])
+      await expect(
+        page.getByTestId("calorie-item-row").filter({ hasText: name }),
+      ).toHaveCount(1);
+  });
+
   test("自動記録を追加し、ONとOFFを切り替えて削除できる", async ({ page }) => {
     const itemName = `自動_${uniqueTestName("e2e")}`;
     await addItem(page, itemName);

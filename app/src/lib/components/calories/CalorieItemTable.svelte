@@ -11,6 +11,8 @@
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
+    import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
+    import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
 
     type Item = RouterOutputs["calories"]["items"][number];
     type ItemInput = RouterInputs["calories"]["createItem"];
@@ -40,6 +42,13 @@
     let session = $state(Symbol());
     let pending = $state(0);
     let deleting = $state<symbol | undefined>();
+    type Submitted = {
+        itemId: number | undefined;
+        name: string;
+        kcal: string;
+        note: string;
+    };
+    let unsaved = $state<UnsavedEntry<Submitted>[]>([]);
 
     let deleteTarget = $state<Item | undefined>();
     let editName = $state("");
@@ -112,12 +121,7 @@
         return JSON.stringify([editingId, name, kcal, note]);
     }
 
-    function restore(submitted: {
-        itemId: number | undefined;
-        name: string;
-        kcal: string;
-        note: string;
-    }) {
+    function restore(submitted: Submitted) {
         session = Symbol();
         editingId = submitted.itemId;
         if (submitted.itemId === undefined) addName = submitted.name;
@@ -128,18 +132,28 @@
 
     async function submit(event: SubmitEvent) {
         event.preventDefault();
-        const input = { name, kcal: Number(kcal), note };
         if (
-            !input.name.trim() ||
-            !Number.isInteger(input.kcal) ||
-            input.kcal <= 0
+            !name.trim() ||
+            !Number.isInteger(Number(kcal)) ||
+            Number(kcal) <= 0
         )
             return;
-        const itemId = editingId;
-        const submitted = { itemId, name, kcal, note };
+        const submitted = { itemId: editingId, name, kcal, note };
         clearForm();
-        const clearedSession = session;
-        const cleared = formSnapshot();
+        await send(submitted, session, formSnapshot());
+    }
+
+    async function send(
+        submitted: Submitted,
+        clearedSession?: symbol,
+        cleared?: string,
+    ) {
+        const input = {
+            name: submitted.name,
+            kcal: Number(submitted.kcal),
+            note: submitted.note,
+        };
+        const itemId = submitted.itemId;
         pending++;
         try {
             if (itemId === undefined) await onCreate(input);
@@ -147,10 +161,25 @@
         } catch {
             if (session === clearedSession && formSnapshot() === cleared)
                 restore(submitted);
+            else unsaved = addUnsaved(unsaved, submitted.name, submitted);
         } finally {
             pending--;
         }
     }
+
+    function retry(entry: UnsavedEntry<Submitted>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        void send(entry.value);
+    }
+
+    function restoreUnsaved(entry: UnsavedEntry<Submitted>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        restore(entry.value);
+    }
+
+    const formBlank = $derived(
+        editingId === undefined && !name && !kcal && !note,
+    );
 </script>
 
 <section
@@ -166,6 +195,13 @@
         </h2>
         {#if pending > 0}<BusyIndicator label="品目を保存中" />{/if}
     </div>
+    <CalorieUnsavedList
+        entries={unsaved}
+        canRestore={formBlank}
+        onRetry={retry}
+        onRestore={restoreUnsaved}
+        onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
+    />
     {#snippet nameInput()}
         <input
             id="calorie-item-name"

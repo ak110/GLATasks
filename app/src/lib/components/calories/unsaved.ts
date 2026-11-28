@@ -1,0 +1,20 @@
+export type UnsavedEntry<T> = {
+  key: symbol;
+  label: string;
+  value: T;
+};
+
+export function addUnsaved<T>(
+  entries: UnsavedEntry<T>[],
+  label: string,
+  value: T,
+): UnsavedEntry<T>[] {
+  return [...entries, { key: Symbol(), label, value }];
+}
+
+export function removeUnsaved<T>(
+  entries: UnsavedEntry<T>[],
+  key: symbol,
+): UnsavedEntry<T>[] {
+  return entries.filter((entry) => entry.key !== key);
+}

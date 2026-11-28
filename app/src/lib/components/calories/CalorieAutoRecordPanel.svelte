@@ -12,6 +12,8 @@
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
+    import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
+    import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
 
     type Item = Pick<RouterOutputs["calories"]["items"][number], "id" | "name">;
     type AutoRecord = RouterOutputs["calories"]["autoRecords"][number];
@@ -91,23 +93,62 @@
             tzOffsetMinutes: tzOffsetMinutes(),
         };
         const submitted = { editing, timeOfDay, itemName, quantity };
-        const autoRecordId = editing?.id;
         resetForm();
-        const clearedSession = session;
-        const cleared = formSnapshot();
+        await send({ submitted, input }, session, formSnapshot());
+    }
+
+    type Job = {
+        submitted: {
+            editing: AutoRecord | undefined;
+            timeOfDay: string;
+            itemName: string;
+            quantity: string;
+        };
+        input: AutoRecordInput;
+    };
+    let unsaved = $state<UnsavedEntry<Job>[]>([]);
+
+    async function send(job: Job, clearedSession?: symbol, cleared?: string) {
+        const autoRecordId = job.submitted.editing?.id;
         pending++;
         try {
-            if (autoRecordId === undefined) await onCreate(input);
-            else await onUpdate({ autoRecordId, ...input });
+            if (autoRecordId === undefined) await onCreate(job.input);
+            else await onUpdate({ autoRecordId, ...job.input });
         } catch {
-            if (session === clearedSession && formSnapshot() === cleared) {
-                session = Symbol();
-                ({ editing, timeOfDay, itemName, quantity } = submitted);
-            }
+            if (session === clearedSession && formSnapshot() === cleared)
+                restoreForm(job.submitted);
+            else
+                unsaved = addUnsaved(
+                    unsaved,
+                    `${job.submitted.timeOfDay} ${job.submitted.itemName}`,
+                    job,
+                );
         } finally {
             pending--;
         }
     }
+
+    function restoreForm(submitted: Job["submitted"]) {
+        session = Symbol();
+        ({ editing, timeOfDay, itemName, quantity } = submitted);
+    }
+
+    function retry(entry: UnsavedEntry<Job>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        void send(entry.value);
+    }
+
+    function restoreUnsaved(entry: UnsavedEntry<Job>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        restoreForm(entry.value.submitted);
+    }
+
+    const formBlank = $derived(
+        editing === undefined &&
+            !timeOfDay &&
+            !itemName &&
+            quantity === DEFAULT_QUANTITY,
+    );
 
     async function confirmDelete() {
         if (!deleteTarget || deleting) return;
@@ -136,6 +177,13 @@
         </h2>
         {#if pending > 0}<BusyIndicator label="自動記録を保存中" />{/if}
     </div>
+    <CalorieUnsavedList
+        entries={unsaved}
+        canRestore={formBlank}
+        onRetry={retry}
+        onRestore={restoreUnsaved}
+        onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
+    />
     <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
         ONの設定は、毎日指定した時刻に記録を追加します。
     </p>
