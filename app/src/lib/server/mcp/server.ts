@@ -566,8 +566,17 @@ export function createMcpServer(): McpServer {
       title: "カロリーの集計",
       description:
         "カロリー摂取の集計を取得する。" +
-        "goalKcal（1日の目標kcal）、periods（直近1日のペース・7日間平均・28日間平均について、1日当たりのkcalと目標に対する%）、" +
-        "achievement（過去28日の日ごとの7日間平均と達成状況、連続達成日数、前週との差、今日の残りkcal）を返す。" +
+        "集計に入るのは現在時刻までの記録で、一時項目は quantity がそのままkcal、品目の記録は品目のkcal×quantity で数える。" +
+        "goalKcal は利用者の1日の目標kcal（未設定なら1615）。" +
+        "periods は days が1・7・28の3件で、それぞれ1日当たりのkcal（dailyKcal、整数へ四捨五入）と目標に対する%（percentage、四捨五入する前の値から小数1桁）を持つ。" +
+        "days: 1 は1日当たりペースで、直近24時間の合計ではない。各記録のkcalに経過時間に応じた重み exp(-経過時間/24時間) を掛けた合計で、記録の直後に上がり、次の記録まで時間とともに下がる。" +
+        "days: 7 と 28 は、現在時刻からN×24時間前までの合計をNで割った値で、日の区切りは使わない。" +
+        "achievement は、tzOffsetMinutes の時差での早朝4時で1日を区切る。" +
+        "achievement.days は昨日から28日前までの28件を古い順に並べ、各日の averageKcal はその日までの7日間（記録の無い日は0 kcal）の1日当たり平均を整数へ四捨五入した値である。" +
+        "status はその値が目標以下なら achieved、超えれば missed、7日間が最初の記録の日より前にかかる日は unrated（averageKcal は null）。" +
+        "streakDays は昨日から遡って achieved が続く日数（最大28）、latestAverageKcal は昨日の averageKcal。" +
+        "weeklyChangeKcal は四捨五入する前の昨日の7日平均から7日前の7日平均を引いて四捨五入した値で、2つの averageKcal の差と1 kcal違うことがある（どちらかが unrated なら null）。" +
+        "todayRemainingKcal は目標から今日の早朝4時以降の摂取量を引いた値で、超えれば負になり、過去の日の余裕や超過は含めない。" +
         "個々の摂取記録は calories.listRecords、品目の一覧は calories.listItems で取得する。",
       inputSchema: GetCalorieSummarySchema,
       annotations: READ_ONLY,

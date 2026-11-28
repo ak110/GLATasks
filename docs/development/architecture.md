@@ -133,6 +133,8 @@ drizzle-orm mysql2ドライバーの`db.transaction`は内部でテキストプ�
 カロリー画面とMCPの`calories.summary`が返す集計値は、`getCalorieSummary`が対象の記録を読み、`calculateCalorieSummary`が計算する。
 集計値を返す新しい処理（画面、MCP、CSVなど）もこの2つと`recordTotalKcal`を使い、記録の数量を直接合計する別の計算を作らない。
 記録の数量は一時項目と品目の記録で単位が違い、指標ごとに期間の取り方と判定しない日も違うためである。
+次の定義はMCPの`calories.summary`の説明（`app/src/lib/server/mcp/server.ts`）がエージェント向けに要約している。
+定義を変える時は、この説明も直す。
 
 関数の所在は、`getCalorieSummary`が`app/src/lib/server/api/calories-summary.ts`、`dayStartOf`が`app/src/lib/calorie-date.ts`、ほかは`app/src/lib/calorie-summary.ts`である。
 試験の所在は、`calories.test.ts`が`app/src/lib/server/api/`、`calorie-summary.test.ts`が`app/src/lib/`である。
