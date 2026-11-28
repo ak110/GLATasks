@@ -253,9 +253,12 @@
             >
                 一括追加
             </button>
-            {#if createState.kind === "sending"}<span class="self-center">
-                    <BusyIndicator label="一括追加中" />
-                </span>{/if}
+            <span class="self-center">
+                <BusyIndicator
+                    busy={createState.kind === "sending"}
+                    label="一括追加中"
+                />
+            </span>
         </div>
     </form>
 
@@ -298,20 +301,23 @@
                 class={inputClass}
             />
         </label>
-        <div class="flex items-end">
+        <div class="flex items-end gap-2">
             <button
                 type="submit"
-                class="cursor-pointer rounded bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700"
+                class="cursor-pointer rounded bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={deleteState.kind === "sending"}
             >
                 一括削除
             </button>
+            <span class="self-center">
+                <BusyIndicator
+                    busy={deleteState.kind === "sending"}
+                    label="一括削除中"
+                />
+            </span>
         </div>
     </form>
 
-    {#if deleteState.kind === "sending"}<BusyIndicator
-            label="一括削除中"
-        />{/if}
     {#if statusMessage}
         <p
             class="mt-3 text-sm text-gray-600 dark:text-gray-300"

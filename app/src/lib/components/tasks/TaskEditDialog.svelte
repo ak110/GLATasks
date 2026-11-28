@@ -72,6 +72,7 @@
         sessionId: number;
         taskId: number;
         snapshot: string;
+        closeAfter: boolean;
     }>();
     let attachmentOperations = $state(0);
     const attachmentInput = createAttachmentInput(handleAddAttachments);
@@ -141,7 +142,12 @@
 
     async function handleSubmit(closeAfter: boolean) {
         if (saving || !open) return;
-        const request = { sessionId, taskId, snapshot: inputSnapshot() };
+        const request = {
+            sessionId,
+            taskId,
+            snapshot: inputSnapshot(),
+            closeAfter,
+        };
         saving = request;
         const data: TaskEditSubmission = {
             text: localText,
@@ -347,9 +353,10 @@
                 />
             </div>
             <div class="mb-4" role="group" aria-label="添付ファイル">
-                {#if attachmentOperations > 0}
-                    <BusyIndicator label="添付ファイルを更新中" />
-                {/if}
+                <BusyIndicator
+                    busy={attachmentOperations > 0}
+                    label="添付ファイルを更新中"
+                />
                 {#if localAttachments.length > 0}
                     <ul class="mb-2 flex flex-col gap-1">
                         {#each localAttachments as attachment (attachment.id)}
@@ -416,23 +423,28 @@
                     {/each}
                 </select>
             </div>
-            <div class="mt-6 flex justify-end gap-2">
-                {#if saving}
-                    <BusyIndicator label="保存中" />
-                {/if}
+            <div class="mt-6 flex items-center justify-end gap-2">
+                <BusyIndicator
+                    busy={!!saving && !saving.closeAfter}
+                    label="保存中"
+                />
                 <button
                     onclick={() => handleSubmit(false)}
                     disabled={!!saving}
-                    class="cursor-pointer rounded bg-gray-100 px-6 py-2 text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                    class="cursor-pointer rounded bg-gray-100 px-6 py-2 text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                     data-testid="task-edit-save-btn"
                     title="Ctrl+S"
                 >
                     保存
                 </button>
+                <BusyIndicator
+                    busy={!!saving && saving.closeAfter}
+                    label="保存中"
+                />
                 <button
                     onclick={() => handleSubmit(true)}
                     disabled={!!saving}
-                    class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                    class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
                     data-testid="task-edit-save-close-btn"
                 >
                     保存して閉じる

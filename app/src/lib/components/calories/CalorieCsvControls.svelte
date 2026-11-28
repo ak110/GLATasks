@@ -189,10 +189,15 @@
         >
             記録をエクスポート
         </button>
-        {#if exportState.kind === "sending"}<BusyIndicator
-                label="記録を取得中"
-            />{/if}
-        <label class={grayButtonClass}>
+        <BusyIndicator
+            busy={exportState.kind === "sending"}
+            label="記録を取得中"
+        />
+        <label
+            class="{grayButtonClass} {busy
+                ? 'cursor-not-allowed opacity-50'
+                : ''}"
+        >
             品目をインポート
             <input
                 type="file"
@@ -203,7 +208,11 @@
                 data-testid="calorie-items-import"
             />
         </label>
-        <label class={grayButtonClass}>
+        <label
+            class="{grayButtonClass} {busy
+                ? 'cursor-not-allowed opacity-50'
+                : ''}"
+        >
             記録をインポート
             <input
                 type="file"
@@ -214,8 +223,8 @@
                 data-testid="calorie-records-import"
             />
         </label>
+        <BusyIndicator {busy} label="取り込み中" />
     </div>
-    {#if busy}<BusyIndicator label="取り込み中" />{/if}
     {#if exportState.kind === "failure"}<p
             class="mt-3 text-sm text-gray-700 dark:text-gray-200"
             role="status"

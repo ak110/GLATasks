@@ -307,12 +307,15 @@ test.describe("calories", () => {
     }
     await itemName.fill(`${prefix}_3`);
     const unsaved = page.getByTestId("calorie-unsaved");
-    await expect(unsaved).toContainText(`「${failed}」を保存できませんでした`);
+    await expect(unsaved.getByRole("alert")).toHaveText(
+      `${failed}を保存できませんでした`,
+    );
     await expect(
-      unsaved.getByRole("button", { name: "入力欄へ戻す" }),
+      unsaved.getByRole("button", { name: `${failed}を入力欄へ戻す` }),
     ).toBeDisabled();
+    await expect(page.getByText("Failed to fetch")).toHaveCount(0);
     await expect(itemName).toHaveValue(`${prefix}_3`);
-    await unsaved.getByRole("button", { name: "再送信" }).click();
+    await unsaved.getByRole("button", { name: `${failed}を再送信` }).click();
     await expect(unsaved).toHaveCount(0);
     await expect(itemName).toHaveValue(`${prefix}_3`);
     await itemName.fill("");

@@ -17,6 +17,7 @@
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
+    import { createKeyedQueue } from "./keyed-queue.ts";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
     type Item = Pick<
@@ -252,13 +253,17 @@
 
     type Job = { submitted: Submitted; input: RecordInput };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
+    const updates = createKeyedQueue();
 
     async function send(job: Job, clearedSession?: symbol, cleared?: string) {
         const recordId = job.submitted.recordId;
         pending++;
         try {
             if (recordId === undefined) await onCreate(job.input);
-            else await onUpdate({ recordId, ...job.input });
+            else
+                await updates(recordId, () =>
+                    onUpdate({ recordId, ...job.input }),
+                );
         } catch {
             if (form.session === clearedSession && snapshot() === cleared)
                 restore(job.submitted);
@@ -372,7 +377,7 @@
             >
                 記録
             </h2>
-            {#if pending > 0}<BusyIndicator label="記録を保存中" />{/if}
+            <BusyIndicator busy={pending > 0} label="記録を保存中" />
         </div>
         <div class="flex gap-1">
             <button

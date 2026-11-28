@@ -14,6 +14,7 @@
         requireWebAuthn,
     } from "#lib/client/passkey.ts";
     import { grayButtonClass, inputClass } from "#lib/components/ui/styles.ts";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import RecoveryCodes from "./RecoveryCodes.svelte";
 
     let { mode }: { mode: "login" | "register" | "recover" } = $props();
@@ -179,23 +180,24 @@
                 復旧コードの入力に戻る
             </button>
         {/if}
-        <button
-            type="button"
-            class={grayButtonClass}
-            disabled={busy || !ready}
-            onclick={run}
-            data-testid="passkey-submit"
-        >
-            {busy
-                ? "認証中…"
-                : mode === "login"
-                  ? "パスキーでログイン"
-                  : mode === "register"
-                    ? "パスキーを作成して登録"
-                    : recovering
-                      ? "新しいパスキーを登録"
-                      : "復旧コードで本人確認"}
-        </button>
+        <div class="flex items-center gap-2">
+            <button
+                type="button"
+                class="{grayButtonClass} disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={busy || !ready}
+                onclick={run}
+                data-testid="passkey-submit"
+            >
+                {mode === "login"
+                    ? "パスキーでログイン"
+                    : mode === "register"
+                      ? "パスキーを作成して登録"
+                      : recovering
+                        ? "新しいパスキーを登録"
+                        : "復旧コードで本人確認"}
+            </button>
+            <BusyIndicator {busy} label="認証中" />
+        </div>
     {/if}
     {#if error}<p role="alert" class="text-red-600 dark:text-red-400">
             {error}

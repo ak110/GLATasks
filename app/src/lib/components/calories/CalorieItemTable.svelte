@@ -13,6 +13,7 @@
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
+    import { createKeyedQueue } from "./keyed-queue.ts";
 
     type Item = RouterOutputs["calories"]["items"][number];
     type ItemInput = RouterInputs["calories"]["createItem"];
@@ -49,6 +50,7 @@
         note: string;
     };
     let unsaved = $state<UnsavedEntry<Submitted>[]>([]);
+    const updates = createKeyedQueue();
 
     let deleteTarget = $state<Item | undefined>();
     let editName = $state("");
@@ -157,7 +159,7 @@
         pending++;
         try {
             if (itemId === undefined) await onCreate(input);
-            else await onUpdate({ itemId, ...input });
+            else await updates(itemId, () => onUpdate({ itemId, ...input }));
         } catch {
             if (session === clearedSession && formSnapshot() === cleared)
                 restore(submitted);
@@ -193,7 +195,7 @@
         >
             品目
         </h2>
-        {#if pending > 0}<BusyIndicator label="品目を保存中" />{/if}
+        <BusyIndicator busy={pending > 0} label="品目を保存中" />
     </div>
     <CalorieUnsavedList
         entries={unsaved}

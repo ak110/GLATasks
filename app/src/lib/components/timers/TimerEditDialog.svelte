@@ -296,7 +296,7 @@
                 <span></span>
             {/if}
             <div class="flex items-center gap-2">
-                {#if submitting}<BusyIndicator label="保存中" />{/if}
+                <BusyIndicator busy={submitting} label="保存中" />
                 <button
                     type="submit"
                     disabled={submitting}

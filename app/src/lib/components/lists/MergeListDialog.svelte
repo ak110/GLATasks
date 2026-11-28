@@ -86,7 +86,7 @@
         </p>
 
         <div class="flex items-center justify-end gap-2">
-            {#if submitting}<BusyIndicator label="統合中" />{/if}
+            <BusyIndicator busy={submitting} label="統合中" />
             <button
                 onclick={handleSubmit}
                 disabled={!selectedTargetId || submitting}

@@ -5,6 +5,7 @@
         SCHEDULE_UTC_OFFSET_MS,
     } from "#lib/date-time.ts";
 
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { RRule, rrulestr, datetime } from "rrule";
     import type { Weekday } from "rrule";
     import type { RouterInputs } from "#lib/client/trpc.ts";
@@ -330,7 +331,7 @@
         </label>
     </div>
 
-    <div class="flex justify-end gap-2">
+    <div class="flex items-center justify-end gap-2">
         <button
             type="button"
             onclick={onCancel}
@@ -338,10 +339,11 @@
         >
             キャンセル
         </button>
+        <BusyIndicator busy={pending} label="保存中" />
         <button
             type="submit"
             disabled={pending}
-            class="cursor-pointer rounded bg-blue-600 px-4 py-1.5 text-white hover:bg-blue-700"
+            class="cursor-pointer rounded bg-blue-600 px-4 py-1.5 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="recur-submit-btn"
         >
             確定

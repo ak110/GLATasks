@@ -62,6 +62,64 @@ async function editRow(menu: string, index: number) {
 
 describe("カロリーの非同期フォーム", () => {
   it.each(["記録", "品目", "自動記録"])(
+    "%sの同じ行への変更は、先の変更の完了後に送り、最後の入力を最後に保存する",
+    async (kind) => {
+      const first = deferred<void>();
+      const onUpdate = vi
+        .fn<(input: unknown) => Promise<void>>()
+        .mockImplementationOnce(() => first.promise)
+        .mockImplementation(() => Promise.resolve());
+      if (kind === "記録")
+        render(CalorieRecordTable, {
+          items,
+          records,
+          windowOffset: 0,
+          onWindowChange: vi.fn(),
+          onCreate: vi.fn(),
+          onUpdate,
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else if (kind === "品目")
+        render(CalorieItemTable, {
+          items,
+          onCreate: vi.fn(),
+          onUpdate,
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else
+        render(CalorieAutoRecordPanel, {
+          items,
+          autoRecords,
+          onCreate: vi.fn(),
+          onUpdate,
+          onDelete: vi.fn(),
+        });
+      const field =
+        kind === "品目" ? "kcal" : kind === "記録" ? "数量" : "数量";
+      for (const value of ["3", "4"]) {
+        await editRow(`${kind}の操作`, 0);
+        await fireEvent.input(screen.getByLabelText(field), {
+          target: { value },
+        });
+        await fireEvent.click(screen.getByRole("button", { name: "変更" }));
+      }
+      expect(onUpdate).toHaveBeenCalledOnce();
+      first.resolve();
+      await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(2));
+      const key = kind === "品目" ? "kcal" : "quantity";
+      expect(
+        onUpdate.mock.calls.map(
+          ([input]) => (input as Record<string, unknown>)[key],
+        ),
+      ).toEqual([3, 4]);
+    },
+  );
+
+  it.each(["記録", "品目", "自動記録"])(
     "%sの変更の応答を待たずに編集画面を閉じ、別の編集を受け付ける",
     async (kind) => {
       const save = deferred<void>();
@@ -99,7 +157,9 @@ describe("カロリーの非同期フォーム", () => {
       await fireEvent.click(screen.getByRole("button", { name: "変更" }));
       expect(onUpdate).toHaveBeenCalledOnce();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(screen.getByRole("status")).toHaveTextContent(`${kind}を保存中`);
+      expect(
+        screen.getByText(`${kind}を保存中`).closest("[aria-live]"),
+      ).not.toBeNull();
       expect(screen.getByTestId("busy-indicator")).toBeInTheDocument();
       await editRow(`${kind}の操作`, 1);
       expect(
@@ -277,13 +337,15 @@ describe("保存対象と確認対象の寿命", () => {
       }
       const failedLabel = kind === "自動記録" ? "08:30 食品" : "食品";
       expect(screen.getByTestId("calorie-unsaved")).toHaveTextContent(
-        `「${failedLabel}」を保存できませんでした`,
+        `${failedLabel}を保存できませんでした`,
       );
       expect(
-        screen.getByRole("button", { name: "入力欄へ戻す" }),
+        screen.getByRole("button", { name: /を入力欄へ戻す$/ }),
       ).toBeDisabled();
       onCreate.mockImplementationOnce(() => Promise.resolve());
-      await fireEvent.click(screen.getByRole("button", { name: "再送信" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${failedLabel}を再送信` }),
+      );
       expect(onCreate).toHaveBeenCalledTimes(2);
       expect(onCreate.mock.calls[1]).toEqual(onCreate.mock.calls[0]);
       await waitFor(() =>
@@ -349,22 +411,24 @@ describe("保存対象と確認対象の寿命", () => {
       await fireEvent.click(screen.getByRole("button", { name: "追加" }));
       first.resolve();
       await waitFor(() =>
-        expect(screen.getAllByRole("button", { name: "破棄" })).toHaveLength(1),
+        expect(screen.getAllByRole("button", { name: /を破棄$/ })).toHaveLength(
+          1,
+        ),
       );
       expect(screen.getByLabelText(label)).toHaveValue("食品");
       expect(
-        screen.getByRole("button", { name: "入力欄へ戻す" }),
+        screen.getByRole("button", { name: /を入力欄へ戻す$/ }),
       ).toBeDisabled();
       onCreate.mockImplementationOnce(() => Promise.resolve());
       await fireEvent.click(screen.getByRole("button", { name: "追加" }));
       expect(screen.getByLabelText(label)).toHaveValue("");
       await waitFor(() =>
         expect(
-          screen.getByRole("button", { name: "入力欄へ戻す" }),
+          screen.getByRole("button", { name: /を入力欄へ戻す$/ }),
         ).toBeEnabled(),
       );
       await fireEvent.click(
-        screen.getByRole("button", { name: "入力欄へ戻す" }),
+        screen.getByRole("button", { name: /を入力欄へ戻す$/ }),
       );
       expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
       expect(screen.getByLabelText(label)).toHaveValue("食品");
@@ -496,7 +560,9 @@ describe("保存対象と確認対象の寿命", () => {
       await fireEvent.click(confirm);
       await fireEvent.click(confirm);
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(screen.getByRole("status")).toHaveTextContent("記録を保存中");
+      expect(
+        screen.getByText("記録を保存中").closest("[aria-live]"),
+      ).not.toBeNull();
       expect(onUpdate).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining(
           temporary

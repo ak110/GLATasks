@@ -14,6 +14,7 @@
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
+    import { createKeyedQueue } from "./keyed-queue.ts";
 
     type Item = Pick<RouterOutputs["calories"]["items"][number], "id" | "name">;
     type AutoRecord = RouterOutputs["calories"]["autoRecords"][number];
@@ -37,6 +38,7 @@
     let session = $state(Symbol());
     let pending = $state(0);
     let deleting = $state<symbol | undefined>();
+    const updates = createKeyedQueue();
 
     let timeOfDay = $state("");
     let itemName = $state("");
@@ -65,14 +67,16 @@
     }
 
     async function toggle(autoRecord: AutoRecord) {
-        await onUpdate({
-            autoRecordId: autoRecord.id,
-            timeOfDay: autoRecord.timeOfDay,
-            itemId: autoRecord.itemId,
-            quantity: autoRecord.quantity,
-            enabled: !autoRecord.enabled,
-            tzOffsetMinutes: tzOffsetMinutes(),
-        });
+        await updates(autoRecord.id, () =>
+            onUpdate({
+                autoRecordId: autoRecord.id,
+                timeOfDay: autoRecord.timeOfDay,
+                itemId: autoRecord.itemId,
+                quantity: autoRecord.quantity,
+                enabled: !autoRecord.enabled,
+                tzOffsetMinutes: tzOffsetMinutes(),
+            }),
+        );
     }
 
     function formSnapshot() {
@@ -113,7 +117,10 @@
         pending++;
         try {
             if (autoRecordId === undefined) await onCreate(job.input);
-            else await onUpdate({ autoRecordId, ...job.input });
+            else
+                await updates(autoRecordId, () =>
+                    onUpdate({ autoRecordId, ...job.input }),
+                );
         } catch {
             if (session === clearedSession && formSnapshot() === cleared)
                 restoreForm(job.submitted);
@@ -175,7 +182,7 @@
         >
             自動記録
         </h2>
-        {#if pending > 0}<BusyIndicator label="自動記録を保存中" />{/if}
+        <BusyIndicator busy={pending > 0} label="自動記録を保存中" />
     </div>
     <CalorieUnsavedList
         entries={unsaved}
