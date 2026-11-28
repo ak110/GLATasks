@@ -117,14 +117,6 @@
                             <option value="prompt">Prompt API</option>
                         {/if}
                     </select>
-                    {#if translation.engineAvailabilityMessage}
-                        <span
-                            class="text-xs text-gray-500 dark:text-gray-400"
-                            data-testid="translate-engine-help"
-                        >
-                            {translation.engineAvailabilityMessage}
-                        </span>
-                    {/if}
                 </label>
             {/if}
         </div>
@@ -232,7 +224,13 @@
                     data-testid="translate-prepare-btn"
                 >
                     {#if translation.isPreparing && translation.preparationProgress !== undefined}
-                        準備中（{translation.preparationProgress}%）
+                        {#if shownDirection && !showsDirectionSelect}
+                            準備中（{describePreparationDirection(
+                                shownDirection,
+                            )}・{translation.preparationProgress}%）
+                        {:else}
+                            準備中（{translation.preparationProgress}%）
+                        {/if}
                     {:else if shownDirection && !showsDirectionSelect}
                         モデルを準備する（{describePreparationDirection(
                             shownDirection,

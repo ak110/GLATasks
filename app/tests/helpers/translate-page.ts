@@ -22,6 +22,7 @@ export type StubOptions = {
   blockDetectorCreate?: boolean;
   abortBlockedDetectorCreate?: boolean;
   blockTranslatorCreate?: boolean;
+  blockAvailability?: boolean;
 };
 
 export type TranslateTestState = {
@@ -46,6 +47,7 @@ type TranslateTestWindow = Window & {
   __translateTestState: TranslateTestState;
   __translateTestReleaseDetectorCreate: () => void;
   __translateTestReleaseTranslatorCreate: () => void;
+  __translateTestReleaseAvailability: () => void;
 };
 
 const defaultStubOptions: Required<
@@ -87,9 +89,16 @@ export async function installAiStubs(
       blockDetectorCreate,
       abortBlockedDetectorCreate,
       blockTranslatorCreate,
+      blockAvailability,
     } = options;
     let releaseDetectorCreate: (() => void) | undefined;
     let releaseTranslatorCreate: (() => void) | undefined;
+    let releaseAvailability: (() => void) | undefined;
+    const availabilityGate = blockAvailability
+      ? new Promise<void>((resolve) => {
+          releaseAvailability = resolve;
+        })
+      : Promise.resolve();
     let detectorDetectionCount = 0;
     let activationSequence = 0;
     let activeActivationId = 0;
@@ -130,6 +139,9 @@ export async function installAiStubs(
       __translateTestReleaseTranslatorCreate: () => {
         releaseTranslatorCreate?.();
         releaseTranslatorCreate = undefined;
+      },
+      __translateTestReleaseAvailability: () => {
+        releaseAvailability?.();
       },
     });
 
@@ -204,6 +216,7 @@ export async function installAiStubs(
         sourceLanguage: string;
         targetLanguage: string;
       }) {
+        await availabilityGate;
         return getTranslatorAvailability(
           options.sourceLanguage,
           options.targetLanguage,
@@ -346,6 +359,7 @@ export async function installAiStubs(
       static async availability(_options: {
         expectedInputs?: { languages: string[] }[];
       }) {
+        await availabilityGate;
         state.promptAvailabilityCount += 1;
         return promptAvailability;
       }
@@ -469,6 +483,14 @@ export async function releaseTranslatorCreate(page: Page): Promise<void> {
     (
       window as unknown as TranslateTestWindow
     ).__translateTestReleaseTranslatorCreate();
+  });
+}
+
+export async function releaseAvailability(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (
+      window as unknown as TranslateTestWindow
+    ).__translateTestReleaseAvailability();
   });
 }
 

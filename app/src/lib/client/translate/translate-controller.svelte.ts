@@ -158,18 +158,13 @@ export function createTranslationController() {
     }
     return "";
   });
-  const engineAvailabilityMessage = $derived(
-    availableEngines.length === 1 && availableEngines[0] === "prompt"
-      ? "Prompt APIがこの言語設定で利用可能です。"
-      : "",
-  );
   const displayedStatus = $derived.by(() => {
     if (statusMessage) return statusMessage;
-    if (!initialized) return "";
+    if (!initialized || !availabilityReady) return "";
     if (availableEngines.length === 0) {
       return "このブラウザはブラウザ内蔵の翻訳機能に対応していません。Chrome 138以降のデスクトップ版とブラウザ内蔵モデルが必要です";
     }
-    if (!availabilityReady || pendingPreparationStale) return "";
+    if (pendingPreparationStale) return "";
     return languageStatus;
   });
   const busyLabel = $derived.by(() => {
@@ -629,9 +624,6 @@ export function createTranslationController() {
     },
     get selectedDirectionIndex() {
       return selectedDirectionIndex;
-    },
-    get engineAvailabilityMessage() {
-      return engineAvailabilityMessage;
     },
     get displayedStatus() {
       return displayedStatus;

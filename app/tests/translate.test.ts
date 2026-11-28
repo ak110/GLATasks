@@ -6,6 +6,7 @@ import {
   openStubbedPage,
   openUnsupportedPage,
   prepareTranslator,
+  releaseAvailability,
   releaseTranslatorCreate,
   translateAutomatically,
 } from "./helpers/translate-page";
@@ -17,6 +18,20 @@ test.describe("translate", () => {
     await expect(page.getByTestId("translate-status")).toContainText(
       "ブラウザ内蔵の翻訳機能に対応していません",
     );
+  });
+
+  test("対応の確認中は待機のアイコンだけを示し、非対応と誤って通知しない", async ({
+    page,
+  }) => {
+    await installAiStubs(page, { blockAvailability: true });
+    await page.goto("/translate");
+    await expect(page.getByTestId("busy-indicator")).toBeVisible();
+    await expect(page.getByTestId("translate-status")).toHaveText("");
+    await releaseAvailability(page);
+    await expectStubbedPageReady(page);
+    await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
+    await expect(page.getByTestId("translate-status")).toHaveText("");
+    await expect(page.getByTestId("translate-source-input")).toBeEnabled();
   });
 
   test.describe("スタブを注入した環境", () => {
@@ -107,6 +122,7 @@ test.describe("translate", () => {
           nativeToForeign: "downloadable",
           foreignToNative: "unavailable",
         },
+        blockTranslatorCreate: true,
       });
       await page.reload();
       await expectStubbedPageReady(page);
@@ -127,6 +143,12 @@ test.describe("translate", () => {
       );
 
       await prepareButton.click();
+      await expect(prepareButton).toBeDisabled();
+      await expect(prepareButton).toContainText("母語 → 相手言語");
+      await expect(page.getByTestId("translate-direction-status")).toHaveCount(
+        0,
+      );
+      await releaseTranslatorCreate(page);
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[ja>en] こんにちは",
         { timeout: 5000 },
@@ -428,9 +450,7 @@ test.describe("translate", () => {
       );
     });
 
-    test("Prompt APIだけが利用可能でも選択状態と利用可能理由を表示する", async ({
-      page,
-    }) => {
+    test("Prompt APIだけが利用可能でも選択状態を表示する", async ({ page }) => {
       await installAiStubs(page, {
         includeTranslator: false,
         includePrompt: true,
@@ -443,9 +463,9 @@ test.describe("translate", () => {
       await expect(page.getByTestId("translate-engine-select")).toHaveValue(
         "prompt",
       );
-      await expect(page.getByTestId("translate-engine-help")).toContainText(
-        "Prompt APIがこの言語設定で利用可能",
-      );
+      await expect(
+        page.getByTestId("translate-engine-select").locator("option"),
+      ).toHaveText(["Prompt API"]);
       await translateAutomatically(page, "hello", "[prompt] hello");
     });
 
