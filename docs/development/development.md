@@ -88,8 +88,8 @@ CI（`CI=true`）では新しいデータ置き場で起動済みのproduction�
 2. 計測に使う作業ツリーは、試験コードを全版で共通にするため1つにする。その`.env`を`COMPOSE_PROFILE=production`と`GLATASKS_IMAGE=glatasks-measure:<版>`にし、`make test-e2e COMPOSE_EXTRA_PROFILES=ci E2E_GREP=<計測の試験>`で起動する。`GLATASKS_IMAGE`を省くと`latest`の公開イメージで動くため、起動後に次の例の1行目で、appのコンテナーが比べる版のイメージかを確かめる
 3. `make test-e2e`と並行して、Playwrightのコンテナー（`<ディレクトリ名>-e2e-playwright-run-…`）とwebのコンテナー（`<ディレクトリ名>-e2e-web-1`）が現れるのを`docker ps`で待つ
 4. webのコンテナーのIPを、次の例の2行目の`docker inspect`で得る
-5. `tc`を含むイメージ（`mariadb:lts`など）の補助コンテナーを、`NET_ADMIN`の権限を付けてPlaywrightのコンテナーのネットワーク名前空間で起動し、web宛ての送信だけに遅延を設定する
-6. 計測の試験は、計測を始める前に`/healthcheck`への要求の所要が遅延の値以上になるまで繰り返し要求して待ち、遅延が有効になったことを確かめてから測る。設定の前に始まった操作を比較に混ぜないためである。データ、操作の反復回数、除外する暖機の回数は版の間でそろえる
+5. 起動の前に計測用の作業ツリーの`.cache/netem-ready`を消しておく。`tc`を含むイメージ（`mariadb:lts`など）の補助コンテナーを、`NET_ADMIN`の権限を付けてPlaywrightのコンテナーのネットワーク名前空間で起動し、web宛ての送信だけに遅延を設定する。全ての`tc`が成功した時だけ`.cache/netem-ready`を作る
+6. 計測の試験は、計測を始める前に`.cache/netem-ready`ができるまで待つ（作業ツリーはPlaywrightのコンテナーへ同じパスでマウントされる）。上限の120秒を過ぎたら失敗にする。できた後に`/healthcheck`への要求を1回送り、所要が遅延の値より短ければ遅延が設定されていないとして失敗にする。データ、操作の反復回数、除外する暖機の回数は版の間でそろえる
 
 ```bash
 docker inspect -f '{{.Config.Image}}' <ディレクトリ名>-e2e-app-1
@@ -97,7 +97,8 @@ docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' <we
 docker run --rm --net "container:<Playwrightのコンテナー>" --cap-add NET_ADMIN --entrypoint sh mariadb:lts -c "
   tc qdisc add dev eth0 root handle 1: prio &&
   tc qdisc add dev eth0 parent 1:3 handle 30: netem delay 200ms &&
-  tc filter add dev eth0 protocol ip parent 1:0 prio 3 u32 match ip dst <webのIP>/32 flowid 1:3"
+  tc filter add dev eth0 protocol ip parent 1:0 prio 3 u32 match ip dst <webのIP>/32 flowid 1:3" &&
+  touch .cache/netem-ready
 ```
 
 比べる指標は、利用者が待つ時間（クリックから次の操作を受け付けるまで）と、保存の完了（クリックから応答の`responseEnd`まで）に分ける。
