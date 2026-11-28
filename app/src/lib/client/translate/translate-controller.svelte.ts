@@ -13,7 +13,6 @@ import {
 import {
   abandonEngineCreations,
   MODEL_UNAVAILABLE,
-  describePreparationDirection,
   detectEngineAvailability,
   destroyTranslationResources,
   prepareEngine,
@@ -403,10 +402,7 @@ export function createTranslationController() {
             translatedText,
           };
           transitionTranslation({ phase: "waiting", pending, stale: false });
-          statusMessage =
-            result.preparation.length > 1
-              ? `準備が必要です: ${result.preparation.map(describePreparationDirection).join("、")}`
-              : "準備が必要です";
+          statusMessage = "準備が必要です";
           return;
         }
         if (result.status === "unavailable") {

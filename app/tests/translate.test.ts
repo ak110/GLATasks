@@ -58,6 +58,9 @@ test.describe("translate", () => {
       await expect(page.getByTestId("translate-prepare-btn")).toHaveText(
         "モデルを準備する",
       );
+      await expect(page.getByTestId("translate-status")).toHaveText(
+        "準備が必要です",
+      );
       await page.getByTestId("translate-prepare-btn").click();
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[en>ja] こんにちは",
