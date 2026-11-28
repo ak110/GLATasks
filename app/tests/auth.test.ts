@@ -156,16 +156,32 @@ test.describe("ログイン済み状態", () => {
       await page.goto("/auth/login");
       await page.fill('[name="user"]', TEST_USER);
       await page.fill('[name="password"]', TEST_PASSWORD);
+      const protectedDocument = page.waitForResponse(
+        (response) =>
+          response.request().isNavigationRequest() &&
+          new URL(response.url()).pathname === "/" &&
+          response.ok(),
+      );
       await Promise.all([
         page.waitForURL("/"),
         page.waitForResponse((res) => res.url().includes("/api/trpc")),
         page.click('button[type="submit"]'),
       ]);
+      expect((await protectedDocument).headers()["cache-control"]).toBe(
+        "no-store",
+      );
       await createListFromPage(page, listName);
       await addTask(page, taskText);
+      await expect(page.getByText(taskText, { exact: true })).toBeVisible();
 
+      const logout = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/auth/logout" &&
+          response.request().method() === "POST",
+      );
       await page.getByTestId("account-menu-toggle").click();
-      await page.click('button[type="submit"]:has-text("ログアウト")');
+      await page.getByTestId("account-logout").click();
+      expect((await logout).status()).toBe(302);
       await expect(page).toHaveURL(/\/auth\/login/);
 
       await page.goBack({ waitUntil: "commit" });

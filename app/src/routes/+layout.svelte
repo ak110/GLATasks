@@ -60,6 +60,18 @@
     });
 
     onMount(() => {
+        function hideBeforeHistoryCache(event: PageTransitionEvent) {
+            if (event.persisted && data.logged_in) document.body.hidden = true;
+        }
+        function reloadFromHistoryCache(event: PageTransitionEvent) {
+            if (event.persisted && data.logged_in) {
+                // eslint-disable-next-line no-restricted-syntax -- 履歴復元時は通信断でも古い認証済み画面を出さず、再読み込み先の認証判断またはオフライン画面を使う
+                location.reload();
+            }
+        }
+        window.addEventListener("pagehide", hideBeforeHistoryCache);
+        window.addEventListener("pageshow", reloadFromHistoryCache);
+
         let visibilityHandler: (() => void) | null = null;
         const stopEditedFieldTracking = startEditedFieldTracking();
         let draftNoticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -112,6 +124,8 @@
         }
 
         return () => {
+            window.removeEventListener("pagehide", hideBeforeHistoryCache);
+            window.removeEventListener("pageshow", reloadFromHistoryCache);
             mq.removeEventListener("change", handler);
             if (visibilityHandler) {
                 document.removeEventListener(
