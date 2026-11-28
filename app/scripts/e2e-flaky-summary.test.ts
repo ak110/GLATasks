@@ -105,88 +105,84 @@ const RECOVERED_ROWS = [
 const RECOVERED_ANNOTATION =
   "::error title=再試行で回復したE2E::[chromium] offline.test.ts:11 入力中の応答の横取り › 回復（失敗した試行: 0）";
 
+function expectedSummary(counts: {
+  recovered: number;
+  failing: number;
+  interrupted: boolean;
+  errors: number;
+}) {
+  return [
+    "### 再試行で回復したE2Eのケース",
+    "",
+    `- 再試行で回復したケース: ${counts.recovered}件`,
+    `- 再試行しても通らなかったケース: ${counts.failing}件`,
+    `- 中断された試行: ${counts.interrupted ? "あり" : "なし"}`,
+    `- テストに属さないエラー: ${counts.errors > 0 ? `あり（${counts.errors}件）` : "なし"}`,
+    ...(counts.recovered > 0
+      ? [
+          "",
+          "| プロジェクト | 場所 | テスト | 試行 | 結果 | 所要 | 失敗の最初の1行 |",
+          "| --- | --- | --- | --- | --- | --- | --- |",
+          ...RECOVERED_ROWS,
+        ]
+      : []),
+    "",
+  ].join("\n");
+}
+
+const WORKER_ERROR = { message: "Error: worker process exited unexpectedly" };
+
 it.each([
   {
     label: "全件成功",
     tests: [passed],
     errors: [],
-    outcome: "success",
-    lines: [
-      "- 再試行で回復したケース: 0件",
-      "- 再試行しても通らなかったケース: 0件",
-      "- 中断された試行: なし",
-      "- テストに属さないエラー: なし",
-    ],
-    annotations: [],
+    counts: { recovered: 0, failing: 0, interrupted: false, errors: 0 },
   },
   {
     label: "回復したケースだけ",
     tests: [passed, recovered],
     errors: [],
-    outcome: "failure",
-    lines: [
-      "- 再試行で回復したケース: 1件",
-      "- 再試行しても通らなかったケース: 0件",
-      ...RECOVERED_ROWS,
-    ],
-    annotations: [RECOVERED_ANNOTATION],
+    counts: { recovered: 1, failing: 0, interrupted: false, errors: 0 },
   },
   {
     label: "回復したケースが無く通らなかったケースだけ",
     tests: [passed, failing],
     errors: [],
-    outcome: "failure",
-    lines: [
-      "- 再試行で回復したケース: 0件",
-      "- 再試行しても通らなかったケース: 1件",
-    ],
-    annotations: [],
+    counts: { recovered: 0, failing: 1, interrupted: false, errors: 0 },
   },
   {
     label: "回復したケースと通らなかったケースの混在",
     tests: [failing, recovered],
     errors: [],
-    outcome: "failure",
-    lines: [
-      "- 再試行で回復したケース: 1件",
-      "- 再試行しても通らなかったケース: 1件",
-      ...RECOVERED_ROWS,
-    ],
-    annotations: [RECOVERED_ANNOTATION],
+    counts: { recovered: 1, failing: 1, interrupted: false, errors: 0 },
   },
   {
     label: "回復したケースと中断された試行の混在",
     tests: [interrupted, recovered],
     errors: [],
-    outcome: "failure",
-    lines: ["- 再試行で回復したケース: 1件", "- 中断された試行: あり"],
-    annotations: [RECOVERED_ANNOTATION],
+    counts: { recovered: 1, failing: 0, interrupted: true, errors: 0 },
   },
   {
     label: "回復したケースとテストに属さないエラーの混在",
     tests: [passed, recovered],
-    errors: [{ message: "Error: worker process exited unexpectedly" }],
-    outcome: "failure",
-    lines: [
-      "- 再試行で回復したケース: 1件",
-      "- テストに属さないエラー: あり（1件）",
-    ],
-    annotations: [RECOVERED_ANNOTATION],
+    errors: [WORKER_ERROR],
+    counts: { recovered: 1, failing: 0, interrupted: false, errors: 1 },
   },
 ])(
-  "$label: 件数と異常を並べ、回復したケースを表と::errorの注記にする",
-  ({ tests, errors, outcome, lines, annotations }) => {
+  "$label: 件数と異常を全て並べ、回復したケースを表と::errorの注記にする",
+  ({ tests, errors, counts }) => {
     const reportPath = writeReport(report(tests, errors));
 
-    const summary = summarize({ reportPath, e2eOutcome: outcome });
+    for (const outcome of ["success", "failure"]) {
+      const summary = summarize({ reportPath, e2eOutcome: outcome });
 
-    expect(summary.exitCode).toBe(0);
-    for (const line of lines) expect(summary.summary).toContain(line);
-    expect(summary.summary.includes("| プロジェクト |")).toBe(
-      annotations.length > 0,
-    );
-    expect(summary.summary).not.toMatch(/原因/);
-    expect(summary.annotations).toEqual(annotations);
+      expect(summary.exitCode).toBe(0);
+      expect(summary.summary).toBe(expectedSummary(counts));
+      expect(summary.annotations).toEqual(
+        counts.recovered > 0 ? [RECOVERED_ANNOTATION] : [],
+      );
+    }
   },
 );
 
@@ -196,7 +192,14 @@ it("テストが1件も無い結果は、形の欠落と区別して0件にす�
   const summary = summarize({ reportPath, e2eOutcome: "success" });
 
   expect(summary.exitCode).toBe(0);
-  expect(summary.summary).toContain("- 再試行で回復したケース: 0件");
+  expect(summary.summary).toBe(
+    expectedSummary({
+      recovered: 0,
+      failing: 0,
+      interrupted: false,
+      errors: 0,
+    }),
+  );
 });
 
 it.each([
@@ -277,6 +280,7 @@ it.each([
       expect(summary.summary).toContain("要約を作れませんでした");
       expect(summary.summary).toContain("「Run e2e test」のログ");
       expect(summary.summary).not.toContain("再試行で回復したケース:");
+      expect(summary.summary).not.toContain("再試行しても通らなかったケース:");
       expect(summary.annotations).toEqual([]);
     }
   },
