@@ -49,6 +49,11 @@
     const isCompleted = $derived(task.status === "completed");
     const isRunning = $derived(task.status === "running");
     const titleColorClass = $derived(taskTextColor(task.status));
+    const checkboxName = $derived(
+        [task.title, ...task.notes.split("\n")]
+            .map((line) => line.trim())
+            .find((line) => line !== "") ?? "空のタスク",
+    );
     const notesColorClass = $derived(taskTextColor(task.status, true));
 
     async function copyText(value: string) {
@@ -102,7 +107,7 @@
 >
     <input
         type="checkbox"
-        aria-label={task.title || task.notes.split("\n")[0] || "空のタスク"}
+        aria-label={checkboxName}
         checked={isCompleted}
         indeterminate={isRunning}
         onclick={isTempTask ? (event) => event.preventDefault() : undefined}

@@ -39,6 +39,8 @@ describe("TaskItem", () => {
   it.each([
     { title: "買い物", notes: "メモ", name: "買い物" },
     { title: "", notes: "1行目\n2行目", name: "1行目" },
+    { title: "", notes: " \t\n  2行目", name: "2行目" },
+    { title: "  ", notes: "", name: "空のタスク" },
     { title: "", notes: "", name: "空のタスク" },
   ])(
     "チェックボックスの名前は$nameになる（title=$title）",
