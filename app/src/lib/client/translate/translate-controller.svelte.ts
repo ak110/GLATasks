@@ -76,6 +76,11 @@ export function createTranslationController() {
   const isPreparing = $derived(
     work.phase === "preparing" || work.phase === "refreshing",
   );
+  const preparingTarget = $derived(
+    work.phase === "preparing" || work.phase === "refreshing"
+      ? work.pending.preparation[work.pending.selectedIndex]
+      : undefined,
+  );
   const preparationProgress = $derived(
     work.phase === "preparing" || work.phase === "refreshing"
       ? work.progress
@@ -618,6 +623,9 @@ export function createTranslationController() {
     },
     get selectedDirection() {
       return selectedDirection;
+    },
+    get preparingTarget() {
+      return preparingTarget;
     },
     get selectedPreparationTarget() {
       return selectedPreparationTarget;

@@ -224,16 +224,16 @@
                     data-testid="translate-prepare-btn"
                 >
                     {#if translation.isPreparing && translation.preparationProgress !== undefined}
-                        {#if shownDirection && !showsDirectionSelect}
+                        {#if translation.preparingTarget && !showsDirectionSelect}
                             準備中（{describePreparationDirection(
-                                shownDirection,
+                                translation.preparingTarget,
                             )}・{translation.preparationProgress}%）
                         {:else}
                             準備中（{translation.preparationProgress}%）
                         {/if}
                     {:else if shownDirection && !showsDirectionSelect}
                         モデルを準備する（{describePreparationDirection(
-                            shownDirection,
+                            translation.preparingTarget ?? shownDirection,
                         )}）
                     {:else}
                         モデルを準備する
