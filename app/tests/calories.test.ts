@@ -461,11 +461,17 @@ test.describe("calories", () => {
       .getByRole("button", { name: "追加", exact: true })
       .click();
     await expect.poll(() => created).toBe(1);
+    await expect(recordItem).toHaveValue(itemName);
+    await recordItem
+      .locator("..")
+      .getByRole("button", { name: "追加", exact: true })
+      .click();
+    await expect.poll(() => created).toBe(2);
+    await expect(recordItem).toHaveValue("");
     const rows = page
       .getByTestId("calorie-record-row")
       .filter({ hasText: itemName });
     await expect(rows).toHaveCount(1);
-    await expect(recordItem).toHaveValue("");
     await expect(page.getByTestId("calorie-unsaved")).toHaveCount(0);
 
     let updated = 0;
@@ -502,7 +508,7 @@ test.describe("calories", () => {
     await openCalories(page);
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText("3");
-    expect(created).toBe(1);
+    expect(created).toBe(2);
   });
 
   test("自動記録を追加し、ONとOFFを切り替えて削除できる", async ({ page }) => {
