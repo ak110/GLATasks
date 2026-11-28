@@ -436,6 +436,75 @@ test.describe("calories", () => {
       ).toContainText(quantity);
   });
 
+  test("保存されたのに応答を受け取れなかった記録の追加と、後の変更より先に送った変更の失敗で、記録を重複・後戻りさせない", async ({
+    page,
+  }) => {
+    const itemName = `応答消失_${uniqueTestName("e2e")}`;
+    await addItem(page, itemName);
+    let created = 0;
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.createRecord"),
+      async (route) => {
+        created++;
+        if (created === 1) {
+          await route.fetch();
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      },
+    );
+    const recordItem = page.locator("#calorie-record-item");
+    await recordItem.fill(itemName);
+    await recordItem
+      .locator("..")
+      .getByRole("button", { name: "追加", exact: true })
+      .click();
+    await expect.poll(() => created).toBe(1);
+    const rows = page
+      .getByTestId("calorie-record-row")
+      .filter({ hasText: itemName });
+    await expect(rows).toHaveCount(1);
+    await expect(recordItem).toHaveValue("");
+    await expect(page.getByTestId("calorie-unsaved")).toHaveCount(0);
+
+    let updated = 0;
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.updateRecord"),
+      async (route) => {
+        updated++;
+        if (updated === 1) {
+          await released;
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      },
+    );
+    for (const quantity of ["2", "3"]) {
+      await openRecordMenu(rows);
+      await rows.getByRole("menuitem", { name: "編集" }).click();
+      const dialog = page.getByRole("dialog", { name: "記録の編集" });
+      await dialog.getByLabel("数量").fill(quantity);
+      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    release();
+    await expect.poll(() => updated).toBe(2);
+    await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
+    await expect(page.getByTestId("calorie-unsaved")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await openCalories(page);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("3");
+    expect(created).toBe(1);
+  });
+
   test("自動記録を追加し、ONとOFFを切り替えて削除できる", async ({ page }) => {
     const itemName = `自動_${uniqueTestName("e2e")}`;
     await addItem(page, itemName);
