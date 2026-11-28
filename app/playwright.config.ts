@@ -32,6 +32,7 @@ export default defineConfig({
   ),
   fullyParallel: false,
   retries: process.env.CI ? 2 : 0,
+  failOnFlakyTests: !!process.env.CI,
   workers: 1,
   reporter: process.env.CI
     ? [

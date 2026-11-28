@@ -34,9 +34,9 @@ function result(
   };
 }
 
-const report = (
-  tests: { title: string; status: string; results: unknown[] }[],
-) => ({
+type TestCase = { title: string; status: string; results: unknown[] };
+
+const report = (tests: TestCase[], errors: unknown[] = []) => ({
   suites: [
     {
       title: "offline.test.ts",
@@ -62,96 +62,133 @@ const report = (
       ],
     },
   ],
+  errors,
 });
 
-it("回復したケースが無い時は0件と書き、注記を出さない", () => {
-  const reportPath = writeReport(
-    report([
-      {
-        title: "成功",
-        status: "expected",
-        results: [result(0, "passed", 1200)],
-      },
-    ]),
-  );
+const passed: TestCase = {
+  title: "成功",
+  status: "expected",
+  results: [result(0, "passed", 1200)],
+};
+const recovered: TestCase = {
+  title: "回復",
+  status: "flaky",
+  results: [
+    result(
+      0,
+      "failed",
+      6500,
+      "\u001b[31mError: expect(locator).toBeVisible() failed\u001b[39m\n\nLocator: x",
+    ),
+    result(1, "passed", 2100),
+  ],
+};
+const failing: TestCase = {
+  title: "本物の失敗",
+  status: "unexpected",
+  results: [
+    result(0, "failed", 1000, "a"),
+    result(1, "failed", 1000, "b"),
+    result(2, "failed", 1000, "c"),
+  ],
+};
+const interrupted: TestCase = {
+  title: "中断",
+  status: "skipped",
+  results: [result(0, "interrupted", 500)],
+};
 
-  const summary = summarize({ reportPath, e2eOutcome: "success" });
+const RECOVERED_ROWS = [
+  "| chromium | offline.test.ts:11 | 入力中の応答の横取り › 回復 | 0 | failed | 6.5秒 | Error: expect(locator).toBeVisible() failed |",
+  "| chromium | offline.test.ts:11 | 入力中の応答の横取り › 回復 | 1 | passed | 2.1秒 |  |",
+];
+const RECOVERED_ANNOTATION =
+  "::error title=再試行で回復したE2E::[chromium] offline.test.ts:11 入力中の応答の横取り › 回復（失敗した試行: 0）";
 
-  expect(summary.exitCode).toBe(0);
-  expect(summary.flakyCount).toBe(0);
-  expect(summary.summary).toContain("0件");
-  expect(summary.summary).not.toContain("| プロジェクト |");
-  expect(summary.annotations).toEqual([]);
-});
+it.each([
+  {
+    label: "全件成功",
+    tests: [passed],
+    errors: [],
+    outcome: "success",
+    lines: [
+      "- 再試行で回復したケース: 0件",
+      "- 再試行しても通らなかったケース: 0件",
+      "- 中断された試行: なし",
+      "- テストに属さないエラー: なし",
+    ],
+    annotations: [],
+  },
+  {
+    label: "回復したケースだけ",
+    tests: [passed, recovered],
+    errors: [],
+    outcome: "failure",
+    lines: [
+      "- 再試行で回復したケース: 1件",
+      "- 再試行しても通らなかったケース: 0件",
+      ...RECOVERED_ROWS,
+    ],
+    annotations: [RECOVERED_ANNOTATION],
+  },
+  {
+    label: "回復したケースが無く通らなかったケースだけ",
+    tests: [passed, failing],
+    errors: [],
+    outcome: "failure",
+    lines: [
+      "- 再試行で回復したケース: 0件",
+      "- 再試行しても通らなかったケース: 1件",
+    ],
+    annotations: [],
+  },
+  {
+    label: "回復したケースと通らなかったケースの混在",
+    tests: [failing, recovered],
+    errors: [],
+    outcome: "failure",
+    lines: [
+      "- 再試行で回復したケース: 1件",
+      "- 再試行しても通らなかったケース: 1件",
+      ...RECOVERED_ROWS,
+    ],
+    annotations: [RECOVERED_ANNOTATION],
+  },
+  {
+    label: "回復したケースと中断された試行の混在",
+    tests: [interrupted, recovered],
+    errors: [],
+    outcome: "failure",
+    lines: ["- 再試行で回復したケース: 1件", "- 中断された試行: あり"],
+    annotations: [RECOVERED_ANNOTATION],
+  },
+  {
+    label: "回復したケースとテストに属さないエラーの混在",
+    tests: [passed, recovered],
+    errors: [{ message: "Error: worker process exited unexpectedly" }],
+    outcome: "failure",
+    lines: [
+      "- 再試行で回復したケース: 1件",
+      "- テストに属さないエラー: あり（1件）",
+    ],
+    annotations: [RECOVERED_ANNOTATION],
+  },
+])(
+  "$label: 件数と異常を並べ、回復したケースを表と::errorの注記にする",
+  ({ tests, errors, outcome, lines, annotations }) => {
+    const reportPath = writeReport(report(tests, errors));
 
-it("回復したケースは試行ごとの番号・所要・失敗の最初の1行を表にし、注記を出す", () => {
-  const reportPath = writeReport(
-    report([
-      {
-        title: "回復",
-        status: "flaky",
-        results: [
-          result(
-            0,
-            "failed",
-            6500,
-            "\u001b[31mError: expect(locator).toBeVisible() failed\u001b[39m\n\nLocator: x",
-          ),
-          result(1, "passed", 2100),
-        ],
-      },
-    ]),
-  );
+    const summary = summarize({ reportPath, e2eOutcome: outcome });
 
-  const summary = summarize({ reportPath, e2eOutcome: "success" });
-
-  expect(summary.exitCode).toBe(0);
-  expect(summary.flakyCount).toBe(1);
-  expect(summary.summary).toContain("1件");
-  expect(summary.summary).toContain(
-    "| chromium | offline.test.ts:10 | 入力中の応答の横取り › 回復 | 0 | failed | 6.5秒 | Error: expect(locator).toBeVisible() failed |",
-  );
-  expect(summary.summary).toContain(
-    "| chromium | offline.test.ts:10 | 入力中の応答の横取り › 回復 | 1 | passed | 2.1秒 |  |",
-  );
-  expect(summary.annotations).toEqual([
-    "::warning title=再試行で回復したE2E::[chromium] offline.test.ts:10 入力中の応答の横取り › 回復（失敗した試行: 0）",
-  ]);
-});
-
-it("本物の失敗と混在しても、回復したケースだけを数える", () => {
-  const reportPath = writeReport(
-    report([
-      {
-        title: "本物の失敗",
-        status: "unexpected",
-        results: [
-          result(0, "failed", 1000, "a"),
-          result(1, "failed", 1000, "b"),
-          result(2, "failed", 1000, "c"),
-        ],
-      },
-      {
-        title: "2回目で回復",
-        status: "flaky",
-        results: [
-          result(0, "timedOut", 30000, "Test timeout"),
-          result(1, "failed", 900, "x"),
-          result(2, "passed", 800),
-        ],
-      },
-    ]),
-  );
-
-  const summary = summarize({ reportPath, e2eOutcome: "failure" });
-
-  expect(summary.exitCode).toBe(0);
-  expect(summary.flakyCount).toBe(1);
-  expect(summary.summary).not.toContain("本物の失敗");
-  expect(summary.annotations).toEqual([
-    "::warning title=再試行で回復したE2E::[chromium] offline.test.ts:11 入力中の応答の横取り › 2回目で回復（失敗した試行: 0, 1）",
-  ]);
-});
+    expect(summary.exitCode).toBe(0);
+    for (const line of lines) expect(summary.summary).toContain(line);
+    expect(summary.summary.includes("| プロジェクト |")).toBe(
+      annotations.length > 0,
+    );
+    expect(summary.summary).not.toMatch(/原因/);
+    expect(summary.annotations).toEqual(annotations);
+  },
+);
 
 it.each([
   ["ファイルが無い", () => path.join(dir, "missing.json")],
@@ -165,7 +202,7 @@ it.each([
   ],
   ["jsonレポーターの形式でない", () => writeReport({ stats: {} })],
 ])(
-  "%sときは、E2Eが成功していれば失敗の終了コードにし、要約に書く",
+  "%sときは件数を書かず、E2Eが成功していれば失敗の終了コードにする",
   (_label, makePath) => {
     const reportPath = makePath();
 
@@ -173,9 +210,11 @@ it.each([
     const afterFailure = summarize({ reportPath, e2eOutcome: "failure" });
 
     expect(afterSuccess.exitCode).toBe(1);
-    expect(afterSuccess.flakyCount).toBeUndefined();
-    expect(afterSuccess.summary).toContain("要約を作れませんでした");
     expect(afterFailure.exitCode).toBe(0);
-    expect(afterFailure.summary).toContain("要約を作れませんでした");
+    for (const summary of [afterSuccess, afterFailure]) {
+      expect(summary.summary).toContain("要約を作れませんでした");
+      expect(summary.summary).not.toContain("件");
+      expect(summary.annotations).toEqual([]);
+    }
   },
 );

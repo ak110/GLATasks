@@ -141,24 +141,12 @@ jobs:
           E2E_SHARD: ${{ matrix.shard }}
         run: make test-e2e COMPOSE_EXTRA_PROFILES=ci CI=true
 
-      # 再試行で回復したケースを成功時も毎回要約へ残す。Run e2e testが成功したのに要約を作れない時だけ失敗させる
+      # 再試行で回復したケースと失敗の内訳を成否によらず要約へ残す。Run e2e testが成功したのに要約を作れない時だけ失敗させる
       - name: Summarize flaky e2e tests
-        id: flaky
         if: always() && matrix.shard != null
         env:
           E2E_OUTCOME: ${{ steps.e2e.outcome }}
         run: node app/scripts/e2e-flaky-summary.mjs playwright-report/results.json "$E2E_OUTCOME"
-
-      - name: Upload Playwright artifacts of flaky tests
-        if: always() && matrix.shard != null && steps.flaky.outputs.flaky_count != '' && steps.flaky.outputs.flaky_count != '0'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-flaky-${{ matrix.name }}
-          path: |
-            test-results
-            playwright-report
-          if-no-files-found: ignore
-          retention-days: 7
 
       - name: Upload Playwright artifacts
         if: failure() && matrix.shard != null

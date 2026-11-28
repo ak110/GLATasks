@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export function collectFlakyCases(report) {
+export function analyzeReport(report) {
     if (
         typeof report !== "object" ||
         report === null ||
@@ -11,16 +11,23 @@ export function collectFlakyCases(report) {
             "jsonレポーターの形式ではありません（suitesがありません）",
         );
     }
-    const cases = [];
+    const flaky = [];
+    let unexpected = 0;
+    let interrupted = false;
     const visit = (suite, titles) => {
         for (const spec of suite.specs ?? []) {
             for (const test of spec.tests ?? []) {
+                const results = test.results ?? [];
+                if (results.some((result) => result.status === "interrupted")) {
+                    interrupted = true;
+                }
+                if (test.status === "unexpected") unexpected++;
                 if (test.status !== "flaky") continue;
-                cases.push({
+                flaky.push({
                     project: test.projectName ?? "",
                     location: `${spec.file}:${spec.line}`,
                     title: [...titles, spec.title].join(" › "),
-                    attempts: (test.results ?? []).map((result) => ({
+                    attempts: results.map((result) => ({
                         retry: result.retry,
                         status: result.status,
                         durationMs: result.duration,
@@ -37,7 +44,12 @@ export function collectFlakyCases(report) {
         }
     };
     for (const fileSuite of report.suites) visit(fileSuite, []);
-    return cases;
+    return {
+        flaky,
+        unexpected,
+        interrupted,
+        errors: Array.isArray(report.errors) ? report.errors.length : 0,
+    };
 }
 
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
@@ -57,54 +69,62 @@ function cell(value) {
     return String(value).replaceAll("|", "\\|").replaceAll("\n", " ");
 }
 
-export function renderSummary(cases) {
-    const lines = ["### 再試行で回復したE2Eのケース", "", `${cases.length}件`];
-    if (cases.length === 0) return `${lines.join("\n")}\n`;
-    lines.push(
+const HEADING = "### 再試行で回復したE2Eのケース";
+
+export function renderSummary({ flaky, unexpected, interrupted, errors }) {
+    const lines = [
+        HEADING,
         "",
-        "| プロジェクト | 場所 | テスト | 試行 | 結果 | 所要 | 失敗の最初の1行 |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-    );
-    for (const flaky of cases) {
-        for (const attempt of flaky.attempts) {
-            lines.push(
-                `| ${cell(flaky.project)} | ${cell(flaky.location)} | ${cell(flaky.title)} | ${attempt.retry} | ${cell(attempt.status)} | ${(attempt.durationMs / 1000).toFixed(1)}秒 | ${cell(attempt.error)} |`,
-            );
+        `- 再試行で回復したケース: ${flaky.length}件`,
+        `- 再試行しても通らなかったケース: ${unexpected}件`,
+        `- 中断された試行: ${interrupted ? "あり" : "なし"}`,
+        `- テストに属さないエラー: ${errors > 0 ? `あり（${errors}件）` : "なし"}`,
+    ];
+    if (flaky.length > 0) {
+        lines.push(
+            "",
+            "| プロジェクト | 場所 | テスト | 試行 | 結果 | 所要 | 失敗の最初の1行 |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        );
+        for (const flakyCase of flaky) {
+            for (const attempt of flakyCase.attempts) {
+                lines.push(
+                    `| ${cell(flakyCase.project)} | ${cell(flakyCase.location)} | ${cell(flakyCase.title)} | ${attempt.retry} | ${cell(attempt.status)} | ${(attempt.durationMs / 1000).toFixed(1)}秒 | ${cell(attempt.error)} |`,
+                );
+            }
         }
     }
     return `${lines.join("\n")}\n`;
 }
 
-export function renderAnnotations(cases) {
-    return cases.map((flaky) => {
-        const failed = flaky.attempts
+export function renderAnnotations(flaky) {
+    return flaky.map((flakyCase) => {
+        const failed = flakyCase.attempts
             .filter((attempt) => attempt.status !== "passed")
             .map((attempt) => attempt.retry)
             .join(", ");
-        return `::warning title=再試行で回復したE2E::[${flaky.project}] ${flaky.location} ${flaky.title}（失敗した試行: ${failed}）`;
+        return `::error title=再試行で回復したE2E::[${flakyCase.project}] ${flakyCase.location} ${flakyCase.title}（失敗した試行: ${failed}）`;
     });
 }
 
 export function summarize({ reportPath, e2eOutcome }) {
-    let cases;
+    let analysis;
     try {
-        cases = collectFlakyCases(
+        analysis = analyzeReport(
             JSON.parse(fs.readFileSync(reportPath, "utf8")),
         );
     } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         return {
             exitCode: e2eOutcome === "success" ? 1 : 0,
-            summary: `### 再試行で回復したE2Eのケース\n\n結果ファイル（${reportPath}）を読めないため要約を作れませんでした: ${reason}\n`,
+            summary: `${HEADING}\n\n結果ファイル（${reportPath}）を読めないため要約を作れませんでした: ${reason}\n`,
             annotations: [],
-            flakyCount: undefined,
         };
     }
     return {
         exitCode: 0,
-        summary: renderSummary(cases),
-        annotations: renderAnnotations(cases),
-        flakyCount: cases.length,
+        summary: renderSummary(analysis),
+        annotations: renderAnnotations(analysis.flaky),
     };
 }
 
@@ -121,10 +141,6 @@ function main() {
     if (summaryPath) fs.appendFileSync(summaryPath, result.summary);
     else process.stdout.write(result.summary);
     for (const annotation of result.annotations) console.log(annotation);
-    const outputPath = process.env.GITHUB_OUTPUT;
-    if (outputPath && result.flakyCount !== undefined) {
-        fs.appendFileSync(outputPath, `flaky_count=${result.flakyCount}\n`);
-    }
     if (result.exitCode !== 0) console.error(result.summary);
     process.exit(result.exitCode);
 }
