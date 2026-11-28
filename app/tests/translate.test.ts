@@ -162,37 +162,6 @@ test.describe("translate", () => {
       );
     });
 
-    test("準備中に原文を逆方向へ変えても、準備ボタンは準備中のモデルの方向を示す", async ({
-      page,
-    }) => {
-      await installAiStubs(page, {
-        detectorAvailability: "available",
-        detectorLanguages: ["ja", "en"],
-        translatorAvailability: "downloadable",
-        includePrompt: false,
-        blockTranslatorCreate: true,
-      });
-      await page.reload();
-      await expectStubbedPageReady(page, { includePrompt: false });
-      await page.getByTestId("translate-source-input").fill("こんにちは");
-      const prepareButton = page.getByTestId("translate-prepare-btn");
-      await expect(prepareButton).toContainText("母語 → 相手言語", {
-        timeout: 5000,
-      });
-      await prepareButton.click();
-      await expect(prepareButton).toBeDisabled();
-
-      await page.getByTestId("translate-source-input").fill("hello");
-      await expect
-        .poll(async () => (await getState(page)).detectorCreateCount, {
-          timeout: 5000,
-        })
-        .toBeGreaterThan(0);
-      await expect(prepareButton).toContainText("母語 → 相手言語");
-      await expect(prepareButton).not.toContainText("相手言語 → 母語");
-      await releaseTranslatorCreate(page);
-    });
-
     test("detector available時はTranslator準備後も次の入力を自動検出する", async ({
       page,
     }) => {

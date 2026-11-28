@@ -27,6 +27,10 @@ const target = {
   requiresUserActivation: false,
 } as const satisfies client.TranslationPreparationTarget;
 
+function directionOf(value: client.TranslationPreparationTarget | undefined) {
+  return value?.kind === "translator" ? value.direction : undefined;
+}
+
 async function debounce() {
   flushSync();
   await vi.advanceTimersByTimeAsync(600);
@@ -161,4 +165,42 @@ it("翻訳実行中に原文を変えると古いストリームと完了を無�
   await debounce();
   expect(controller.targetText).toBe("新しい訳文");
   expect(controller.pendingPreparation).toBeUndefined();
+});
+
+it("準備中に原文が逆方向へ変わっても、準備中の対象は準備中のモデルの方向を保つ", async () => {
+  const reverse = {
+    ...target,
+    sourceLanguage: "en",
+    targetLanguage: "ja",
+    direction: "foreign-to-native",
+  } as const satisfies client.TranslationPreparationTarget;
+  run.mockResolvedValueOnce({ status: "prepare", preparation: [target] });
+  controller.handleSourceInput("こんにちは");
+  await debounce();
+  expect(directionOf(controller.selectedPreparationTarget)).toBe(
+    "native-to-foreign",
+  );
+
+  const ready =
+    Promise.withResolvers<Awaited<ReturnType<typeof client.prepareEngine>>>();
+  prepare.mockImplementationOnce((options) => {
+    options.onProgress?.(0.37);
+    return ready.promise;
+  });
+  const preparing = controller.handlePrepare();
+  flushSync();
+  expect(controller.preparationProgress).toBe(37);
+
+  run.mockResolvedValueOnce({ status: "prepare", preparation: [reverse] });
+  controller.handleSourceInput("hello");
+  await debounce();
+  expect(controller.isPreparing).toBe(true);
+  expect(directionOf(controller.selectedPreparationTarget)).toBe(
+    "foreign-to-native",
+  );
+  expect(directionOf(controller.preparingTarget)).toBe("native-to-foreign");
+  expect(controller.preparationProgress).toBe(37);
+
+  ready.resolve(undefined);
+  await preparing;
 });
