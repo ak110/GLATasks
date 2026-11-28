@@ -46,6 +46,47 @@ describeDb("カロリー計算API", () => {
     await cleanupFixtures(userIds);
   });
 
+  it("同じ要求IDの記録・自動記録の追加は1件だけ登録し、要求IDが無い・異なる追加と他の利用者の同じ要求IDは別に登録する", async () => {
+    const userId = await createFixtureUser();
+    const otherUserId = await createFixtureUser();
+    userIds.push(userId, otherUserId);
+    const item = await createFixtureItem(userId, "要求ID");
+    const otherItem = await createFixtureItem(otherUserId, "要求ID");
+    const requestId = "6f1c1f8e-2b0a-4c6e-9f61-3c1a2b9d4e70";
+    const record = {
+      consumedAt: "2026/09/01 12:00",
+      itemId: item.id,
+      quantity: 1,
+      tzOffsetMinutes: 540,
+    };
+    const autoRecord = {
+      timeOfDay: "08:00",
+      itemId: item.id,
+      quantity: 1,
+      enabled: true,
+      tzOffsetMinutes: 540,
+    };
+    for (let i = 0; i < 2; i++) {
+      await createCalorieRecord(userId, { ...record, requestId });
+      await createCalorieAutoRecord(userId, { ...autoRecord, requestId });
+    }
+    await createCalorieRecord(userId, record);
+    await createCalorieRecord(userId, record);
+    await createCalorieRecord(userId, {
+      ...record,
+      requestId: "0b7e8f2a-6c1d-4e3f-8a9b-1c2d3e4f5a6b",
+    });
+    await createCalorieRecord(otherUserId, {
+      ...record,
+      itemId: otherItem.id,
+      requestId,
+    });
+
+    expect(await getAllCalorieRecords(userId)).toHaveLength(4);
+    expect(await getCalorieAutoRecords(userId)).toHaveLength(1);
+    expect(await getAllCalorieRecords(otherUserId)).toHaveLength(1);
+  });
+
   it("品目名変更後も記録が同じ品目を参照する", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);

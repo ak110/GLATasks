@@ -148,6 +148,13 @@
       "when": 1794425496381,
       "tag": "0020_living_slayback",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1795864516649,
+      "tag": "0021_natural_yellow_claw",
+      "breakpoints": true
     }
   ]
 }

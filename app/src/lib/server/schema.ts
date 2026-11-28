@@ -114,6 +114,7 @@ export const calorieRecords = mysqlTable(
     temporary_name: varchar("temporary_name", { length: 255 }),
     consumed_at: timestamp("consumed_at").notNull(),
     quantity: int("quantity").notNull(),
+    request_id: varchar("request_id", { length: 36 }),
     created: timestamp("created").notNull(),
     updated: timestamp("updated").notNull(),
   },
@@ -122,6 +123,10 @@ export const calorieRecords = mysqlTable(
       t.user_id,
       t.consumed_at,
       t.id,
+    ),
+    user_request_unique: uniqueIndex("calorie_record_user_request_unique").on(
+      t.user_id,
+      t.request_id,
     ),
   }),
 );
@@ -142,11 +147,15 @@ export const calorieAutoRecords = mysqlTable(
     enabled: tinyint("enabled").notNull().default(1),
     tz_offset_minutes: int("tz_offset_minutes").notNull(),
     next_run_at: timestamp("next_run_at").notNull(),
+    request_id: varchar("request_id", { length: 36 }),
     created: timestamp("created").notNull(),
     updated: timestamp("updated").notNull(),
   },
   (t) => ({
     user_id_idx: index("calorie_auto_record_user_id_idx").on(t.user_id),
+    user_request_unique: uniqueIndex(
+      "calorie_auto_record_user_request_unique",
+    ).on(t.user_id, t.request_id),
   }),
 );
 

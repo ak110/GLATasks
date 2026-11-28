@@ -16,7 +16,6 @@
     import {
         addUnsaved,
         createLatestTracker,
-        findCreated,
         removeUnsaved,
         type UnsavedEntry,
     } from "./unsaved.ts";
@@ -41,17 +40,9 @@
         onDelete: (
             autoRecordId: RouterInputs["calories"]["deleteAutoRecord"]["autoRecordId"],
         ) => unknown;
-        onRefresh?: () => Promise<boolean>;
     }
 
-    let {
-        items,
-        autoRecords,
-        onCreate,
-        onUpdate,
-        onDelete,
-        onRefresh = () => Promise.resolve(true),
-    }: Props = $props();
+    let { items, autoRecords, onCreate, onUpdate, onDelete }: Props = $props();
     let editing = $state<AutoRecord | undefined>();
     let deleteTarget = $state<AutoRecord | undefined>();
     let openMenuId = $state<number | undefined>();
@@ -139,18 +130,12 @@
         restored = undefined;
         const job = resent ?? {
             submitted: { editing, timeOfDay, itemName, quantity },
-            input,
-            knownIds: new Set(autoRecords.map((autoRecord) => autoRecord.id)),
+            input:
+                editing === undefined
+                    ? { ...input, requestId: crypto.randomUUID() }
+                    : input,
         };
         dispatching = true;
-        if (resent && resent.submitted.editing === undefined) {
-            const created = await createdAlready(resent);
-            if (created !== false) {
-                dispatching = false;
-                if (created && sameForm(before, formVersion())) resetForm();
-                return;
-            }
-        }
         await send(job, () => {
             dispatching = false;
             if (!sameForm(before, formVersion())) return undefined;
@@ -167,22 +152,9 @@
             quantity: string;
         };
         input: AutoRecordInput;
-        knownIds: ReadonlySet<number>;
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
     let restored: { version: FormVersion; job: Job } | undefined;
-
-    function createdAlready(job: Job) {
-        return findCreated(
-            onRefresh,
-            () => autoRecords,
-            job.knownIds,
-            (autoRecord) =>
-                autoRecord.itemId === job.input.itemId &&
-                autoRecord.timeOfDay === job.input.timeOfDay &&
-                autoRecord.quantity === job.input.quantity,
-        );
-    }
 
     async function send(job: Job, clear?: () => FormVersion | undefined) {
         const autoRecordId = job.submitted.editing?.id;
@@ -210,11 +182,7 @@
                 saved,
                 clear,
             ));
-        if (
-            !(await saved) &&
-            isLatest() &&
-            !(autoRecordId === undefined && (await createdAlready(job)))
-        ) {
+        if (!(await saved) && isLatest()) {
             if (cleared && sameForm(cleared, formVersion())) restoreForm(job);
             else
                 unsaved = addUnsaved(
@@ -232,16 +200,8 @@
         restored = { version: formVersion(), job };
     }
 
-    async function retry(entry: UnsavedEntry<Job>) {
+    function retry(entry: UnsavedEntry<Job>) {
         unsaved = removeUnsaved(unsaved, entry.key);
-        if (entry.value.submitted.editing === undefined) {
-            const created = await createdAlready(entry.value);
-            if (created) return;
-            if (created === undefined) {
-                unsaved = addUnsaved(unsaved, entry.label, entry.value);
-                return;
-            }
-        }
         void send(entry.value);
     }
 

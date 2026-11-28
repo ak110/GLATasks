@@ -316,10 +316,11 @@ const itemOrTemporaryNameMessage = {
   message: "品目か一時項目名のどちらか一方を指定してください",
 };
 
-export const CreateCalorieRecordSchema = CalorieRecordFieldsSchema.refine(
-  hasItemOrTemporaryName,
-  itemOrTemporaryNameMessage,
-);
+const CreateRequestIdSchema = z.uuid().optional();
+
+export const CreateCalorieRecordSchema = CalorieRecordFieldsSchema.extend({
+  requestId: CreateRequestIdSchema,
+}).refine(hasItemOrTemporaryName, itemOrTemporaryNameMessage);
 
 export const UpdateCalorieRecordSchema = CalorieRecordFieldsSchema.extend({
   recordId: z.number().int().positive(),
@@ -387,7 +388,7 @@ export const BulkDeleteCalorieRecordsSchema = z.object({
   tzOffsetMinutes: TimezoneOffsetSchema,
 });
 
-export const CreateCalorieAutoRecordSchema = z.object({
+const CalorieAutoRecordFieldsSchema = z.object({
   timeOfDay: LocalTimeSchema,
   itemId: z.number().int().positive(),
   quantity: NonNegativeCalorieIntegerSchema,
@@ -395,8 +396,13 @@ export const CreateCalorieAutoRecordSchema = z.object({
   tzOffsetMinutes: TimezoneOffsetSchema,
 });
 
+export const CreateCalorieAutoRecordSchema =
+  CalorieAutoRecordFieldsSchema.extend({
+    requestId: CreateRequestIdSchema,
+  });
+
 export const UpdateCalorieAutoRecordSchema =
-  CreateCalorieAutoRecordSchema.extend({
+  CalorieAutoRecordFieldsSchema.extend({
     autoRecordId: z.number().int().positive(),
   });
 

@@ -797,7 +797,6 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
       onCreate,
       onUpdate: vi.fn(),
       onDelete: vi.fn(),
-      onRefresh,
     };
     if (kind === "記録")
       ({ rerender } = render(CalorieRecordTable, {
@@ -814,6 +813,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         items,
         filterKeywords: [],
         onClearFilter: vi.fn(),
+        onRefresh,
         ...common,
       }));
     else
@@ -839,7 +839,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
     return { onCreate, onRefresh, label, fill, failedLabel };
   }
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(["品目"])(
     "%sは、失敗の後の再取得で一覧に現れたら失敗として残さない",
     async (kind) => {
       const { onCreate, label, fill } = setup(kind, [true]);
@@ -854,7 +854,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(["品目"])(
     "%sを入力欄へ戻した後に同じ内容で送り直すと、一覧に現れていれば送らずに入力欄を空ける",
     async (kind) => {
       const { onCreate, label, fill } = setup(kind, [false, true]);
@@ -869,7 +869,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(["品目"])(
     "%sの再送信は、一覧に現れていれば送らずに失敗の行を消す",
     async (kind) => {
       const { onCreate, label, fill, failedLabel } = setup(kind, [false, true]);
@@ -891,6 +891,44 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
       );
       expect(onCreate).toHaveBeenCalledOnce();
       expect(screen.getByLabelText(label)).toHaveValue("飲料");
+    },
+  );
+
+  it.each(["記録", "自動記録"])(
+    "%sの再送信と入力欄へ戻した内容の送り直しは、最初の送信と同じ要求IDで送り、新しい追加は別の要求IDで送る",
+    async (kind) => {
+      const { onCreate, label, fill, failedLabel } = setup(kind, []);
+      const first = deferred<void>();
+      onCreate.mockImplementationOnce(() =>
+        first.promise.then(() => Promise.reject(new Error("失敗"))),
+      );
+      await fill();
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.input(screen.getByLabelText(label), {
+        target: { value: "飲料" },
+      });
+      first.resolve();
+      await fireEvent.click(
+        await screen.findByRole("button", { name: `${failedLabel}を再送信` }),
+      );
+      await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(2));
+      await fireEvent.input(screen.getByLabelText(label), {
+        target: { value: "" },
+      });
+      await fill();
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await waitFor(() =>
+        expect(screen.getByLabelText(label)).not.toHaveValue(""),
+      );
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(4));
+      const ids = onCreate.mock.calls.map(
+        (call) => (call as unknown[] as [{ requestId?: string }])[0].requestId,
+      );
+      expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(ids[1]).toBe(ids[0]);
+      expect(ids[2]).not.toBe(ids[0]);
+      expect(ids[3]).toBe(ids[2]);
     },
   );
 });

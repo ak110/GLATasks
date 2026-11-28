@@ -243,9 +243,11 @@ export async function createCalorieRecord(
       ...target,
       consumed_at: localMinuteToUtc(input.consumedAt, input.tzOffsetMinutes),
       quantity: input.quantity,
+      request_id: input.requestId ?? null,
       created: now,
       updated: now,
-    });
+    })
+    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 }
 
 export async function updateCalorieRecord(
@@ -410,8 +412,10 @@ export async function createCalorieAutoRecord(
     .values({
       user_id: userId,
       ...autoRecordValues(input, now),
+      request_id: input.requestId ?? null,
       created: now,
-    });
+    })
+    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 }
 
 export async function updateCalorieAutoRecord(
