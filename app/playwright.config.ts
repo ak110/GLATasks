@@ -15,7 +15,7 @@ if (shard !== undefined && shard !== "" && shard !== "1/2" && shard !== "2/2") {
 }
 
 const longFiles =
-  /[/\\](?:offline|page-scroll|query-error-notifications|search|task-scroll|translate)\.test\.ts$/;
+  /[/\\](?:calories|offline|page-scroll|query-error-notifications|search|task-scroll|translate)\.test\.ts$/;
 const shardIgnore =
   shard === "1/2"
     ? [new RegExp(`^(?!.*${longFiles.source})`)]
