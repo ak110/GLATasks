@@ -17,7 +17,7 @@ export default defineConfig({
           root: import.meta.dirname,
           environment: "node",
           globals: true,
-          include: ["src/**/*.test.{js,ts}"],
+          include: ["src/**/*.test.{js,ts}", "scripts/**/*.test.ts"],
           exclude: [
             "**/node_modules/**",
             "tests/**",

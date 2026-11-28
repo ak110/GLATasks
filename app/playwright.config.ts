@@ -33,7 +33,22 @@ export default defineConfig({
   fullyParallel: false,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: "list",
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        [
+          "json",
+          {
+            outputFile: path.resolve(
+              import.meta.dirname,
+              "..",
+              "playwright-report",
+              "results.json",
+            ),
+          },
+        ],
+      ]
+    : "list",
   globalSetup: "./tests/global-setup.ts",
   use: {
     baseURL: process.env.BASE_URL ?? "https://localhost:38180",

@@ -236,6 +236,8 @@ masterへのpushで`docs/`配下に変更があれば`docs.yaml`ワークフロ�
 `integration`ジョブはproductionスタックで疎通・バックアップ復元・DBを検証し、0018のマイグレーション回帰試験（`make test-migrations`）も実行する。
 `e2e-*`ジョブは各自のproductionスタックでPlaywrightのシャードを1つずつ実行し、全ジョブでE2E全件を網羅する。
 Playwright設定で所要の長いファイルを分け、残りのファイルはもう一方のシャードで実行する。
+CIでは失敗したケースを2回まで再試行し、再試行で通ったケースは成功として扱う。
+再試行で回復したケースは、各ジョブの要約の「再試行で回復したE2Eのケース」に件数（0件を含む）と試行ごとの結果・所要が出て、`::warning`の注記と`playwright-flaky-*`の成果物（失敗した試行の記録）にも残る。
 依存の脆弱性監査は`audit.yaml`が毎日06:00 UTC（JST 15:00）に定期実行し、
 検出結果をGitHub Code Scanningへアップロードする（`.github/workflows/audit.yaml`参照）。
 
