@@ -87,6 +87,25 @@ describeDb("カロリー計算API", () => {
     expect(await getAllCalorieRecords(otherUserId)).toHaveLength(1);
   });
 
+  it("同じ要求IDの品目の追加は送り直しても成功して1件だけ登録し、別の要求の同名の追加は名前の重複として拒否する", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const input = { name: "要求ID品目", kcal: 100, note: "" };
+    const requestId = "3d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d";
+    await createCalorieItem(userId, { ...input, requestId });
+    await createCalorieItem(userId, { ...input, requestId });
+    await expect(
+      createCalorieItem(userId, {
+        ...input,
+        requestId: "9a8b7c6d-5e4f-4a3b-8c1d-0e9f8a7b6c5d",
+      }),
+    ).rejects.toThrow("calorie_item_name_conflict");
+    await expect(createCalorieItem(userId, input)).rejects.toThrow(
+      "calorie_item_name_conflict",
+    );
+    expect(await getCalorieItems(userId)).toHaveLength(1);
+  });
+
   it("品目名変更後も記録が同じ品目を参照する", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);

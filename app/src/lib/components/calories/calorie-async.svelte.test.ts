@@ -761,45 +761,16 @@ describe("保存対象と確認対象の寿命", () => {
 });
 
 describe("保存されたのに応答を受け取れなかった追加", () => {
-  function setup(kind: string, refreshResults: boolean[]) {
-    const onCreate = vi.fn(() => Promise.reject(new Error("失敗")));
+  function setup(kind: string) {
+    const onCreate = vi.fn((input: { requestId?: string }) => {
+      void input;
+      return Promise.reject(new Error("失敗"));
+    });
     const label = kind === "品目" ? "品目名" : "品目";
     const name = kind === "品目" ? "新品目" : "食品";
-    const created =
-      kind === "品目"
-        ? {
-            items: [
-              ...items,
-              {
-                id: 3,
-                name,
-                kcal: 120,
-                note: "",
-                recordCount: 0,
-                autoRecordCount: 0,
-              },
-            ],
-          }
-        : kind === "記録"
-          ? { records: [{ ...records[0]!, id: 10, quantity: 1 }] }
-          : {
-              autoRecords: [
-                { ...autoRecords[0]!, id: 10, timeOfDay: "08:30", quantity: 1 },
-              ],
-            };
-    let rerender: (props: Record<string, unknown>) => Promise<void>;
-    const onRefresh = vi.fn(async () => {
-      const ok = refreshResults.shift() ?? true;
-      if (ok) await rerender(created);
-      return ok;
-    });
-    const common = {
-      onCreate,
-      onUpdate: vi.fn(),
-      onDelete: vi.fn(),
-    };
+    const common = { onCreate, onUpdate: vi.fn(), onDelete: vi.fn() };
     if (kind === "記録")
-      ({ rerender } = render(CalorieRecordTable, {
+      render(CalorieRecordTable, {
         items,
         records: [],
         windowOffset: 0,
@@ -807,21 +778,15 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         filterKeywords: [],
         onClearFilter: vi.fn(),
         ...common,
-      }));
+      });
     else if (kind === "品目")
-      ({ rerender } = render(CalorieItemTable, {
+      render(CalorieItemTable, {
         items,
         filterKeywords: [],
         onClearFilter: vi.fn(),
-        onRefresh,
         ...common,
-      }));
-    else
-      ({ rerender } = render(CalorieAutoRecordPanel, {
-        items,
-        autoRecords: [],
-        ...common,
-      }));
+      });
+    else render(CalorieAutoRecordPanel, { items, autoRecords: [], ...common });
     const fill = async () => {
       await fireEvent.input(screen.getByLabelText(label), {
         target: { value: name },
@@ -836,68 +801,13 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         });
     };
     const failedLabel = kind === "自動記録" ? `08:30 ${name}` : name;
-    return { onCreate, onRefresh, label, fill, failedLabel };
+    return { onCreate, label, fill, failedLabel };
   }
 
-  it.each(["品目"])(
-    "%sは、失敗の後の再取得で一覧に現れたら失敗として残さない",
-    async (kind) => {
-      const { onCreate, label, fill } = setup(kind, [true]);
-      await fill();
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
-      await waitFor(() =>
-        expect(screen.queryByTestId("busy-indicator")).not.toBeInTheDocument(),
-      );
-      expect(onCreate).toHaveBeenCalledOnce();
-      expect(screen.getByLabelText(label)).toHaveValue("");
-      expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
-    },
-  );
-
-  it.each(["品目"])(
-    "%sを入力欄へ戻した後に同じ内容で送り直すと、一覧に現れていれば送らずに入力欄を空ける",
-    async (kind) => {
-      const { onCreate, label, fill } = setup(kind, [false, true]);
-      await fill();
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
-      await waitFor(() =>
-        expect(screen.getByLabelText(label)).not.toHaveValue(""),
-      );
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
-      await waitFor(() => expect(screen.getByLabelText(label)).toHaveValue(""));
-      expect(onCreate).toHaveBeenCalledOnce();
-    },
-  );
-
-  it.each(["品目"])(
-    "%sの再送信は、一覧に現れていれば送らずに失敗の行を消す",
-    async (kind) => {
-      const { onCreate, label, fill, failedLabel } = setup(kind, [false, true]);
-      const first = deferred<void>();
-      onCreate.mockImplementationOnce(() =>
-        first.promise.then(() => Promise.reject(new Error("失敗"))),
-      );
-      await fill();
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
-      await fireEvent.input(screen.getByLabelText(label), {
-        target: { value: "飲料" },
-      });
-      first.resolve();
-      await fireEvent.click(
-        await screen.findByRole("button", { name: `${failedLabel}を再送信` }),
-      );
-      await waitFor(() =>
-        expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument(),
-      );
-      expect(onCreate).toHaveBeenCalledOnce();
-      expect(screen.getByLabelText(label)).toHaveValue("飲料");
-    },
-  );
-
-  it.each(["記録", "自動記録"])(
+  it.each(["記録", "品目", "自動記録"])(
     "%sの再送信と入力欄へ戻した内容の送り直しは、最初の送信と同じ要求IDで送り、新しい追加は別の要求IDで送る",
     async (kind) => {
-      const { onCreate, label, fill, failedLabel } = setup(kind, []);
+      const { onCreate, label, fill, failedLabel } = setup(kind);
       const first = deferred<void>();
       onCreate.mockImplementationOnce(() =>
         first.promise.then(() => Promise.reject(new Error("失敗"))),
@@ -922,9 +832,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
       );
       await fireEvent.click(screen.getByRole("button", { name: "追加" }));
       await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(4));
-      const ids = onCreate.mock.calls.map(
-        (call) => (call as unknown[] as [{ requestId?: string }])[0].requestId,
-      );
+      const ids = onCreate.mock.calls.map(([input]) => input.requestId);
       expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
       expect(ids[1]).toBe(ids[0]);
       expect(ids[2]).not.toBe(ids[0]);

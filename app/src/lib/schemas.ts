@@ -283,13 +283,19 @@ const LocalTimeSchema = z
     return hour < 24 && minute < 60;
   }, "実在する時刻を入力してください");
 
-export const CreateCalorieItemSchema = z.object({
+const CreateRequestIdSchema = z.uuid().optional();
+
+const CalorieItemFieldsSchema = z.object({
   name: z.string().trim().min(1, "品目名は必須です").max(255),
   kcal: PositiveCalorieIntegerSchema,
   note: z.string().max(10_000).default(""),
 });
 
-export const UpdateCalorieItemSchema = CreateCalorieItemSchema.extend({
+export const CreateCalorieItemSchema = CalorieItemFieldsSchema.extend({
+  requestId: CreateRequestIdSchema,
+});
+
+export const UpdateCalorieItemSchema = CalorieItemFieldsSchema.extend({
   itemId: z.number().int().positive(),
 });
 
@@ -315,8 +321,6 @@ function hasItemOrTemporaryName(data: {
 const itemOrTemporaryNameMessage = {
   message: "品目か一時項目名のどちらか一方を指定してください",
 };
-
-const CreateRequestIdSchema = z.uuid().optional();
 
 export const CreateCalorieRecordSchema = CalorieRecordFieldsSchema.extend({
   requestId: CreateRequestIdSchema,

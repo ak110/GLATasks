@@ -1,5 +1,3 @@
-import { tick } from "svelte";
-
 export type UnsavedEntry<T> = {
   key: symbol;
   label: string;
@@ -28,15 +26,4 @@ export function createLatestTracker(): (key: unknown) => () => boolean {
     latest.set(key, token);
     return () => latest.get(key) === token;
   };
-}
-
-export async function findCreated<T extends { id: number }>(
-  refresh: () => Promise<boolean>,
-  rows: () => readonly T[],
-  known: ReadonlySet<number>,
-  matches: (row: T) => boolean,
-): Promise<boolean | undefined> {
-  if (!(await refresh())) return undefined;
-  await tick();
-  return rows().some((row) => !known.has(row.id) && matches(row));
 }

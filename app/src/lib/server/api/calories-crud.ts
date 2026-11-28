@@ -96,20 +96,42 @@ export async function createCalorieItem(
 ): Promise<void> {
   const now = new Date();
   try {
-    await getDb().insert(calorieItems).values({
-      user_id: userId,
-      name: input.name,
-      kcal: input.kcal,
-      note: input.note,
-      created: now,
-      updated: now,
-    });
+    await getDb()
+      .insert(calorieItems)
+      .values({
+        user_id: userId,
+        name: input.name,
+        kcal: input.kcal,
+        note: input.note,
+        request_id: input.requestId ?? null,
+        created: now,
+        updated: now,
+      });
   } catch (error) {
     if (isDuplicateEntry(error)) {
+      if (await createdByRequest(userId, input.requestId)) return;
       throw new ApiError("calorie_item_name_conflict", { cause: error });
     }
     throw error;
   }
+}
+
+async function createdByRequest(
+  userId: number,
+  requestId: string | undefined,
+): Promise<boolean> {
+  if (requestId === undefined) return false;
+  const rows = await getDb()
+    .select({ id: calorieItems.id })
+    .from(calorieItems)
+    .where(
+      and(
+        eq(calorieItems.user_id, userId),
+        eq(calorieItems.request_id, requestId),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 export async function updateCalorieItem(

@@ -83,6 +83,7 @@ export const calorieItems = mysqlTable(
     name: varchar("name", { length: 255 }).notNull(),
     kcal: int("kcal").notNull(),
     note: mediumtext("note").notNull().default(""),
+    request_id: varchar("request_id", { length: 36 }),
     created: timestamp("created").notNull(),
     updated: timestamp("updated").notNull(),
   },
@@ -90,6 +91,10 @@ export const calorieItems = mysqlTable(
     user_name_unique: uniqueIndex("calorie_item_user_name_unique").on(
       t.user_id,
       t.name,
+    ),
+    user_request_unique: uniqueIndex("calorie_item_user_request_unique").on(
+      t.user_id,
+      t.request_id,
     ),
   }),
 );

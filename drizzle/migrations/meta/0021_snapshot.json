@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "03334dfb-30a4-423a-8dd3-49b9bb0f5a0e",
+  "id": "afcee871-eebc-4acc-9fdd-edee87ee463a",
   "prevId": "ec52e38d-987e-4892-9c9f-3df86192af7a",
   "tables": {
     "attachment": {
@@ -353,6 +353,13 @@
           "autoincrement": false,
           "default": "''"
         },
+        "request_id": {
+          "name": "request_id",
+          "type": "varchar(36)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created": {
           "name": "created",
           "type": "timestamp",
@@ -374,6 +381,14 @@
           "columns": [
             "user_id",
             "name"
+          ],
+          "isUnique": true
+        },
+        "calorie_item_user_request_unique": {
+          "name": "calorie_item_user_request_unique",
+          "columns": [
+            "user_id",
+            "request_id"
           ],
           "isUnique": true
         }

@@ -283,8 +283,6 @@
                             updateItemMutation.mutateAsync(input)}
                         onDelete={(itemId) =>
                             deleteItemMutation.mutateAsync(itemId)}
-                        onRefresh={async () =>
-                            !(await itemsQuery.refetch()).isError}
                         bind:addName={itemAddName}
                         {filterKeywords}
                         onClearFilter={clearFilter}
