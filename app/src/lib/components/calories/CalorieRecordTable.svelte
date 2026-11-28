@@ -19,6 +19,7 @@
     import {
         addUnsaved,
         createLatestTracker,
+        findCreated,
         removeUnsaved,
         type UnsavedEntry,
     } from "./unsaved.ts";
@@ -52,6 +53,7 @@
         addItemName?: string;
         filterKeywords: string[];
         onClearFilter: () => void;
+        onRefresh?: () => Promise<boolean>;
     }
 
     let {
@@ -65,6 +67,7 @@
         addItemName = $bindable(""),
         filterKeywords,
         onClearFilter,
+        onRefresh = () => Promise.resolve(true),
     }: Props = $props();
     type Editing = {
         session: symbol;
@@ -231,7 +234,8 @@
         quantity: string;
     };
 
-    function restore(submitted: Submitted) {
+    function restore(job: Job) {
+        const { submitted } = job;
         const session = Symbol();
         form =
             submitted.recordId === undefined
@@ -251,23 +255,57 @@
         if (submitted.recordId === undefined) addItemName = submitted.itemName;
         else editItemName = submitted.itemName;
         quantity = submitted.quantity;
+        restored = { version: formVersion(), job };
+    }
+
+    let restored: { version: FormVersion; job: Job } | undefined;
+
+    function createdAlready(job: Job) {
+        return findCreated(
+            onRefresh,
+            () => records,
+            job.knownIds,
+            (record) =>
+                record.quantity === job.input.quantity &&
+                (job.input.temporaryName === undefined
+                    ? !record.temporary && record.itemId === job.input.itemId
+                    : record.temporary &&
+                      record.itemName === job.input.temporaryName),
+        );
     }
 
     let dispatching = false;
 
     async function saveRecord(input: RecordInput) {
         if (dispatching) return;
-        const submitted: Submitted = {
-            recordId: editingId,
-            keepTemporary: form.keepTemporary,
-            consumedAt,
-            consumedAtEdited,
-            itemName,
-            quantity,
-        };
         const before = formVersion();
+        const resent =
+            restored && sameForm(restored.version, before)
+                ? restored.job
+                : undefined;
+        restored = undefined;
+        const job = resent ?? {
+            submitted: {
+                recordId: editingId,
+                keepTemporary: form.keepTemporary,
+                consumedAt,
+                consumedAtEdited,
+                itemName,
+                quantity,
+            },
+            input,
+            knownIds: new Set(records.map((record) => record.id)),
+        };
         dispatching = true;
-        await send({ submitted, input }, () => {
+        if (resent && resent.submitted.recordId === undefined) {
+            const created = await createdAlready(resent);
+            if (created !== false) {
+                dispatching = false;
+                if (created && sameForm(before, formVersion())) resetForm();
+                return;
+            }
+        }
+        await send(job, () => {
             dispatching = false;
             if (!sameForm(before, formVersion())) return undefined;
             resetForm();
@@ -275,7 +313,11 @@
         });
     }
 
-    type Job = { submitted: Submitted; input: RecordInput };
+    type Job = {
+        submitted: Submitted;
+        input: RecordInput;
+        knownIds: ReadonlySet<number>;
+    };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
     const updates = createKeyedQueue();
     const markLatest = createLatestTracker();
@@ -304,9 +346,12 @@
                 saved,
                 clear,
             ));
-        if (!(await saved) && isLatest()) {
-            if (cleared && sameForm(cleared, formVersion()))
-                restore(job.submitted);
+        if (
+            !(await saved) &&
+            isLatest() &&
+            !(recordId === undefined && (await createdAlready(job)))
+        ) {
+            if (cleared && sameForm(cleared, formVersion())) restore(job);
             else
                 unsaved = addUnsaved(
                     unsaved,
@@ -317,14 +362,22 @@
         pending--;
     }
 
-    function retry(entry: UnsavedEntry<Job>) {
+    async function retry(entry: UnsavedEntry<Job>) {
         unsaved = removeUnsaved(unsaved, entry.key);
+        if (entry.value.submitted.recordId === undefined) {
+            const created = await createdAlready(entry.value);
+            if (created) return;
+            if (created === undefined) {
+                unsaved = addUnsaved(unsaved, entry.label, entry.value);
+                return;
+            }
+        }
         void send(entry.value);
     }
 
     function restoreUnsaved(entry: UnsavedEntry<Job>) {
         unsaved = removeUnsaved(unsaved, entry.key);
-        restore(entry.value.submitted);
+        restore(entry.value);
     }
 
     const formBlank = $derived(

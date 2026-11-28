@@ -262,6 +262,8 @@
                         onUpdate={(input) =>
                             updateRecordMutation.mutateAsync(input)}
                         onDelete={(record) => (deleteTarget = { ...record })}
+                        onRefresh={async () =>
+                            !(await recordsQuery.refetch()).isError}
                         bind:addItemName={recordAddItemName}
                         {filterKeywords}
                         onClearFilter={clearFilter}
@@ -283,6 +285,8 @@
                             updateItemMutation.mutateAsync(input)}
                         onDelete={(itemId) =>
                             deleteItemMutation.mutateAsync(itemId)}
+                        onRefresh={async () =>
+                            !(await itemsQuery.refetch()).isError}
                         bind:addName={itemAddName}
                         {filterKeywords}
                         onClearFilter={clearFilter}
@@ -307,6 +311,8 @@
                             updateAutoRecordMutation.mutateAsync(input)}
                         onDelete={(autoRecordId) =>
                             deleteAutoRecordMutation.mutateAsync(autoRecordId)}
+                        onRefresh={async () =>
+                            !(await autoRecordsQuery.refetch()).isError}
                     />
                 {/if}
             </div>

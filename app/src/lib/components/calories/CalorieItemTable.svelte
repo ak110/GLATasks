@@ -15,6 +15,7 @@
     import {
         addUnsaved,
         createLatestTracker,
+        findCreated,
         removeUnsaved,
         type UnsavedEntry,
     } from "./unsaved.ts";
@@ -38,6 +39,7 @@
         addName?: string;
         filterKeywords: string[];
         onClearFilter: () => void;
+        onRefresh?: () => Promise<boolean>;
     }
 
     let {
@@ -48,6 +50,7 @@
         addName = $bindable(""),
         filterKeywords,
         onClearFilter,
+        onRefresh = () => Promise.resolve(true),
     }: Props = $props();
     let editingId = $state<number | undefined>();
     let openMenuId = $state<number | undefined>();
@@ -59,6 +62,7 @@
         name: string;
         kcal: string;
         note: string;
+        knownIds: ReadonlySet<number>;
     };
     let unsaved = $state<UnsavedEntry<Submitted>[]>([]);
     const updates = createKeyedQueue();
@@ -146,6 +150,18 @@
         else editName = submitted.name;
         kcal = submitted.kcal;
         note = submitted.note;
+        restored = { version: formVersion(), submitted };
+    }
+
+    let restored: { version: FormVersion; submitted: Submitted } | undefined;
+
+    function createdAlready(submitted: Submitted) {
+        return findCreated(
+            onRefresh,
+            () => items,
+            submitted.knownIds,
+            (item) => item.name === submitted.name.trim(),
+        );
     }
 
     let dispatching = false;
@@ -159,9 +175,28 @@
             Number(kcal) <= 0
         )
             return;
-        const submitted = { itemId: editingId, name, kcal, note };
         const before = formVersion();
+        const resent =
+            restored && sameForm(restored.version, before)
+                ? restored.submitted
+                : undefined;
+        restored = undefined;
+        const submitted = resent ?? {
+            itemId: editingId,
+            name,
+            kcal,
+            note,
+            knownIds: new Set(items.map((item) => item.id)),
+        };
         dispatching = true;
+        if (resent?.itemId === undefined && resent) {
+            const created = await createdAlready(resent);
+            if (created !== false) {
+                dispatching = false;
+                if (created && sameForm(before, formVersion())) clearForm();
+                return;
+            }
+        }
         await send(submitted, () => {
             dispatching = false;
             if (!sameForm(before, formVersion())) return undefined;
@@ -200,15 +235,27 @@
                 saved,
                 clear,
             ));
-        if (!(await saved) && isLatest()) {
+        if (
+            !(await saved) &&
+            isLatest() &&
+            !(itemId === undefined && (await createdAlready(submitted)))
+        ) {
             if (cleared && sameForm(cleared, formVersion())) restore(submitted);
             else unsaved = addUnsaved(unsaved, submitted.name, submitted);
         }
         pending--;
     }
 
-    function retry(entry: UnsavedEntry<Submitted>) {
+    async function retry(entry: UnsavedEntry<Submitted>) {
         unsaved = removeUnsaved(unsaved, entry.key);
+        if (entry.value.itemId === undefined) {
+            const created = await createdAlready(entry.value);
+            if (created) return;
+            if (created === undefined) {
+                unsaved = addUnsaved(unsaved, entry.label, entry.value);
+                return;
+            }
+        }
         void send(entry.value);
     }
 
