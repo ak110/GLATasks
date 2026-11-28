@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { untrack } from "svelte";
     import { dialogInputClass } from "#lib/components/ui/styles.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
@@ -84,8 +85,8 @@
             この操作は元に戻せません。
         </p>
 
-        <div class="flex justify-end">
-            {#if submitting}<p role="status">統合中...</p>{/if}
+        <div class="flex items-center justify-end gap-2">
+            {#if submitting}<BusyIndicator label="統合中" />{/if}
             <button
                 onclick={handleSubmit}
                 disabled={!selectedTargetId || submitting}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -347,7 +348,7 @@
             </div>
             <div class="mb-4" role="group" aria-label="添付ファイル">
                 {#if attachmentOperations > 0}
-                    <p role="status">添付ファイルを更新中…</p>
+                    <BusyIndicator label="添付ファイルを更新中" />
                 {/if}
                 {#if localAttachments.length > 0}
                     <ul class="mb-2 flex flex-col gap-1">
@@ -417,7 +418,7 @@
             </div>
             <div class="mt-6 flex justify-end gap-2">
                 {#if saving}
-                    <p role="status">保存中…</p>
+                    <BusyIndicator label="保存中" />
                 {/if}
                 <button
                     onclick={() => handleSubmit(false)}

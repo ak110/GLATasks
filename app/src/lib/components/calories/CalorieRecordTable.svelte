@@ -14,6 +14,7 @@
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import { startMinuteTicker } from "#lib/client/minute-ticker.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
     type Item = Pick<
@@ -84,21 +85,7 @@
     const regularConversion = $derived(
         form.kind === "regular" ? form.conversion : undefined,
     );
-    let sending = $state<
-        | {
-              id: symbol;
-              session: symbol;
-              snapshot: string;
-              name: string;
-              operation: string;
-          }
-        | undefined
-    >();
-    const sendingMessage = $derived(
-        sending
-            ? `${sending.session === form.session ? "" : "別の編集・追加の応答待ちです。"}「${sending.name}」を${sending.operation}中です。完了まで追加・変更できません。`
-            : "",
-    );
+    let pending = $state(0);
     let openMenuId = $state<number | undefined>();
     const DEFAULT_QUANTITY = "1";
     let consumedAt = $state(formatLocalMinute(new Date()));
@@ -209,33 +196,67 @@
     }
 
     function snapshot() {
-        return JSON.stringify([form, consumedAt, itemName, quantity]);
+        return JSON.stringify([
+            form,
+            consumedAtEdited ? consumedAt : "",
+            itemName,
+            quantity,
+        ]);
+    }
+
+    type Submitted = {
+        recordId: number | undefined;
+        keepTemporary: boolean;
+        consumedAt: string;
+        consumedAtEdited: boolean;
+        itemName: string;
+        quantity: string;
+    };
+
+    function restore(submitted: Submitted) {
+        const session = Symbol();
+        form =
+            submitted.recordId === undefined
+                ? {
+                      kind: "add",
+                      session,
+                      keepTemporary: submitted.keepTemporary,
+                  }
+                : {
+                      kind: "edit",
+                      session,
+                      recordId: submitted.recordId,
+                      keepTemporary: submitted.keepTemporary,
+                  };
+        consumedAt = submitted.consumedAt;
+        consumedAtEdited = submitted.consumedAtEdited;
+        if (submitted.recordId === undefined) addItemName = submitted.itemName;
+        else editItemName = submitted.itemName;
+        quantity = submitted.quantity;
     }
 
     async function saveRecord(input: RecordInput) {
-        if (sending) return;
-        const request = {
-            id: Symbol(),
-            session: form.session,
-            snapshot: snapshot(),
-            name: `${itemName.trim()}（${consumedAt}）`,
-            operation:
-                form.kind === "temporary" || form.kind === "regular"
-                    ? "変換"
-                    : "保存",
-        };
         const recordId = editingId;
-        sending = request;
+        const submitted: Submitted = {
+            recordId,
+            keepTemporary: form.keepTemporary,
+            consumedAt,
+            consumedAtEdited,
+            itemName,
+            quantity,
+        };
+        resetForm();
+        const clearedSession = form.session;
+        const cleared = snapshot();
+        pending++;
         try {
             if (recordId === undefined) await onCreate(input);
             else await onUpdate({ recordId, ...input });
-            if (
-                form.session === request.session &&
-                snapshot() === request.snapshot
-            )
-                resetForm();
+        } catch {
+            if (form.session === clearedSession && snapshot() === cleared)
+                restore(submitted);
         } finally {
-            if (sending?.id === request.id) sending = undefined;
+            pending--;
         }
     }
 
@@ -258,7 +279,7 @@
             numericQuantity === undefined
         )
             return;
-        if (form.kind === "add" || sending) return;
+        if (form.kind === "add") return;
         form = {
             ...form,
             kind: "temporary",
@@ -284,7 +305,7 @@
         const kcal = parseQuantity();
         if (!editForm?.reportValidity() || !matchedItem || kcal === undefined)
             return;
-        if (form.kind === "add" || sending) return;
+        if (form.kind === "add") return;
         form = {
             ...form,
             kind: "regular",
@@ -313,12 +334,15 @@
     aria-labelledby="calorie-records-title"
 >
     <div class="mb-3 flex items-center justify-between gap-2">
-        <h2
-            id="calorie-records-title"
-            class="text-lg font-bold text-gray-800 dark:text-gray-100"
-        >
-            記録
-        </h2>
+        <div class="flex items-center gap-2">
+            <h2
+                id="calorie-records-title"
+                class="text-lg font-bold text-gray-800 dark:text-gray-100"
+            >
+                記録
+            </h2>
+            {#if pending > 0}<BusyIndicator label="記録を保存中" />{/if}
+        </div>
         <div class="flex gap-1">
             <button
                 type="button"
@@ -406,7 +430,6 @@
             <div class="flex gap-1">
                 <button
                     type="submit"
-                    disabled={sending !== undefined}
                     class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
                 >
                     追加
@@ -427,12 +450,6 @@
         </form>
     {:else}
         <Dialog contentClass="p-6 pt-0" title="記録の編集" onClose={resetForm}>
-            {#if sending}<p
-                    role="status"
-                    class="mb-3 text-sm text-gray-700 dark:text-gray-200"
-                >
-                    {sendingMessage}
-                </p>{/if}
             <form bind:this={editForm} class="@container" onsubmit={submit}>
                 <div
                     class="grid gap-3 @sm:grid-cols-[4rem_minmax(0,1fr)] @sm:items-center"
@@ -495,10 +512,9 @@
                     {/if}
                     <button
                         type="submit"
-                        disabled={sending !== undefined}
-                        class="ml-auto cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        class="ml-auto cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
                     >
-                        {sending ? "保存待ち…" : "変更"}
+                        変更
                     </button>
                 </div>
             </form>
@@ -506,23 +522,16 @@
                 open={conversion !== undefined}
                 title="一時項目への変換"
                 message={conversion
-                    ? `「${itemName.trim()}」を${conversion.kcal} kcal（${conversion.itemKcal} kcal × ${conversion.quantity}）の一時項目として保存します。変換後は品目のkcalを変更しても、この記録には反映されません。${sendingMessage}`
+                    ? `「${itemName.trim()}」を${conversion.kcal} kcal（${conversion.itemKcal} kcal × ${conversion.quantity}）の一時項目として保存します。変換後は品目のkcalを変更しても、この記録には反映されません。`
                     : ""}
-                confirmLabel={sending ? "変換待ち…" : "変換"}
+                confirmLabel="変換"
                 variant="danger"
                 onConfirm={confirmConversion}
                 onCancel={cancelConversion}
-                confirmDisabled={sending !== undefined}
             />
             {#if regularConversion}
                 <Dialog title="通常項目への変換" onClose={cancelConversion}>
                     <form class="p-6" onsubmit={confirmRegularConversion}>
-                        {#if sending}<p
-                                role="status"
-                                class="mb-3 text-sm text-gray-700 dark:text-gray-200"
-                            >
-                                {sendingMessage}
-                            </p>{/if}
                         <p class="mb-4 text-gray-700 dark:text-gray-200">
                             「{regularConversion.item
                                 .name}」（1個当たり{regularConversion.item.kcal}
@@ -557,10 +566,9 @@
                             </button>
                             <button
                                 type="submit"
-                                disabled={sending !== undefined}
-                                class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700"
                             >
-                                {sending ? "変換待ち…" : "変換"}
+                                変換
                             </button>
                         </div>
                     </form>
@@ -569,12 +577,6 @@
         </Dialog>
     {/if}
 
-    {#if sending && editingId === undefined}<p
-            role="status"
-            class="text-sm text-gray-700 dark:text-gray-200"
-        >
-            {sendingMessage}
-        </p>{/if}
     <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
     <table class="w-full table-fixed text-left text-sm">
         <colgroup>

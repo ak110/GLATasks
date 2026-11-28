@@ -62,7 +62,7 @@ async function editRow(menu: string, index: number) {
 
 describe("カロリーの非同期フォーム", () => {
   it.each(["記録", "品目", "自動記録"])(
-    "%sの保存中に別の編集を開いても入力を保持する",
+    "%sの変更の応答を待たずに編集画面を閉じ、別の編集を受け付ける",
     async (kind) => {
       const save = deferred<void>();
       const onUpdate = vi.fn(() => save.promise);
@@ -98,27 +98,23 @@ describe("カロリーの非同期フォーム", () => {
       await editRow(`${kind}の操作`, 0);
       await fireEvent.click(screen.getByRole("button", { name: "変更" }));
       expect(onUpdate).toHaveBeenCalledOnce();
-      const savingDialog = screen.getByRole("dialog");
-      expect(within(savingDialog).getByRole("status")).toHaveTextContent(
-        "食品",
-      );
-      expect(within(savingDialog).getByRole("status")).toHaveTextContent(
-        "完了まで追加・変更できません",
-      );
-      expect(
-        within(savingDialog).getByRole("button", { name: "保存待ち…" }),
-      ).toBeDisabled();
-      await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(`${kind}を保存中`);
+      expect(screen.getByTestId("busy-indicator")).toBeInTheDocument();
       await editRow(`${kind}の操作`, 1);
       expect(
-        within(screen.getByRole("dialog")).getByRole("status"),
-      ).toHaveTextContent("別の編集・追加の応答待ち");
+        within(screen.getByRole("dialog", { name: `${kind}の編集` })).getByRole(
+          "button",
+          { name: "変更" },
+        ),
+      ).toBeEnabled();
       save.resolve();
       await waitFor(() =>
-        expect(
-          screen.getByRole("dialog", { name: `${kind}の編集` }),
-        ).toBeInTheDocument(),
+        expect(screen.queryByTestId("busy-indicator")).not.toBeInTheDocument(),
       );
+      expect(
+        screen.getByRole("dialog", { name: `${kind}の編集` }),
+      ).toBeInTheDocument();
       expect(
         screen.getByLabelText(kind === "品目" ? "品目名" : "品目"),
       ).toHaveValue("飲料");
@@ -143,6 +139,7 @@ describe("カロリーの非同期フォーム", () => {
       target: { value: "食品" },
     });
     await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    expect(screen.getByLabelText("品目")).toHaveValue("");
     await fireEvent.click(screen.getByRole("button", { name: "追加" }));
     await fireEvent.input(screen.getByLabelText("品目"), {
       target: { value: "飲料" },
@@ -205,6 +202,78 @@ describe("カロリーの非同期フォーム", () => {
 });
 
 describe("保存対象と確認対象の寿命", () => {
+  it.each([
+    ["記録", false],
+    ["品目", false],
+    ["自動記録", false],
+    ["記録", true],
+    ["品目", true],
+    ["自動記録", true],
+  ] as const)(
+    "%sの追加に失敗したとき、次の入力を始めていなければ送信した値を戻す（次の入力あり=%s）",
+    async (kind, typedNext) => {
+      const save = deferred<void>();
+      const onCreate = vi.fn(() =>
+        save.promise.then(() => Promise.reject(new Error("失敗"))),
+      );
+      if (kind === "記録")
+        render(CalorieRecordTable, {
+          items,
+          records: [],
+          windowOffset: 0,
+          onWindowChange: vi.fn(),
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else if (kind === "品目")
+        render(CalorieItemTable, {
+          items,
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else
+        render(CalorieAutoRecordPanel, {
+          items,
+          autoRecords: [],
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+        });
+      const label = kind === "品目" ? "品目名" : "品目";
+      await fireEvent.input(screen.getByLabelText(label), {
+        target: { value: "食品" },
+      });
+      if (kind === "品目")
+        await fireEvent.input(screen.getByLabelText("kcal"), {
+          target: { value: "120" },
+        });
+      if (kind === "自動記録")
+        await fireEvent.input(screen.getByLabelText("時刻"), {
+          target: { value: "08:30" },
+        });
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      expect(onCreate).toHaveBeenCalledOnce();
+      expect(screen.getByLabelText(label)).toHaveValue("");
+      if (typedNext)
+        await fireEvent.input(screen.getByLabelText(label), {
+          target: { value: "飲料" },
+        });
+      save.resolve();
+      await waitFor(() =>
+        expect(screen.queryByTestId("busy-indicator")).not.toBeInTheDocument(),
+      );
+      expect(screen.getByLabelText(label)).toHaveValue(
+        typedNext ? "飲料" : "食品",
+      );
+    },
+  );
+
   it.each(["品目", "自動記録"])(
     "%sの同じフォームを書き換えても古い成功で消去しない",
     async (kind) => {
@@ -241,7 +310,7 @@ describe("保存対象と確認対象の寿命", () => {
       });
       save.resolve();
       await waitFor(() =>
-        expect(screen.queryByText("保存中…")).not.toBeInTheDocument(),
+        expect(screen.queryByTestId("busy-indicator")).not.toBeInTheDocument(),
       );
       expect(onCreate).toHaveBeenCalledOnce();
       expect(screen.getByLabelText(label)).toHaveValue("飲料");
@@ -324,16 +393,12 @@ describe("保存対象と確認対象の寿命", () => {
       const dialog = screen.getByRole("dialog", {
         name: temporary ? "通常項目への変換" : "一時項目への変換",
       });
+      expect(dialog).toHaveTextContent("食品");
       const confirm = within(dialog).getByRole("button", { name: "変換" });
       await fireEvent.click(confirm);
       await fireEvent.click(confirm);
-      expect(dialog).toHaveTextContent("食品");
-      expect(dialog).toHaveTextContent(
-        "変換中です。完了まで追加・変更できません",
-      );
-      expect(
-        within(dialog).getByRole("button", { name: "変換待ち…" }),
-      ).toBeDisabled();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("記録を保存中");
       expect(onUpdate).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining(
           temporary
@@ -341,14 +406,10 @@ describe("保存対象と確認対象の寿命", () => {
             : { recordId: 1, temporaryName: "食品", quantity: 240 },
         ),
       );
-      await fireEvent.click(
-        within(dialog).getByRole("button", { name: "キャンセル" }),
-      );
-      await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
       await editRow("記録の操作", 1);
       save.resolve();
       await waitFor(() =>
-        expect(screen.queryByText("保存中…")).not.toBeInTheDocument(),
+        expect(screen.queryByTestId("busy-indicator")).not.toBeInTheDocument(),
       );
       expect(screen.getByLabelText("品目")).toHaveValue("飲料");
     },

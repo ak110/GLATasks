@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import { formatLocalMinute } from "#lib/date-time.ts";
@@ -186,10 +187,11 @@
             disabled={exportState.kind === "sending"}
             class="{grayButtonClass} disabled:cursor-not-allowed disabled:opacity-50"
         >
-            {exportState.kind === "sending"
-                ? "記録を取得中…"
-                : "記録をエクスポート"}
+            記録をエクスポート
         </button>
+        {#if exportState.kind === "sending"}<BusyIndicator
+                label="記録を取得中"
+            />{/if}
         <label class={grayButtonClass}>
             品目をインポート
             <input
@@ -213,7 +215,7 @@
             />
         </label>
     </div>
-    {#if busy}<p role="status">取り込み中…</p>{/if}
+    {#if busy}<BusyIndicator label="取り込み中" />{/if}
     {#if exportState.kind === "failure"}<p
             class="mt-3 text-sm text-gray-700 dark:text-gray-200"
             role="status"

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { queryKeys } from "#lib/client/query-options.ts";
     import { schedulesOptions } from "#lib/client/query-options.ts";
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
@@ -189,7 +190,7 @@
     testId="schedule-dialog"
 >
     <div class="max-h-[70vh] overflow-y-auto p-6">
-        {#if pending}<p role="status">保存中...</p>{/if}
+        {#if pending}<BusyIndicator label="保存中" />{/if}
         {#if formTarget !== null}
             <div class="mb-4">
                 <label

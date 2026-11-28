@@ -189,6 +189,94 @@ test.describe("calories", () => {
     expect(Math.abs(topGap - bottomGap)).toBeLessThanOrEqual(2);
   });
 
+  test("保存の応答を待たずに、品目と記録を続けて追加・変更し、削除できる", async ({
+    page,
+  }) => {
+    const prefix = `連続_${uniqueTestName("e2e")}`;
+    const slowProcedures = [
+      "calories.createItem",
+      "calories.updateItem",
+      "calories.createRecord",
+    ];
+    await page.route(
+      (url) =>
+        slowProcedures.some((procedure) => isTrpcUrl(url.href, procedure)),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      },
+    );
+    const itemName = page.locator("#calorie-item-name");
+    const itemAdd = itemName
+      .locator("..")
+      .getByRole("button", { name: "追加", exact: true });
+    const names = [1, 2, 3].map((index) => `${prefix}_${index}`);
+    for (const name of names) {
+      await itemName.fill(name);
+      await page.locator("#calorie-item-kcal").fill("100");
+      await itemAdd.click();
+      await expect(itemName).toHaveValue("");
+      await expect(itemAdd).toBeEnabled();
+    }
+    await expect(page.getByTestId("busy-indicator").first()).toBeVisible();
+    await expect(page.getByText("完了まで追加・変更できません")).toHaveCount(0);
+    for (const name of names)
+      await expect(
+        page.getByTestId("calorie-item-row").filter({ hasText: name }),
+      ).toBeVisible();
+
+    const recordItem = page.locator("#calorie-record-item");
+    const recordAdd = recordItem
+      .locator("..")
+      .getByRole("button", { name: "追加", exact: true });
+    for (const name of names) {
+      await recordItem.fill(name);
+      await recordAdd.click();
+      await expect(recordItem).toHaveValue("");
+    }
+    for (const name of names)
+      await expect(
+        page.getByTestId("calorie-record-row").filter({ hasText: name }),
+      ).toHaveCount(1);
+
+    for (const [index, name] of names.slice(0, 2).entries()) {
+      const itemRow = page
+        .getByTestId("calorie-item-row")
+        .filter({ hasText: name });
+      await openItemMenu(itemRow);
+      await itemRow.getByRole("menuitem", { name: "編集" }).click();
+      const itemDialog = page.getByRole("dialog", { name: "品目の編集" });
+      await itemDialog.getByLabel("kcal").fill(String(200 + index));
+      await itemDialog
+        .getByRole("button", { name: "変更", exact: true })
+        .click();
+      await expect(itemDialog).toHaveCount(0);
+    }
+    await expect(
+      page.getByTestId("calorie-item-row").filter({ hasText: names[0] }),
+    ).toContainText("200");
+    await expect(
+      page.getByTestId("calorie-item-row").filter({ hasText: names[1] }),
+    ).toContainText("201");
+
+    const recordRow = page
+      .getByTestId("calorie-record-row")
+      .filter({ hasText: names[2] });
+    const deleted = waitForSuccessfulMutationResponse(
+      page,
+      "calories.deleteRecord",
+    );
+    await openRecordMenu(recordRow);
+    await recordRow.getByRole("menuitem", { name: "削除" }).click();
+    await page
+      .getByRole("dialog", { name: "記録の削除" })
+      .getByRole("button", { name: "削除", exact: true })
+      .click();
+    await deleted;
+    await expect(recordRow).toHaveCount(0);
+    await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
+  });
+
   test("自動記録を追加し、ONとOFFを切り替えて削除できる", async ({ page }) => {
     const itemName = `自動_${uniqueTestName("e2e")}`;
     await addItem(page, itemName);

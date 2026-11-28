@@ -11,6 +11,7 @@
 
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
 
     type Item = Pick<RouterOutputs["calories"]["items"][number], "id" | "name">;
     type AutoRecord = RouterOutputs["calories"]["autoRecords"][number];
@@ -32,14 +33,7 @@
     let deleteTarget = $state<AutoRecord | undefined>();
     let openMenuId = $state<number | undefined>();
     let session = $state(Symbol());
-    let sending = $state<
-        { id: symbol; session: symbol; name: string; time: string } | undefined
-    >();
-    const sendingMessage = $derived(
-        sending
-            ? `${sending.session === session ? "" : "別の編集・追加の応答待ちです。"}${sending.time}の「${sending.name}」を保存中です。完了まで追加・変更できません。`
-            : "",
-    );
+    let pending = $state(0);
     let deleting = $state<symbol | undefined>();
 
     let timeOfDay = $state("");
@@ -79,9 +73,12 @@
         });
     }
 
+    function formSnapshot() {
+        return JSON.stringify([editing?.id, timeOfDay, itemName, quantity]);
+    }
+
     async function submit(event: SubmitEvent) {
         event.preventDefault();
-        if (sending) return;
         const item = items.find((candidate) => candidate.name === itemName);
         const numericQuantity = Number(quantity);
         if (!item || !Number.isInteger(numericQuantity) || numericQuantity < 0)
@@ -93,32 +90,22 @@
             enabled: editing?.enabled ?? true,
             tzOffsetMinutes: tzOffsetMinutes(),
         };
-        const request = Symbol();
-        const startedSession = session;
-        const snapshot = JSON.stringify([
-            editing?.id,
-            timeOfDay,
-            itemName,
-            quantity,
-        ]);
+        const submitted = { editing, timeOfDay, itemName, quantity };
         const autoRecordId = editing?.id;
-        sending = {
-            id: request,
-            session: startedSession,
-            name: itemName,
-            time: timeOfDay,
-        };
+        resetForm();
+        const clearedSession = session;
+        const cleared = formSnapshot();
+        pending++;
         try {
             if (autoRecordId === undefined) await onCreate(input);
             else await onUpdate({ autoRecordId, ...input });
-            if (
-                session === startedSession &&
-                snapshot ===
-                    JSON.stringify([editing?.id, timeOfDay, itemName, quantity])
-            )
-                resetForm();
+        } catch {
+            if (session === clearedSession && formSnapshot() === cleared) {
+                session = Symbol();
+                ({ editing, timeOfDay, itemName, quantity } = submitted);
+            }
         } finally {
-            if (sending?.id === request) sending = undefined;
+            pending--;
         }
     }
 
@@ -140,12 +127,15 @@
     class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
     aria-labelledby="calorie-auto-records-title"
 >
-    <h2
-        id="calorie-auto-records-title"
-        class="mb-1 text-lg font-bold text-gray-800 dark:text-gray-100"
-    >
-        自動記録
-    </h2>
+    <div class="mb-1 flex items-center gap-2">
+        <h2
+            id="calorie-auto-records-title"
+            class="text-lg font-bold text-gray-800 dark:text-gray-100"
+        >
+            自動記録
+        </h2>
+        {#if pending > 0}<BusyIndicator label="自動記録を保存中" />{/if}
+    </div>
     <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
         ONの設定は、毎日指定した時刻に記録を追加します。
     </p>
@@ -193,14 +183,9 @@
             />
             <button
                 type="submit"
-                disabled={sending !== undefined}
-                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
             >
-                {sending
-                    ? "保存待ち…"
-                    : editing === undefined
-                      ? "追加"
-                      : "変更"}
+                {editing === undefined ? "追加" : "変更"}
             </button>
         </form>
     {/snippet}
@@ -210,24 +195,12 @@
             title="自動記録の編集"
             onClose={resetForm}
         >
-            {#if sending}<p
-                    role="status"
-                    class="mb-3 text-sm text-gray-700 dark:text-gray-200"
-                >
-                    {sendingMessage}
-                </p>{/if}
             {@render autoRecordForm()}
         </Dialog>
     {:else}
         {@render autoRecordForm()}
     {/if}
 
-    {#if sending && editing === undefined}<p
-            role="status"
-            class="text-sm text-gray-700 dark:text-gray-200"
-        >
-            {sendingMessage}
-        </p>{/if}
     <table class="w-full table-fixed text-left text-sm">
         <colgroup>
             <col class="w-16" /><col /><col class="w-14" /><col

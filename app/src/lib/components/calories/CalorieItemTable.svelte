@@ -9,6 +9,7 @@
     } from "#lib/components/ui/styles.ts";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
     type Item = RouterOutputs["calories"]["items"][number];
@@ -37,14 +38,7 @@
     let editingId = $state<number | undefined>();
     let openMenuId = $state<number | undefined>();
     let session = $state(Symbol());
-    let sending = $state<
-        { id: symbol; session: symbol; name: string } | undefined
-    >();
-    const sendingMessage = $derived(
-        sending
-            ? `${sending.session === session ? "" : "別の編集・追加の応答待ちです。"}「${sending.name}」を保存中です。完了まで追加・変更できません。`
-            : "",
-    );
+    let pending = $state(0);
     let deleting = $state<symbol | undefined>();
 
     let deleteTarget = $state<Item | undefined>();
@@ -114,9 +108,26 @@
         note = item.note;
     }
 
+    function formSnapshot() {
+        return JSON.stringify([editingId, name, kcal, note]);
+    }
+
+    function restore(submitted: {
+        itemId: number | undefined;
+        name: string;
+        kcal: string;
+        note: string;
+    }) {
+        session = Symbol();
+        editingId = submitted.itemId;
+        if (submitted.itemId === undefined) addName = submitted.name;
+        else editName = submitted.name;
+        kcal = submitted.kcal;
+        note = submitted.note;
+    }
+
     async function submit(event: SubmitEvent) {
         event.preventDefault();
-        if (sending) return;
         const input = { name, kcal: Number(kcal), note };
         if (
             !input.name.trim() ||
@@ -124,21 +135,20 @@
             input.kcal <= 0
         )
             return;
-        const request = Symbol();
-        const startedSession = session;
-        const snapshot = JSON.stringify([editingId, name, kcal, note]);
         const itemId = editingId;
-        sending = { id: request, session: startedSession, name };
+        const submitted = { itemId, name, kcal, note };
+        clearForm();
+        const clearedSession = session;
+        const cleared = formSnapshot();
+        pending++;
         try {
             if (itemId === undefined) await onCreate(input);
             else await onUpdate({ itemId, ...input });
-            if (
-                session === startedSession &&
-                snapshot === JSON.stringify([editingId, name, kcal, note])
-            )
-                clearForm();
+        } catch {
+            if (session === clearedSession && formSnapshot() === cleared)
+                restore(submitted);
         } finally {
-            if (sending?.id === request) sending = undefined;
+            pending--;
         }
     }
 </script>
@@ -147,12 +157,15 @@
     class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
     aria-labelledby="calorie-items-title"
 >
-    <h2
-        id="calorie-items-title"
-        class="mb-3 text-lg font-bold text-gray-800 dark:text-gray-100"
-    >
-        品目
-    </h2>
+    <div class="mb-3 flex items-center gap-2">
+        <h2
+            id="calorie-items-title"
+            class="text-lg font-bold text-gray-800 dark:text-gray-100"
+        >
+            品目
+        </h2>
+        {#if pending > 0}<BusyIndicator label="品目を保存中" />{/if}
+    </div>
     {#snippet nameInput()}
         <input
             id="calorie-item-name"
@@ -199,7 +212,6 @@
             <div class="flex gap-1">
                 <button
                     type="submit"
-                    disabled={sending !== undefined}
                     class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
                 >
                     追加
@@ -208,12 +220,6 @@
         </form>
     {:else}
         <Dialog contentClass="p-6 pt-0" title="品目の編集" onClose={clearForm}>
-            {#if sending}<p
-                    role="status"
-                    class="mb-3 text-sm text-gray-700 dark:text-gray-200"
-                >
-                    {sendingMessage}
-                </p>{/if}
             <form class="@container" onsubmit={submit}>
                 <div
                     class="grid gap-3 @sm:grid-cols-[4rem_minmax(0,1fr)] @sm:items-center"
@@ -249,22 +255,15 @@
                 <div class="mt-5 flex justify-end">
                     <button
                         type="submit"
-                        disabled={sending !== undefined}
-                        class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
                     >
-                        {sending ? "保存待ち…" : "変更"}
+                        変更
                     </button>
                 </div>
             </form>
         </Dialog>
     {/if}
 
-    {#if sending && editingId === undefined}<p
-            role="status"
-            class="text-sm text-gray-700 dark:text-gray-200"
-        >
-            {sendingMessage}
-        </p>{/if}
     <!-- 横スクロールの要素で囲むと、最後の行の「⋯」メニューが表の下端で切り取られるため囲まない -->
     <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
     <table class="w-full table-fixed text-left text-sm">

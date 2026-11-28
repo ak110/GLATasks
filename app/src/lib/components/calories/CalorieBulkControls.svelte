@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { inputClass } from "#lib/components/ui/styles.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
@@ -244,14 +245,17 @@
                 class={inputClass}
             />
         </label>
-        <div class="flex items-end">
+        <div class="flex items-end gap-2">
             <button
                 type="submit"
-                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={createState.kind === "sending"}
             >
-                {createState.kind === "sending" ? "追加中…" : "一括追加"}
+                一括追加
             </button>
+            {#if createState.kind === "sending"}<span class="self-center">
+                    <BusyIndicator label="一括追加中" />
+                </span>{/if}
         </div>
     </form>
 
@@ -305,7 +309,9 @@
         </div>
     </form>
 
-    {#if deleteState.kind === "sending"}<p role="status">削除中…</p>{/if}
+    {#if deleteState.kind === "sending"}<BusyIndicator
+            label="一括削除中"
+        />{/if}
     {#if statusMessage}
         <p
             class="mt-3 text-sm text-gray-600 dark:text-gray-300"

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { timerInputClass } from "#lib/components/ui/styles.ts";
     import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
@@ -294,14 +295,17 @@
             {:else}
                 <span></span>
             {/if}
-            <button
-                type="submit"
-                disabled={submitting}
-                class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700"
-                data-testid="timer-submit-btn"
-            >
-                {submitting ? "保存中…" : mode === "create" ? "追加" : "保存"}
-            </button>
+            <div class="flex items-center gap-2">
+                {#if submitting}<BusyIndicator label="保存中" />{/if}
+                <button
+                    type="submit"
+                    disabled={submitting}
+                    class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    data-testid="timer-submit-btn"
+                >
+                    {mode === "create" ? "追加" : "保存"}
+                </button>
+            </div>
         </div>
     </form>
 </Dialog>
