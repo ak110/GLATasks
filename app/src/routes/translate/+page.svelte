@@ -2,6 +2,7 @@
     import { onDestroy, onMount } from "svelte";
     import Header from "#lib/components/layout/Header.svelte";
     import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { describePreparationDirection } from "#lib/client/translate/translate-client.ts";
     import { createTranslationController } from "#lib/client/translate/translate-controller.svelte.ts";
     import type { TranslateEngine } from "#lib/client/translate/translate.ts";
@@ -39,6 +40,23 @@
             Number((event.currentTarget as HTMLSelectElement).value),
         );
     }
+
+    const showsDirectionSelect = $derived(
+        !translation.sourceDisabled &&
+            translation.directionPreparations.length > 1,
+    );
+    const showsPrepareButton = $derived(
+        translation.pendingPreparation !== undefined &&
+            !translation.sourceDisabled,
+    );
+    const shownDirection = $derived(
+        translation.selectedPreparationTarget ??
+            (translation.selectedDirection
+                ? translation.directionPreparations[
+                      translation.selectedDirectionIndex
+                  ]
+                : undefined),
+    );
 </script>
 
 <Header page="translate" isLoading={false} />
@@ -169,7 +187,11 @@
             >
                 {translation.displayedStatus}
             </p>
-            {#if !translation.sourceDisabled && translation.directionPreparations.length > 1}
+            <BusyIndicator
+                busy={translation.busyLabel !== ""}
+                label={translation.busyLabel}
+            />
+            {#if showsDirectionSelect}
                 <label
                     class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300"
                     data-testid="translate-direction-field"
@@ -190,29 +212,15 @@
                         {/each}
                     </select>
                 </label>
-            {/if}
-            {#if translation.selectedPreparationTarget}
+            {:else if shownDirection && !showsPrepareButton}
                 <span
                     class="text-sm text-gray-600 dark:text-gray-300"
                     data-testid="translate-direction-status"
                 >
-                    {describePreparationDirection(
-                        translation.selectedPreparationTarget,
-                    )}
-                </span>
-            {:else if translation.selectedDirection && translation.directionPreparations[translation.selectedDirectionIndex]}
-                <span
-                    class="text-sm text-gray-600 dark:text-gray-300"
-                    data-testid="translate-direction-status"
-                >
-                    {describePreparationDirection(
-                        translation.directionPreparations[
-                            translation.selectedDirectionIndex
-                        ],
-                    )}
+                    {describePreparationDirection(shownDirection)}
                 </span>
             {/if}
-            {#if translation.pendingPreparation && !translation.sourceDisabled}
+            {#if showsPrepareButton}
                 <button
                     type="button"
                     onclick={translation.handlePrepare}
@@ -223,12 +231,12 @@
                 >
                     {#if translation.isPreparing && translation.preparationProgress !== undefined}
                         準備中（{translation.preparationProgress}%）
+                    {:else if shownDirection && !showsDirectionSelect}
+                        モデルを準備する（{describePreparationDirection(
+                            shownDirection,
+                        )}）
                     {:else}
-                        モデルを準備する（{translation.selectedPreparationTarget
-                            ? describePreparationDirection(
-                                  translation.selectedPreparationTarget,
-                              )
-                            : "モデル"}）
+                        モデルを準備する
                     {/if}
                 </button>
             {/if}

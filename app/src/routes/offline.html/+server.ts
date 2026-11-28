@@ -28,10 +28,6 @@ const HTML = `<!doctype html>
         color: #373fff;
       }
 
-      p {
-        margin-block: 1rem;
-      }
-
       button {
         display: block;
       }
@@ -40,7 +36,6 @@ const HTML = `<!doctype html>
   <body>
     <h1>You are offline</h1>
 
-    <p>Click the button below to try reloading.</p>
     <button type="button">⤾ Reload</button>
 
     <!-- inline the webpage's javascript file -->

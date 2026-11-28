@@ -689,7 +689,7 @@
 <PromptDialog
     open={state.dialogs.renameListDialog.open}
     title="リスト名の変更"
-    message="新しいリスト名を入力してください"
+    inputLabel="リスト名"
     defaultValue={state.dialogs.renameListDialog.currentTitle}
     submitLabel="変更"
     onSubmit={submitRenameList}

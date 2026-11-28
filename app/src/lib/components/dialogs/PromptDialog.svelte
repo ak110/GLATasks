@@ -5,7 +5,7 @@
     interface Props {
         open: boolean;
         title?: string;
-        message?: string;
+        inputLabel: string;
         placeholder?: string;
         defaultValue?: string;
         submitLabel?: string;
@@ -18,7 +18,7 @@
     let {
         open,
         title,
-        message,
+        inputLabel,
         placeholder = "",
         defaultValue = "",
         submitLabel = "OK",
@@ -28,6 +28,7 @@
         validator,
     }: Props = $props();
 
+    const inputId = $props.id();
     let inputValue = $state("");
     let inputEl = $state<HTMLInputElement | null>(null);
 
@@ -60,12 +61,14 @@
     label="入力ダイアログ"
 >
     <div class="p-6">
-        {#if message}
-            <p class="mb-4 text-gray-700 dark:text-gray-200">
-                {message}
-            </p>
-        {/if}
+        <label
+            class="mb-1 block text-sm text-gray-700 dark:text-gray-200"
+            for={inputId}
+        >
+            {inputLabel}
+        </label>
         <input
+            id={inputId}
             bind:this={inputEl}
             bind:value={inputValue}
             type="text"

@@ -49,9 +49,15 @@ test.describe("translate", () => {
       await expect(directionSelect).toBeVisible({ timeout: 5000 });
       await expect(directionSelect.locator("option")).toHaveCount(2);
       await directionSelect.selectOption("1");
-      await expect(
-        page.getByTestId("translate-direction-status"),
-      ).toContainText("相手言語 → 母語");
+      await expect(directionSelect.locator("option:checked")).toHaveText(
+        "相手言語 → 母語",
+      );
+      await expect(page.getByTestId("translate-direction-status")).toHaveCount(
+        0,
+      );
+      await expect(page.getByTestId("translate-prepare-btn")).toHaveText(
+        "モデルを準備する",
+      );
       await page.getByTestId("translate-prepare-btn").click();
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[en>ja] こんにちは",
@@ -62,9 +68,12 @@ test.describe("translate", () => {
       expect(state.translatorCreateCount).toBe(1);
       expect(state.translatorCreatePairs).toEqual(["en>ja"]);
       expect(state.translatorCreateActivationIds[0]).toBeGreaterThan(0);
-      await expect(
-        page.getByTestId("translate-direction-status"),
-      ).toContainText("相手言語 → 母語");
+      await expect(directionSelect.locator("option:checked")).toHaveText(
+        "相手言語 → 母語",
+      );
+      await expect(page.getByTestId("translate-direction-status")).toHaveCount(
+        0,
+      );
 
       await expect(directionSelect).toBeVisible();
       await directionSelect.selectOption("0");
@@ -74,13 +83,55 @@ test.describe("translate", () => {
         "[ja>en] こんにちは",
         { timeout: 5000 },
       );
-      await expect(
-        page.getByTestId("translate-direction-status"),
-      ).toContainText("母語 → 相手言語");
+      await expect(directionSelect.locator("option:checked")).toHaveText(
+        "母語 → 相手言語",
+      );
+      await expect(page.getByTestId("translate-direction-status")).toHaveCount(
+        0,
+      );
       const switchedState = await getState(page);
       expect(switchedState.detectorCreateCount).toBe(0);
       expect(switchedState.translatorCreateCount).toBe(2);
       expect(switchedState.translatorCreatePairs).toEqual(["en>ja", "ja>en"]);
+    });
+
+    test("選べる方向が1つの時は、準備前は準備ボタン、準備後は方向の表示だけで方向を示す", async ({
+      page,
+    }) => {
+      await installAiStubs(page, {
+        detectorAvailability: "downloadable",
+        translatorAvailabilityByDirection: {
+          nativeToForeign: "downloadable",
+          foreignToNative: "unavailable",
+        },
+      });
+      await page.reload();
+      await expectStubbedPageReady(page);
+      await page.getByTestId("translate-source-input").fill("こんにちは");
+      const prepareButton = page.getByTestId("translate-prepare-btn");
+      await expect(prepareButton).toHaveText(
+        "モデルを準備する（母語 → 相手言語）",
+        { timeout: 5000 },
+      );
+      await expect(page.getByTestId("translate-direction-select")).toHaveCount(
+        0,
+      );
+      await expect(page.getByTestId("translate-direction-status")).toHaveCount(
+        0,
+      );
+
+      await prepareButton.click();
+      await expect(page.getByTestId("translate-target-output")).toHaveValue(
+        "[ja>en] こんにちは",
+        { timeout: 5000 },
+      );
+      await expect(page.getByTestId("translate-direction-status")).toHaveText(
+        "母語 → 相手言語",
+      );
+      await expect(prepareButton).toHaveCount(0);
+      await expect(page.getByTestId("translate-direction-select")).toHaveCount(
+        0,
+      );
     });
 
     test("detector available時はTranslator準備後も次の入力を自動検出する", async ({

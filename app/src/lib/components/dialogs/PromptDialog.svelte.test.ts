@@ -8,6 +8,7 @@ describe("PromptDialog", () => {
     render(PromptDialog, {
       props: {
         open: true,
+        inputLabel: "リスト名",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -20,6 +21,7 @@ describe("PromptDialog", () => {
     render(PromptDialog, {
       props: {
         open: false,
+        inputLabel: "リスト名",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -33,6 +35,7 @@ describe("PromptDialog", () => {
       props: {
         open: true,
         title: "リスト名を入力",
+        inputLabel: "リスト名",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -43,19 +46,17 @@ describe("PromptDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("message が指定されたとき説明文が表示される", () => {
+  it("入力欄は画面上のラベルを名前に持つ", () => {
     render(PromptDialog, {
       props: {
         open: true,
-        message: "新しいリスト名を入力してください。",
+        inputLabel: "リスト名",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
     });
 
-    expect(
-      screen.getByText("新しいリスト名を入力してください。"),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "リスト名" })).toBeVisible();
   });
 
   it("submitLabel と cancelLabel が表示される", () => {
@@ -64,6 +65,7 @@ describe("PromptDialog", () => {
         open: true,
         submitLabel: "作成",
         cancelLabel: "やめる",
+        inputLabel: "リスト名",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },

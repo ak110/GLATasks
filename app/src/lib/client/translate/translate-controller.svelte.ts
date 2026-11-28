@@ -167,13 +167,20 @@ export function createTranslationController() {
   const displayedStatus = $derived.by(() => {
     if (statusMessage) return statusMessage;
     if (!initialized) return "";
-    if (!availabilityReady) return "翻訳機能を確認しています...";
     if (availableEngines.length === 0) {
       return "このブラウザはブラウザ内蔵の翻訳機能に対応していません。Chrome 138以降のデスクトップ版とブラウザ内蔵モデルが必要です";
     }
-    if (pendingPreparationStale)
-      return "入力または設定の変更を確認しています...";
+    if (!availabilityReady || pendingPreparationStale) return "";
     return languageStatus;
+  });
+  const busyLabel = $derived.by(() => {
+    if (!initialized) return "";
+    if (!availabilityReady) return "翻訳機能を確認中";
+    if (pendingPreparationStale) return "入力または設定の変更を確認中";
+    if (work.phase === "preparing") return "モデルを準備中";
+    const translation = work.phase === "refreshing" ? work.latest : work;
+    if (translation.phase === "translating") return "翻訳中";
+    return "";
   });
   const sourceDisabled = $derived(
     initialized && availabilityReady && availableEngines.length === 0,
@@ -284,7 +291,6 @@ export function createTranslationController() {
           ...work,
           pending: { ...work.pending, selectedIndex: pendingIndex },
         };
-        statusMessage = `準備対象: ${describePreparationDirection(selectedTarget)}`;
       }
       return;
     }
@@ -292,7 +298,7 @@ export function createTranslationController() {
     selectedDirection = selectedTarget.direction;
     if (availabilityReady)
       scheduleTranslation(makeCurrentRequest(selectedDirection));
-    statusMessage = `翻訳方向を変更しました: ${describePreparationDirection(selectedTarget)}`;
+    statusMessage = "";
   }
 
   function updateDirectionPreparations(
@@ -334,7 +340,7 @@ export function createTranslationController() {
     const startIndex = resume?.translationIndex ?? 0;
     let translatedText = resume?.translatedText ?? "";
     targetText = translatedText;
-    statusMessage = "翻訳中...";
+    statusMessage = "";
 
     try {
       for (let index = startIndex; index < translationUnits.length; index++) {
@@ -397,7 +403,7 @@ export function createTranslationController() {
             translatedText,
           };
           transitionTranslation({ phase: "waiting", pending, stale: false });
-          statusMessage = `準備が必要です: ${result.preparation.map(describePreparationDirection).join("、")}。「モデルを準備する」ボタンを押してください`;
+          statusMessage = `準備が必要です: ${result.preparation.map(describePreparationDirection).join("、")}`;
           return;
         }
         if (result.status === "unavailable") {
@@ -449,7 +455,7 @@ export function createTranslationController() {
       progress: 0,
       token,
     });
-    statusMessage = "準備中...";
+    statusMessage = "";
     const currentPreparation = () =>
       (work.phase === "preparing" || work.phase === "refreshing") &&
       work.token === token
@@ -630,6 +636,9 @@ export function createTranslationController() {
     },
     get displayedStatus() {
       return displayedStatus;
+    },
+    get busyLabel() {
+      return busyLabel;
     },
     get sourceDisabled() {
       return sourceDisabled;

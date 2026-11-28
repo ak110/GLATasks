@@ -107,7 +107,7 @@
                 disabled={busy}
                 data-testid="current-password"
             />
-        {:else}
+        {:else if !(passwordEnabled && hasPasskeys)}
             <p class="text-sm">登録済みのパスキーで確認します。</p>
         {/if}
         {#if error}<p
