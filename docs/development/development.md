@@ -74,6 +74,32 @@ e2eテスト（`make test-e2e`）は開発環境とは別のComposeプロジェ�
 成功・失敗とも終了時に試験用の資源を回収し、途中で止まった前回の資源も次回の開始時に回収する。
 CI（`CI=true`）では新しいデータ置き場で起動済みのproduction構成へそのまま接続する。
 
+### 画面操作の速度を遅延条件で比べる
+
+保存の待ち時間などを版の間で遅延条件の下で比べる時は、Playwrightの`page.route`で要求を止め、一定時間後に送る方法を使わない。
+傍受した要求の送出（Resource Timingの`fetchStart`から`requestStart`）がブラウザー側の描画の後へずれるため、描画の重い版だけ応答の計測値が長くなる。
+実際に、200msの遅延で品目の追加を比べた時、傍受では2版の応答の中央値が216.5msと231.0msに分かれたが、通信路の遅延では211.5msと212.5msだった。
+応答の書き換えや失敗の再現など、速度を比べない用途での`page.route`の利用は妨げない。
+
+遅延は要求を傍受せずに通信路で与える。
+隔離E2E構成では、Playwrightのコンテナーのネットワーク名前空間で`tc`の`netem`を使い、webコンテナー宛ての送信だけに遅延を加える。
+
+1. 比べる版ごとに作業ツリーを用意し、productionビルドのイメージで隔離E2E構成を起動する。データ、操作の反復回数、除外する暖機の回数を版の間でそろえる
+2. `make test-e2e`と並行して、Playwrightのコンテナー（`<ディレクトリ名>-e2e-playwright-run-…`）とwebのコンテナー（`<ディレクトリ名>-e2e-web-1`）が現れるのを`docker ps`で待つ
+3. webのコンテナーのIPを、次の例の1行目の`docker inspect`で得る
+4. `tc`を含むイメージ（`mariadb:lts`など）の補助コンテナーを、`NET_ADMIN`の権限を付けてPlaywrightのコンテナーのネットワーク名前空間で起動し、web宛ての送信だけに遅延を設定する
+
+```bash
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' <webのコンテナー>
+docker run --rm --net "container:<Playwrightのコンテナー>" --cap-add NET_ADMIN --entrypoint sh mariadb:lts -c "
+  tc qdisc add dev eth0 root handle 1: prio &&
+  tc qdisc add dev eth0 parent 1:3 handle 30: netem delay 200ms &&
+  tc filter add dev eth0 protocol ip parent 1:0 prio 3 u32 match ip dst <webのIP>/32 flowid 1:3"
+```
+
+比べる指標は、利用者が待つ時間（クリックから次の操作を受け付けるまで）と、保存の完了（クリックから応答の`responseEnd`まで）に分ける。
+どの区間で差が出たかを調べる時は、対象の要求のResource Timingの各時刻を記録する。
+
 ### 依存更新後の追随作業
 
 `make update`は`pnpm update --latest`により`package.json`の指定範囲を超えて更新する。
