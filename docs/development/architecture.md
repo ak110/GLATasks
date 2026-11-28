@@ -127,3 +127,25 @@ drizzle-orm mysql2ドライバーの`db.transaction`は内部でテキストプ�
 `Buffer`パラメーターを16進数リテラルへ変換して送るため、実バイト数の約2倍のSQLテキストがサーバーへ送られる。
 `db/my.cnf`の`max_allowed_packet`は想定するバイナリサイズの3倍以上に設定する（添付ファイル上限10 MiBに対し現行値は`64M`）。
 新しいBLOB系カラムを追加する場合は同基準で再点検する。
+
+## カロリー集計の指標
+
+カロリー画面とMCPの`calories.summary`が返す集計値は、`getCalorieSummary`が対象の記録を読み、`calculateCalorieSummary`が計算する。
+集計値を返す新しい処理（画面、MCP、CSVなど）もこの2つと`recordTotalKcal`を使い、記録の数量を直接合計する別の計算を作らない。
+記録の数量は一時項目と品目の記録で単位が違い、指標ごとに期間の取り方と判定しない日も違うためである。
+
+関数の所在は、`getCalorieSummary`が`app/src/lib/server/api/calories-summary.ts`、`dayStartOf`が`app/src/lib/calorie-date.ts`、ほかは`app/src/lib/calorie-summary.ts`である。
+試験の所在は、`calories.test.ts`が`app/src/lib/server/api/`、`calorie-summary.test.ts`が`app/src/lib/`である。
+
+| 項目 | 定義 | 関数 | 境界を確かめる試験 |
+| --- | --- | --- | --- |
+| 記録のkcal | 一時項目（`temporary_name`がある記録）は数量がそのままkcal、品目の記録は品目のkcal×数量。数量0は0 kcal | `recordTotalKcal` | `calories.test.ts`「一時項目は品目と掛け算せず、同名の品目を後から作成しても一時項目のまま一覧と集計へ含める」 |
+| 集計の対象 | 自分の記録で、摂取日時が集計の開始（`calorieSummaryStart`）から現在時刻までのもの。現在時刻より後の記録は含めない | `getCalorieSummary` | `calories.test.ts`「期間の境界ちょうどの記録を平均へ含める」「現在時刻ちょうどの記録は集計へ含め、直後の記録はペース・平均・今日の残量のいずれにも含めない」 |
+| 1日当たりペース | 各記録のkcalに、経過時間に応じた重み`exp(-経過時間/24時間)`を掛けた合計 | `dailyPaceKcal` | `calorie-summary.test.ts`「ペースは経過時間に応じた重みで数え、平均は期間の合計を日数で割る」「摂取した分だけペースが増える」「一定の速さで摂取し続けるとペースが1日当たり摂取量へ収束する」 |
+| 7日間・28日間平均 | 現在時刻からN×24時間前（その時刻ちょうどを含む）までの合計をNで割った値。日の区切りは使わない | `averageDailyKcal` | `calorie-summary.test.ts`「7日間平均と28日間平均は期間の内側の記録だけを数える」、`calories.test.ts`「期間の境界ちょうどの記録を平均へ含める」 |
+| ペース・平均の表示値と目標比 | `dailyKcal`は上の値を整数kcalへ四捨五入した値。`percentage`は四捨五入する前の値の目標値に対する百分率を、小数1桁へ四捨五入した値 | `calculateCalorieSummary` | `calorie-summary.test.ts`「ペースは経過時間に応じた重みで数え、平均は期間の合計を日数で割る」 |
+| 日の区切り | 端末の時差（`tzOffsetMinutes`）での早朝4時。達成状況と今日の残量だけが使う | `dayStartOf` | `calorie-summary.test.ts`「早朝4時の区切りと端末の時差で記録の日を分ける」 |
+| 達成状況の各日 | 昨日から28日前までの各日について、その日までの7日間（記録の無い日は0 kcal）の1日当たり平均を整数kcalへ四捨五入した値（`averageKcal`）が目標値以下なら達成、超えれば未達。画面に出す平均と同じ値で判定するため、四捨五入する前に目標値を0.5 kcal未満だけ超える平均は達成になる。7日間が最初の記録の日より前にかかる日は判定しない（`unrated`、平均は`null`） | `calculateAchievement` | `calorie-summary.test.ts`「直近28確定日を古い順に並べ、当日を含めない」「7日平均が目標と等しい日を達成とし、超えた日で連続日数が止まる」「7日間の合計が目標×7+$extraKcal kcalの日は、整数へ四捨五入した平均$averageKcal kcalで判定する」「最初の記録の日より前へかかる窓は判定対象外とする」「記録が無い利用者はすべて判定対象外とする」「記録の無い日を0kcalとして平均へ含める」 |
+| 昨日の7日平均・連続日数・先週比 | `latestAverageKcal`は昨日までの7日間の1日当たり平均を整数kcalへ四捨五入した値（判定しない日なら`null`）。連続日数は昨日から遡って達成が続く日数（最大28）。先週比は四捨五入する前の昨日の7日平均から7日前の7日平均を引いて四捨五入した値で、どちらかが判定しない日なら`null` | `calculateAchievement` | `calorie-summary.test.ts`「記録が無い利用者はすべて判定対象外とする」「28確定日すべてが達成なら連続日数は28となる」「先週比は昨日の7日平均から7日前の7日平均を引いた値とする」「7日前の窓が判定対象外なら先週比を算出しない」 |
+| 今日の残量 | 目標値と今日の早朝4時以降の摂取量の差（目標値−摂取量）。過去の日の余裕や超過は含めない。記録が1件も無い利用者にも目標値をそのまま返す | `calculateAchievement` | `calorie-summary.test.ts`「今日の残量は朝4時以降の摂取量だけを1日目標から引き、過去の余裕や超過を含めない」 |
+| 目標値 | 利用者の設定（`calorieGoalKcal`）。未設定なら1615 kcal（`DEFAULT_CALORIE_GOAL_KCAL`） | `getCalorieSummary` | `calories.test.ts`「期間の境界ちょうどの記録を平均へ含める」 |

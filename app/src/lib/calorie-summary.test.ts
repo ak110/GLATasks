@@ -217,6 +217,27 @@ describe("達成状況", () => {
     expect(achievement.streakDays).toBe(1);
   });
 
+  it.each([
+    { extraKcal: 3, averageKcal: 1000, status: "achieved" },
+    { extraKcal: 4, averageKcal: 1001, status: "missed" },
+  ])(
+    "7日間の合計が目標×7+$extraKcal kcalの日は、整数へ四捨五入した平均$averageKcal kcalで判定する",
+    ({ extraKcal, averageKcal, status }) => {
+      const rows = [...daysRows(2, 7, 1000), dayRow(1, 1000 + extraKcal)];
+
+      const { achievement } = summarizeRows(rows, 1000, {
+        firstRecordAt: LONG_AGO,
+      });
+
+      expect(achievement.days[27]).toEqual({
+        date: "2026/08/31",
+        averageKcal,
+        status,
+      });
+      expect(achievement.latestAverageKcal).toBe(averageKcal);
+    },
+  );
+
   it("最初の記録の日より前へかかる窓は判定対象外とする", () => {
     const rows = daysRows(1, 8, 100);
 

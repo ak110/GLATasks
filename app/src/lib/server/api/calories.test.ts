@@ -285,6 +285,34 @@ describeDb("カロリー計算API", () => {
     ]);
   });
 
+  it("現在時刻ちょうどの記録は集計へ含め、直後の記録はペース・平均・今日の残量のいずれにも含めない", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    await createCalorieItem(userId, { name: "食品", kcal: 100, note: "" });
+    const [item] = await getCalorieItems(userId);
+    for (const [consumedAt, quantity] of [
+      ["2026/09/01 12:00", 1],
+      ["2026/09/01 12:01", 10],
+    ] as const) {
+      await createCalorieRecord(userId, {
+        consumedAt,
+        itemId: item.id,
+        quantity,
+        tzOffsetMinutes: 0,
+      });
+    }
+
+    const summary = await getCalorieSummary(
+      userId,
+      0,
+      new Date("2026-09-01T12:00:00.000Z"),
+    );
+    expect(summary.periods.map((period) => period.dailyKcal)).toEqual([
+      100, 14, 4,
+    ]);
+    expect(summary.achievement.todayRemainingKcal).toBe(1515);
+  });
+
   it("未知品目を含む記録CSVは1行も反映しない", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);
