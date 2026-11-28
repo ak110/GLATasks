@@ -34,7 +34,7 @@ mutation完了時にSSEで他タブ・他端末へ通知する。
 - クライアントはイベント受信時にTanStack Queryの`invalidateQueries`で該当データを再取得する。
   通知は最新値の取り直しの合図として扱い、通知と通信の回復の取り直しは、データが無く取得中のクエリーを先に取り消してから取り直して最新へそろえる（`query-refetch.ts`）。
   TanStack Queryはデータの無い取得中のクエリーへの取り直しで進行中の取得を再利用し、通知より前の状態が残るためである。
-  `query-sync-orderings.dom.test.ts`が通知・重複・再接続・通信回復の並びと応答の解決順を網羅して確かめる
+  `query-sync-orderings.dom.test.ts`が通知・重複・再接続・通信回復の並びと、操作の間を含む応答の順を網羅し、表示が古い状態へ戻らず最後に最新へそろうことを確かめる
 - nginxは`/api/events`に`proxy_buffering off`を設定する。SSEがバッファされると配信が遅れるためである
 - ブラウザーのネットワークタイマー減速などで接続がゾンビ化するため、`EventSource`の自動再接続だけに頼らず、受信途絶の監視と強制再接続、ポーリングによる再取得を併用する
 - heartbeatは名前付きイベント（`event: heartbeat`）で送る。
