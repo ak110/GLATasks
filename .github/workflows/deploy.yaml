@@ -107,6 +107,8 @@ jobs:
             printf '配備に渡されたdigestが不正: %q\nbuild-and-pushの「Build and push Docker image to GHCR」でpushの成否とdigestを確認する。\n' "$IMAGE_DIGEST" >&2
             exit 1
           fi
+          deploy_log="$(mktemp)"
+          trap 'rm -f -- "$deploy_log"' EXIT
           {
             printf 'set -- %s\n' "$IMAGE_DIGEST"
             cat <<'BASH'
@@ -133,10 +135,14 @@ jobs:
             printf '配備先で docker inspect %s と docker image inspect %s を実行し、appが使うイメージIDと稼働状態を照合する。\n' "$app" "$GLATASKS_IMAGE" >&2
             exit 1
           fi
-          echo "Deployed $GLATASKS_IMAGE"
           docker system prune --all --volumes --force
+          printf 'Deployed %s\n' "$GLATASKS_IMAGE"
           BASH
-          } | ssh ubuntu@aws.tqzh.tk 'bash -s'
+          } | ssh -T ubuntu@aws.tqzh.tk 'script=$(cat) && exec bash -c "$script" </dev/null' | tee "$deploy_log"
+          if [[ "$(tail -n 1 -- "$deploy_log")" != "Deployed ghcr.io/ak110/glatasks@$IMAGE_DIGEST" ]]; then
+            printf '配備と稼働イメージの照合の完了を確認できませんでした。配備先のログと稼働イメージを確認してください。\n' >&2
+            exit 1
+          fi
 
   record-release-deployment:
     if: inputs.update_release && github.ref_type == 'tag'
