@@ -15,6 +15,11 @@ import {
 
 import { startEditedFieldTracking } from "#lib/client/ui/user-busy.ts";
 
+vi.mock("#lib/client/request-start.ts", () => ({
+  notifyRequestStarted: () => {},
+  waitForRequestStart: () => Promise.resolve(),
+}));
+
 const items = [
   {
     id: 1,

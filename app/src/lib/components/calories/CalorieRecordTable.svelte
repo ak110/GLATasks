@@ -18,6 +18,11 @@
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
+    import {
+        clearAfterSend,
+        startRequest,
+        type Cleared,
+    } from "./send-first.ts";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
     type Item = Pick<
@@ -238,7 +243,10 @@
         quantity = submitted.quantity;
     }
 
+    let dispatching = false;
+
     async function saveRecord(input: RecordInput) {
+        if (dispatching) return;
         const submitted: Submitted = {
             recordId: editingId,
             keepTemporary: form.keepTemporary,
@@ -247,25 +255,33 @@
             itemName,
             quantity,
         };
-        resetForm();
-        await send({ submitted, input }, form.session, snapshot());
+        dispatching = true;
+        await send({ submitted, input }, () => {
+            resetForm();
+            dispatching = false;
+            return { session: form.session, snapshot: snapshot() };
+        });
     }
 
     type Job = { submitted: Submitted; input: RecordInput };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
     const updates = createKeyedQueue();
 
-    async function send(job: Job, clearedSession?: symbol, cleared?: string) {
+    async function send(job: Job, clear?: () => Cleared) {
         const recordId = job.submitted.recordId;
         pending++;
-        try {
-            if (recordId === undefined) await onCreate(job.input);
-            else
-                await updates(recordId, () =>
-                    onUpdate({ recordId, ...job.input }),
-                );
-        } catch {
-            if (form.session === clearedSession && snapshot() === cleared)
+        const saved = startRequest(() =>
+            recordId === undefined
+                ? onCreate(job.input)
+                : updates(recordId, () => onUpdate({ recordId, ...job.input })),
+        );
+        const cleared = clear && (await clearAfterSend(clear));
+        if (!(await saved)) {
+            if (
+                cleared &&
+                form.session === cleared.session &&
+                snapshot() === cleared.snapshot
+            )
                 restore(job.submitted);
             else
                 unsaved = addUnsaved(
@@ -273,9 +289,8 @@
                     job.submitted.itemName.trim(),
                     job,
                 );
-        } finally {
-            pending--;
         }
+        pending--;
     }
 
     function retry(entry: UnsavedEntry<Job>) {

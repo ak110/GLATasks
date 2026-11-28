@@ -7,6 +7,11 @@ import {
 } from "#lib/client/ui/user-busy.ts";
 import CalorieRecordTable from "./CalorieRecordTable.svelte";
 
+vi.mock("#lib/client/request-start.ts", () => ({
+  notifyRequestStarted: () => {},
+  waitForRequestStart: () => Promise.resolve(),
+}));
+
 const record = {
   id: 1,
   itemId: 2,

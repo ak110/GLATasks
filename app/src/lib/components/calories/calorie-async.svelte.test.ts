@@ -12,6 +12,11 @@ import CalorieAutoRecordPanel from "./CalorieAutoRecordPanel.svelte";
 import CalorieCsvControls from "./CalorieCsvControls.svelte";
 import CalorieBulkControls from "./CalorieBulkControls.svelte";
 
+vi.mock("#lib/client/request-start.ts", () => ({
+  notifyRequestStarted: () => {},
+  waitForRequestStart: () => Promise.resolve(),
+}));
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -61,6 +66,61 @@ async function editRow(menu: string, index: number) {
 }
 
 describe("カロリーの非同期フォーム", () => {
+  it.each(["記録", "品目", "自動記録"])(
+    "%sの追加は送信を始めてから入力欄を空ける",
+    async (kind) => {
+      const label = kind === "品目" ? "品目名" : "品目";
+      let valueAtSend: string | undefined;
+      const onCreate = vi.fn(() => {
+        valueAtSend = (screen.getByLabelText(label) as HTMLInputElement).value;
+        return Promise.resolve();
+      });
+      if (kind === "記録")
+        render(CalorieRecordTable, {
+          items,
+          records: [],
+          windowOffset: 0,
+          onWindowChange: vi.fn(),
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else if (kind === "品目")
+        render(CalorieItemTable, {
+          items,
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else
+        render(CalorieAutoRecordPanel, {
+          items,
+          autoRecords: [],
+          onCreate,
+          onUpdate: vi.fn(),
+          onDelete: vi.fn(),
+        });
+      await fireEvent.input(screen.getByLabelText(label), {
+        target: { value: "食品" },
+      });
+      if (kind === "品目")
+        await fireEvent.input(screen.getByLabelText("kcal"), {
+          target: { value: "120" },
+        });
+      if (kind === "自動記録")
+        await fireEvent.input(screen.getByLabelText("時刻"), {
+          target: { value: "08:30" },
+        });
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await waitFor(() => expect(screen.getByLabelText(label)).toHaveValue(""));
+      expect(valueAtSend).toBe("食品");
+    },
+  );
+
   it.each(["記録", "品目", "自動記録"])(
     "%sの同じ行への変更は、先の変更の完了後に送り、最後の入力を最後に保存する",
     async (kind) => {

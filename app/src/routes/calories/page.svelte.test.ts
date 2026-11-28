@@ -9,6 +9,11 @@ import { QueryClient } from "@tanstack/svelte-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CaloriePageFixture from "#lib/components/calories/CaloriePage.test-fixture.svelte";
 
+vi.mock("#lib/client/request-start.ts", () => ({
+  notifyRequestStarted: () => {},
+  waitForRequestStart: () => Promise.resolve(),
+}));
+
 const queries = vi.hoisted(() => ({
   items: vi.fn(),
   records: vi.fn(),

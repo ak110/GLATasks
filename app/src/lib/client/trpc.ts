@@ -3,6 +3,7 @@ import { observable } from "@trpc/server/observable";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "#lib/server/trpc.ts";
 import { encrypt, decrypt } from "#lib/crypto.ts";
+import { notifyRequestStarted } from "#lib/client/request-start.ts";
 
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type RouterInputs = inferRouterInputs<AppRouter>;
@@ -115,7 +116,9 @@ async function encryptedFetch(
       );
     }
   }
-  return fetch(url, init);
+  const response = fetch(url, init);
+  notifyRequestStarted();
+  return response;
 }
 
 export const trpc = createTRPCClient<AppRouter>({

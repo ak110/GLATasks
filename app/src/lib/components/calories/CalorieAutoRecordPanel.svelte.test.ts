@@ -7,6 +7,11 @@ import {
 } from "#lib/client/ui/user-busy.ts";
 import CalorieAutoRecordPanel from "./CalorieAutoRecordPanel.svelte";
 
+vi.mock("#lib/client/request-start.ts", () => ({
+  notifyRequestStarted: () => {},
+  waitForRequestStart: () => Promise.resolve(),
+}));
+
 describe("CalorieAutoRecordPanel", () => {
   it("入力した追加欄は作業中とみなし、追加に成功して初期値へ戻ると作業中でなくなる", async () => {
     const stopTracking = startEditedFieldTracking();

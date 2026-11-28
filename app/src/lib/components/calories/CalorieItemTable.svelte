@@ -14,6 +14,11 @@
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
+    import {
+        clearAfterSend,
+        startRequest,
+        type Cleared,
+    } from "./send-first.ts";
 
     type Item = RouterOutputs["calories"]["items"][number];
     type ItemInput = RouterInputs["calories"]["createItem"];
@@ -132,24 +137,27 @@
         note = submitted.note;
     }
 
+    let dispatching = false;
+
     async function submit(event: SubmitEvent) {
         event.preventDefault();
         if (
+            dispatching ||
             !name.trim() ||
             !Number.isInteger(Number(kcal)) ||
             Number(kcal) <= 0
         )
             return;
         const submitted = { itemId: editingId, name, kcal, note };
-        clearForm();
-        await send(submitted, session, formSnapshot());
+        dispatching = true;
+        await send(submitted, () => {
+            clearForm();
+            dispatching = false;
+            return { session, snapshot: formSnapshot() };
+        });
     }
 
-    async function send(
-        submitted: Submitted,
-        clearedSession?: symbol,
-        cleared?: string,
-    ) {
+    async function send(submitted: Submitted, clear?: () => Cleared) {
         const input = {
             name: submitted.name,
             kcal: Number(submitted.kcal),
@@ -157,16 +165,22 @@
         };
         const itemId = submitted.itemId;
         pending++;
-        try {
-            if (itemId === undefined) await onCreate(input);
-            else await updates(itemId, () => onUpdate({ itemId, ...input }));
-        } catch {
-            if (session === clearedSession && formSnapshot() === cleared)
+        const saved = startRequest(() =>
+            itemId === undefined
+                ? onCreate(input)
+                : updates(itemId, () => onUpdate({ itemId, ...input })),
+        );
+        const cleared = clear && (await clearAfterSend(clear));
+        if (!(await saved)) {
+            if (
+                cleared &&
+                session === cleared.session &&
+                formSnapshot() === cleared.snapshot
+            )
                 restore(submitted);
             else unsaved = addUnsaved(unsaved, submitted.name, submitted);
-        } finally {
-            pending--;
         }
+        pending--;
     }
 
     function retry(entry: UnsavedEntry<Submitted>) {

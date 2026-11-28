@@ -15,6 +15,11 @@
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
+    import {
+        clearAfterSend,
+        startRequest,
+        type Cleared,
+    } from "./send-first.ts";
 
     type Item = Pick<RouterOutputs["calories"]["items"][number], "id" | "name">;
     type AutoRecord = RouterOutputs["calories"]["autoRecords"][number];
@@ -39,6 +44,7 @@
     let pending = $state(0);
     let deleting = $state<symbol | undefined>();
     const updates = createKeyedQueue();
+    let dispatching = false;
 
     let timeOfDay = $state("");
     let itemName = $state("");
@@ -87,7 +93,12 @@
         event.preventDefault();
         const item = items.find((candidate) => candidate.name === itemName);
         const numericQuantity = Number(quantity);
-        if (!item || !Number.isInteger(numericQuantity) || numericQuantity < 0)
+        if (
+            dispatching ||
+            !item ||
+            !Number.isInteger(numericQuantity) ||
+            numericQuantity < 0
+        )
             return;
         const input = {
             timeOfDay: timeOfDay,
@@ -97,8 +108,12 @@
             tzOffsetMinutes: tzOffsetMinutes(),
         };
         const submitted = { editing, timeOfDay, itemName, quantity };
-        resetForm();
-        await send({ submitted, input }, session, formSnapshot());
+        dispatching = true;
+        await send({ submitted, input }, () => {
+            resetForm();
+            dispatching = false;
+            return { session, snapshot: formSnapshot() };
+        });
     }
 
     type Job = {
@@ -112,17 +127,23 @@
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
 
-    async function send(job: Job, clearedSession?: symbol, cleared?: string) {
+    async function send(job: Job, clear?: () => Cleared) {
         const autoRecordId = job.submitted.editing?.id;
         pending++;
-        try {
-            if (autoRecordId === undefined) await onCreate(job.input);
-            else
-                await updates(autoRecordId, () =>
-                    onUpdate({ autoRecordId, ...job.input }),
-                );
-        } catch {
-            if (session === clearedSession && formSnapshot() === cleared)
+        const saved = startRequest(() =>
+            autoRecordId === undefined
+                ? onCreate(job.input)
+                : updates(autoRecordId, () =>
+                      onUpdate({ autoRecordId, ...job.input }),
+                  ),
+        );
+        const cleared = clear && (await clearAfterSend(clear));
+        if (!(await saved)) {
+            if (
+                cleared &&
+                session === cleared.session &&
+                formSnapshot() === cleared.snapshot
+            )
                 restoreForm(job.submitted);
             else
                 unsaved = addUnsaved(
@@ -130,9 +151,8 @@
                     `${job.submitted.timeOfDay} ${job.submitted.itemName}`,
                     job,
                 );
-        } finally {
-            pending--;
         }
+        pending--;
     }
 
     function restoreForm(submitted: Job["submitted"]) {
