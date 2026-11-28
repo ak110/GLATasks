@@ -633,8 +633,8 @@
                     <form class="p-6" onsubmit={confirmRegularConversion}>
                         <p class="mb-4 text-gray-700 dark:text-gray-200">
                             「{regularConversion.item
-                                .name}」（1個当たり{regularConversion.item.kcal}
-                            kcal）の通常項目に変換します。変換後は品目のkcalの変更が、この記録にも反映されます。
+                                .name}」は1個当たり{regularConversion.item.kcal}
+                            kcal。変換後は品目のkcalの変更が、この記録にも反映されます。
                         </p>
                         <label
                             for="calorie-conversion-quantity"
