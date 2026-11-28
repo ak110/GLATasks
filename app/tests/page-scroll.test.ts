@@ -12,6 +12,8 @@ import {
   installAiStubs,
 } from "./helpers/translate-page";
 
+const UNREACHABLE_RECHECK_INTERVAL_MS = 2_000;
+
 test.describe("page scroll", () => {
   test("4画面で文書ルートが縦スクロールしない", async ({ page }) => {
     for (const name of PAGE_NAMES) {
@@ -44,6 +46,7 @@ test.describe("page scroll", () => {
       page,
     }) => {
       test.setTimeout(120_000);
+      await page.clock.install();
       await page.setViewportSize(viewport);
       await installAiStubs(page);
       let unhealthy = false;
@@ -130,7 +133,12 @@ test.describe("page scroll", () => {
         const update = page.getByTestId("update-banner");
         const connectivity = page.getByTestId("connectivity-recovery-banner");
         await expect(update).toBeVisible();
-        await expect(connectivity).toBeVisible({ timeout: 15_000 });
+        await expect
+          .poll(async () => {
+            await page.clock.fastForward(UNREACHABLE_RECHECK_INTERVAL_MS);
+            return connectivity.isVisible();
+          })
+          .toBe(true);
         if (name === "timers") {
           await page.keyboard.press("Escape");
           await expect(timerDialog).not.toBeVisible();

@@ -23,6 +23,7 @@ const MAX_ATTEMPTS = 3;
 const RETRY_INTERVAL_MS = 1000;
 const WAIT_TIMEOUT_MS = 30000;
 const FORM_OP_TIMEOUT_MS = 5000;
+const LOGIN_FAILURE_TEXT = "ユーザーIDまたはパスワードが異なります";
 
 async function waitForNonAuthUrl(
   page: Page,
@@ -36,6 +37,17 @@ async function waitForNonAuthUrl(
   } catch {
     return false;
   }
+}
+
+async function waitForLoginSuccess(page: Page): Promise<boolean> {
+  const failure = page
+    .getByText(LOGIN_FAILURE_TEXT)
+    .waitFor({ state: "visible", timeout: WAIT_TIMEOUT_MS })
+    .then(
+      () => false,
+      () => false,
+    );
+  return Promise.race([waitForNonAuthUrl(page), failure]);
 }
 
 async function tryFillAndSubmit(
@@ -82,7 +94,7 @@ async function globalSetup(_config: FullConfig) {
         ['[name="password"]', TEST_PASSWORD],
       ])
     ) {
-      if (await waitForNonAuthUrl(page)) {
+      if (await waitForLoginSuccess(page)) {
         authenticated = true;
         break;
       }
