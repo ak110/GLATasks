@@ -12,9 +12,12 @@ import CalorieAutoRecordPanel from "./CalorieAutoRecordPanel.svelte";
 import CalorieCsvControls from "./CalorieCsvControls.svelte";
 import CalorieBulkControls from "./CalorieBulkControls.svelte";
 
+const requestStart = vi.hoisted(() => ({
+  wait: (): Promise<void> => Promise.resolve(),
+}));
 vi.mock("#lib/client/request-start.ts", () => ({
   notifyRequestStarted: () => {},
-  waitForRequestStart: () => Promise.resolve(),
+  waitForRequestStart: () => requestStart.wait(),
 }));
 
 function deferred<T>() {
@@ -176,6 +179,123 @@ describe("カロリーの非同期フォーム", () => {
           ([input]) => (input as Record<string, unknown>)[key],
         ),
       ).toEqual([3, 4]);
+    },
+  );
+
+  it.each(["記録", "品目", "自動記録"])(
+    "%sの追加の送出を待つ間に入力を書き換えたら、入力欄を空けない",
+    async (kind) => {
+      const label = kind === "品目" ? "品目名" : "品目";
+      const started = deferred<void>();
+      requestStart.wait = () => started.promise;
+      const onCreate = vi.fn(() => new Promise<void>(() => {}));
+      try {
+        if (kind === "記録")
+          render(CalorieRecordTable, {
+            items,
+            records: [],
+            windowOffset: 0,
+            onWindowChange: vi.fn(),
+            onCreate: onCreate,
+            onUpdate: vi.fn(),
+            onDelete: vi.fn(),
+            filterKeywords: [],
+            onClearFilter: vi.fn(),
+          });
+        else if (kind === "品目")
+          render(CalorieItemTable, {
+            items,
+            onCreate: onCreate,
+            onUpdate: vi.fn(),
+            onDelete: vi.fn(),
+            filterKeywords: [],
+            onClearFilter: vi.fn(),
+          });
+        else
+          render(CalorieAutoRecordPanel, {
+            items,
+            autoRecords: [],
+            onCreate: onCreate,
+            onUpdate: vi.fn(),
+            onDelete: vi.fn(),
+          });
+        await fireEvent.input(screen.getByLabelText(label), {
+          target: { value: "食品" },
+        });
+        if (kind === "品目")
+          await fireEvent.input(screen.getByLabelText("kcal"), {
+            target: { value: "120" },
+          });
+        if (kind === "自動記録")
+          await fireEvent.input(screen.getByLabelText("時刻"), {
+            target: { value: "08:30" },
+          });
+        await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+        expect(onCreate).toHaveBeenCalledOnce();
+        await fireEvent.input(screen.getByLabelText(label), {
+          target: { value: "飲料" },
+        });
+        started.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(screen.getByLabelText(label)).toHaveValue("飲料");
+      } finally {
+        requestStart.wait = () => Promise.resolve();
+      }
+    },
+  );
+
+  it.each(["記録", "品目", "自動記録"])(
+    "%sの古い変更が失敗しても、後から送った値を戻さず再送信の対象にも残さない",
+    async (kind) => {
+      const first = deferred<void>();
+      const onUpdate = vi
+        .fn<(input: unknown) => Promise<void>>()
+        .mockImplementationOnce(() =>
+          first.promise.then(() => Promise.reject(new Error("失敗"))),
+        )
+        .mockImplementation(() => Promise.resolve());
+      if (kind === "記録")
+        render(CalorieRecordTable, {
+          items,
+          records: records,
+          windowOffset: 0,
+          onWindowChange: vi.fn(),
+          onCreate: vi.fn(),
+          onUpdate: onUpdate,
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else if (kind === "品目")
+        render(CalorieItemTable, {
+          items,
+          onCreate: vi.fn(),
+          onUpdate: onUpdate,
+          onDelete: vi.fn(),
+          filterKeywords: [],
+          onClearFilter: vi.fn(),
+        });
+      else
+        render(CalorieAutoRecordPanel, {
+          items,
+          autoRecords: autoRecords,
+          onCreate: vi.fn(),
+          onUpdate: onUpdate,
+          onDelete: vi.fn(),
+        });
+      const field = kind === "品目" ? "kcal" : "数量";
+      for (const value of ["3", "4"]) {
+        await editRow(`${kind}の操作`, 0);
+        await fireEvent.input(screen.getByLabelText(field), {
+          target: { value },
+        });
+        await fireEvent.click(screen.getByRole("button", { name: "変更" }));
+      }
+      first.resolve();
+      await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(2));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     },
   );
 

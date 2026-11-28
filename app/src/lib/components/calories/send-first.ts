@@ -1,6 +1,10 @@
 import { waitForRequestStart } from "#lib/client/request-start.ts";
 
-export type Cleared = { session: symbol; snapshot: string };
+export type FormVersion = { session: symbol; snapshot: string };
+
+export function sameForm(a: FormVersion, b: FormVersion): boolean {
+  return a.session === b.session && a.snapshot === b.snapshot;
+}
 
 export function startRequest(run: () => unknown): Promise<boolean> {
   try {
@@ -13,7 +17,11 @@ export function startRequest(run: () => unknown): Promise<boolean> {
   }
 }
 
-export async function clearAfterSend(clear: () => Cleared): Promise<Cleared> {
-  await waitForRequestStart();
+export async function clearAfterSend(
+  path: string,
+  saved: Promise<unknown>,
+  clear: () => FormVersion | undefined,
+): Promise<FormVersion | undefined> {
+  await Promise.race([waitForRequestStart(path), saved]);
   return clear();
 }

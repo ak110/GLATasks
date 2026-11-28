@@ -13,12 +13,18 @@
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
-    import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
+    import {
+        addUnsaved,
+        createLatestTracker,
+        removeUnsaved,
+        type UnsavedEntry,
+    } from "./unsaved.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
     import {
         clearAfterSend,
+        sameForm,
         startRequest,
-        type Cleared,
+        type FormVersion,
     } from "./send-first.ts";
 
     type Item = Pick<RouterOutputs["calories"]["items"][number], "id" | "name">;
@@ -44,6 +50,7 @@
     let pending = $state(0);
     let deleting = $state<symbol | undefined>();
     const updates = createKeyedQueue();
+    const markLatest = createLatestTracker();
     let dispatching = false;
 
     let timeOfDay = $state("");
@@ -73,6 +80,10 @@
     }
 
     async function toggle(autoRecord: AutoRecord) {
+        markLatest(autoRecord.id);
+        unsaved = unsaved.filter(
+            (entry) => entry.value.submitted.editing?.id !== autoRecord.id,
+        );
         await updates(autoRecord.id, () =>
             onUpdate({
                 autoRecordId: autoRecord.id,
@@ -87,6 +98,10 @@
 
     function formSnapshot() {
         return JSON.stringify([editing?.id, timeOfDay, itemName, quantity]);
+    }
+
+    function formVersion(): FormVersion {
+        return { session, snapshot: formSnapshot() };
     }
 
     async function submit(event: SubmitEvent) {
@@ -108,11 +123,13 @@
             tzOffsetMinutes: tzOffsetMinutes(),
         };
         const submitted = { editing, timeOfDay, itemName, quantity };
+        const before = formVersion();
         dispatching = true;
         await send({ submitted, input }, () => {
-            resetForm();
             dispatching = false;
-            return { session, snapshot: formSnapshot() };
+            if (!sameForm(before, formVersion())) return undefined;
+            resetForm();
+            return formVersion();
         });
     }
 
@@ -127,8 +144,15 @@
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
 
-    async function send(job: Job, clear?: () => Cleared) {
+    async function send(job: Job, clear?: () => FormVersion | undefined) {
         const autoRecordId = job.submitted.editing?.id;
+        let isLatest = () => true;
+        if (autoRecordId !== undefined) {
+            isLatest = markLatest(autoRecordId);
+            unsaved = unsaved.filter(
+                (entry) => entry.value.submitted.editing?.id !== autoRecordId,
+            );
+        }
         pending++;
         const saved = startRequest(() =>
             autoRecordId === undefined
@@ -137,13 +161,17 @@
                       onUpdate({ autoRecordId, ...job.input }),
                   ),
         );
-        const cleared = clear && (await clearAfterSend(clear));
-        if (!(await saved)) {
-            if (
-                cleared &&
-                session === cleared.session &&
-                formSnapshot() === cleared.snapshot
-            )
+        const cleared =
+            clear &&
+            (await clearAfterSend(
+                autoRecordId === undefined
+                    ? "calories.createAutoRecord"
+                    : "calories.updateAutoRecord",
+                saved,
+                clear,
+            ));
+        if (!(await saved) && isLatest()) {
+            if (cleared && sameForm(cleared, formVersion()))
                 restoreForm(job.submitted);
             else
                 unsaved = addUnsaved(

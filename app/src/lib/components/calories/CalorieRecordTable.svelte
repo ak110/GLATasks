@@ -16,12 +16,18 @@
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
-    import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
+    import {
+        addUnsaved,
+        createLatestTracker,
+        removeUnsaved,
+        type UnsavedEntry,
+    } from "./unsaved.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
     import {
         clearAfterSend,
+        sameForm,
         startRequest,
-        type Cleared,
+        type FormVersion,
     } from "./send-first.ts";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
@@ -203,6 +209,10 @@
         await saveRecord(input);
     }
 
+    function formVersion(): FormVersion {
+        return { session: form.session, snapshot: snapshot() };
+    }
+
     function snapshot() {
         return JSON.stringify([
             form,
@@ -255,33 +265,47 @@
             itemName,
             quantity,
         };
+        const before = formVersion();
         dispatching = true;
         await send({ submitted, input }, () => {
-            resetForm();
             dispatching = false;
-            return { session: form.session, snapshot: snapshot() };
+            if (!sameForm(before, formVersion())) return undefined;
+            resetForm();
+            return formVersion();
         });
     }
 
     type Job = { submitted: Submitted; input: RecordInput };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
     const updates = createKeyedQueue();
+    const markLatest = createLatestTracker();
 
-    async function send(job: Job, clear?: () => Cleared) {
+    async function send(job: Job, clear?: () => FormVersion | undefined) {
         const recordId = job.submitted.recordId;
+        let isLatest = () => true;
+        if (recordId !== undefined) {
+            isLatest = markLatest(recordId);
+            unsaved = unsaved.filter(
+                (entry) => entry.value.submitted.recordId !== recordId,
+            );
+        }
         pending++;
         const saved = startRequest(() =>
             recordId === undefined
                 ? onCreate(job.input)
                 : updates(recordId, () => onUpdate({ recordId, ...job.input })),
         );
-        const cleared = clear && (await clearAfterSend(clear));
-        if (!(await saved)) {
-            if (
-                cleared &&
-                form.session === cleared.session &&
-                snapshot() === cleared.snapshot
-            )
+        const cleared =
+            clear &&
+            (await clearAfterSend(
+                recordId === undefined
+                    ? "calories.createRecord"
+                    : "calories.updateRecord",
+                saved,
+                clear,
+            ));
+        if (!(await saved) && isLatest()) {
+            if (cleared && sameForm(cleared, formVersion()))
                 restore(job.submitted);
             else
                 unsaved = addUnsaved(

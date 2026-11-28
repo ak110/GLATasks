@@ -117,7 +117,7 @@ async function encryptedFetch(
     }
   }
   const response = fetch(url, init);
-  notifyRequestStarted();
+  notifyRequestStarted(url instanceof Request ? url.url : String(url));
   return response;
 }
 

@@ -2,7 +2,7 @@ const FALLBACK_MESSAGE =
   "エラーが発生しました。ページを再読み込みしてから操作をやり直してください";
 
 const NETWORK_MESSAGE =
-  "通信に失敗しました。接続を確認してから操作をやり直してください";
+  "通信に失敗しました。反映されたかを確かめてから操作をやり直してください";
 
 export function extractErrorMessage(error: unknown): string {
   if (!(error instanceof Error)) return FALLBACK_MESSAGE;

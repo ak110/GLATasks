@@ -12,12 +12,18 @@
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
-    import { addUnsaved, removeUnsaved, type UnsavedEntry } from "./unsaved.ts";
+    import {
+        addUnsaved,
+        createLatestTracker,
+        removeUnsaved,
+        type UnsavedEntry,
+    } from "./unsaved.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
     import {
         clearAfterSend,
+        sameForm,
         startRequest,
-        type Cleared,
+        type FormVersion,
     } from "./send-first.ts";
 
     type Item = RouterOutputs["calories"]["items"][number];
@@ -56,6 +62,7 @@
     };
     let unsaved = $state<UnsavedEntry<Submitted>[]>([]);
     const updates = createKeyedQueue();
+    const markLatest = createLatestTracker();
 
     let deleteTarget = $state<Item | undefined>();
     let editName = $state("");
@@ -128,6 +135,10 @@
         return JSON.stringify([editingId, name, kcal, note]);
     }
 
+    function formVersion(): FormVersion {
+        return { session, snapshot: formSnapshot() };
+    }
+
     function restore(submitted: Submitted) {
         session = Symbol();
         editingId = submitted.itemId;
@@ -149,35 +160,48 @@
         )
             return;
         const submitted = { itemId: editingId, name, kcal, note };
+        const before = formVersion();
         dispatching = true;
         await send(submitted, () => {
-            clearForm();
             dispatching = false;
-            return { session, snapshot: formSnapshot() };
+            if (!sameForm(before, formVersion())) return undefined;
+            clearForm();
+            return formVersion();
         });
     }
 
-    async function send(submitted: Submitted, clear?: () => Cleared) {
+    async function send(
+        submitted: Submitted,
+        clear?: () => FormVersion | undefined,
+    ) {
         const input = {
             name: submitted.name,
             kcal: Number(submitted.kcal),
             note: submitted.note,
         };
         const itemId = submitted.itemId;
+        let isLatest = () => true;
+        if (itemId !== undefined) {
+            isLatest = markLatest(itemId);
+            unsaved = unsaved.filter((entry) => entry.value.itemId !== itemId);
+        }
         pending++;
         const saved = startRequest(() =>
             itemId === undefined
                 ? onCreate(input)
                 : updates(itemId, () => onUpdate({ itemId, ...input })),
         );
-        const cleared = clear && (await clearAfterSend(clear));
-        if (!(await saved)) {
-            if (
-                cleared &&
-                session === cleared.session &&
-                formSnapshot() === cleared.snapshot
-            )
-                restore(submitted);
+        const cleared =
+            clear &&
+            (await clearAfterSend(
+                itemId === undefined
+                    ? "calories.createItem"
+                    : "calories.updateItem",
+                saved,
+                clear,
+            ));
+        if (!(await saved) && isLatest()) {
+            if (cleared && sameForm(cleared, formVersion())) restore(submitted);
             else unsaved = addUnsaved(unsaved, submitted.name, submitted);
         }
         pending--;

@@ -10,7 +10,7 @@ describe("extractErrorMessage", () => {
     ],
   ])("%sは日本語の通信失敗の案内にする", (_, error) => {
     expect(extractErrorMessage(error)).toBe(
-      "通信に失敗しました。接続を確認してから操作をやり直してください",
+      "通信に失敗しました。反映されたかを確かめてから操作をやり直してください",
     );
   });
 
