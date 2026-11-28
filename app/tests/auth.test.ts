@@ -158,6 +158,7 @@ test.describe("ログイン済み状態", () => {
       await page.fill('[name="password"]', TEST_PASSWORD);
       await Promise.all([
         page.waitForURL("/"),
+        page.waitForResponse((res) => res.url().includes("/api/trpc")),
         page.click('button[type="submit"]'),
       ]);
       await createListFromPage(page, listName);
