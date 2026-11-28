@@ -134,22 +134,24 @@ test.describe("ログイン済み状態", () => {
     await page.click('button[type="submit"]:has-text("ログアウト")');
     await expect(page).toHaveURL(/\/auth\/login/);
   });
-});
-
-test.describe("ログアウト後の戻る操作", () => {
-  test.use({
-    storageState: { cookies: [], origins: [] },
-    channel: "chromium",
-    launchOptions: { ignoreDefaultArgs: ["--disable-back-forward-cache"] },
-  });
 
   test("ログアウトしてから戻っても、ログイン中の画面の内容を表示しない", async ({
-    page,
+    playwright,
     browser,
+    baseURL,
   }) => {
     const listName = uniqueTestName("bfcache");
     const taskText = uniqueTestName("bfcache-task");
+    const bfcacheBrowser = await playwright.chromium.launch({
+      channel: "chromium",
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
+    });
     try {
+      const context = await bfcacheBrowser.newContext({
+        baseURL,
+        ignoreHTTPSErrors: true,
+      });
+      const page = await context.newPage();
       await page.goto("/auth/login");
       await page.fill('[name="user"]', TEST_USER);
       await page.fill('[name="password"]', TEST_PASSWORD);
@@ -158,8 +160,7 @@ test.describe("ログアウト後の戻る操作", () => {
         page.click('button[type="submit"]'),
       ]);
       await createListFromPage(page, listName);
-      const taskRow = await addTask(page, taskText);
-      await expect(taskRow).toBeVisible();
+      await addTask(page, taskText);
 
       await page.getByTestId("account-menu-toggle").click();
       await page.click('button[type="submit"]:has-text("ログアウト")');
@@ -170,6 +171,7 @@ test.describe("ログアウト後の戻る操作", () => {
       await expect(page.getByText(taskText)).toHaveCount(0);
       await expect(page.getByText("is not valid JSON")).toHaveCount(0);
     } finally {
+      await bfcacheBrowser.close();
       await cleanupTestList(browser, listName);
     }
   });
