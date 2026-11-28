@@ -410,7 +410,12 @@ test.describe("translate", () => {
       await expectStubbedPageReady(page);
       await page.getByTestId("translate-source-input").fill("こんにちは");
       const prepareButton = page.getByTestId("translate-prepare-btn");
-      await expect(prepareButton).toContainText("母語 → 相手言語");
+      await expect(
+        page
+          .getByTestId("translate-direction-select")
+          .locator("option:checked"),
+      ).toHaveText("母語 → 相手言語");
+      await expect(prepareButton).toHaveText("モデルを準備する");
       await page.getByTestId("translate-foreign-input").fill("フランス語");
       await expect(prepareButton).toBeEnabled({ timeout: 5000 });
       await prepareButton.click();
