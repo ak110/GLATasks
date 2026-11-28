@@ -1,8 +1,9 @@
-import { QueryClient, QueryObserver } from "@tanstack/svelte-query";
+import { type QueryClient, QueryObserver } from "@tanstack/svelte-query";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { queryClient } from "./query-client.ts";
 import { activeTasksOptions, queryKeys } from "./query-options.ts";
-import { refetchLatest } from "./query-refetch.ts";
 import { invalidateEventQueries } from "./query-sync.ts";
+import { CONNECTIVITY_RECOVERED_EVENT } from "./sse/connection-recovery.svelte.ts";
 
 const { listActiveTasks } = vi.hoisted(() => ({ listActiveTasks: vi.fn() }));
 vi.mock("#lib/client/trpc.ts", () => ({
@@ -11,8 +12,6 @@ vi.mock("#lib/client/trpc.ts", () => ({
 vi.mock("#lib/client/sse/sse-subscribe.ts", () => ({
   subscribeOnMount: vi.fn(),
 }));
-
-const queryClient = new QueryClient();
 
 type Operation = "update" | "duplicate" | "reconnect" | "recover";
 const OPERATIONS: readonly Operation[] = [
@@ -82,11 +81,20 @@ async function settle() {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
+type Step = { kind: "operation" } | { kind: "resolve"; index: number };
+
+type CaseResult = {
+  shown: (number | undefined)[];
+  latest: number;
+  pending: number;
+  operationsLeft: number;
+};
+
 async function runCase(
   target: Target,
   operations: readonly Operation[],
-  resolveOrder: readonly number[],
-): Promise<{ cached: number | undefined; latest: number; pending: number }> {
+  steps: readonly Step[],
+): Promise<CaseResult> {
   queryClient.clear();
   let server = 0;
   const pending: Pending[] = [];
@@ -98,31 +106,39 @@ async function runCase(
   };
   const observer = target.observe(queryClient, fetchVersion);
   const unsubscribe = observer.subscribe(() => undefined);
+  const shown: (number | undefined)[] = [];
+  const record = () =>
+    shown.push(target.versionOf(queryClient.getQueryData(target.queryKey)));
+  let next = 0;
   try {
     await settle();
-    for (const operation of operations) {
-      if (operation === "update") {
-        server++;
-        void invalidateEventQueries(queryClient, "tasks:updated");
-      } else if (operation === "duplicate") {
-        void invalidateEventQueries(queryClient, "tasks:updated");
-      } else if (operation === "reconnect") {
-        server++;
-        void queryClient.resetQueries();
+    record();
+    for (const step of steps) {
+      if (step.kind === "resolve") {
+        pending.splice(step.index, 1)[0]?.resolve();
       } else {
-        server++;
-        void refetchLatest(queryClient);
+        const operation = operations[next++];
+        if (operation === "update") {
+          server++;
+          void invalidateEventQueries(queryClient, "tasks:updated");
+        } else if (operation === "duplicate") {
+          void invalidateEventQueries(queryClient, "tasks:updated");
+        } else if (operation === "reconnect") {
+          server++;
+          void queryClient.resetQueries();
+        } else {
+          server++;
+          window.dispatchEvent(new Event(CONNECTIVITY_RECOVERED_EVENT));
+        }
       }
       await settle();
-    }
-    for (const index of resolveOrder) {
-      pending.splice(index, 1)[0]?.resolve();
-      await settle();
+      record();
     }
     return {
-      cached: target.versionOf(queryClient.getQueryData(target.queryKey)),
+      shown,
       latest: server,
       pending: pending.length,
+      operationsLeft: operations.length - next,
     };
   } finally {
     for (const item of pending) item.resolve();
@@ -131,27 +147,54 @@ async function runCase(
   }
 }
 
-async function exploreResolveOrders(
+function describeSteps(
+  operations: readonly Operation[],
+  steps: readonly Step[],
+) {
+  let next = 0;
+  return steps
+    .map((step) =>
+      step.kind === "operation" ? operations[next++] : `応答${step.index}`,
+    )
+    .join("→");
+}
+
+async function exploreSchedules(
   target: Target,
   operations: readonly Operation[],
-  prefix: readonly number[],
+  prefix: readonly Step[],
   failures: string[],
 ): Promise<number> {
   const result = await runCase(target, operations, prefix);
-  if (result.pending === 0) {
-    if (result.cached !== result.latest) {
+  if (result.pending === 0 && result.operationsLeft === 0) {
+    const shownVersions = result.shown.filter(
+      (version): version is number => version !== undefined,
+    );
+    const regressed = shownVersions.some(
+      (version, index) => index > 0 && version < shownVersions[index - 1],
+    );
+    const last = result.shown.at(-1);
+    if (regressed || last !== result.latest) {
       failures.push(
-        `${operations.join("→")} / 解決順[${prefix.join(",")}]: 表示v${result.cached} 最新v${result.latest}`,
+        `${describeSteps(operations, prefix)}: 表示の推移v${result.shown.join(",v")} 最新v${result.latest}`,
       );
     }
     return 1;
   }
   let count = 0;
-  for (let index = 0; index < result.pending; index++) {
-    count += await exploreResolveOrders(
+  if (result.operationsLeft > 0) {
+    count += await exploreSchedules(
       target,
       operations,
-      [...prefix, index],
+      [...prefix, { kind: "operation" }],
+      failures,
+    );
+  }
+  for (let index = 0; index < result.pending; index++) {
+    count += await exploreSchedules(
+      target,
+      operations,
+      [...prefix, { kind: "resolve", index }],
       failures,
     );
   }
@@ -169,14 +212,14 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-describe(`通知・重複・再接続・通信回復の${SEQUENCES.length}通りの並びと全ての解決順`, () => {
+describe(`通知・重複・再接続・通信回復の${SEQUENCES.length}通りの並びと、操作の間を含む全ての応答の順`, () => {
   it.each(TARGETS.map((target) => [target.name, target] as const))(
-    "%sは最後にサーバーの最新状態へそろう",
+    "%sは表示が古い状態へ戻らず、最後にサーバーの最新状態へそろう",
     async (_name, target) => {
       const failures: string[] = [];
       let cases = 0;
       for (const operations of SEQUENCES) {
-        cases += await exploreResolveOrders(target, operations, [], failures);
+        cases += await exploreSchedules(target, operations, [], failures);
       }
       console.info(
         `${target.name}: ${SEQUENCES.length}並び・${cases}通りを確かめた`,

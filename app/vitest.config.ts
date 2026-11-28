@@ -32,7 +32,12 @@ export default defineConfig({
           svelte({ configFile: false, preprocess: vitePreprocess() }),
           svelteTesting(),
         ],
-        resolve: { alias: libAlias },
+        resolve: {
+          alias: {
+            ...libAlias,
+            $app: path.resolve(import.meta.dirname, "src/test-stubs/app"),
+          },
+        },
         test: {
           name: "dom",
           root: import.meta.dirname,
