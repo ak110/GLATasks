@@ -1,4 +1,5 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { queryKeys } from "#lib/client/query-options.ts";
     import {
         calorieItemsOptions,
@@ -221,9 +222,21 @@
                 再試行
             </button>
         </div>
-    {:else if query.isPending}
-        <p role="status">{label}を取得中…</p>
     {/if}
+    <div class="relative flex items-center gap-2">
+        {#if !query.error && query.isPending}
+            <span
+                aria-hidden="true"
+                class="text-sm text-gray-600 dark:text-gray-300"
+            >
+                {label}
+            </span>
+        {/if}
+        <BusyIndicator
+            busy={!query.error && query.isPending}
+            label={`${label}を取得中`}
+        />
+    </div>
 {/snippet}
 
 <PageScrollArea>

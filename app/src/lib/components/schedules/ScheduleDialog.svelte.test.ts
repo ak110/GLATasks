@@ -30,6 +30,7 @@ describe("ScheduleDialogの非同期応答", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.query.isError = false;
+    mocks.query.isPending = false;
   });
 
   it("保存中に始めた次の入力を古い成功で閉じない", async () => {
@@ -59,6 +60,18 @@ describe("ScheduleDialogの非同期応答", () => {
       listId: 1,
       title: "A",
     });
+  });
+
+  it("定期TODOの取得待機をアイコンと読み上げで示す", () => {
+    mocks.query.isPending = true;
+    render(ScheduleDialog, { open: true, listId: 1, onClose: vi.fn() });
+    expect(screen.getByTestId("busy-indicator")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(screen.getByText("読み込み中")).toHaveClass("sr-only");
+    expect(screen.queryByText("定期TODOはありません")).not.toBeInTheDocument();
+    expect(screen.getByTestId("schedule-add-btn")).toBeEnabled();
   });
 
   it("初回取得失敗は空一覧と区別し再試行できる", async () => {

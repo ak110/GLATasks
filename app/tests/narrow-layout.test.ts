@@ -157,34 +157,67 @@ test.describe("狭い画面の共通ヘッダー", () => {
     }
   });
 
-  test("読み込み中の表示があってもヘッダーの操作が画面内で操作できる", async ({
+  test("読み込み待機の前後でヘッダーの操作が移動しない", async ({
     browser,
   }) => {
     const ctx = await browser.newContext(
-      makeContextOptions({ serviceWorkers: "block", viewport: NARROW }),
+      makeContextOptions({ serviceWorkers: "block", reducedMotion: "reduce" }),
     );
     try {
       const page = await ctx.newPage();
-      for (const name of ["tasks", "timers", "calories"] as const) {
-        let release: () => void = () => {};
-        const blocked = new Promise<void>((resolve) => {
-          release = resolve;
-        });
+      for (const [name, width] of [
+        ["tasks", 320],
+        ["tasks", 360],
+        ["tasks", 390],
+        ["tasks", 412],
+        ["timers", 320],
+        ["calories", 320],
+      ] as const) {
+        await page.setViewportSize({ width, height: NARROW.height });
+        const gate = Promise.withResolvers<void>();
         const handler = async (route: Route) => {
-          await blocked;
+          await gate.promise;
           await route.continue();
         };
         await page.route("**/api/trpc/**", handler);
-        await page.goto(name === "tasks" ? "/" : `/${name}`);
-        await expect(page.locator("header"), name).toContainText(
-          "読み込み中...",
-        );
-        await expectHeaderActionsReachable(page, name);
-        release();
-        await page.unrouteAll({ behavior: "ignoreErrors" });
-        await expect(page.locator("header"), name).not.toContainText(
-          "読み込み中...",
-        );
+        try {
+          await page.goto(name === "tasks" ? "/" : `/${name}`);
+          const header = page.locator("header");
+          const indicator = header.getByTestId("busy-indicator");
+          const liveRegion = header.locator("[aria-live='polite']");
+          const controls = [
+            header,
+            header.getByTestId(`header-nav-${name}`),
+            header.getByTestId("theme-toggle"),
+            header.getByTestId("account-menu-toggle"),
+          ];
+          if (name === "tasks") {
+            const search = header.getByTestId("search-input");
+            controls.push(search, header.getByLabel("表示範囲"));
+            expect(
+              (await requireBoundingBox(search)).width,
+            ).toBeGreaterThanOrEqual(64);
+          }
+          await expect(indicator).toBeVisible();
+          await expect(indicator).toHaveAttribute("aria-hidden", "true");
+          await expect(indicator).toHaveCSS("animation-name", "none");
+          await expect(liveRegion).toHaveText("読み込み中");
+          await expect(liveRegion.getByText("読み込み中")).toHaveCSS(
+            "width",
+            "1px",
+          );
+          await expectHeaderActionsReachable(page, name);
+          const before = await Promise.all(controls.map(requireBoundingBox));
+
+          gate.resolve();
+          await expect(indicator).toHaveCount(0);
+          await expect(liveRegion).toBeEmpty();
+          const after = await Promise.all(controls.map(requireBoundingBox));
+          expect(after, `${name} ${width}px`).toEqual(before);
+        } finally {
+          gate.resolve();
+          await page.unrouteAll({ behavior: "ignoreErrors" });
+        }
       }
     } finally {
       await ctx.close();

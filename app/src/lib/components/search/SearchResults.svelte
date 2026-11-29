@@ -1,5 +1,6 @@
 <script lang="ts">
     import { taskTextColor } from "#lib/task-colors.ts";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import NotesExpandButton from "#lib/components/tasks/NotesExpandButton.svelte";
     import { grayButtonClass } from "#lib/components/ui/styles.ts";
 
@@ -55,9 +56,10 @@
     </h2>
 </div>
 
-{#if isLoading}
-    <p class="p-4 text-gray-400 dark:text-gray-500">検索中...</p>
-{:else if error}
+<div class="relative flex" class:p-4={isLoading}>
+    <BusyIndicator busy={isLoading} label="検索中" />
+</div>
+{#if !isLoading && error}
     <div
         role="alert"
         data-query-error-key={queryErrorKey}
@@ -68,11 +70,11 @@
             再試行
         </button>
     </div>
-{:else if searchResultsByList.size === 0}
+{:else if !isLoading && searchResultsByList.size === 0}
     <p class="p-4 text-gray-400 dark:text-gray-500">
         該当するタスクがありません
     </p>
-{:else}
+{:else if !isLoading}
     {#each [...searchResultsByList] as [listId, group] (listId)}
         <div
             class="border-b border-gray-200 bg-gray-50 px-4 py-2 dark:border-gray-700 dark:bg-gray-900"

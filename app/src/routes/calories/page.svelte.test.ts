@@ -55,9 +55,14 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 describe("カロリー画面の取得状態", () => {
-  it.each(["items", "records", "autoRecords", "summary"] as const)(
-    "%sの初回エラーを空成功と区別し再取得できる",
-    async (name) => {
+  it.each([
+    ["items", "品目"],
+    ["records", "記録"],
+    ["autoRecords", "自動記録"],
+    ["summary", "カロリー集計"],
+  ] as const)(
+    "%sの取得待機と初回エラーを空成功と区別し再取得できる",
+    async (name, label) => {
       queries.items.mockResolvedValue([]);
       queries.records.mockResolvedValue({ records: [] });
       queries.autoRecords.mockResolvedValue([]);
@@ -68,16 +73,28 @@ describe("カロリー画面の取得状態", () => {
           : name === "summary"
             ? summary
             : [];
+      const pending = Promise.withResolvers<unknown>();
       queries[name]
-        .mockRejectedValueOnce(new Error("試験用取得エラー"))
+        .mockReturnValueOnce(pending.promise)
         .mockResolvedValue(result);
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, gcTime: 0 } },
       });
       clients.push(client);
       render(CaloriePageFixture, { client });
+      const pendingLabel = await screen.findByText(`${label}を取得中`);
+      expect(pendingLabel).toHaveClass("sr-only");
+      const indicator = pendingLabel.parentElement;
+      if (!indicator) throw new Error("取得待機のライブ領域がありません");
+      expect(within(indicator).getByTestId("busy-indicator")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+      expect(screen.getByText(label, { exact: true })).toBeVisible();
+      pending.reject(new Error("試験用取得エラー"));
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent("試験用取得エラー");
+      expect(pendingLabel).not.toBeInTheDocument();
       if (name === "records")
         expect(
           screen.queryByText("この期間の記録はありません"),

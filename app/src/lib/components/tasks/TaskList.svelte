@@ -5,6 +5,7 @@
     import { createDragReorder } from "#lib/actions/dnd-reorder.svelte.ts";
     import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import TaskItem from "./TaskItem.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { grayButtonClass } from "#lib/components/ui/styles.ts";
 
     interface Props {
@@ -67,9 +68,10 @@
     class="min-h-0 flex-1 overflow-y-auto"
     data-testid="task-list-scroll"
 >
-    {#if isLoading}
-        <p class="p-4 text-gray-400 dark:text-gray-500">読み込み中...</p>
-    {:else if error}
+    <div class="relative flex" class:p-4={isLoading}>
+        <BusyIndicator busy={isLoading} label="読み込み中" />
+    </div>
+    {#if !isLoading && error}
         <div
             role="alert"
             data-query-error-key={queryErrorKey}
@@ -80,9 +82,9 @@
                 再試行
             </button>
         </div>
-    {:else if tasks.length === 0}
+    {:else if !isLoading && tasks.length === 0}
         <p class="p-4 text-gray-400 dark:text-gray-500">タスクなし</p>
-    {:else}
+    {:else if !isLoading}
         {#each tasks as task (task._key)}
             <TaskItem
                 {task}

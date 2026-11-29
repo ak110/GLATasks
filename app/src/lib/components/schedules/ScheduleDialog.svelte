@@ -7,6 +7,7 @@
         grayButtonClass,
     } from "#lib/components/ui/styles.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
 
     import {
         createQuery,
@@ -220,9 +221,13 @@
                 onCancel={closeForm}
             />
         {:else}
-            {#if schedulesQuery.isPending}
-                <p>読み込み中...</p>
-            {:else if schedulesQuery.isError && schedulesQuery.data === undefined}
+            <div class="relative flex">
+                <BusyIndicator
+                    busy={schedulesQuery.isPending}
+                    label="読み込み中"
+                />
+            </div>
+            {#if !schedulesQuery.isPending && schedulesQuery.isError && schedulesQuery.data === undefined}
                 <div
                     role="alert"
                     data-query-error-key={hashKey(
@@ -238,7 +243,7 @@
                         再試行
                     </button>
                 </div>
-            {:else}
+            {:else if !schedulesQuery.isPending}
                 <ScheduleList
                     {schedules}
                     onEdit={openEditForm}

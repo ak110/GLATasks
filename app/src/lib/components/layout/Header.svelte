@@ -1,6 +1,7 @@
 <script lang="ts">
     import { getContext, onMount } from "svelte";
     import { resolve } from "$app/paths";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { Theme } from "#lib/client/ui/theme.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
     import {
@@ -74,7 +75,7 @@
 </script>
 
 <header
-    class="z-10 flex min-h-12 shrink-0 flex-wrap items-center gap-x-1 gap-y-1 bg-gray-800 px-2 py-1.5 text-white shadow sm:gap-x-2 sm:px-4 dark:bg-gray-950"
+    class="z-10 flex min-h-12 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 bg-gray-800 px-1.5 py-1.5 text-white shadow sm:gap-x-2 sm:px-4 dark:bg-gray-950"
 >
     {#each navigationItems as item (item.key)}
         {#if item.key !== "tasks"}
@@ -104,9 +105,9 @@
             </a>
         {/if}
     {/each}
-    {#if isLoading}
-        <span class="text-sm text-gray-400">読み込み中...</span>
-    {/if}
+    <div class="relative flex size-4 shrink-0 items-center">
+        <BusyIndicator busy={isLoading} label="読み込み中" onDarkBackground />
+    </div>
     <div class="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-2">
         {#if page === "tasks" && onSearchChange}
             <input
