@@ -64,11 +64,9 @@ export async function expectEmptyStateContrast(
       console.log(
         `empty-state-contrast ${JSON.stringify({ colorScheme, ...colors })}`,
       );
-      if (colorScheme === "light") {
-        expect
-          .soft(colors.ratio, `${colors.text}のコントラスト`)
-          .toBeGreaterThanOrEqual(4.5);
-      }
+      expect
+        .soft(colors.ratio, `${colorScheme}: ${colors.text}のコントラスト`)
+        .toBeGreaterThanOrEqual(4.5);
     }
   } finally {
     await page.emulateMedia({ colorScheme: "light" });

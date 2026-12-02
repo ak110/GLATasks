@@ -416,7 +416,7 @@
                 <tr>
                     <td
                         colspan="5"
-                        class="p-4 text-center text-gray-600 dark:text-gray-500"
+                        class="p-4 text-center text-gray-600 dark:text-gray-400"
                     >
                         自動記録の設定はありません
                     </td>

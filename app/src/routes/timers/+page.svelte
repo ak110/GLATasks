@@ -330,7 +330,7 @@
             </div>
         {:else if timersList.length === 0 && !isLoading}
             <div class="flex flex-col items-center justify-center py-16">
-                <p class="mb-4 text-gray-600 dark:text-gray-500">
+                <p class="mb-4 text-gray-600 dark:text-gray-400">
                     タイマーがありません
                 </p>
             </div>

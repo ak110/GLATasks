@@ -794,7 +794,7 @@
                 <tr>
                     <td
                         colspan="5"
-                        class="p-4 text-center text-gray-600 dark:text-gray-500"
+                        class="p-4 text-center text-gray-600 dark:text-gray-400"
                     >
                         {records.length === 0
                             ? "この期間の記録はありません"
