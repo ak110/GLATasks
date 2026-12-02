@@ -2,3 +2,9 @@
 # SvelteKit規約でroot-relativeリンク（/manifest.webmanifest等）を必須とする
 # app/src/app.htmlはlychee側でbase解決ができないため除外する。
 exclude_path = ["app/src/app.html"]
+
+# GitHubの文書表示ページがCIで503を返すため、共通文書3件は同じブランチ・パスの実体を検査する。
+# 閲覧用のリンクは変更せず、実体が取得できない場合は検査を失敗させる。
+remap = [
+  '^https://github\.com/ak110/\.github/blob/master/(CONTRIBUTING\.md|SECURITY\.md|policies/accessibility\.md)$ https://raw.githubusercontent.com/ak110/.github/master/$1',
+]
