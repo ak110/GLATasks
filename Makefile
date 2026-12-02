@@ -8,11 +8,14 @@ endif
 COMPOSE_EXTRA_PROFILES ?=
 export COMPOSE_PROFILES = $(COMPOSE_PROFILE)$(if $(COMPOSE_EXTRA_PROFILES),$(comma)$(COMPOSE_EXTRA_PROFILES))
 comma := ,
+BACKUP_LEGACY_CREDENTIAL := $(DB_CREDENTIAL)
 ifeq ($(COMPOSE_PROFILE),development)
 DB_CREDENTIAL ?= glatasks
 else ifneq ($(filter production staging,$(COMPOSE_PROFILE)),)
 ifeq ($(strip $(DB_CREDENTIAL)),)
-$(error DB_CREDENTIAL を.envに設定してください。既存のデータベースを使う場合は現在の値を指定してください。変更手順は導入ガイドの「既存のデータベースの資格情報」を参照してください)
+ifeq ($(and $(strip $(DB_APP_USER)),$(strip $(DB_APP_PASSWORD)),$(strip $(DB_ROOT_PASSWORD))),)
+$(error DB_APP_USER・DB_APP_PASSWORD・DB_ROOT_PASSWORDを.envに設定してください。既存DBの手順は導入ガイドを参照してください)
+endif
 endif
 endif
 export DB_CREDENTIAL
@@ -64,6 +67,7 @@ endif
 
 BACKUP_KEEP ?= 5
 
+backup: export DB_CREDENTIAL := $(BACKUP_LEGACY_CREDENTIAL)
 backup:  # デプロイ前バックアップ（DB・鍵・MCP登録情報）
 	@DATA_DIR="$(DATA_DIR)" BACKUP_KEEP="$(BACKUP_KEEP)" \
 		SKIP_DB_DUMP="$(SKIP_DB_DUMP)" BACKUP_DB_CONTAINER="$(BACKUP_DB_CONTAINER)" \
@@ -142,9 +146,9 @@ logs-app:
 	docker compose logs -ft app
 
 # SQLの値に`$`や`"`を含む複雑な問い合わせは、Make・シェルの二重展開で意図しない結果になるため、
-# `docker compose exec db mariadb`へ接続情報とSQLファイルを渡して直接呼び出すこと
+# `docker compose exec -T db bash /usr/local/bin/glatasks-db-client app mariadb glatasks`へSQLを標準入力で渡すこと
 sql:  # DBへの問い合わせ（対話用途。SQL=... 指定時は非対話で1回だけ実行する）
-	docker compose exec $(if $(SQL),-T) db mariadb --user="$(DB_CREDENTIAL)" --password="$(DB_CREDENTIAL)" --database=glatasks $(if $(SQL),-e "$(SQL)")
+	docker compose exec $(if $(SQL),-T) db bash /usr/local/bin/glatasks-db-client app mariadb --database=glatasks $(if $(SQL),-e "$(SQL)")
 
 shell:
 	docker compose exec app bash
@@ -184,15 +188,16 @@ test-unit:  # vitestによるユニットテスト実行（node/domの両project
 migrate:  # DBマイグレーション実行
 	docker compose exec app node $(if $(filter development,$(COMPOSE_PROFILE)),app/)scripts/migrate.mjs
 
-db-studio:  # Drizzle Studio起動
-	$(call RUN_NODE, pnpm run db:studio, --rm --interactive --tty --env=DATABASE_URL=mysql://$(DB_CREDENTIAL):$(DB_CREDENTIAL)@localhost/glatasks)
+db-studio:  # 開発用のDrizzle Studio起動（make startのあとに実行する）
+	docker compose --profile development run --rm --no-deps --publish 127.0.0.1:4983:4983 migrate-dev \
+		bash -ec 'export PATH="$$PWD/.cache/corepack/bin:$$PATH"; pnpm --dir app run db:studio --host 0.0.0.0'
 
 
 test-backup:  # バックアップ機能の隔離復元テスト（Dockerが利用できること）
-	@bash db/test-backup.sh
+	@DB_APP_USER= DB_APP_PASSWORD= DB_CREDENTIAL=glatasks-test bash db/test-backup.sh
 
 test-migrations:  # 0018（索引・外部キーの統一と孤児行の除去）を新規DBと旧DBへ適用・再適用する回帰試験（Dockerが利用できること）。他のマイグレーションはtest-dbが全件適用して確かめる
-	@bash db/test-migrations.sh
+	@DB_CREDENTIAL=glatasks-test bash db/test-migrations.sh
 
 docs-dev:  # ドキュメントサイトをローカルで起動
 	$(call RUN_NODE, pnpm --dir docs dev --host=0.0.0.0 --port=5173, --rm --interactive --tty -p 5173:5173)
@@ -214,7 +219,8 @@ PLAYWRIGHT_INSTALL = npm install --global --prefix="${PWD}/.cache/playwright/cor
 # CIは新しいDATA_DIRで起動したproduction構成が既に空のDBを持つため、起動・初期化を重ねずその構成へ接続する。
 E2E_PROJECT = $(notdir $(CURDIR))-e2e
 E2E_DATA_DIR = $(CURDIR)/.cache/e2e-data
-E2E_COMPOSE = WEBAUTHN_RP_ID=web WEBAUTHN_ORIGINS=https://web DATA_DIR=$(E2E_DATA_DIR) docker compose --project-name=$(E2E_PROJECT) --file=compose.yaml --file=compose.ci.yaml --file=compose.e2e.yaml
+E2E_CREDENTIAL = $(if $(filter true,$(CI)),$(DB_CREDENTIAL),glatasks-e2e)
+E2E_COMPOSE = DB_APP_USER= DB_APP_PASSWORD= DB_ROOT_PASSWORD= DB_CREDENTIAL=$(E2E_CREDENTIAL) WEBAUTHN_RP_ID=web WEBAUTHN_ORIGINS=https://web DATA_DIR=$(E2E_DATA_DIR) docker compose --project-name=$(E2E_PROJECT) --file=compose.yaml --file=compose.ci.yaml --file=compose.e2e.yaml
 E2E_LOCK = .cache/test-e2e.lock
 # 失敗時の診断用ログ。終了時に試験用の資源を回収するため、回収の前にここへ保存する
 E2E_FAILURE_LOG = $(CURDIR)/.cache/test-e2e-failure.log
@@ -265,7 +271,7 @@ healthcheck-e2e:
 test-e2e-run:
 	$(E2E_COMPOSE_RUN) run --rm \
 		--env=BASE_URL=https://web \
-		--env=DATABASE_URL=mysql://$(DB_CREDENTIAL):$(DB_CREDENTIAL)@db/glatasks \
+		--env=DATABASE_URL=mysql://$(E2E_CREDENTIAL):$(E2E_CREDENTIAL)@db/glatasks \
 		--env=CI=$(CI) \
 		--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 		--env=E2E_STORAGE_STATE=$(E2E_STORAGE_STATE) \
@@ -300,10 +306,15 @@ test-db:  # DBへ実接続する統合テスト（Docker環境が起動してい
 
 # test-dbがロックを取得した後に実行する本体。直接呼ぶと同時実行の直列化を経ない
 test-db-locked:
-	docker compose exec -T db mariadb --user=root --password="$(DB_CREDENTIAL)" \
-		--execute="DROP DATABASE IF EXISTS $(TEST_DB_NAME); CREATE DATABASE $(TEST_DB_NAME); GRANT ALL PRIVILEGES ON $(TEST_DB_NAME).* TO '$(DB_CREDENTIAL)'@'%';"
+	docker compose exec -T db bash -ec '\
+		: "$${MARIADB_USER:?試験DBのユーザー名を指定してください}"; \
+		printf -v quote "\047"; \
+		user=$${MARIADB_USER//$$quote/$$quote$$quote}; \
+		printf "SET SESSION sql_mode=\047NO_BACKSLASH_ESCAPES\047; DROP DATABASE IF EXISTS %s; CREATE DATABASE %s; GRANT ALL PRIVILEGES ON %s.* TO \047%s\047@\047%%\047;\n" \
+			"$(TEST_DB_NAME)" "$(TEST_DB_NAME)" "$(TEST_DB_NAME)" "$$user" \
+			| bash /usr/local/bin/glatasks-db-client root mariadb'
 	docker compose run --rm \
-		--env=DATABASE_URL=mysql://$(DB_CREDENTIAL):$(DB_CREDENTIAL)@db/$(TEST_DB_NAME) \
+		--env=DATABASE_URL=mysql://db/$(TEST_DB_NAME) \
 		--env=CI=$(CI) \
 		--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 		playwright \

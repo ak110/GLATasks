@@ -8,5 +8,6 @@ services:
   db:
     volumes: !override
       - ${PWD}/db/my.cnf:/etc/mysql/conf.d/my.cnf:ro
+      - ./db/client.sh:/usr/local/bin/glatasks-db-client:ro
     tmpfs:
       - /var/lib/mysql

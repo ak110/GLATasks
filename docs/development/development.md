@@ -338,40 +338,61 @@ DBダンプと、存在する`.encrypt_key`・`.secret_key`・`.mcp_clients.json
 MCP登録ファイルが無い場合も成功する。存在するファイルの保存に失敗した場合は、未完成の世代を残さずエラー終了する。
 何も指定しなければ直近5世代を保持する（`BACKUP_KEEP`で変更可能）。
 DBコンテナが停止中の場合はエラー終了する。初回デプロイなどDBがない状態では`SKIP_DB_DUMP=1`でスキップできるが、その世代にはSQLが入らない。
+`BACKUP_DB_CONTAINER`で別のDBコンテナーを指定できる。この場合は、実行環境に用意した`DB_APP_USER`と`DB_APP_PASSWORD`を優先する。実行環境に指定がなければコンテナーの設定を使う。コマンド引数には値を渡さない。
 
 ### リストア
 
 復旧先のリポジトリルートで、`.env`と`web/ssl`を用意する。これらはバックアップに含まれない。
 `.env`の`DATA_DIR`を復旧先の絶対パスへ設定し、次の例の`DATA_DIR`にも同じ値を指定する。
 `COMPOSE_PROFILES`には`.env`の`COMPOSE_PROFILE`と同じ値を指定する。
-この手順はMakeを介さずComposeを呼ぶため、開発用を含む全プロファイルで、停止・復旧を始める前に
-`.env`に`DB_CREDENTIAL`を設定する。
+元の場所へ戻す場合は、対象DBコンテナーの`com.docker.compose.project`ラベルを確認し、そのプロジェクト名を使う。
+別の場所へ復元する場合は、未使用の`COMPOSE_PROJECT_NAME`を使う。いずれも復元から検証まで同じ名前を指定する。
+別の場所に`web`を起動する場合は、別ホストを使うか、Composeで元のサービスと重ならない公開ポートを使う。
+この手順はMakeを介さずComposeを呼ぶため、停止・復旧を始める前に
+`.env`に`DB_APP_USER`、`DB_APP_PASSWORD`、`DB_ROOT_PASSWORD`を設定する。隔離した開発環境では従来の使い捨ての`DB_CREDENTIAL`も使える。
 初期化済みの復旧先には現在のDBで有効な値を、新規の復旧先には[デプロイ手順](../guide/getting-started.md#デプロイ)で生成した値を使う。
 SQLのある完成世代を選ぶ。以下の操作は復旧先の`glatasks`データベースを入れ替えるため、現在のデータを残す場合は先に別の場所へ退避する。
 
 ```bash
-export DATA_DIR=/復旧先のデータディレクトリ
-export COMPOSE_PROFILES=production
-BACKUP="$DATA_DIR/backups/YYYYMMDD_HHMMSS"
-test -s "$BACKUP/glatasks.sql"
-docker compose stop app
-docker compose up -d db
-docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e "DROP DATABASE IF EXISTS glatasks; CREATE DATABASE glatasks CHARACTER SET utf8mb4"'
-docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -u "$MARIADB_USER" glatasks' < "$BACKUP/glatasks.sql"
-mkdir -p "$DATA_DIR"
-for name in .encrypt_key .secret_key .mcp_clients.json; do
-    if test -f "$BACKUP/$name"; then
-        cp -p "$BACKUP/$name" "$DATA_DIR/$name"
-    else
-        rm -f "$DATA_DIR/$name"
+(
+    set -euo pipefail
+    export DATA_DIR=/復旧先のデータディレクトリ
+    export COMPOSE_PROFILES=production
+    export COMPOSE_PROJECT_NAME='確認した復旧先のプロジェクト名'
+    BACKUP="$DATA_DIR/backups/YYYYMMDD_HHMMSS"
+    test -s "$BACKUP/glatasks.sql" || { echo '復元するSQLダンプがありません' >&2; exit 1; }
+    db_container=$(docker compose ps --all --quiet db)
+    if test -n "$db_container"; then
+        current_dir=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Source}}{{end}}{{end}}' "$db_container")
+        expected_dir=$(realpath -m -- "$DATA_DIR/mariadb")
+        test "$current_dir" = "$expected_dir" || { echo '既存DBのデータ保存先が復旧先と一致しません' >&2; exit 1; }
     fi
-done
-docker compose up -d app
-make healthcheck
+    docker compose up -d --wait db
+    db_client() {
+        docker compose exec -T db bash /usr/local/bin/glatasks-db-client "$1" mariadb glatasks "${@:2}"
+    }
+    test "$(db_client root --skip-column-names -e 'SELECT DATABASE()')" = glatasks
+    test "$(db_client app --skip-column-names -e 'SELECT DATABASE()')" = glatasks
+    docker compose stop app
+    db_client root -e 'DROP DATABASE glatasks; CREATE DATABASE glatasks CHARACTER SET utf8mb4'
+    db_client app < "$BACKUP/glatasks.sql"
+    mkdir -p "$DATA_DIR"
+    for name in .encrypt_key .secret_key .mcp_clients.json; do
+        if test -f "$BACKUP/$name"; then
+            cp -p "$BACKUP/$name" "$DATA_DIR/$name"
+        else
+            rm -f "$DATA_DIR/$name"
+        fi
+    done
+    docker compose up -d --wait web
+    make healthcheck
+    docker compose port web 443
+)
 ```
 
 鍵とMCP登録情報はDBコンテナではなくアプリの`DATA_DIR`から読み込まれるため、ファイルを戻してからアプリを起動する。
 復旧後にブラウザーでタスクと添付ファイルを開いて内容を確認し、登録済みのMCPクライアントを再接続して登録情報を確認する。
+別の場所へ復元した場合は、手順の末尾に表示されたポートと復旧先のホスト名で開く。元のサービスには接続しない。
 MCP未使用の世代では`.mcp_clients.json`がなく、復旧先に以前の登録ファイルを残さない。
 
 ## リリース手順

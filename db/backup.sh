@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set +x
 set -euo pipefail
 
 : "${DATA_DIR:?DATA_DIRを指定してください}"
@@ -32,9 +33,21 @@ else
         echo "DBコンテナが起動していません。make startで起動してから再実行してください。別のコンテナから取得する場合はBACKUP_DB_CONTAINERを、DBダンプを省く場合はSKIP_DB_DUMP=1を指定してください" >&2
         exit 1
     fi
-    : "${DB_CREDENTIAL:?make backupから実行するかDB_CREDENTIALを指定してください}"
-    docker exec -i -e MYSQL_PWD="$DB_CREDENTIAL" "$db_container" \
-        mariadb-dump --user="$DB_CREDENTIAL" --single-transaction --routines --triggers glatasks \
+    db_exec=(docker exec -i)
+    if [[ -n "${BACKUP_DB_CONTAINER:-}" && -n "${DB_APP_USER:-}${DB_APP_PASSWORD:-}${DB_CREDENTIAL:-}" ]]; then
+        if [[ -n "${DB_APP_USER:-}${DB_APP_PASSWORD:-}" ]]; then
+            export MARIADB_USER="${DB_APP_USER:-}"
+            export MARIADB_PASSWORD="${DB_APP_PASSWORD:-}"
+        else
+            export MARIADB_USER="$DB_CREDENTIAL" MARIADB_PASSWORD="$DB_CREDENTIAL"
+        fi
+        : "${MARIADB_USER:?指定したDBコンテナー用のDB_APP_USERを環境変数に設定してください}"
+        : "${MARIADB_PASSWORD:?指定したDBコンテナー用のDB_APP_PASSWORDを環境変数に設定してください}"
+        db_exec+=(--env MARIADB_USER --env MARIADB_PASSWORD)
+    fi
+    "${db_exec[@]}" "$db_container" bash -s -- app \
+        mariadb-dump --single-transaction --routines --triggers glatasks \
+        < "$(dirname -- "${BASH_SOURCE[0]}")/client.sh" \
         > "$staging/glatasks.sql"
     echo "DBダンプが完了しました"
 fi

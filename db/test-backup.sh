@@ -50,6 +50,7 @@ wait_for_database() {
 backup() {
     make -C "$repo_root" backup \
         "DATA_DIR=$data_dir" "BACKUP_DB_CONTAINER=$source_container" \
+        DB_APP_USER= DB_APP_PASSWORD= "DB_CREDENTIAL=$DB_CREDENTIAL" \
         BACKUP_KEEP=2
 }
 

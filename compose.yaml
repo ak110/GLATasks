@@ -28,10 +28,9 @@ services:
     volumes:
       - ${DATA_DIR}/mariadb:/var/lib/mysql
       - ${PWD}/db/my.cnf:/etc/mysql/conf.d/my.cnf:ro
+      - ./db/client.sh:/usr/local/bin/glatasks-db-client:ro
     healthcheck:
-      test:
-        - CMD-SHELL
-        - mariadb-admin ping --protocol=tcp --host=127.0.0.1 --user=root --password="$$MARIADB_ROOT_PASSWORD" | grep 'is alive'
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       start_period: 30s
       start_interval: 1s
     networks:

@@ -6,7 +6,8 @@ x-logging: &logging
 
 x-database-environment: &database-environment
   DATABASE_URL: mysql://db/glatasks
-  DB_CREDENTIAL: &db-credential ${DB_CREDENTIAL:?Set DB_CREDENTIAL in .env before running Docker Compose}
+  DB_APP_USER: &db-app-user ${DB_APP_USER:-${DB_CREDENTIAL:-}}
+  DB_APP_PASSWORD: &db-app-password ${DB_APP_PASSWORD:-${DB_CREDENTIAL:-}}
 
 x-app-environment: &app-environment
   <<: *database-environment
@@ -30,10 +31,10 @@ services:
   db:
     environment:
       TZ: Asia/Tokyo
-      MARIADB_USER: *db-credential
-      MARIADB_PASSWORD: *db-credential
+      MARIADB_USER: *db-app-user
+      MARIADB_PASSWORD: *db-app-password
       MARIADB_DATABASE: glatasks
-      MARIADB_ROOT_PASSWORD: *db-credential
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-${DB_CREDENTIAL:-}}
       MARIADB_AUTO_UPGRADE: "1"
     logging: *logging
   migrate:
