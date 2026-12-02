@@ -12,6 +12,10 @@ on:
           - MINOR
           - MAJOR
         default: PATCH
+      expected_sha:
+        description: CIで検収したコミットの完全なSHA
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -25,16 +29,37 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Check release branch
-        if: github.ref != 'refs/heads/master'
+      - name: Check release target
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
-          echo "Dispatch this workflow on master to release a commit tested by CI." >&2
-          exit 1
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/master ]]; then
+            echo "Dispatch this workflow on master to release a commit tested by CI." >&2
+            exit 1
+          fi
+          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "expected_sha must be a full lowercase commit SHA." >&2
+            exit 1
+          fi
+          if [[ "$EXPECTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "expected_sha does not match the dispatched commit. Verify the current commit before dispatching again." >&2
+            exit 1
+          fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Check checked-out commit
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --verify HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "Checked-out HEAD does not match the dispatched commit. Check the checkout log and the run's commit before retrying." >&2
+            exit 1
+          fi
 
       - name: Wait for CI to pass
         env:
