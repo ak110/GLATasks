@@ -149,30 +149,18 @@ Chrome拡張の埋め込み画面では「新しいタブで認証する」を�
 
 ## 外部リバースプロキシ設定
 
-Docker Composeの前段にLet's Encrypt証明書でHTTPS終端する外部nginxを配置する場合の設定要点。
+外部nginxでLet's Encrypt証明書を使ってブラウザーからのHTTPSを終端し、GLATasksのホストの38180番ポートへHTTPSで転送する。
+設定例の`app_backend`はこの転送先を指す。
+転送先に既定の自己署名証明書を使う場合は、外部nginxの`proxy_ssl_verify`を既定の無効のままにする。
 
-```mermaid
-flowchart LR
-    Browser["ブラウザ"]
-    ExtNginx["外部 nginx\n（Let's Encrypt）"]
-    IntNginx["内部 nginx\n（自己署名 HTTPS, :38180）"]
-    SK["SvelteKit"]
+添付の送信時に413（Content Too Large）が返る場合は、外部nginxの`client_max_body_size`を確認する。
+外部nginxが既定の1 MiBのままでは、通常の添付送信は元ファイルで約575 KiBを超えると制限にかかる。
+`client_max_body_size 32m;`でリクエスト本文の上限を32 MiBにそろえる。
+これは送信時の本文全体に対する上限で、添付ファイル自体の上限は10 MiBである。
 
-    Browser -- "HTTPS" --> ExtNginx
-    ExtNginx -- "HTTPS" --> IntNginx
-    IntNginx --> SK
-```
-
-設定上の制約:
-
-- 外部nginxの`client_max_body_size`を内部nginx・アプリの上限（32MiB）にそろえる。
-  添付ファイルはbase64へ変換したうえで、要求本文の入力全体をさらにbase64でエンコードして送るため、
-  nginxの既定値（1MiB）のままでは元のファイルで約575KiBを超える添付が外部nginxの413（Content Too Large）で失敗する
-- 内部nginxは自己署名証明書を使うため、外部nginxで`proxy_ssl_verify`を有効にしない（nginxの既定は無効）
-- SSE用の`/api/events`には`proxy_buffering off`に加え`proxy_read_timeout 86400`・
- `proxy_http_version 1.1`・`Connection ''`を指定する。
-  さらに`X-Accel-Buffering: no`ヘッダーでレスポンスバッファも無効化する
-（SSEがバッファされると配信遅延が発生するため）
+他のタブや端末への変更通知が遅れる場合は、外部nginxのSSE用の`/api/events`を確認する。
+`proxy_buffering off`で応答をためず、`proxy_read_timeout 86400`、`proxy_http_version 1.1`、`Connection ''`を指定する。
+設定例では`X-Accel-Buffering: no`も応答に付ける。
 
 最小サンプル（要点のみ）:
 
@@ -194,3 +182,5 @@ location / {
 ```
 
 `Host` / `X-Forwarded-For` / `X-Forwarded-Proto`等の標準ヘッダーは通常通り設定する。
+内部nginxからSvelteKitへの転送は[サーバーと画面の責務](../development/architecture.md#サーバーと画面の責務)を参照する。
+添付の送信データが大きくなる理由は[通信の難読化](../development/architecture.md#通信の難読化)を参照する。
