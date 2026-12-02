@@ -83,7 +83,7 @@
             </button>
         </div>
     {:else if !isLoading && tasks.length === 0}
-        <p class="p-4 text-gray-400 dark:text-gray-500">タスクなし</p>
+        <p class="p-4 text-gray-600 dark:text-gray-500">タスクなし</p>
     {:else if !isLoading}
         {#each tasks as task (task._key)}
             <TaskItem

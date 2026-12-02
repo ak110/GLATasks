@@ -5,6 +5,8 @@ import {
   openCaloriesAsNewUser,
   addRecordNow,
 } from "./helpers/calorie-page";
+import { expectEmptyStateContrast } from "./helpers/empty-state-contrast";
+
 test.describe("calories filter", () => {
   test("追加欄への入力で記録と品目を検索する", async ({ browser }) => {
     const { context, page } = await openCaloriesAsNewUser(browser);
@@ -40,9 +42,13 @@ test.describe("calories filter", () => {
         await expect(status).toHaveText(/「apple」「バナナ」で検索中/);
       }
       await expect(records).toHaveCount(0);
-      await expect(page.getByText("該当する記録はありません")).toBeVisible();
+      await expectEmptyStateContrast(
+        page.getByText("該当する記録はありません", { exact: true }),
+      );
       await expect(items).toHaveCount(0);
-      await expect(page.getByText("該当する品目はありません")).toBeVisible();
+      await expectEmptyStateContrast(
+        page.getByText("該当する品目はありません", { exact: true }),
+      );
 
       await recordInput.fill("");
       await itemInput.fill("朝食");

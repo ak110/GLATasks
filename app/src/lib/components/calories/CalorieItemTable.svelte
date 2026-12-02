@@ -452,7 +452,7 @@
                 <tr>
                     <td
                         colspan="4"
-                        class="p-4 text-center text-gray-400 dark:text-gray-500"
+                        class="p-4 text-center text-gray-600 dark:text-gray-500"
                     >
                         {items.length === 0
                             ? "品目がありません"

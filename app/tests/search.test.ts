@@ -7,6 +7,7 @@ import {
   cleanupTestLists,
   setupTestLists,
 } from "./helpers/common";
+import { expectEmptyStateContrast } from "./helpers/empty-state-contrast";
 import { test, expect, type Page, type Response } from "@playwright/test";
 
 const STAMP = uniqueTestName("e2e");
@@ -286,7 +287,9 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     await destination.press("Enter");
     await expect(lastResult).toBeVisible();
     await search.fill(`${keyword} 該当なし`);
-    await expect(page.getByText("該当するタスクがありません")).toBeVisible();
+    await expectEmptyStateContrast(
+      page.getByText("該当するタスクがありません", { exact: true }),
+    );
     await search.fill(keyword);
     await expect(pager).toContainText("1 / 2");
     await expect(lastResult).toHaveCount(0);
