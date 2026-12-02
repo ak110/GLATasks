@@ -29,16 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # キャッシュのキーへ使うpyfltrの版。イメージが同梱するツール群はpyfltrの版で決まる。
+      # キャッシュのキーへ使うpyfltrのバージョン。イメージが同梱するツール群はpyfltrのバージョンで決まる。
       - name: Resolve pyfltr version
         id: pyfltr
-        # pyfltrは版の表示を標準エラーへ書くため、両方を受け取って版の形だけを取り出す。
-        # 起動失敗や表示形式の変化で版を取り出せない場合は、空の版のキーにせずステップの失敗にする
+        # pyfltrはバージョンを標準エラーへ書くため、両方を受け取ってバージョン番号だけを取り出す。
+        # 起動失敗や表示形式の変化でバージョン番号を取得できない場合は、空のバージョンのキーにせずステップの失敗にする
         run: |
           output=$(pyfltr --version 2>&1)
           version=$(printf '%s\n' "$output" | sed -n 's/^pyfltr \([0-9][0-9A-Za-z.+-]*\)$/\1/p')
           if [ -z "$version" ]; then
-            echo "::error::pyfltrの版を取り出せない（pyfltr --versionの出力: ${output}）。出力の形式が変わった場合は、このステップの抽出処理を出力に合わせて直す"
+            echo "::error::pyfltrのバージョンを取り出せない（pyfltr --versionの出力: ${output}）。出力の形式が変わった場合は、このステップの抽出処理を出力に合わせて直す"
             exit 1
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
@@ -46,9 +46,9 @@ jobs:
       # pyfltr推奨ガイドの構成（/cache全体をrun_id付きキーとrestore-keysで毎回保存）から意図して外れる。
       # 2026年11月の計測では、ジョブが/cacheへ加えるのはmiseの約86MBだけで、uvとpnpmはイメージ同梱の内容から変わらなかった。
       # 毎回の復元と再保存で古い内容とイメージ同梱分が累積し（約2.7GB）、保存に約5分かかっていた。
-      # そこでジョブが変更する/cache/miseだけを、内容を決める入力（pyfltrの版と設定ファイル）のハッシュで保存する。
+      # そこでジョブが変更する/cache/miseだけを、内容を決める入力（pyfltrのバージョンと設定ファイル）のハッシュで保存する。
       # 入力が同じ実行は完全一致で復元して保存を省き、入力が変わった最初の成功した実行が新しい内容を保存して次回へ引き継ぐ。
-      # restore-keysを置かないのは、入力の変わったキャッシュへ古い版のツールを累積させないためである。
+      # restore-keysを置かないのは、入力の変わったキャッシュへ古いバージョンのツールを累積させないためである。
       # 推奨ガイドへ同じ構成を反映するかはpyfltr側で検討する。
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -94,6 +94,7 @@ jobs:
           {
             echo "COMPOSE_PROFILE=production"
             echo "DATA_DIR=${DATA_DIR}"
+            echo "DB_CREDENTIAL=glatasks-ci"
             echo "WEBAUTHN_RP_ID=web"
             echo "WEBAUTHN_ORIGINS=https://web"
             echo "UID=$(id -u)"

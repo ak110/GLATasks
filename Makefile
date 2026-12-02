@@ -8,7 +8,13 @@ endif
 COMPOSE_EXTRA_PROFILES ?=
 export COMPOSE_PROFILES = $(COMPOSE_PROFILE)$(if $(COMPOSE_EXTRA_PROFILES),$(comma)$(COMPOSE_EXTRA_PROFILES))
 comma := ,
+ifeq ($(COMPOSE_PROFILE),development)
 DB_CREDENTIAL ?= glatasks
+else ifneq ($(filter production staging,$(COMPOSE_PROFILE)),)
+ifeq ($(strip $(DB_CREDENTIAL)),)
+$(error DB_CREDENTIAL を.envに設定してください。既存のデータベースを使う場合は現在の値を指定してください。変更手順は導入ガイドの「既存のデータベースの資格情報」を参照してください)
+endif
+endif
 export DB_CREDENTIAL
 
 RUN_ARGS += --user=$(shell id --user):$(shell id --group) --ulimit="core=0"
@@ -195,7 +201,7 @@ docs:  # ドキュメントサイトをビルド
 	$(call RUN_NODE, pnpm --dir docs build, --rm)
 
 # playwrightサービスのコンテナー内で使うPATHと、pnpm・依存の導入手順（test-e2eとtest-dbで共有）
-# 配布イメージのCorepack同梱に依存せず、公開後1日を過ぎた版を非rootの専用prefixへ導入する。
+# 配布イメージのCorepack同梱に依存せず、公開から1日以上経過したバージョンを非rootの専用prefixへ導入する。
 PLAYWRIGHT_PATH = export PATH="${PWD}/.cache/playwright/corepack/bin:$$PATH"
 PLAYWRIGHT_INSTALL = npm install --global --prefix="${PWD}/.cache/playwright/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&\
 	corepack enable pnpm &&\

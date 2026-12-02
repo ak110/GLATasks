@@ -6,7 +6,7 @@ x-logging: &logging
 
 x-database-environment: &database-environment
   DATABASE_URL: mysql://db/glatasks
-  DB_CREDENTIAL: &db-credential ${DB_CREDENTIAL:-glatasks}
+  DB_CREDENTIAL: &db-credential ${DB_CREDENTIAL:?Set DB_CREDENTIAL in .env before running Docker Compose}
 
 x-app-environment: &app-environment
   <<: *database-environment

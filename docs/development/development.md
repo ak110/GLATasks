@@ -35,7 +35,11 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
    cp .env-example .env
    ```
 
-   `COMPOSE_PROFILE`・`DATA_DIR`・`UID`・`GID`を環境に合わせて編集する
+   `COMPOSE_PROFILE`・`DATA_DIR`・`UID`・`GID`を環境に合わせて編集する。
+   `COMPOSE_PROFILE=development`ならMakeが開発用の`DB_CREDENTIAL`を補う。
+   開発で`docker compose`を直接使う場合は`.env`で指定する。
+   コピーしたままの`production`や`staging`を使う場合は、起動前に
+   [デプロイガイドの手順](../guide/getting-started.md#デプロイ)で、新規か既存かに応じた値を設定する
 
 3. 開発ツールを導入し、miseで管理するprekでGitフックを登録
 
@@ -100,20 +104,23 @@ CI（`CI=true`）では新しいデータ置き場で起動済みのproduction�
 
 ### 画面操作の速度を遅延条件で比べる
 
-保存の待ち時間などを版の間で遅延条件の下で比べる時は、Playwrightの`page.route`で要求を止め、一定時間後に送る方法を使わない。
-傍受した要求の送出（Resource Timingの`fetchStart`から`requestStart`）がブラウザー側の描画の後へずれるため、描画の重い版だけ応答の計測値が長くなる。
-実際に、200msの遅延で品目の追加を比べた時、傍受では2版の応答の中央値が216.5msと231.0msに分かれたが、通信路の遅延では211.5msと212.5msだった。
+複数のバージョンで保存の待ち時間などを遅延条件の下で比べる時は、Playwrightの`page.route`で要求を止め、一定時間後に送る方法を使わない。
+傍受した要求の送出（Resource Timingの`fetchStart`から`requestStart`）がブラウザー側の描画の後へずれるため、描画の重いバージョンだけ応答の計測値が長くなる。
+実際に、200msの遅延で品目の追加を比べた時、傍受では2つのバージョンの応答の中央値が216.5msと231.0msに分かれたが、通信路の遅延では211.5msと212.5msだった。
 応答の書き換えや失敗の再現など、速度を比べない用途での`page.route`の利用は妨げない。
 
 遅延は要求を傍受せずに通信路で与える。
 隔離E2E構成では、Playwrightのコンテナーのネットワーク名前空間で`tc`の`netem`を使い、webコンテナー宛ての送信だけに遅延を加える。
 
-1. 比べる版ごとに作業ツリーを用意し、その版のproductionイメージを`docker build -t glatasks-measure:<版> -f Dockerfile .`で作る
-2. 計測に使う作業ツリーは、試験コードを全版で共通にするため1つにする。その`.env`を`COMPOSE_PROFILE=production`と`GLATASKS_IMAGE=glatasks-measure:<版>`にし、`make test-e2e COMPOSE_EXTRA_PROFILES=ci E2E_GREP=<計測の試験>`で起動する。`GLATASKS_IMAGE`を省くと`latest`の公開イメージで動くため、起動後に次の例の1行目で、appのコンテナーが比べる版のイメージかを確かめる
+1. 比較するバージョンごとに作業ツリーを用意し、そのバージョンのproductionイメージを`docker build -t glatasks-measure:<バージョン> -f Dockerfile .`で作る
+2. 試験コードは全ての比較対象で同じ作業ツリーを使う。その`.env`に`COMPOSE_PROFILE=production`、
+   `DB_CREDENTIAL=glatasks-measure`（試験専用）、`GLATASKS_IMAGE=glatasks-measure:<バージョン>`を設定する。
+   `make test-e2e COMPOSE_EXTRA_PROFILES=ci E2E_GREP=<計測の試験>`で起動する。
+   `GLATASKS_IMAGE`を省くと`latest`で動くため、次の例の1行目でappのコンテナーのイメージを照合する
 3. `make test-e2e`と並行して、Playwrightのコンテナー（`<ディレクトリ名>-e2e-playwright-run-…`）とwebのコンテナー（`<ディレクトリ名>-e2e-web-1`）が現れるのを`docker ps`で待つ
 4. webのコンテナーのIPを、次の例の2行目の`docker inspect`で得る
 5. 起動の前に計測用の作業ツリーの`.cache/netem-ready`を消しておく。`tc`を含むイメージ（`mariadb:lts`など）の補助コンテナーを、`NET_ADMIN`の権限を付けてPlaywrightのコンテナーのネットワーク名前空間で起動し、web宛ての送信だけに遅延を設定する。全ての`tc`が成功した時だけ`.cache/netem-ready`を作る
-6. 計測の試験は、計測を始める前に`.cache/netem-ready`ができるまで待つ（作業ツリーはPlaywrightのコンテナーへ同じパスでマウントされる）。上限の120秒を過ぎたら失敗にする。できた後に`/healthcheck`への要求を1回送り、所要が遅延の値より短ければ遅延が設定されていないとして失敗にする。データ、操作の反復回数、除外する暖機の回数は版の間でそろえる
+6. 計測の試験は、計測を始める前に`.cache/netem-ready`ができるまで待つ（作業ツリーはPlaywrightのコンテナーへ同じパスでマウントされる）。上限の120秒を過ぎたら失敗にする。できた後に`/healthcheck`への要求を1回送り、所要が遅延の値より短ければ遅延が設定されていないとして失敗にする。データ、操作の反復回数、除外する暖機の回数はバージョン間でそろえる
 
 ```bash
 docker inspect -f '{{.Config.Image}}' <ディレクトリ名>-e2e-app-1
@@ -135,13 +142,13 @@ docker run --rm --net "container:<Playwrightのコンテナー>" --cap-add NET_A
 `RUN_NODE`相当のコンテナーで`pnpm add`などを実行して手動で依存を入れ替えた場合も、開発サーバーで確認する前に`make restart-app`、`make healthcheck`の順に実行する。
 実行後は次の3点を確認する。
 
-#### TypeScriptの版
+#### TypeScriptのバージョン
 
-TypeScriptの版を6系に留める。
+TypeScriptのバージョンを6系に留める。
 `typescript-eslint`がTypeScript 7を未サポートであり、
 `svelte-check`もTypeScript 7では6系との併存インストールと専用フラグを要求するためである。
 `pnpm-workspace.yaml`の`updateConfig.ignoreDependencies`に`typescript`を指定し、`make update`の一括更新の対象から外している。
-上流の対応待ちで版を据え置く依存は、手順書だけで管理せず、同じ設定で一括更新の対象から外す。
+上流の対応待ちでバージョンを据え置く依存は、手順書だけで管理せず、同じ設定で一括更新の対象から外す。
 
 この指定が適用されずに7系へ上がった場合は、rootを`pnpm add -D -w 'typescript@^6.0.3'`、appを`pnpm --dir app add -D 'typescript@^6.0.3'`で戻す。
 rootへの追加は`-w`を付けないとpnpmが`ERR_PNPM_ADDING_TO_ROOT`で拒否する。
@@ -151,12 +158,12 @@ rootへの追加は`-w`を付けないとpnpmが`ERR_PNPM_ADDING_TO_ROOT`で拒�
 - `typescript-eslint`: 対応issue（<https://github.com/typescript-eslint/typescript-eslint/issues/10940>）がcloseされていること
 - `svelte-check`: `node_modules/svelte-check/bin/ts-version-check.js`がTypeScript 7の単独構成で例外を送出しないこと
 
-#### Playwrightのイメージ版
+#### Playwrightのイメージのタグ
 
-Playwrightのイメージ版を揃える。
+Playwrightのイメージのタグを揃える。
 `@playwright/test`が更新された場合は、`compose.yaml`の`playwright`サービスが指す
-`mcr.microsoft.com/playwright`のタグを同じ版へ更新する。
-イメージ同梱のブラウザバイナリはパッケージの版ごとに配置が変わるため、
+`mcr.microsoft.com/playwright`のタグを同じバージョンへ更新する。
+イメージ同梱のブラウザバイナリはパッケージのバージョンごとに配置が変わるため、
 一致しないと`make test-e2e`がブラウザ起動時に失敗する。
 
 #### pnpmの警告
@@ -333,6 +340,9 @@ DBコンテナが停止中の場合はエラー終了する。初回デプロイ
 復旧先のリポジトリルートで、`.env`と`web/ssl`を用意する。これらはバックアップに含まれない。
 `.env`の`DATA_DIR`を復旧先の絶対パスへ設定し、次の例の`DATA_DIR`にも同じ値を指定する。
 `COMPOSE_PROFILES`には`.env`の`COMPOSE_PROFILE`と同じ値を指定する。
+この手順はMakeを介さずComposeを呼ぶため、開発用を含む全プロファイルで、停止・復旧を始める前に
+`.env`に`DB_CREDENTIAL`を設定する。
+初期化済みの復旧先には現在のDBで有効な値を、新規の復旧先には[デプロイ手順](../guide/getting-started.md#デプロイ)で生成した値を使う。
 SQLのある完成世代を選ぶ。以下の操作は復旧先の`glatasks`データベースを入れ替えるため、現在のデータを残す場合は先に別の場所へ退避する。
 
 ```bash
@@ -342,8 +352,8 @@ BACKUP="$DATA_DIR/backups/YYYYMMDD_HHMMSS"
 test -s "$BACKUP/glatasks.sql"
 docker compose stop app
 docker compose up -d db
-docker compose exec -T db mariadb -uroot -pglatasks -e 'DROP DATABASE IF EXISTS glatasks; CREATE DATABASE glatasks CHARACTER SET utf8mb4'
-docker compose exec -T db mariadb -uglatasks -pglatasks glatasks < "$BACKUP/glatasks.sql"
+docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e "DROP DATABASE IF EXISTS glatasks; CREATE DATABASE glatasks CHARACTER SET utf8mb4"'
+docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb -u "$MARIADB_USER" glatasks' < "$BACKUP/glatasks.sql"
 mkdir -p "$DATA_DIR"
 for name in .encrypt_key .secret_key .mcp_clients.json; do
     if test -f "$BACKUP/$name"; then
