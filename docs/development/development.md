@@ -52,7 +52,20 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
 
 ### workspaceと型生成
 
-新しいworktreeでは依存を導入し、`pnpm --dir app exec svelte-kit sync`で型を生成する。
+作業レーンを起動する担当は、起動に使う `atk lane create --help` を開き、
+`--commands-file` の説明に `prepare_outputs` があることを確認する。
+対応していなければ、対応するCLIを起動ホストへ反映する。
+対応を確認したCLIの `atk lane create` に
+`--commands-file <リポジトリの絶対パス>/scripts/lane-commands.json` を追加し、まず隔離レーンで準備と回収を試す。
+隔離レーンで成功した後、選定結果から通常の作業レーンを作る既存のコマンドにも同じ引数を追加する。
+起動ホストにNode.jsとCorepackが必要である。準備は専用worktreeで固定されたpnpmを使い、
+依存を導入して型を生成する。準備で新規に生成した依存・型・専用キャッシュのうち、
+登録時から変わっていないものは共通の回収処理が回収する。1本の回収では
+`atk lane delete --session-id <所有セッションID> --lane <レーン識別子>` のように対象を明示する。
+`--lane` を省くと、そのセッションの全登録が対象になる。
+
+レーン以外の新しいworktreeでは `pnpm install --frozen-lockfile` で依存を導入し、
+`pnpm --dir app exec svelte-kit sync` で型を生成する。
 ルートの`pnpm run check`と`pnpm run test:unit`はアプリでsyncを実行してから検証する。
 `pyfltr run <path>`は`svelte-kit sync`を一度だけ呼び、`svelte-check`とVitestを並行して実行する。
 Vitestの起動時にはNode.jsのコンパイル結果を再利用する。

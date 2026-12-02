@@ -1,0 +1,13 @@
+{
+  "prepare": ["node", "{worktree}/scripts/prepare-lane.mjs", "{worktree}"],
+  "prepare_outputs": [
+    "node_modules",
+    "app/node_modules",
+    "docs/node_modules",
+    "app/.svelte-kit",
+    ".cache/lane-prepare/corepack",
+    ".cache/lane-prepare/store",
+    ".cache/lane-prepare/cache",
+    ".cache/lane-prepare/state"
+  ]
+}
