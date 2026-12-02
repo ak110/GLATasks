@@ -71,7 +71,11 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
 レーン以外の新しいworktreeでは `pnpm install --frozen-lockfile` で依存を導入し、
 `pnpm --dir app exec svelte-kit sync` で型を生成する。
 ルートの`pnpm run check`と`pnpm run test:unit`はアプリでsyncを実行してから検証する。
-`pyfltr run <path>`は`svelte-kit sync`を一度だけ呼び、`svelte-check`とVitestを並行して実行する。
+`pyfltr run <path>`でアプリの検証に該当するファイルを指定すると、`app-verify`が`svelte-kit sync`を一度呼び、`svelte-check`でアプリ全体の型を確認する。
+単体テストは、明示したテストファイルと、指定した実装ファイルを静的に参照するテストが選ばれたときだけ並行して実行する。
+たとえば`app/vitest.config.ts`だけを指定すると型の確認だけになり、Markdownだけを指定すると`app-verify`は起動しない。
+共有設定・テストの共通初期化・依存の変更など、自動選択に入らない利用側のテストを実行するには、テストファイルを併記する。
+対象なしの`pyfltr run`とCIでは全体を検証する。
 Vitestの起動時にはNode.jsのコンパイル結果を再利用する。
 V8でカバレッジを測るときは`NODE_DISABLE_COMPILE_CACHE=1`を指定する。
 静的import、動的import、mock指定は拡張子を含む`#lib`参照を使う。

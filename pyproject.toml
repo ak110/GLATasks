@@ -35,11 +35,10 @@ extend-exclude = [
     "chrome_extension/dist",
 ]
 
-# 型生成を両方の検証の前に一度だけ実行する。対象ファイルは起動条件にだけ使う。
+# 型生成を一度だけ行い、ファイル引数は単体テストの選択に使う。
 [tool.pyfltr.custom-commands.app-verify]
 type = "tester"
 path = "pnpm"
 args = ["--dir", "app", "run", "verify"]
-targets = ["*.svelte", "*.ts", "*.tsx", "*.js", "*.mjs", "*.cjs"]
-pass-filenames = false
+targets = ["*.svelte", "*.ts", "*.tsx", "*.js", "*.mjs", "*.cjs", "package.json", "pnpm-lock.yaml", "pyproject.toml", "tsconfig.json"]
 fast = false
