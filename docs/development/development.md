@@ -397,12 +397,19 @@ MCP未使用の世代では`.mcp_clients.json`がなく、復旧先に以前の�
 
 ## リリース手順
 
-事前に`gh`コマンドをインストールして`gh auth login`でログインしておく。次のいずれかを実行。
+切替の検収が済み、通常のリリースの認可を受けてからこの手順を使う。
+手順の確認や試験のためには実行しない。
+
+1. GitHub CLI（`gh`）をインストールし、GLATasksのリポジトリーで`gh auth login`を実行する。
+2. [GitHub Actions](https://github.com/ak110/GLATasks/actions)で`master`上の対象コミットのCI成功を確認し、そのコミットの小文字40桁のSHAを控える。
+3. 次のコマンドの`VERIFIED_SHA`を控えたSHAに置き換えて起動する。
 
 ```bash
-gh workflow run release.yaml --field="bump=PATCH"
-gh workflow run release.yaml --field="bump=MINOR"
-gh workflow run release.yaml --field="bump=MAJOR"
+gh workflow run release.yaml --ref master --field bump=PATCH --field expected_sha=VERIFIED_SHA
 ```
 
-進捗は<https://github.com/ak110/GLATasks/actions>で確認できる。
+採番に応じて`PATCH`を`MINOR`または`MAJOR`に替える。
+起動後は同じGitHub Actionsのページで進捗を確認する。
+
+起動した時点の`master`が検収したSHAと異なる場合、リリースはタグの作成や配備に進まず停止する。新しい対象のCIを確認する手順に戻る。
+`bump`だけでの起動、タグや旧ブランチを指定した起動、切替前のリリース実行の再実行は使わない。
