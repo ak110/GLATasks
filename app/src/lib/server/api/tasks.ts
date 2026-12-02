@@ -37,6 +37,7 @@ import {
   splitNotes,
   touchListUpdated,
   getOwnedList,
+  lockOwnedLists,
   type DbConnection,
 } from "./common";
 
@@ -156,7 +157,8 @@ export async function createTask(
   connection?: DbConnection,
 ): Promise<number> {
   const insertTask = async (db: DbConnection) => {
-    await getOwnedList(listId, userId, db);
+    // pyfltr: allow-comment — リストの削除と競合しても、外部キー付きの挿入を始める前に対象不在を返す。
+    await lockOwnedLists(db, userId, [listId]);
     const cleanText = text.trimEnd();
     const now = new Date();
     const [{ minOrder }] = await db
@@ -189,77 +191,82 @@ export async function updateTask(
   taskId: number,
   data: UpdateTaskData,
 ): Promise<void> {
-  await getDb().transaction(async (db) => {
-    await getOwnedList(listId, userId, db);
-    const taskRows = await db
-      .select()
-      .from(tasks)
-      .where(and(eq(tasks.id, taskId), eq(tasks.list_id, listId)))
-      .limit(1);
-    if (taskRows.length === 0) throw new ApiError("task_not_found");
-    const task = taskRows[0];
+  // pyfltr: allow-comment — 所有権の読み取り後に待機しても、ロック時点の所属を確認する。
+  await getDb().transaction(
+    async (db) => {
+      await getOwnedList(listId, userId, db);
+      const taskRows = await db
+        .select()
+        .from(tasks, { forceIndex: "PRIMARY" })
+        .where(and(eq(tasks.id, taskId), eq(tasks.list_id, listId)))
+        .for("update")
+        .limit(1);
+      if (taskRows.length === 0) throw new ApiError("task_not_found");
+      const task = taskRows[0];
 
-    const updates: Partial<typeof tasks.$inferInsert> = {};
+      const updates: Partial<typeof tasks.$inferInsert> = {};
 
-    if (data.text !== undefined) {
-      updates.text = data.text.trimEnd();
-      if (!data.keepOrder) {
-        const [{ minOrder }] = await db
-          .select({ minOrder: min(tasks.sort_order) })
-          .from(tasks)
-          .where(eq(tasks.list_id, listId));
-        const currentMin = minOrder ?? task.sort_order;
-        if (task.sort_order > currentMin) {
-          updates.sort_order = getHeadSortOrder([currentMin]);
+      if (data.text !== undefined) {
+        updates.text = data.text.trimEnd();
+        if (!data.keepOrder) {
+          const [{ minOrder }] = await db
+            .select({ minOrder: min(tasks.sort_order) })
+            .from(tasks)
+            .where(eq(tasks.list_id, listId));
+          const currentMin = minOrder ?? task.sort_order;
+          if (task.sort_order > currentMin) {
+            updates.sort_order = getHeadSortOrder([currentMin]);
+          }
+        }
+        updates.updated = new Date();
+      }
+      if (data.status !== undefined) {
+        if (task.status !== "completed" && data.status === "completed") {
+          updates.completed = new Date();
+        }
+        updates.status = data.status;
+        updates.updated = new Date();
+      }
+      if ("completed" in data) {
+        updates.completed =
+          data.completed === null || data.completed === undefined
+            ? null
+            : fromUtcIso(data.completed);
+        updates.updated = new Date();
+      }
+      if (data.tags !== undefined) {
+        updates.tags = serializeTags(data.tags);
+        updates.updated = new Date();
+      }
+      if (data.kind !== undefined) {
+        updates.kind = data.kind;
+        updates.updated = new Date();
+      }
+
+      if (data.moveTo !== undefined) {
+        const moveTo = data.moveTo;
+        if (moveTo !== listId) {
+          await lockOwnedLists(db, userId, [listId, moveTo]);
+          updates.list_id = moveTo;
+          const [{ minOrder }] = await db
+            .select({ minOrder: min(tasks.sort_order) })
+            .from(tasks)
+            .where(eq(tasks.list_id, moveTo));
+          updates.sort_order = getHeadSortOrder(
+            minOrder === null ? [] : [minOrder],
+          );
+          updates.updated = new Date();
+          await touchListUpdated(moveTo, db);
         }
       }
-      updates.updated = new Date();
-    }
-    if (data.status !== undefined) {
-      if (task.status !== "completed" && data.status === "completed") {
-        updates.completed = new Date();
-      }
-      updates.status = data.status;
-      updates.updated = new Date();
-    }
-    if ("completed" in data) {
-      updates.completed =
-        data.completed === null || data.completed === undefined
-          ? null
-          : fromUtcIso(data.completed);
-      updates.updated = new Date();
-    }
-    if (data.tags !== undefined) {
-      updates.tags = serializeTags(data.tags);
-      updates.updated = new Date();
-    }
-    if (data.kind !== undefined) {
-      updates.kind = data.kind;
-      updates.updated = new Date();
-    }
 
-    if (data.moveTo !== undefined) {
-      const moveTo = data.moveTo;
-      if (moveTo !== listId) {
-        await getOwnedList(moveTo, userId, db);
-        updates.list_id = moveTo;
-        const [{ minOrder }] = await db
-          .select({ minOrder: min(tasks.sort_order) })
-          .from(tasks)
-          .where(eq(tasks.list_id, moveTo));
-        updates.sort_order = getHeadSortOrder(
-          minOrder === null ? [] : [minOrder],
-        );
-        updates.updated = new Date();
-        await touchListUpdated(moveTo, db);
+      if (Object.keys(updates).length > 0) {
+        await db.update(tasks).set(updates).where(eq(tasks.id, taskId));
       }
-    }
-
-    if (Object.keys(updates).length > 0) {
-      await db.update(tasks).set(updates).where(eq(tasks.id, taskId));
-    }
-    await touchListUpdated(listId, db);
-  });
+      await touchListUpdated(listId, db);
+    },
+    { isolationLevel: "read committed" },
+  );
 }
 
 const TASK_PAGE_SIZE = 50;
@@ -528,6 +535,20 @@ export function planArchivePageReorder(
   });
 }
 
+export function lockListTasks(
+  db: DbConnection,
+  listId: number,
+  status?: TaskStatus,
+) {
+  // pyfltr: allow-comment — ORDER BYだけではロック取得後にソートされうる。list_id_idxは同じlist_id内を主キー順に走査する。
+  return db
+    .select({ id: tasks.id, order: tasks.sort_order, status: tasks.status })
+    .from(tasks, { forceIndex: "list_id_idx" })
+    .where(and(eq(tasks.list_id, listId), status && eq(tasks.status, status)))
+    .orderBy(asc(tasks.id))
+    .for("update");
+}
+
 export async function reorderArchivePage(
   userId: number,
   { listId, page, change }: z.infer<typeof ReorderArchivePageSchema>,
@@ -536,12 +557,8 @@ export async function reorderArchivePage(
   await getDb().transaction(
     async (db) => {
       await getOwnedList(listId, userId, db);
-      const rows = await db
-        .select({ id: tasks.id, order: tasks.sort_order, status: tasks.status })
-        .from(tasks)
-        .where(eq(tasks.list_id, listId))
-        .orderBy(asc(tasks.sort_order), asc(tasks.id))
-        .for("update");
+      const rows = await lockListTasks(db, listId);
+      rows.sort((a, b) => a.order - b.order || a.id - b.id);
       const now = new Date();
       for (const { id, order } of planArchivePageReorder(rows, page, change)) {
         await db
@@ -563,14 +580,13 @@ export async function reorderTasks(
   await getDb().transaction(async (db) => {
     await getOwnedList(listId, userId, db);
     const now = new Date();
-    await Promise.all(
-      taskIds.map((id, i) =>
-        db
-          .update(tasks)
-          .set({ sort_order: i * 1000, updated: now })
-          .where(and(eq(tasks.id, id), eq(tasks.list_id, listId))),
-      ),
-    );
+    const updates = taskIds.map((id, i) => ({ id, order: i * 1000 }));
+    for (const { id, order } of updates.sort((a, b) => a.id - b.id)) {
+      await db
+        .update(tasks)
+        .set({ sort_order: order, updated: now })
+        .where(and(eq(tasks.id, id), eq(tasks.list_id, listId)));
+    }
     await touchListUpdated(listId, db);
   });
 }

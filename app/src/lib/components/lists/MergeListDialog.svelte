@@ -81,7 +81,7 @@
             </select>
         </div>
 
-        <p class="mb-6 text-sm text-red-600 dark:text-red-400">
+        <p class="mb-6 text-base text-red-600 dark:text-red-400">
             この操作は元に戻せません。
         </p>
 

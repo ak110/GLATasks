@@ -91,8 +91,7 @@ it("途中で準備待ちになり、失敗から再試行して準備箇所か�
   ready.resolve(undefined);
   await preparing;
   await debounce();
-  expect(run).toHaveBeenCalledTimes(3);
-  expect(run.mock.calls[2]?.[0]).toBe("second");
+  expect(run.mock.lastCall?.[0]).toBe("second");
   expect(controller.targetText).toBe("訳文1\n\n訳文2");
   expect(controller.pendingPreparation).toBeUndefined();
   expect(controller.preparationProgress).toBeUndefined();

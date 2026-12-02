@@ -129,14 +129,14 @@
                 onblur={handleBlur}
                 onkeydown={handleKeydown}
                 onpaste={attachmentInput.onpaste}
-                class="flex-1 resize-none rounded border border-gray-200 px-3 py-1.5 text-sm focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="flex-1 resize-none rounded border border-gray-200 px-3 py-1.5 text-base focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             ></textarea>
             {#if expanded}
                 <button
                     type="submit"
                     onfocus={() => (formFocused = true)}
                     onblur={handleBlur}
-                    class="cursor-pointer rounded bg-blue-100 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
+                    class="cursor-pointer rounded bg-blue-100 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
                 >
                     追加
                 </button>
@@ -144,7 +144,7 @@
         </div>
         {#if expanded}
             <label
-                class="flex w-fit cursor-pointer items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300"
+                class="flex w-fit cursor-pointer items-center gap-1.5 text-base text-gray-600 dark:text-gray-300"
                 onfocusin={() => (formFocused = true)}
                 onfocusout={handleBlur}
             >

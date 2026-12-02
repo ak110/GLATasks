@@ -1,9 +1,17 @@
 <script lang="ts">
     import { tick } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
+    import {
+        createQuery,
+        hashKey,
+        useQueryClient,
+    } from "@tanstack/svelte-query";
     import { invalidateAll } from "$app/navigation";
     import type { PageData } from "./$types";
     import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
+    import { passkeysOptions } from "#lib/client/query-options.ts";
+    import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
+    import { SSE_EVENTS } from "#lib/sse-events.ts";
     import {
         defaultPasskeyName,
         passkeyError,
@@ -33,6 +41,9 @@
     let newPasswordConfirmEl = $state<HTMLInputElement>();
     let editingId = $state<string>();
     let editingName = $state("");
+    let editingInput = $state<HTMLInputElement>();
+    let renameTrigger: HTMLButtonElement | undefined;
+    let addPasskeyButton: HTMLButtonElement;
     let deleteTarget = $state<{ id: string; name: string }>();
     let confirmingReissue = $state(false);
     let codes = $state<string[]>([]);
@@ -49,6 +60,41 @@
     }>();
     const CANCELLED = Symbol("cancelled");
     const dateFormat = { dateStyle: "medium", timeStyle: "short" } as const;
+    const queryClient = useQueryClient();
+    const passkeyOptions = $derived(passkeysOptions(data.recovery_user_id));
+    const passkeysQuery = createQuery(() => passkeyOptions);
+    // pyfltr: allow-comment — SSE再接続時に取得をやり直しても行と編集中の入力を残す。
+    let lastPasskeyList = $state.raw<{
+        userId: PageData["recovery_user_id"];
+        items: PageData["passkeys"];
+        fetchedAt: number;
+    }>();
+    const latestPasskeyList = $derived(
+        lastPasskeyList?.userId === data.recovery_user_id
+            ? lastPasskeyList
+            : undefined,
+    );
+    const passkeys = $derived(latestPasskeyList?.items ?? data.passkeys);
+    const editingAvailable = $derived(
+        passkeys.some((key) => key.id === editingId),
+    );
+    const passkeysFetchedAt = $derived(
+        new Date(latestPasskeyList?.fetchedAt ?? data.passkeysLoadedAt),
+    );
+
+    $effect(() => {
+        if (passkeysQuery.data !== undefined) {
+            lastPasskeyList = {
+                userId: data.recovery_user_id,
+                items: passkeysQuery.data,
+                fetchedAt: passkeysQuery.dataUpdatedAt,
+            };
+        }
+    });
+    subscribeQueryEvents(queryClient, [SSE_EVENTS.passkeysUpdated]);
+
+    const refreshSecurity = () =>
+        Promise.all([invalidateAll(), passkeysQuery.refetch()]);
 
     function withProof<T>(
         step: (proof?: Proof) => Promise<T>,
@@ -74,10 +120,10 @@
         message = "";
         try {
             const result = await operation();
-            await invalidateAll();
+            await refreshSecurity();
             if (result) message = result;
         } catch (e) {
-            await invalidateAll();
+            await refreshSecurity();
             error = passkeyError(e);
         } finally {
             busy = false;
@@ -109,6 +155,26 @@
         await manage({ action: "rename", id, name: editingName });
         editingId = undefined;
         return "パスキーの名前を変更しました。";
+    }
+    async function beginRename(
+        id: string,
+        name: string,
+        trigger: HTMLButtonElement,
+    ) {
+        editingId = id;
+        editingName = name;
+        renameTrigger = trigger;
+        message = "";
+        await tick();
+        editingInput?.focus();
+    }
+    async function cancelRename() {
+        editingId = undefined;
+        await tick();
+        (renameTrigger?.isConnected
+            ? renameTrigger
+            : addPasskeyButton
+        )?.focus();
     }
     async function remove(id: string) {
         const result = await withProof((proof) =>
@@ -182,6 +248,47 @@
     }
 </script>
 
+{#snippet renameForm(id: string, available: boolean)}
+    <form
+        class="space-y-2"
+        onsubmit={(e) => {
+            e.preventDefault();
+            if (available) run(() => rename(id));
+        }}
+    >
+        <label class="block text-base" for="rename-{id}">
+            パスキーの名前
+        </label>
+        <input
+            id="rename-{id}"
+            class="w-full {inputClass}"
+            bind:value={editingName}
+            bind:this={editingInput}
+            disabled={busy}
+            data-testid="passkey-name-input"
+        />
+        <div class="flex flex-wrap gap-2">
+            <button
+                type="submit"
+                class={primaryButtonClass}
+                disabled={busy || !available || !editingName.trim()}
+                data-testid="passkey-name-save"
+            >
+                保存
+            </button>
+            <button
+                type="button"
+                class={grayButtonClass}
+                disabled={busy}
+                onclick={cancelRename}
+                data-testid="passkey-name-cancel"
+            >
+                キャンセル
+            </button>
+        </div>
+    </form>
+{/snippet}
+
 <Header page="security" isLoading={busy} />
 <PageScrollArea>
     <main
@@ -199,91 +306,84 @@
             aria-labelledby="passkeys-heading"
         >
             <h2 id="passkeys-heading" class="font-semibold">パスキー</h2>
-            {#if !data.passkeys.length}<p>
-                    登録済みのパスキーはありません。
-                </p>{/if}
-            {#each data.passkeys as key (key.id)}
+            {#if passkeysQuery.isError && !passkeysQuery.isFetching}
+                <div
+                    role="alert"
+                    data-query-error-key={hashKey(passkeyOptions.queryKey)}
+                >
+                    <p class="text-red-600 dark:text-red-400">
+                        パスキーの一覧を更新できませんでした。最終取得: {passkeysFetchedAt.toLocaleString(
+                            undefined,
+                            dateFormat,
+                        )}
+                    </p>
+                    <button
+                        type="button"
+                        class={grayButtonClass}
+                        onclick={() => passkeysQuery.refetch()}
+                    >
+                        再試行
+                    </button>
+                </div>
+            {/if}
+            {#if editingId !== undefined}
+                <div
+                    class="space-y-2 rounded border border-gray-200 p-3 dark:border-gray-700"
+                >
+                    <p role="status">
+                        {#if !editingAvailable}
+                            編集中のパスキーは削除されました。名前をコピーするか、キャンセルで編集を閉じてください。
+                        {/if}
+                    </p>
+                    {@render renameForm(editingId, editingAvailable)}
+                </div>
+            {/if}
+            {#if !passkeys.length}<p>登録済みのパスキーはありません。</p>{/if}
+            {#each passkeys as key (key.id)}
                 <div
                     class="space-y-2 rounded border border-gray-200 p-3 dark:border-gray-700"
                     data-testid="passkey-row"
                 >
-                    {#if editingId === key.id}
-                        <form
-                            class="space-y-2"
-                            onsubmit={(e) => {
-                                e.preventDefault();
-                                run(() => rename(key.id));
-                            }}
+                    <div class="flex items-start gap-2">
+                        <p
+                            class="{nameAreaClass} font-medium"
+                            data-testid="passkey-name"
                         >
-                            <label class="block text-sm" for="rename-{key.id}">
-                                パスキーの名前
-                            </label>
-                            <input
-                                id="rename-{key.id}"
-                                class="w-full {inputClass}"
-                                bind:value={editingName}
-                                disabled={busy}
-                                data-testid="passkey-name-input"
-                            />
-                            <div class="flex flex-wrap gap-2">
-                                <button
-                                    type="submit"
-                                    class={primaryButtonClass}
-                                    disabled={busy || !editingName.trim()}
-                                    data-testid="passkey-name-save"
-                                >
-                                    保存
-                                </button>
-                                <button
-                                    type="button"
-                                    class={grayButtonClass}
-                                    disabled={busy}
-                                    onclick={() => (editingId = undefined)}
-                                    data-testid="passkey-name-cancel"
-                                >
-                                    キャンセル
-                                </button>
-                            </div>
-                        </form>
-                    {:else}
-                        <div class="flex items-start gap-2">
-                            <p
-                                class="{nameAreaClass} font-medium"
-                                data-testid="passkey-name"
+                            {key.name}
+                        </p>
+                        <div class="{actionAreaClass} flex gap-2">
+                            <button
+                                type="button"
+                                class={grayButtonClass}
+                                disabled={busy || editingId === key.id}
+                                onclick={(e) =>
+                                    beginRename(
+                                        key.id,
+                                        key.name,
+                                        e.currentTarget,
+                                    )}
+                                data-testid="passkey-rename"
                             >
-                                {key.name}
-                            </p>
-                            <div class="{actionAreaClass} flex gap-2">
-                                <button
-                                    type="button"
-                                    class={grayButtonClass}
-                                    disabled={busy}
-                                    onclick={() => {
-                                        editingId = key.id;
-                                        editingName = key.name;
-                                    }}
-                                    data-testid="passkey-rename"
-                                >
-                                    名前を変更
-                                </button>
-                                <button
-                                    type="button"
-                                    class={dangerButtonClass}
-                                    disabled={busy ||
-                                        (!data.passwordEnabled &&
-                                            data.passkeys.length === 1)}
-                                    onclick={() =>
-                                        (deleteTarget = {
-                                            id: key.id,
-                                            name: key.name,
-                                        })}
-                                    data-testid="passkey-delete"
-                                >
-                                    削除
-                                </button>
-                            </div>
+                                名前を変更
+                            </button>
+                            <button
+                                type="button"
+                                class={dangerButtonClass}
+                                disabled={busy ||
+                                    editingId === key.id ||
+                                    (!data.passwordEnabled &&
+                                        passkeys.length === 1)}
+                                onclick={() =>
+                                    (deleteTarget = {
+                                        id: key.id,
+                                        name: key.name,
+                                    })}
+                                data-testid="passkey-delete"
+                            >
+                                削除
+                            </button>
                         </div>
-                    {/if}
+                    </div>
                     <p class="text-sm text-gray-600 dark:text-gray-300">
                         登録: {new Date(key.created).toLocaleString(
                             undefined,
@@ -296,8 +396,8 @@
                               )
                             : "未使用"}
                     </p>
-                    {#if !data.passwordEnabled && data.passkeys.length === 1}<p
-                            class="text-sm"
+                    {#if !data.passwordEnabled && passkeys.length === 1}<p
+                            class="text-base"
                         >
                             最後のパスキーは削除できません。先にパスワードを設定するか、別のパスキーを追加してください。
                         </p>{/if}
@@ -307,6 +407,7 @@
                 type="button"
                 class={primaryButtonClass}
                 disabled={busy}
+                bind:this={addPasskeyButton}
                 onclick={() => run(add)}
                 data-testid="passkey-add"
             >
@@ -331,7 +432,7 @@
                 }}
             >
                 <div class="space-y-1">
-                    <label class="block text-sm" for="new-password">
+                    <label class="block text-base" for="new-password">
                         新しいパスワード
                     </label>
                     <input
@@ -352,7 +453,7 @@
                     />
                 </div>
                 <div class="space-y-1">
-                    <label class="block text-sm" for="new-password-confirm">
+                    <label class="block text-base" for="new-password-confirm">
                         新しいパスワード（確認用）
                     </label>
                     <input
@@ -373,7 +474,7 @@
                     />
                     {#if passwordError}<p
                             id="new-password-error"
-                            class="text-sm text-red-600 dark:text-red-400"
+                            class="text-base text-red-600 dark:text-red-400"
                             data-testid="new-password-error"
                         >
                             {passwordError}
@@ -403,7 +504,7 @@
                 >
                     パスワードを無効化
                 </button>
-                {#if !data.passkeys.length}<p class="text-sm">
+                {#if !passkeys.length}<p class="text-base">
                         先にパスキーを追加してください。
                     </p>{/if}
             {/if}

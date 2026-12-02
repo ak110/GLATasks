@@ -7,6 +7,7 @@ export const SSE_EVENTS = {
   usersPreferencesUpdated: "users:preferences:updated",
   schedulesUpdated: "schedules:updated",
   caloriesUpdated: "calories:updated",
+  passkeysUpdated: "passkeys:updated",
   reset: "reset",
 } as const;
 

@@ -169,7 +169,7 @@
     >
         CSV
     </h2>
-    <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
+    <p class="mb-3 text-base text-gray-600 dark:text-gray-300">
         移行時は品目CSVを先に取り込み、その後に記録CSVを取り込んでください。
     </p>
     <div class="flex flex-wrap gap-2">
@@ -226,7 +226,7 @@
         <BusyIndicator {busy} label="取り込み中" />
     </div>
     {#if exportState.kind === "failure"}<p
-            class="mt-3 text-sm text-gray-700 dark:text-gray-200"
+            class="mt-3 text-base text-gray-700 dark:text-gray-200"
             role="status"
         >
             {exportState.message}

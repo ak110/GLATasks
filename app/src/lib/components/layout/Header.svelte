@@ -85,7 +85,7 @@
         {/if}
         {#if page === item.key}
             <span
-                class="text-sm font-semibold text-gray-200"
+                class="text-base font-semibold text-gray-200"
                 data-testid={"header-nav-" + item.key}
                 aria-current="page"
                 aria-label={item.label}
@@ -96,7 +96,7 @@
         {:else}
             <a
                 href={resolve(item.path)}
-                class="cursor-pointer rounded text-sm text-gray-300 hover:bg-gray-700 hover:text-white"
+                class="cursor-pointer rounded text-base text-gray-300 hover:bg-gray-700 hover:text-white"
                 data-testid={"header-nav-" + item.key}
                 aria-label={item.label}
                 title={item.label}
@@ -108,14 +108,16 @@
     <div class="relative flex size-4 shrink-0 items-center">
         <BusyIndicator busy={isLoading} label="読み込み中" onDarkBackground />
     </div>
-    <div class="ml-auto flex flex-wrap items-center justify-end gap-1 sm:gap-2">
+    <div
+        class="ml-auto flex flex-wrap items-center justify-end gap-x-0.5 gap-y-1 sm:gap-2"
+    >
         {#if page === "tasks" && onSearchChange}
             <input
                 type="text"
                 value={searchQuery ?? ""}
                 oninput={(e) => onSearchChange(e.currentTarget.value)}
                 placeholder="検索..."
-                class="w-16 rounded bg-gray-700 px-2 py-0.5 text-xs text-white placeholder-gray-400 focus:ring-1 focus:ring-blue-400 focus:outline-none sm:w-28 sm:focus:w-40"
+                class="w-16 rounded bg-gray-700 px-2 py-0.5 text-base text-white placeholder-gray-400 focus:ring-1 focus:ring-blue-400 focus:outline-none sm:w-28 sm:focus:w-40"
                 data-testid="search-input"
             />
         {/if}
@@ -127,7 +129,7 @@
                     onChangeShowType(
                         e.currentTarget.value as "active" | "archived" | "all",
                     )}
-                class="cursor-pointer rounded bg-gray-700 px-1.5 py-0.5 text-xs text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                class="field-sizing-content max-w-full cursor-pointer rounded bg-gray-700 px-1.5 py-0.5 text-base text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:field-sizing-fixed"
             >
                 <option value="active">表示中</option>
                 <option value="archived">アーカイブ</option>
@@ -137,7 +139,7 @@
         {#if themeCtx}
             <button
                 onclick={themeCtx.changeTheme}
-                class="cursor-pointer rounded px-2 py-1 text-sm text-gray-300 hover:bg-gray-700 hover:text-white"
+                class="cursor-pointer rounded px-2 py-1 text-base text-gray-300 hover:bg-gray-700 hover:text-white"
                 title="テーマ切替"
                 aria-label="テーマ切替"
                 data-testid="theme-toggle"
@@ -154,7 +156,7 @@
         >
             <button
                 type="button"
-                class="cursor-pointer rounded px-2 py-1 text-sm text-gray-300 hover:bg-gray-700 hover:text-white"
+                class="cursor-pointer rounded px-2 py-1 text-base text-gray-300 hover:bg-gray-700 hover:text-white"
                 onclick={() => (accountOpen = !accountOpen)}
                 disabled={!menuReady}
                 data-testid="account-menu-toggle"
@@ -170,7 +172,7 @@
             </button>
             {#if accountOpen}
                 <div
-                    class="{menuFrameClass} text-sm text-gray-800"
+                    class="{menuFrameClass} text-base text-gray-800"
                     data-menu-frame
                     role="menu"
                     data-testid="account-menu"

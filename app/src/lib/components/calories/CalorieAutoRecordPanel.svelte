@@ -251,7 +251,7 @@
         onRestore={restoreUnsaved}
         onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
     />
-    <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
+    <p class="mb-3 text-base text-gray-600 dark:text-gray-300">
         ONの設定は、毎日指定した時刻に記録を追加します。
     </p>
 
@@ -298,7 +298,7 @@
             />
             <button
                 type="submit"
-                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
             >
                 {editing === undefined ? "追加" : "変更"}
             </button>
@@ -316,7 +316,7 @@
         {@render autoRecordForm()}
     {/if}
 
-    <table class="w-full table-fixed text-left text-sm">
+    <table class="w-full table-fixed text-left text-base">
         <colgroup>
             <col class="w-16" /><col /><col class="w-14" /><col
                 class="w-14"

@@ -52,7 +52,7 @@
     data-testid="calorie-achievement"
     data-achieved={achieved}
 >
-    <h3 id="calorie-achievement-title" class="text-sm font-semibold">
+    <h3 id="calorie-achievement-title" class="text-base font-semibold">
         達成状況
     </h3>
     {#if achieved}
@@ -61,7 +61,7 @@
         </p>
     {/if}
     {#if achievement.latestAverageKcal === null}
-        <p class="text-sm" data-testid="calorie-achievement-guide">
+        <p class="text-base" data-testid="calorie-achievement-guide">
             記録が7日分たまると判定を始めます
         </p>
     {/if}
@@ -74,7 +74,7 @@
     {/if}
     <div class="ml-auto max-w-full min-w-0">
         <p
-            class="mb-1 text-right text-xs text-gray-600 dark:text-gray-300"
+            class="mb-1 text-right text-sm text-gray-600 dark:text-gray-300"
             data-testid="calorie-achievement-order"
         >
             昨日 → 28日前<span class="sm:hidden">（横にスクロール）</span>

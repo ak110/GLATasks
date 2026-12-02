@@ -184,7 +184,7 @@
             ></option>{/each}
     </datalist>
 
-    <h3 class="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+    <h3 class="mb-2 text-base font-semibold text-gray-700 dark:text-gray-200">
         期間の各日に記録を追加
     </h3>
     <form
@@ -192,7 +192,7 @@
         onsubmit={submitCreate}
         data-testid="calorie-bulk-create-form"
     >
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             開始日
             <input
                 bind:value={createStart}
@@ -202,7 +202,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             終了日
             <input
                 bind:value={createEnd}
@@ -212,7 +212,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             時刻
             <input
                 bind:value={createTime}
@@ -222,7 +222,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             品目
             <input
                 bind:value={createItemName}
@@ -233,7 +233,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             数量
             <input
                 bind:value={createQuantity}
@@ -248,7 +248,7 @@
         <div class="flex items-end gap-2">
             <button
                 type="submit"
-                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={createState.kind === "sending"}
             >
                 一括追加
@@ -262,7 +262,7 @@
         </div>
     </form>
 
-    <h3 class="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+    <h3 class="mb-2 text-base font-semibold text-gray-700 dark:text-gray-200">
         期間内の品目の記録を削除
     </h3>
     <form
@@ -270,7 +270,7 @@
         onsubmit={submitDelete}
         data-testid="calorie-bulk-delete-form"
     >
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             開始日
             <input
                 bind:value={deleteStart}
@@ -280,7 +280,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             終了日
             <input
                 bind:value={deleteEnd}
@@ -290,7 +290,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-sm text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
             品目
             <input
                 bind:value={deleteItemName}
@@ -304,7 +304,7 @@
         <div class="flex items-end gap-2">
             <button
                 type="submit"
-                class="cursor-pointer rounded bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                class="cursor-pointer rounded bg-red-600 px-3 py-1.5 text-base text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={deleteState.kind === "sending"}
             >
                 一括削除

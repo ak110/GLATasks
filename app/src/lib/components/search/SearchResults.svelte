@@ -80,7 +80,7 @@
             class="border-b border-gray-200 bg-gray-50 px-4 py-2 dark:border-gray-700 dark:bg-gray-900"
         >
             <button
-                class="cursor-pointer text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+                class="cursor-pointer text-base font-medium text-blue-600 hover:underline dark:text-blue-400"
                 onclick={() => onGoToResult(listId)}
             >
                 {group.title}

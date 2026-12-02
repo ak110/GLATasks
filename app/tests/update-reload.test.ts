@@ -72,7 +72,7 @@ async function openTasks(page: Page) {
   ]);
 }
 
-test("作業中でなければ、新しい版の検知で自動的に再読み込みする", async ({
+test("作業中でなければ、新しいバージョンの検知で自動的に再読み込みする", async ({
   page,
 }) => {
   const version = await routeNewVersion(page);

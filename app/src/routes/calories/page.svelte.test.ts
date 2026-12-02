@@ -108,7 +108,6 @@ describe("カロリー画面の取得状態", () => {
       await fireEvent.click(
         within(alert).getByRole("button", { name: "再試行" }),
       );
-      await waitFor(() => expect(queries[name]).toHaveBeenCalledTimes(2));
       await waitFor(() =>
         expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
       );

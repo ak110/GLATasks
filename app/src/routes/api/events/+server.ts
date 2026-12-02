@@ -7,6 +7,12 @@ import {
 } from "#lib/server/sse.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 
+const EVENT_STREAM_HEADERS = {
+  "Content-Type": "text/event-stream",
+  "Cache-Control": "no-cache",
+  "X-Accel-Buffering": "no",
+};
+
 export const GET: RequestHandler = async ({ locals, request, url }) => {
   const userId = locals.user_id;
   if (!userId) {
@@ -20,44 +26,61 @@ export const GET: RequestHandler = async ({ locals, request, url }) => {
     url.searchParams.get("lastEventId"),
   );
 
-  let savedController: ReadableStreamDefaultController | null = null;
-  let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
-
-  const stream = new ReadableStream({
+  const { signal } = request;
+  const encoder = new TextEncoder();
+  let accepted = false;
+  let release: (() => void) | undefined;
+  const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      savedController = controller;
-      addConnection(userId, controller);
+      if (!addConnection(userId, controller)) {
+        controller.close();
+        return;
+      }
+      accepted = true;
+      if (signal.aborted) {
+        removeConnection(userId, controller);
+        controller.close();
+        return;
+      }
       if (lastEventId !== null) {
         replayEvents(userId, lastEventId, controller);
       } else {
         controller.enqueue(
-          new TextEncoder().encode(
+          encoder.encode(
             formatEvent(undefined, SSE_EVENTS.connected, String(Date.now())),
           ),
         );
       }
-      heartbeatInterval = setInterval(() => {
+      const heartbeat = setInterval(() => {
         try {
           controller.enqueue(
-            new TextEncoder().encode(
+            encoder.encode(
               formatEvent(undefined, SSE_EVENTS.heartbeat, String(Date.now())),
             ),
           );
-        } catch {}
+        } catch {
+          release?.();
+        }
       }, 30_000);
+      const close = () => {
+        release?.();
+        controller.close();
+      };
+      release = () => {
+        clearInterval(heartbeat);
+        signal.removeEventListener("abort", close);
+        removeConnection(userId, controller);
+      };
+      signal.addEventListener("abort", close, { once: true });
     },
     cancel() {
-      if (heartbeatInterval) clearInterval(heartbeatInterval);
-      if (savedController) removeConnection(userId, savedController);
+      release?.();
     },
   });
-
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      "X-Accel-Buffering": "no",
-    },
+  // pyfltr: allow-comment — 非200では現行クライアントがすぐに再接続する。
+  // pyfltr: allow-comment — 空行を送らず、Last-Event-IDを変えずに待ち時間だけを伝える。
+  return new Response(accepted ? stream : "retry: 30000\n", {
+    headers: EVENT_STREAM_HEADERS,
   });
 };
 

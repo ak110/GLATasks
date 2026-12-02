@@ -6,6 +6,7 @@ export type { SseEventName };
 
 const encoder = new TextEncoder();
 
+const MAX_CONNECTIONS_PER_USER = 8;
 const BUFFER_MAX_EVENTS = 1000;
 
 const BUFFER_TTL_MS = 30 * 60 * 1000;
@@ -37,13 +38,16 @@ const { connections, buffers } = state;
 export function addConnection(
   userId: number,
   controller: ReadableStreamDefaultController,
-): void {
+): boolean {
   let userConnections = connections.get(userId);
   if (!userConnections) {
     userConnections = new Set();
     connections.set(userId, userConnections);
   }
+  if (userConnections.has(controller)) return true;
+  if (userConnections.size >= MAX_CONNECTIONS_PER_USER) return false;
   userConnections.add(controller);
+  return true;
 }
 
 export function removeConnection(
@@ -147,10 +151,4 @@ function gcExpiredBuffers(): void {
       buffers.delete(userId);
     }
   }
-}
-
-export function _resetForTest(): void {
-  connections.clear();
-  buffers.clear();
-  state.nextEventId = 1;
 }

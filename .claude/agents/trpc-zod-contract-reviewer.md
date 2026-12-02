@@ -31,7 +31,7 @@ operations、api、MCP、クエリー定義、SSEの消費側も対象に含め�
 | 起動時                                                   | `.claude/skills/sveltekit/references/trpc.md`   |
 | クライアントの型、共有モジュール、楽観的更新を判定する前 | `.claude/skills/sveltekit/references/client.md` |
 
-外部ライブラリの挙動が判定を左右する場合は、対象版の公式資料を確認する。
+外部ライブラリの挙動が判定を左右する場合は、対象バージョンの公式資料を確認する。
 利用可能ならcontext7から資料を取得する。
 
 ## 対象範囲

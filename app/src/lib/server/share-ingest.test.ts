@@ -131,15 +131,15 @@ describe("buildShareInitialText", () => {
 
   it.each([
     [
-      "DeepLの旧版警告文",
+      "古いバージョンのDeepLに対する警告",
       "You're using an older version of DeepL. To continue using the app, please update to the latest version.",
     ],
     [
-      "英語・ドイツ語・日本語を含む旧版警告文",
+      "英語・ドイツ語・日本語を含むバージョンの警告",
       "You're using an older version of DeepL. To continue using the app, please update to the latest version. \u0053ie verwenden eine ältere Version von DeepL. Bitte aktualisieren \u0053ie die App, um \u0073ie weiterhin nutzen zu können. 古いバージョンのDeepLを使用しています。",
     ],
     [
-      "日本語の文で始まる旧版警告文",
+      "日本語の文で始まるバージョンの警告",
       "古いバージョンの翻訳アプリを使用しています。You're using an older version of DeepL.",
     ],
     [

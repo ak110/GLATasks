@@ -162,7 +162,7 @@ export function parseFxTwitter(
   if (translation) {
     const firstSentence = leadingSentence(translation.trimStart());
     const reason = DEEPL_VERSION_WARNING.test(translation)
-      ? "DeepLの旧版警告文"
+      ? "古いバージョンのDeepLに対する警告"
       : !JAPANESE_CHAR_PATTERN.test(firstSentence)
         ? "先頭の文に日本語がない"
         : undefined;

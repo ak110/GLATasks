@@ -69,14 +69,14 @@
             <h1 class="text-xl font-bold text-gray-800 dark:text-gray-100">
                 翻訳
             </h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-base text-gray-500 dark:text-gray-400">
                 入力を止めると、ブラウザ内蔵AIで自動的に翻訳します。
             </p>
         </div>
 
         <div class="mb-4 grid shrink-0 gap-3 sm:grid-cols-2">
             <label
-                class="flex cursor-pointer flex-col gap-1 text-sm text-gray-700 dark:text-gray-200"
+                class="flex cursor-pointer flex-col gap-1 text-base text-gray-700 dark:text-gray-200"
             >
                 <span>入力側の言語（母語）</span>
                 <input
@@ -88,7 +88,7 @@
                 />
             </label>
             <label
-                class="flex cursor-pointer flex-col gap-1 text-sm text-gray-700 dark:text-gray-200"
+                class="flex cursor-pointer flex-col gap-1 text-base text-gray-700 dark:text-gray-200"
             >
                 <span>母語のときの翻訳先</span>
                 <input
@@ -101,7 +101,7 @@
             </label>
             {#if translation.availableEngines.length > 1 || translation.availableEngines.includes("prompt")}
                 <label
-                    class="flex cursor-pointer flex-col gap-1 text-sm text-gray-700 dark:text-gray-200"
+                    class="flex cursor-pointer flex-col gap-1 text-base text-gray-700 dark:text-gray-200"
                 >
                     <span>翻訳エンジン</span>
                     <select
@@ -128,7 +128,7 @@
             <div class="flex min-h-64 min-w-0 flex-col gap-2 sm:min-h-0">
                 <label
                     for="translate-source"
-                    class="flex h-8 cursor-pointer items-center text-sm font-semibold text-gray-700 dark:text-gray-200"
+                    class="flex min-h-8 cursor-pointer items-center text-base font-semibold text-gray-700 dark:text-gray-200"
                 >
                     原文
                 </label>
@@ -148,7 +148,7 @@
                 <div class="flex h-8 items-center justify-between gap-2">
                     <label
                         for="translate-target"
-                        class="cursor-pointer text-sm font-semibold text-gray-700 dark:text-gray-200"
+                        class="cursor-pointer text-base font-semibold text-gray-700 dark:text-gray-200"
                     >
                         訳文
                     </label>
@@ -156,7 +156,7 @@
                         type="button"
                         onclick={translation.copyTranslation}
                         disabled={!translation.targetText}
-                        class="h-8 cursor-pointer rounded bg-gray-100 px-3 text-sm text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                        class="min-h-8 cursor-pointer rounded bg-gray-100 px-3 text-base text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                         data-testid="translate-copy-btn"
                     >
                         コピー
@@ -187,7 +187,7 @@
             </div>
             {#if showsDirectionSelect}
                 <label
-                    class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300"
+                    class="flex items-center gap-2 text-base text-gray-600 dark:text-gray-300"
                     data-testid="translate-direction-field"
                 >
                     <span>翻訳方向</span>
@@ -220,7 +220,7 @@
                     onclick={translation.handlePrepare}
                     disabled={translation.isPreparing ||
                         translation.pendingPreparationStale}
-                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                     data-testid="translate-prepare-btn"
                 >
                     {#if translation.isPreparing && translation.preparationProgress !== undefined}

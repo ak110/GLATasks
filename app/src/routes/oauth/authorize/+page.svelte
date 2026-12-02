@@ -25,7 +25,7 @@
             {errorReasons[data.error] ?? "認可リクエストの内容が不正です。"}
             MCPクライアントから接続をやり直してください。
         </p>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-2 text-base text-gray-500 dark:text-gray-400">
             エラー: {data.error}
         </p>
     {:else if data.params}
@@ -36,7 +36,7 @@
             <strong>{data.clientName}</strong>
             が GLATasks のあなたのデータへアクセスしようとしています。
         </p>
-        <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mb-6 text-base text-gray-500 dark:text-gray-400">
             リスト・タスク・タイマーの読み書きが可能になります。
             心当たりがない場合は許可しないでください。
         </p>
@@ -46,7 +46,7 @@
                 name="decision"
                 value="deny"
                 data-testid="oauth-deny"
-                class="cursor-pointer rounded bg-gray-100 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                class="cursor-pointer rounded bg-gray-100 px-4 py-2 text-base text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
             >
                 拒否
             </button>
@@ -54,7 +54,7 @@
                 type="submit"
                 name="decision"
                 value="allow"
-                class="cursor-pointer rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                class="cursor-pointer rounded bg-blue-600 px-4 py-2 text-base font-semibold text-white hover:bg-blue-700"
             >
                 許可
             </button>

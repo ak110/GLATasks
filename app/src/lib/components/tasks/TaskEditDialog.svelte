@@ -361,7 +361,7 @@
                     <ul class="mb-2 flex flex-col gap-1">
                         {#each localAttachments as attachment (attachment.id)}
                             <li
-                                class="flex items-center justify-between gap-2 rounded border border-gray-200 px-2 py-1 text-sm dark:border-gray-600"
+                                class="flex items-center justify-between gap-2 rounded border border-gray-200 px-2 py-1 text-base dark:border-gray-600"
                             >
                                 {#if isImageAttachment(attachment.mimeType)}
                                     {#await thumbnails.ensure(attachment.id) then imageUrl}

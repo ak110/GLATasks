@@ -1,13 +1,18 @@
 import type { Cookies } from "@sveltejs/kit";
 import type { z } from "zod";
-import type { ManageSecuritySchema } from "#lib/passkey-schemas.ts";
+import type {
+  ManageSecuritySchema,
+  PublicPasskeySchema,
+} from "#lib/passkey-schemas.ts";
+import { SSE_EVENTS } from "#lib/sse-events.ts";
 import * as api from "../api/security";
+import { publicPasskey } from "../api/passkey-public";
 import { beginAuthentication } from "../api/passkey-webauthn";
 import { setAttempt } from "../passkey-cookies";
 import { ApiError } from "../api-errors";
+import { notify, type OperationContext } from "./context";
 
-interface SecurityContext {
-  userId: number;
+interface SecurityContext extends OperationContext {
   cookies?: Cookies;
 }
 function cookies(ctx: SecurityContext) {
@@ -22,5 +27,14 @@ export const security = {
     return result.options;
   },
   manage: (ctx: SecurityContext, input: z.infer<typeof ManageSecuritySchema>) =>
-    api.manageSecurity(ctx.userId, cookies(ctx), input),
+    api.manageSecurity(ctx.userId, cookies(ctx), input, () =>
+      notify(ctx, [SSE_EVENTS.passkeysUpdated]),
+    ),
+  publicPasskey: (
+    input: z.infer<typeof PublicPasskeySchema>,
+    cookies: Cookies,
+  ) =>
+    publicPasskey(input, cookies, (userId) =>
+      notify({ userId }, [SSE_EVENTS.passkeysUpdated]),
+    ),
 };

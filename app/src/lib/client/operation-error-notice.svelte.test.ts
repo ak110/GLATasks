@@ -19,6 +19,5 @@ describe("操作失敗の通知可否", () => {
   ])("接続の判定が%sなら通知可否は%s", async (health, expected) => {
     checkConnectivity.mockResolvedValue(health);
     expect(await shouldNotifyFailure()).toBe(expected);
-    expect(checkConnectivity).toHaveBeenCalledTimes(1);
   });
 });

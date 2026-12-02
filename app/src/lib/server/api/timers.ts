@@ -1,6 +1,6 @@
 import { ApiError } from "../api-errors";
 
-import { and, eq, max } from "drizzle-orm";
+import { and, asc, eq, max } from "drizzle-orm";
 import type { z } from "zod";
 
 import { TIMER_DEFAULT_RING_SECONDS } from "#lib/schemas.ts";
@@ -127,14 +127,14 @@ export async function listTimers(
   userId: number,
 ): Promise<{ timers: TimerInfo[]; serverTime: string }> {
   return getDb().transaction(async (db) => {
-    const rows = await db
-      .select()
-      .from(timers)
-      .where(eq(timers.user_id, userId))
-      .orderBy(timers.sort_order, timers.created)
-      .for("update");
+    const rows = await lockUserTimers(db, userId);
     const processed = await Promise.all(
       rows.map((timer) => autoStopIfExpired(timer, db)),
+    );
+    processed.sort(
+      (a, b) =>
+        a.sort_order - b.sort_order ||
+        a.created.getTime() - b.created.getTime(),
     );
     return {
       timers: processed.map(toTimerInfo),
@@ -389,16 +389,22 @@ export async function setTimerTime(
   });
 }
 
+function lockUserTimers(db: TimerConnection, userId: number) {
+  // pyfltr: allow-comment — ORDER BYだけではロック取得後にソートされうる。user_id_idxは同じuser_id内を主キー順に走査する。
+  return db
+    .select()
+    .from(timers, { forceIndex: "user_id_idx" })
+    .where(eq(timers.user_id, userId))
+    .orderBy(asc(timers.id))
+    .for("update");
+}
+
 export async function reorderTimers(
   userId: number,
   timerIds: number[],
 ): Promise<void> {
   await getDb().transaction(async (db) => {
-    const owned = await db
-      .select({ id: timers.id })
-      .from(timers)
-      .where(eq(timers.user_id, userId))
-      .for("update");
+    const owned = await lockUserTimers(db, userId);
     const ownedIds = new Set(owned.map((r) => r.id));
     if (
       timerIds.length !== ownedIds.size ||

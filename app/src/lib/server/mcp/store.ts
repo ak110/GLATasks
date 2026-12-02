@@ -1,4 +1,4 @@
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { getEnv } from "../env";
@@ -35,44 +35,69 @@ function getClientsPath(): string {
   return path.join(getEnv().DATA_DIR, ".mcp_clients.json");
 }
 
-let clientsCache: Map<string, RegisteredClient> | null = null;
+const MAX_REGISTERED_CLIENTS = 1000;
 
-function loadClients(): Map<string, RegisteredClient> {
-  if (clientsCache) return clientsCache;
-  const filePath = getClientsPath();
-  if (!fs.existsSync(filePath)) {
-    clientsCache = new Map();
-    return clientsCache;
+export class RegistrationCapacityError extends Error {}
+
+type Clients = Map<string, RegisteredClient>;
+
+const clientStore = processState<{
+  clients?: Promise<Clients>;
+  saved: Promise<unknown>;
+}>("oauth.clients", () => ({ saved: Promise.resolve() }));
+
+async function readClients(): Promise<Clients> {
+  let raw: string;
+  try {
+    raw = await fs.readFile(getClientsPath(), "utf8");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT")
+      return new Map();
+    throw error;
   }
-  const raw = fs.readFileSync(filePath, "utf8");
-  const arr = JSON.parse(raw) as RegisteredClient[];
-  clientsCache = new Map(arr.map((c) => [c.client_id, c]));
-  return clientsCache;
+  const clients = JSON.parse(raw) as RegisteredClient[];
+  return new Map(clients.map((client) => [client.client_id, client]));
 }
 
-function saveClients(): void {
-  if (!clientsCache) return;
-  fs.mkdirSync(getEnv().DATA_DIR, { recursive: true });
-  const tmp = getClientsPath() + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify([...clientsCache.values()], null, 2));
-  fs.renameSync(tmp, getClientsPath());
+function loadClients(): Promise<Clients> {
+  return (clientStore.clients ??= readClients().catch((error) => {
+    delete clientStore.clients;
+    throw error;
+  }));
 }
 
-export function getClient(clientId: string): RegisteredClient | null {
-  return loadClients().get(clientId) ?? null;
+export async function getClient(
+  clientId: string,
+): Promise<RegisteredClient | null> {
+  return (await loadClients()).get(clientId) ?? null;
 }
 
 export function registerClient(
   metadata: Omit<RegisteredClient, "client_id" | "client_id_issued_at">,
-): RegisteredClient {
-  const client: RegisteredClient = {
-    ...metadata,
-    client_id: crypto.randomUUID(),
-    client_id_issued_at: Math.floor(Date.now() / 1000),
-  };
-  loadClients().set(client.client_id, client);
-  saveClients();
-  return client;
+): Promise<RegisteredClient> {
+  const pending = clientStore.saved.then(async () => {
+    const clients = await loadClients();
+    if (clients.size >= MAX_REGISTERED_CLIENTS)
+      throw new RegistrationCapacityError();
+
+    const client: RegisteredClient = {
+      ...metadata,
+      client_id: crypto.randomUUID(),
+      client_id_issued_at: Math.floor(Date.now() / 1000),
+    };
+    const filePath = getClientsPath();
+    const tmp = filePath + ".tmp";
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(tmp, JSON.stringify([...clients.values(), client]), {
+      mode: 0o600,
+    });
+    await fs.rename(tmp, filePath);
+    // pyfltr: allow-comment — 保存中や失敗時に認可・トークン経路から新しいクライアントを参照させない。
+    clients.set(client.client_id, client);
+    return client;
+  });
+  clientStore.saved = pending.catch(() => {});
+  return pending;
 }
 
 const codes = processState<Map<string, AuthorizationCodeRecord>>(

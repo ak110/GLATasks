@@ -17,7 +17,7 @@ SvelteKit、tRPC、Drizzleで構築し、Docker Composeで運用する。
 - 手元の検証は、変更したファイルと参照をたどって特定した利用側のテスト・lintを対象に指定した
   `uvx --exclude-newer-package pyfltr=false pyfltr run <path>`で行う。
   対象を渡さない全体の実行（`make test`、対象なしの`pyfltr run`）は求めず、全体のlintとテストはpush後のCIの結果で判定する
-  - 共通設定・共有fixture・依存の版指定とlockファイルなど利用側を列挙しきれない変更でも、全体の実行へ広げない。
+  - 共通設定・共有fixture・依存のバージョン指定とlockファイルなど利用側を列挙しきれない変更でも、全体の実行へ広げない。
     列挙できた範囲だけを実行し、残りはCIの結果で判定する
   - commit時のフック（`pyfltr fast`）は従来どおり動く。手元で全体を確かめたい場合は`make test`を使ってよい
 - 単体実行も`pyfltr run <path>`を使い、修正後は失敗したコマンドへ限定して再実行する
@@ -61,7 +61,7 @@ SvelteのマークアップとTailwindのクラス順を同じ整形処理で保
 
 ## 注意点
 
-ライブラリの仕様は対象版の公式資料で確認する。
+ライブラリの仕様は対象バージョンの公式資料で確認する。
 ブラウザー内蔵AIはPlaywrightのChromiumに存在しないため、E2Eでは`page.addInitScript`でスタブする。
 DBスキーマ生成が列の追加と改名を問う場合は対話端末を割り当てて応答し、生成SQLを検収する。
 

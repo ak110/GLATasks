@@ -154,15 +154,24 @@ export async function manageSecurity(
   userId: number,
   cookies: Cookies,
   input: z.infer<typeof ManageSecuritySchema>,
+  onPasskeysChanged?: () => void,
 ) {
-  return getDb().transaction(
+  let passkeysChanged = false;
+  const result = await getDb().transaction(
     async (tx) => {
       const user = await lockUser(tx, userId);
       if (input.action === "rename") {
-        await tx
-          .update(passkeys)
-          .set({ name: input.name })
-          .where(and(eq(passkeys.id, input.id), eq(passkeys.user_id, userId)));
+        const ownedKey = and(
+          eq(passkeys.id, input.id),
+          eq(passkeys.user_id, userId),
+        );
+        const [key] = await tx
+          .select({ name: passkeys.name })
+          .from(passkeys)
+          .where(ownedKey);
+        if (!key || key.name === input.name) return { success: true };
+        await tx.update(passkeys).set({ name: input.name }).where(ownedKey);
+        passkeysChanged = true;
         return { success: true };
       }
       if (input.action === "finishAdd") {
@@ -175,6 +184,7 @@ export async function manageSecurity(
         if (challenge.generation !== user.session_generation)
           throw new ApiError("auth_failed");
         await saveRegistration(tx, user, challenge, input);
+        passkeysChanged = true;
         return { success: true };
       }
       if (input.action === "beginAutoAdd") {
@@ -212,6 +222,7 @@ export async function manageSecurity(
         );
         await requireSameSession(cookies, user, challenge);
         await saveRegistration(tx, user, challenge, input);
+        passkeysChanged = true;
         return { success: true };
       }
       if (input.action === "confirmDisable") {
@@ -254,8 +265,9 @@ export async function manageSecurity(
         const [deleted] = await tx
           .delete(passkeys)
           .where(and(eq(passkeys.id, input.id), eq(passkeys.user_id, userId)));
+        passkeysChanged = deleted.affectedRows === 1;
         const rpID = getEnv().WEBAUTHN_RP_ID;
-        return deleted.affectedRows === 1 && rpID
+        return passkeysChanged && rpID
           ? { success: true, removed: { rpID, credentialIds: [input.id] } }
           : { success: true };
       }
@@ -286,4 +298,6 @@ export async function manageSecurity(
     },
     { isolationLevel: "read committed" },
   );
+  if (passkeysChanged) onPasskeysChanged?.();
+  return result;
 }

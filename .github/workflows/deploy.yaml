@@ -96,8 +96,8 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -p 22 aws.tqzh.tk >> ~/.ssh/known_hosts
 
-      # 開始時の後片付けは、途中で失敗したDeployが残した取得途中のレイヤーや旧版のイメージを回収してから始めるため。
-      # 稼働中のコンテナーが使うイメージは削除されないため、失敗時に旧版のまま稼働を続けられる。
+      # 開始時の後片付けは、途中で失敗したDeployが残した取得途中のレイヤーや古いイメージを回収してから始めるため。
+      # 稼働中のコンテナーが使うイメージは削除されないため、失敗時に従来のイメージで稼働を続けられる。
       - name: Deploy to aws.tqzh.tk
         env:
           IMAGE_DIGEST: ${{ needs.build-and-push.outputs.digest }}

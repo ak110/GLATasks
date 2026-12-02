@@ -234,7 +234,7 @@
             bind:value={interval}
             class="w-16 rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
         />
-        <span class="text-sm text-gray-500 dark:text-gray-400">回ごと</span>
+        <span class="text-base text-gray-500 dark:text-gray-400">回ごと</span>
     </div>
 
     {#if freq === "WEEKLY"}
@@ -243,7 +243,7 @@
                 <button
                     type="button"
                     onclick={() => toggleWeekday(opt.code)}
-                    class="cursor-pointer rounded px-2 py-1 text-sm {selectedWeekdays.includes(
+                    class="cursor-pointer rounded px-2 py-1 text-base {selectedWeekdays.includes(
                         opt.code,
                     )
                         ? 'bg-blue-600 text-white'

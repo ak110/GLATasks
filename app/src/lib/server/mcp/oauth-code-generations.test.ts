@@ -6,13 +6,12 @@ import {
   afterAll,
   afterEach,
   beforeAll,
-  beforeEach,
   describe,
   expect,
   it,
   vi,
 } from "vitest";
-import { _resetProcessStateForTest } from "../process-state";
+import { forgetProcessState } from "../process-state.test-support";
 
 type Store = typeof import("./store");
 type TokenRoute = typeof import("../../../routes/oauth/token/+server");
@@ -34,13 +33,14 @@ async function loadTokenRoute(): Promise<TokenRoute> {
   return import("../../../routes/oauth/token/+server");
 }
 
-function registerPublicClient(store: Store): string {
-  return store.registerClient({
+async function registerPublicClient(store: Store): Promise<string> {
+  const client = await store.registerClient({
     redirect_uris: [REDIRECT_URI],
     token_endpoint_auth_method: "none",
     grant_types: ["authorization_code"],
     response_types: ["code"],
-  }).client_id;
+  });
+  return client.client_id;
 }
 
 function issue(store: Store, clientId: string): string {
@@ -85,15 +85,14 @@ describe(
   "認可コードのモジュール再評価をまたぐ消費",
   { timeout: 30_000 },
   () => {
-    beforeEach(() => _resetProcessStateForTest());
     afterEach(() => {
       vi.useRealTimers();
-      _resetProcessStateForTest();
+      forgetProcessState("oauth.codes", "oauth.clients");
     });
 
     it("再評価前に発行した未失効のコードを再評価後に一度だけ消費できる", async () => {
       const before = await loadStore();
-      const clientId = registerPublicClient(before);
+      const clientId = await registerPublicClient(before);
       const code = issue(before, clientId);
 
       const route = await loadTokenRoute();
@@ -113,8 +112,8 @@ describe(
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
       const before = await loadStore();
-      const clientId = registerPublicClient(before);
-      const otherClientId = registerPublicClient(before);
+      const clientId = await registerPublicClient(before);
+      const otherClientId = await registerPublicClient(before);
       const expiredCode = issue(before, clientId);
       const cases: Record<string, string>[] = [
         { code: issue(before, clientId), client_id: otherClientId },

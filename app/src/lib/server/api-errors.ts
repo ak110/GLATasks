@@ -96,6 +96,11 @@ export const API_ERRORS = {
     nextAction:
       "リストのメニューの「アーカイブ解除」で統合元と統合先をアクティブへ戻してから、統合し直してください。",
   },
+  list_merge_conflict: {
+    code: "BAD_REQUEST",
+    reason: "統合するリストのタスクが変更されました。",
+    nextAction: "タスクの一覧を更新し、統合し直してください。",
+  },
   invalid_timer_ids: {
     code: "BAD_REQUEST",
     reason: "タイマーIDが不正です。",

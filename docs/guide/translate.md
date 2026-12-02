@@ -17,7 +17,7 @@
 
 Prompt APIは、母語と相手言語がともに英語・日本語・スペイン語・ドイツ語・フランス語のいずれかの場合に選べる。
 Translator APIと言語判定はデスクトップ版Chrome 138以降、WebページのPrompt APIはChrome 148以降に対応する。
-対応版でも、内蔵モデルと言語の利用可否によって選べるエンジンが変わる。
+対応バージョンでも、内蔵モデルと言語の利用可否によって選べるエンジンが変わる。
 Prompt APIは対応OSに加え、Chromeプロファイルの保存先に22GB以上の空き容量が必要である。
 GPUで動かす場合は4GBを超えるビデオメモリー、CPUで動かす場合は16GB以上のメモリーと4コア以上が必要になる。
 詳細はChrome公式の[Translator API](https://developer.chrome.com/docs/ai/translator-api)と[Prompt APIの動作条件](https://developer.chrome.com/docs/ai/prompt-api#hardware-requirements)を参照。

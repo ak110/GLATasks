@@ -173,8 +173,22 @@ function isolatedRow(initial: Row) {
   return () => row;
 }
 
+function savedState(row: Row) {
+  const state = row.expired
+    ? "expired"
+    : row.running
+      ? "running"
+      : row.remaining_seconds === 0
+        ? "zero"
+        : "stopped";
+  return `${row.mode}/${state}`;
+}
+
 it("単一タイマーの有界な操作列で保存状態と拒否条件を保つ", async () => {
   let checked = 0;
+  const successfulActions = new Set<(typeof actions)[number][0]>();
+  const savedStates = new Set<string>();
+  const scenarios = new Set<string>();
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     for (const mode of ["countdown", "alarm"] as const) {
@@ -212,6 +226,7 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
                     "not_found_or_forbidden",
                   );
                   expect(read(), trace).toBeUndefined();
+                  scenarios.add("削除後の更新を拒否");
                 } else if (
                   before?.running &&
                   (name.startsWith("setTimerTime") ||
@@ -222,11 +237,14 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
                     "timer_is_running",
                   );
                   expect(read(), trace).toEqual(before);
+                  scenarios.add(`実行中の ${name} を拒否`);
                 } else {
                   await operation;
                   const after = read();
+                  successfulActions.add(name);
                   if (name === "deleteTimer") {
                     expect(after, trace).toBeUndefined();
+                    if (before) savedStates.add("deleted");
                   } else {
                     if (!after) throw new Error(trace);
                     expect(
@@ -241,22 +259,36 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
                     } else {
                       expect(after.started_at, trace).toBeNull();
                     }
+                    const nextState = savedState(after);
+                    if (before && nextState !== savedState(before))
+                      savedStates.add(nextState);
                     if (
-                      name.startsWith("stopTimer(") &&
-                      name !== "stopTimer()" &&
                       before?.running &&
-                      before.started_at?.toISOString() !==
-                        (name === "stopTimer(saved)"
-                          ? (initial.started_at ?? epoch)
-                          : epoch
-                        ).toISOString()
+                      (name === "stopTimer(saved)" ||
+                        name === "stopTimer(stale)")
                     ) {
-                      expect(after, trace).toMatchObject({
-                        running: 1,
-                        expired: 0,
-                        started_at: before.started_at,
-                        remaining_seconds: before.remaining_seconds,
-                      });
+                      const requestedStart =
+                        name === "stopTimer(saved)"
+                          ? (initial.started_at ?? epoch)
+                          : epoch;
+                      if (
+                        before.started_at?.getTime() ===
+                        requestedStart.getTime()
+                      ) {
+                        expect(after, trace).toMatchObject({
+                          running: 0,
+                          expired: 1,
+                        });
+                        scenarios.add("開始時刻が一致する停止要求で満了");
+                      } else {
+                        expect(after, trace).toMatchObject({
+                          running: 1,
+                          expired: 0,
+                          started_at: before.started_at,
+                          remaining_seconds: before.remaining_seconds,
+                        });
+                        scenarios.add("古い停止要求から別の実行を保護");
+                      }
                     }
                   }
                 }
@@ -267,7 +299,37 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
         }
       }
     }
+    console.info("タイマー有界検査の到達報告", {
+      checked,
+      successfulActions: [...successfulActions].sort(),
+      savedStates: [...savedStates].sort(),
+      scenarios: [...scenarios].sort(),
+    });
     expect(checked).toBe(5408);
+    expect(successfulActions).toEqual(new Set(actions.map(([name]) => name)));
+    expect(savedStates).toEqual(
+      new Set([
+        "countdown/zero",
+        "countdown/stopped",
+        "countdown/running",
+        "countdown/expired",
+        "alarm/zero",
+        "alarm/stopped",
+        "alarm/running",
+        "alarm/expired",
+        "deleted",
+      ]),
+    );
+    expect(scenarios).toEqual(
+      new Set([
+        "削除後の更新を拒否",
+        "実行中の setTimerTime(0) を拒否",
+        "実行中の setTimerTime(60) を拒否",
+        "実行中の updateTimer(mode) を拒否",
+        "開始時刻が一致する停止要求で満了",
+        "古い停止要求から別の実行を保護",
+      ]),
+    );
   } finally {
     vi.useRealTimers();
   }

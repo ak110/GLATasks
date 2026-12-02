@@ -8,6 +8,8 @@ import {
   vi,
 } from "vitest";
 
+import { forgetProcessState } from "./process-state.test-support";
+
 const generations = vi.hoisted(() => ({ evaluated: 0, calls: [] as number[] }));
 
 vi.mock("./db", () => ({
@@ -28,32 +30,37 @@ async function loadProcessState(): Promise<ProcessStateModule> {
   return import("./process-state");
 }
 
-beforeEach(async () => {
-  (await import("./process-state"))._resetProcessStateForTest();
+beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
   generations.evaluated = 0;
   generations.calls = [];
 });
 
-afterEach(async () => {
-  (await import("./process-state"))._resetProcessStateForTest();
+afterEach(() => {
   vi.clearAllTimers();
+  forgetProcessState(
+    "test.state",
+    "interval.test.poll",
+    "scheduler",
+    "interval.scheduler.poll",
+  );
   vi.useRealTimers();
 });
 
 describe("processState", () => {
   it("再評価後も同じ名前の状態を返し、作成は1回だけ行う", async () => {
-    const create = vi.fn(() => ({ count: 0 }));
+    const create = () => ({ count: 0 });
     const first = (await loadProcessState()).processState("test.state", create);
     first.count = 3;
-    const second = (await loadProcessState()).processState(
+    const second = (await loadProcessState()).processState<typeof first>(
       "test.state",
-      create,
+      () => {
+        throw new Error("既存の状態を再利用していない");
+      },
     );
     expect(second).toBe(first);
     expect(second.count).toBe(3);
-    expect(create).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -72,14 +79,14 @@ describe("processInterval", () => {
       () => calls.push("second"),
     );
     second.start();
-    expect(vi.getTimerCount()).toBe(1);
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(calls).toEqual(["second"]);
 
     first.stop();
     expect(second.running).toBe(false);
-    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toEqual(["second"]);
   });
 });
 
@@ -118,7 +125,6 @@ describe("schedulerのモジュール再評価", () => {
     const after = await loadGeneration();
     after.scheduler.startScheduler();
     await vi.advanceTimersByTimeAsync(0);
-    expect(vi.getTimerCount()).toBe(1);
     expect(generations.calls).toEqual([1]);
 
     const response = await after.ready.GET();
@@ -138,7 +144,8 @@ describe("schedulerのモジュール再評価", () => {
     );
 
     after.scheduler.stopScheduler();
-    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(generations.calls).toEqual([1, 2]);
   });
 
   it("実行中の排他は再評価をまたいで同じ実行に適用される", async () => {

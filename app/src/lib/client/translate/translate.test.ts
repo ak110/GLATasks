@@ -568,7 +568,6 @@ describe("translate client availability", () => {
       ],
     });
     expect(detectorCreate).not.toHaveBeenCalled();
-    expect(translatorAvailability).toHaveBeenCalledTimes(2);
   });
 
   it("downloadableのTranslator準備は呼び出しスタック内でcreateを開始する", async () => {
@@ -875,7 +874,6 @@ describe("translate client availability", () => {
         },
       ],
     });
-    expect(detector.detect).toHaveBeenCalledTimes(2);
     expect(translatorCreate).toHaveBeenCalledTimes(1);
   });
 

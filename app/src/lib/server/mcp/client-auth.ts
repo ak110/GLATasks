@@ -13,7 +13,7 @@ const MALFORMED_BASIC: OAuthErrorDescription = {
     "Send client_id:client_secret encoded in Base64, or send client_id in the form body.",
 };
 
-export function authenticateClient(request: Request, form: FormData) {
+export async function authenticateClient(request: Request, form: FormData) {
   const authorization = request.headers.get("authorization");
   const basic = /^Basic(?:\s|$)/i.test(authorization ?? "");
   const invalid = (description: OAuthErrorDescription, status = 401) =>
@@ -50,7 +50,7 @@ export function authenticateClient(request: Request, form: FormData) {
     const secret = form.get("client_secret");
     clientSecret = typeof secret === "string" ? secret : undefined;
   }
-  const client = getClient(clientId);
+  const client = await getClient(clientId);
   if (!client)
     return invalid({
       reason: "The client is not registered.",

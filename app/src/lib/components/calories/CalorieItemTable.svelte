@@ -305,7 +305,7 @@
             <div class="flex gap-1">
                 <button
                     type="submit"
-                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
                 >
                     追加
                 </button>
@@ -320,7 +320,7 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-item-name"
-                            class="text-sm font-medium text-gray-700 dark:text-gray-200"
+                            class="text-base font-medium text-gray-700 dark:text-gray-200"
                         >
                             品目名
                         </label>
@@ -329,7 +329,7 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-item-kcal"
-                            class="text-sm font-medium text-gray-700 dark:text-gray-200"
+                            class="text-base font-medium text-gray-700 dark:text-gray-200"
                         >
                             kcal
                         </label>
@@ -338,7 +338,7 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-item-note"
-                            class="text-sm font-medium text-gray-700 dark:text-gray-200"
+                            class="text-base font-medium text-gray-700 dark:text-gray-200"
                         >
                             備考
                         </label>
@@ -348,7 +348,7 @@
                 <div class="mt-5 flex justify-end">
                     <button
                         type="submit"
-                        class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+                        class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
                     >
                         変更
                     </button>
@@ -359,7 +359,7 @@
 
     <!-- 横スクロールの要素で囲むと、最後の行の「⋯」メニューが表の下端で切り取られるため囲まない -->
     <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
-    <table class="w-full table-fixed text-left text-sm">
+    <table class="w-full table-fixed text-left text-base">
         <colgroup>
             <col /><col class="w-16" /><col class="w-20" /><col class="w-10" />
         </colgroup>
@@ -438,7 +438,7 @@
                                         role="menuitem"
                                     >
                                         削除{#if inUse}<span
-                                                class="block text-xs"
+                                                class="block text-sm"
                                             >
                                                 {inUse}
                                             </span>{/if}

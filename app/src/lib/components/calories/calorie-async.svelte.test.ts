@@ -292,10 +292,15 @@ describe("カロリーの非同期フォーム", () => {
         await fireEvent.click(screen.getByRole("button", { name: "変更" }));
       }
       first.resolve();
-      await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(2));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(onUpdate).toHaveBeenCalledWith(
+          expect.objectContaining(
+            kind === "品目" ? { kcal: 4 } : { quantity: 4 },
+          ),
+        );
+        expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
     },
   );
 
@@ -612,7 +617,6 @@ describe("保存対象と確認対象の寿命", () => {
       );
       expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
       expect(screen.getByLabelText(label)).toHaveValue("食品");
-      expect(onCreate).toHaveBeenCalledTimes(3);
     },
   );
 

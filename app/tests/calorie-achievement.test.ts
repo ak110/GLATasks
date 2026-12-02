@@ -33,6 +33,20 @@ test.describe("calories achievement", () => {
       const order = page.getByTestId("calorie-achievement-order");
       await expect(order).toContainText("昨日 → 28日前（横にスクロール）");
       await expect(order).toBeInViewport();
+      await expect(order).toHaveCSS("font-size", "14px");
+      await expect(page.getByRole("heading", { name: "達成状況" })).toHaveCSS(
+        "font-size",
+        "16px",
+      );
+      const bulkCreateForm = page.getByTestId("calorie-bulk-create-form");
+      await expect(bulkCreateForm.getByText("開始日")).toHaveCSS(
+        "font-size",
+        "16px",
+      );
+      await expect(page.getByLabel("品目名", { exact: true })).toHaveCSS(
+        "font-size",
+        "16px",
+      );
       await expect
         .poll(() =>
           page

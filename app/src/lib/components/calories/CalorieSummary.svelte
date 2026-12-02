@@ -82,7 +82,7 @@
         <form class="flex items-center gap-2" onsubmit={handleGoalSubmit}>
             <label
                 for="calorie-goal"
-                class="text-sm text-gray-700 dark:text-gray-200"
+                class="text-base text-gray-700 dark:text-gray-200"
             >
                 1日目標
             </label>
@@ -94,9 +94,9 @@
                 step="1"
                 value={goalKcal}
                 data-clean-value={goalKcal}
-                class="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-right text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-right text-base text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
-            <span class="text-sm text-gray-600 dark:text-gray-300">kcal</span>
+            <span class="text-base text-gray-600 dark:text-gray-300">kcal</span>
             <button type="submit" class={grayButtonClass}>保存</button>
         </form>
     </div>
@@ -139,7 +139,9 @@
                     <div
                         class="flex flex-wrap items-baseline justify-between gap-2"
                     >
-                        <h3 class="text-sm font-semibold">{periodLabels[1]}</h3>
+                        <h3 class="text-base font-semibold">
+                            {periodLabels[1]}
+                        </h3>
                         <p
                             class="text-xl font-bold"
                             data-testid="calorie-summary-pace"
@@ -170,7 +172,7 @@
                     class={`flex flex-wrap items-baseline justify-between gap-2 rounded border p-4 ${averageColorClass(period.dailyKcal)}`}
                     data-testid={`calorie-summary-${period.days}`}
                 >
-                    <h3 class="text-sm font-semibold">
+                    <h3 class="text-base font-semibold">
                         {periodLabels[period.days]}
                     </h3>
                     <p class="text-xl font-bold">

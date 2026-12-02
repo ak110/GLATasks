@@ -22,6 +22,7 @@ export const eventQueryKeys: Record<
   [SSE_EVENTS.schedulesUpdated]: [queryKeys.schedules],
   [SSE_EVENTS.timersUpdated]: [queryKeys.timers],
   [SSE_EVENTS.caloriesUpdated]: [queryKeys.calories],
+  [SSE_EVENTS.passkeysUpdated]: [queryKeys.passkeys],
   [SSE_EVENTS.usersPreferencesUpdated]: [
     queryKeys.preferences,
     queryKeys.calorieSummary,

@@ -19,7 +19,7 @@
     <ul class="mb-3 space-y-1" data-testid="calorie-unsaved">
         {#each entries as entry (entry.key)}
             <li
-                class="flex items-center gap-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+                class="flex items-center gap-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-base text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
             >
                 <svg
                     aria-hidden="true"

@@ -7,6 +7,7 @@ import {
 import {
   createTimer,
   listTimers,
+  reorderTimers,
   startTimer,
   pauseTimer,
   resetTimer,
@@ -20,6 +21,43 @@ describeDb("タイマーAPIの状態遷移", () => {
   const userIds: number[] = [];
   afterEach(() => vi.useRealTimers());
   afterAll(async () => cleanupFixtures(userIds));
+
+  it("IDと逆順の表示を保ち、一覧と並べ替えが他の所有者のタイマーへ触れない", async () => {
+    const userId = await createFixtureUser();
+    const otherUserId = await createFixtureUser();
+    userIds.push(userId, otherUserId);
+    const create = (owner: number, name: string) =>
+      createTimer({
+        userId: owner,
+        name,
+        mode: "countdown",
+        baseSeconds: 60,
+        adjustMinutes: 1,
+        ephemeral: false,
+        ringSeconds: 1,
+      });
+    await create(userId, "先に作成");
+    await create(otherUserId, "対象外");
+    await create(userId, "後で作成");
+    const [first, second] = (await listTimers(userId)).timers;
+    const [foreign] = (await listTimers(otherUserId)).timers;
+    await expect(
+      reorderTimers(userId, [second.id, foreign.id]),
+    ).rejects.toThrow("invalid_timer_ids");
+    const [observed] = await Promise.all([
+      listTimers(userId),
+      reorderTimers(userId, [second.id, first.id]),
+    ]);
+    expect([
+      [first.id, second.id],
+      [second.id, first.id],
+    ]).toContainEqual(observed.timers.map(({ id }) => id));
+    expect((await listTimers(userId)).timers.map(({ id }) => id)).toEqual([
+      second.id,
+      first.id,
+    ]);
+    expect((await listTimers(otherUserId)).timers).toEqual([foreign]);
+  });
 
   it("停止・実行・満了を経て再開した実行を古い停止要求から保護する", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

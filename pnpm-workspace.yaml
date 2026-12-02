@@ -3,10 +3,10 @@ packages:
   - docs
 storeDir: .cache/pnpm-store
 minimumReleaseAge: 1440
-# `make update`の`pnpm update --latest`は`package.json`の範囲を超えて最新版へ上げるため、
+# `make update`の`pnpm update --latest`は`package.json`の範囲を超えて最新バージョンへ上げるため、
 # 上流の対応待ちで据え置く依存はここで一括更新の対象から外す。
 # typescript: typescript-eslintとsvelte-checkがTypeScript 7に未対応のため6系に据え置く。
-# TypeScript 7へ移行するときにこの指定を取り除く（docs/development/development.mdの「TypeScriptの版」）。
+# TypeScript 7へ移行するときにこの指定を取り除く（docs/development/development.mdの「TypeScriptのバージョン」）。
 updateConfig:
   ignoreDependencies:
     - typescript
@@ -18,7 +18,7 @@ ignoredBuiltDependencies:
   - esbuild
   - unrs-resolver
 # 推移的依存（直接インストールしていない依存の依存）の脆弱性は、依存元パッケージの要求範囲内に
-# 安全版が無い場合、依存の自動更新（minimumReleaseAge・pnpm update）だけでは解消できず、
+# 修正済みバージョンがない場合、依存の自動更新（minimumReleaseAge・pnpm update）だけでは解消できず、
 # この設定で依存元の要求範囲を上書きして引き上げる必要がある。
 # pnpm installは既存のロックファイル解決を保持するため、許容範囲の右辺を各勧告の修正済み
 # バージョン下限より新しい値へ更新しない限り追随しない。
@@ -32,32 +32,32 @@ overrides:
   esbuild@<0.28.1: ^0.28.1
   fast-uri@<3.1.9: ^3.1.9
   # GHSA-3g3m-2fjr-6pw4: textlintのglob検索・除外を回帰テストで確認済み。
-  # textlintが修正版を要求するようになったら撤去できる。
+  # textlintが修正済みバージョンを要求するようになったら撤去できる。
   glob@>=9.0.0 <=14.0.1: ^14.0.2
   hono@<4.12.34: ^4.12.34
   js-yaml@<4.3.0: ^4.3.0
   linkify-it@<5.0.2: ^5.0.2
   markdown-it@<14.3.3: ^14.3.3
   markdown-it@>=15.0.0 <15.0.3: ^15.0.3
-  # GHSA-238p-pmpm-9mq7: micromark-extension-math 3.1.0の要求範囲katex ^0.16.0では修正版0.18.2へ到達しない。
-  # micromark-extension-mathが修正版を要求するようになったら撤去できる。
+  # GHSA-238p-pmpm-9mq7: micromark-extension-math 3.1.0の要求範囲katex ^0.16.0では修正済みバージョン0.18.2へ到達しない。
+  # micromark-extension-mathが修正済みバージョンを要求するようになったら撤去できる。
   "micromark-extension-math@3.1.0>katex": 0.18.2
   # GHSA-g3hv-75wg-m249: ESLint・typescript-estreeの利用APIは11系にも残る。
-  # 依存元が修正版を要求するようになったら撤去できる。globも対応する14系へ更新する。
+  # 依存元が修正済みバージョンを要求するようになったら撤去できる。globも対応する14系へ更新する。
   minimatch@<11.0.1: ^11.0.1
   nanoid@<3.3.18: ^3.3.18
   postcss@<8.5.18: ^8.5.18
-  # GHSA-gg6h-894w-4m9c: markdownlintがre2jsの脆弱な版を完全固定しているため上書きする。
-  # markdownlintが修正版を要求するようになったら撤去できる。
+  # GHSA-gg6h-894w-4m9c: markdownlintがre2jsの脆弱性のあるバージョンを完全固定しているため上書きする。
+  # markdownlintが修正済みバージョンを要求するようになったら撤去できる。
   re2js@>=2.2.0 <2.8.7: ^2.8.7
   smol-toml@<1.9.0: ^1.9.0
 # GHSA-vfj7-8cjw-p6xm: braces 3.0.3（文書lintのmarkdownlint-cli2・globby・fast-glob経由）は
-# ASTと入れ子配列を再帰で走査し、深い入れ子で呼出スタックを使い果たす。修正版が未公開のため、
+# ASTと入れ子配列を再帰で走査し、深い入れ子で呼出スタックを使い果たす。修正済みバージョンが未公開のため、
 # 走査を反復処理へ置き換えるパッチ（patches/braces@3.0.3.patch）を適用する。出力と既存オプションの意味は変えない。
-# bracesが修正版を公開したら、版を更新してパッチとこの指定を撤去できる。
+# bracesが修正済みバージョンを公開したら、バージョンを更新してパッチとこの指定を撤去できる。
 patchedDependencies:
   braces@3.0.3: patches/braces@3.0.3.patch
-  # GHSA-gcqx-w48m-w2h4: Viteプラグインの設定マージで使うdeepmergeに修正版が未公開。
+  # GHSA-gcqx-w48m-w2h4: Viteプラグインの設定マージで使うdeepmergeに修正済みバージョンが未公開。
   # target・source双方から__proto__を除き、返却オブジェクトのプロトタイプ変更を防ぐ。
-  # 版番号による監査警告は残す。上流の修正版へ更新できたらパッチを撤去する。
+  # バージョン番号による監査警告は残す。上流の修正済みバージョンへ更新できたらパッチを撤去する。
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch

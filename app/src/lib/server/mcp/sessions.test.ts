@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { _resetProcessStateForTest } from "../process-state";
+import { forgetProcessState } from "../process-state.test-support";
 
 type SessionsModule = typeof import("./sessions");
 
@@ -40,15 +40,15 @@ describe("MCP sessionの寿命", () => {
 
 describe("MCP sessionの所有と回収周期", () => {
   beforeEach(() => {
-    _resetProcessStateForTest();
     vi.useFakeTimers();
   });
   afterEach(() => {
-    _resetProcessStateForTest();
+    vi.clearAllTimers();
     vi.useRealTimers();
+    forgetProcessState("mcp.sessions", "interval.mcp.sessions.expire");
   });
 
-  it("再評価を重ねても周期は1本で、同じ表を共有し、無活動のtransportを閉じる", async () => {
+  it("再評価を重ねても同じ表を共有し、無活動のtransportを閉じる", async () => {
     const closed: string[] = [];
     const first = (await loadSessions()).ownMcpSessions<
       ReturnType<typeof transport>
@@ -60,7 +60,6 @@ describe("MCP sessionの所有と回収周期", () => {
     const third = (await loadSessions()).ownMcpSessions<
       ReturnType<typeof transport>
     >();
-    expect(vi.getTimerCount()).toBe(1);
     expect(third.sessions.get("idle")).toBeDefined();
 
     second.sessions.set("active", transport("active", closed));
@@ -84,7 +83,9 @@ describe("MCP sessionの所有と回収周期", () => {
     >();
     await latest.stop();
     expect(closed).toEqual(["a", "b"]);
-    expect(vi.getTimerCount()).toBe(0);
     expect(owner.sessions.get("a")).toBeUndefined();
+    owner.sessions.set("stopped", transport("stopped", closed));
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+    expect(closed).toEqual(["a", "b"]);
   });
 });

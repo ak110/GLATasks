@@ -18,7 +18,7 @@
         再表示できません。安全な場所に保存してください。各コードは1回だけ使えます。
     </p>
     <pre
-        class="overflow-x-auto rounded bg-gray-100 p-3 text-sm dark:bg-gray-700">{displayedCodes}</pre>
+        class="overflow-x-auto rounded bg-gray-100 p-3 text-base dark:bg-gray-700">{displayedCodes}</pre>
     <label class="flex cursor-pointer gap-2">
         <input
             type="checkbox"

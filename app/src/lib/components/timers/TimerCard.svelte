@@ -206,7 +206,7 @@
     {#if timer.mode === "alarm" && timer.targetMinutes !== null}
         {#if editing}
             <div
-                class="mb-1 text-center text-sm"
+                class="mb-1 text-center text-base"
                 data-testid="timer-target-display"
             >
                 🔔 <input
@@ -214,13 +214,13 @@
                     bind:value={editValue}
                     onblur={commitEdit}
                     onkeydown={handleEditKeydown}
-                    class="cursor-pointer rounded border border-gray-300 bg-white px-1 py-0.5 text-center text-sm focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    class="cursor-pointer rounded border border-gray-300 bg-white px-1 py-0.5 text-center text-base focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
                     data-testid="timer-time-input"
                 />
             </div>
         {:else if !timer.running}
             <button
-                class="mb-1 w-full cursor-pointer bg-transparent text-center text-sm text-gray-500 dark:text-gray-400"
+                class="mb-1 w-full cursor-pointer bg-transparent text-center text-base text-gray-500 dark:text-gray-400"
                 onclick={startEditing}
                 data-testid="timer-target-display"
             >
@@ -271,7 +271,7 @@
                 {#if timer.mode !== "alarm"}
                     <button
                         onclick={() => onPause(timer.id)}
-                        class="cursor-pointer rounded bg-yellow-100 px-3 py-1.5 text-sm text-yellow-700 hover:bg-yellow-200"
+                        class="cursor-pointer rounded bg-yellow-100 px-3 py-1.5 text-base text-yellow-700 hover:bg-yellow-200"
                         data-testid="timer-pause-btn"
                     >
                         ⏸ 一時停止
@@ -281,7 +281,7 @@
                 <button
                     onclick={() => onStart(timer.id)}
                     disabled={displaySeconds <= 0}
-                    class="cursor-pointer rounded bg-green-100 px-3 py-1.5 text-sm text-green-700 hover:bg-green-200 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="cursor-pointer rounded bg-green-100 px-3 py-1.5 text-base text-green-700 hover:bg-green-200 disabled:cursor-not-allowed disabled:opacity-50"
                     data-testid="timer-start-btn"
                 >
                     ▶ 開始
@@ -298,14 +298,14 @@
         <div class="flex flex-nowrap items-center gap-2">
             <button
                 onclick={() => onAdjust(timer.id, timer.adjustMinutes)}
-                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
+                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
                 data-testid="timer-plus-btn"
             >
                 +{timer.adjustMinutes}分
             </button>
             <button
                 onclick={() => onAdjust(timer.id, -timer.adjustMinutes)}
-                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
+                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
                 data-testid="timer-minus-btn"
             >
                 -{timer.adjustMinutes}分

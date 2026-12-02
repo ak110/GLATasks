@@ -177,6 +177,23 @@ async function inspectRejection(response: Response): Promise<string[]> {
   return "access_token" in body ? ["拒否の応答にaccess_tokenがある"] : [];
 }
 
+function reportReachability(
+  operation: string,
+  observed: Map<string, number>,
+  required: string[],
+): void {
+  console.info(`OAuth到達: ${operation}`, Object.fromEntries(observed));
+  for (const state of required)
+    expect(
+      observed.get(state) ?? 0,
+      `${operation}: ${state}に未到達`,
+    ).toBeGreaterThan(0);
+}
+
+function observe(observed: Map<string, number>, state: string): void {
+  observed.set(state, (observed.get(state) ?? 0) + 1);
+}
+
 beforeAll(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "glatasks-oauth-grants-"));
   process.env.DATA_DIR = dataDir;
@@ -186,8 +203,11 @@ beforeAll(async () => {
   store = await import("./store");
   oauth = await import("./oauth");
   route = await import("../../../routes/oauth/token/+server");
-  const register = (redirect: string, secret?: string): Client => {
-    const registered = store.registerClient({
+  const register = async (
+    redirect: string,
+    secret?: string,
+  ): Promise<Client> => {
+    const registered = await store.registerClient({
       redirect_uris: [redirect],
       token_endpoint_auth_method: secret ? "client_secret_post" : "none",
       grant_types: ["authorization_code", "refresh_token"],
@@ -196,8 +216,8 @@ beforeAll(async () => {
     });
     return { id: registered.client_id, redirect, secret };
   };
-  c1 = register("https://c1.example/callback");
-  c2 = register("https://c2.example/callback", "c2-secret");
+  c1 = await register("https://c1.example/callback");
+  c2 = await register("https://c2.example/callback", "c2-secret");
   identities = [
     { label: "C1", clientId: c1.id, authenticated: true },
     {
@@ -249,6 +269,7 @@ describe(
 
     it("同じコードへの2要求の全ての順序で、条件を満たす最初の1回だけが発行時の権限で成功する", async () => {
       const failures: string[] = [];
+      const observed = new Map<string, number>();
       let sequences = 0;
       for (const [index, spec] of codeSpecs.entries()) {
         const other = codeSpecs[(index + 1) % codeSpecs.length];
@@ -261,6 +282,7 @@ describe(
             let consumed = false;
             const problems: string[] = [];
             for (const [step, input] of [first, second].entries()) {
+              const previouslyConsumed = consumed;
               const expected = expectedExchange(spec, input, consumed);
               if (expected.consumes) consumed = true;
               vi.setSystemTime(input.at);
@@ -270,6 +292,24 @@ describe(
                 redirect_uri: input.redirect,
                 code_verifier: input.verifier,
               });
+              if (response.status === 200) {
+                observe(observed, step === 0 ? "初回成功" : "再提示成功");
+                if (input.at === T0 + CODE_TTL_MS)
+                  observe(observed, "期限境界で成功");
+              } else if (
+                previouslyConsumed &&
+                expectedExchange(spec, input, false).granted
+              ) {
+                observe(observed, "消費済みを拒否");
+              } else if (
+                !previouslyConsumed &&
+                input.at > T0 + CODE_TTL_MS &&
+                expectedExchange(spec, { ...input, at: T0 }, false).granted
+              ) {
+                observe(observed, "期限超過を拒否");
+              } else if (!input.identity.authenticated) {
+                observe(observed, "クライアント認証失敗を拒否");
+              }
               const decision = inspectDecision(
                 expected.granted,
                 response.status,
@@ -295,6 +335,14 @@ describe(
           }
       }
       expect(sequences).toBe(3456);
+      reportReachability("逐次交換", observed, [
+        "初回成功",
+        "再提示成功",
+        "期限境界で成功",
+        "消費済みを拒否",
+        "期限超過を拒否",
+        "クライアント認証失敗を拒否",
+      ]);
       expect(
         failures.slice(0, MAX_REPORTED),
         `違反${failures.length}件`,
@@ -303,6 +351,7 @@ describe(
 
     it("同じコードへ同時に届いた2要求でも成功は高々1回で、両方が正当なら1回成功する", async () => {
       const failures: string[] = [];
+      const observed = new Map<string, number>();
       let pairs = 0;
       for (const [index, spec] of codeSpecs.entries()) {
         const other = codeSpecs[(index + 1) % codeSpecs.length];
@@ -328,6 +377,10 @@ describe(
               (input) => expectedExchange(spec, input, false).granted,
             );
             const granted = responses.filter((r) => r.status === 200).length;
+            if (valid[0] && valid[1] && granted === 1)
+              observe(observed, "両方が正当で片方だけ成功");
+            if (!valid[0] && !valid[1] && granted === 0)
+              observe(observed, "両方を拒否");
             if (granted > 1) problems.push(`${granted}回成功した`);
             if (valid[0] && valid[1] && granted !== 1)
               problems.push(`両方正当なのに成功${granted}回`);
@@ -350,6 +403,10 @@ describe(
           }
       }
       expect(pairs).toBe(1728);
+      reportReachability("同時交換", observed, [
+        "両方が正当で片方だけ成功",
+        "両方を拒否",
+      ]);
       expect(
         failures.slice(0, MAX_REPORTED),
         `違反${failures.length}件`,
@@ -402,6 +459,7 @@ describe(
       });
 
       const failures: string[] = [];
+      const observed = new Map<string, number>();
       let requests = 0;
       for (const entry of tokens)
         for (const identity of identities)
@@ -424,6 +482,26 @@ describe(
                 identity.authenticated &&
                 identity.clientId === entry.grant.clientId &&
                 at - T0 < REFRESH_TTL_MS;
+              if (response.status === 200) {
+                observe(
+                  observed,
+                  extraScope ? "追加scope指定ありで更新" : "更新",
+                );
+              } else if (
+                entry.refresh &&
+                identity.authenticated &&
+                identity.clientId === entry.grant.clientId &&
+                at === T0 + REFRESH_TTL_MS
+              ) {
+                observe(observed, "更新期限を拒否");
+              } else if (
+                !entry.refresh &&
+                identity.authenticated &&
+                identity.clientId === entry.grant.clientId &&
+                at === T0 + 1_000
+              ) {
+                observe(observed, "更新に使えないトークンを拒否");
+              }
               const problems = inspectDecision(granted, response.status);
               if (problems.length === 0 && response.status === 200)
                 problems.push(
@@ -437,6 +515,12 @@ describe(
                 );
             }
       expect(requests).toBe(162);
+      reportReachability("更新", observed, [
+        "更新",
+        "追加scope指定ありで更新",
+        "更新期限を拒否",
+        "更新に使えないトークンを拒否",
+      ]);
       expect(
         failures.slice(0, MAX_REPORTED),
         `違反${failures.length}件`,
@@ -445,6 +529,7 @@ describe(
 
     it("アクセストークンの検証はアクセス用途の期限内のトークンだけを発行時の内容で受け付ける", async () => {
       const failures: string[] = [];
+      const observed = new Map<string, number>();
       for (const spec of codeSpecs) {
         const code = issue(spec);
         const identity = identities.find(
@@ -464,6 +549,7 @@ describe(
           const valid = at - T0 < ACCESS_TTL_MS;
           const expected = grantOf(spec);
           if (valid) {
+            if (access) observe(observed, "有効なアクセスを許可");
             if (
               !access ||
               access.userId !== expected.userId ||
@@ -475,12 +561,19 @@ describe(
               );
           } else if (access)
             failures.push(`${spec.label}・T0+${at - T0}ms: 失効後に受け付けた`);
+          else observe(observed, "アクセス期限を拒否");
           if (await oauth.verifyAccessToken(body.refresh_token))
             failures.push(
               `${spec.label}・T0+${at - T0}ms: 更新トークンを受け付けた`,
             );
+          else if (valid) observe(observed, "アクセス用途で更新トークンを拒否");
         }
       }
+      reportReachability("アクセス検証", observed, [
+        "有効なアクセスを許可",
+        "アクセス期限を拒否",
+        "アクセス用途で更新トークンを拒否",
+      ]);
       expect(failures).toEqual([]);
     });
   },

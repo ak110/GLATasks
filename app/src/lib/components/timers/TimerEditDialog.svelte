@@ -161,7 +161,7 @@
         <div>
             <label
                 for="timer-name"
-                class="mb-1 block text-sm text-gray-600 dark:text-gray-300"
+                class="mb-1 block text-base text-gray-600 dark:text-gray-300"
             >
                 名前
             </label>
@@ -184,7 +184,7 @@
                     localTimerMode = "countdown";
                     onInputChange?.(getSubmission());
                 }}
-                class="cursor-pointer rounded-l px-4 py-1.5 text-sm {localTimerMode ===
+                class="cursor-pointer rounded-l px-4 py-1.5 text-base {localTimerMode ===
                 'countdown'
                     ? 'bg-blue-600 text-white'
                     : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}"
@@ -198,7 +198,7 @@
                     localTimerMode = "alarm";
                     onInputChange?.(getSubmission());
                 }}
-                class="cursor-pointer rounded-r px-4 py-1.5 text-sm {localTimerMode ===
+                class="cursor-pointer rounded-r px-4 py-1.5 text-base {localTimerMode ===
                 'alarm'
                     ? 'bg-blue-600 text-white'
                     : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}"
@@ -212,7 +212,7 @@
             <div>
                 <label
                     for="timer-base-time"
-                    class="mb-1 block text-sm text-gray-600 dark:text-gray-300"
+                    class="mb-1 block text-base text-gray-600 dark:text-gray-300"
                 >
                     ベース時間
                 </label>
@@ -229,7 +229,7 @@
             <div>
                 <label
                     for="timer-target-time"
-                    class="mb-1 block text-sm text-gray-600 dark:text-gray-300"
+                    class="mb-1 block text-base text-gray-600 dark:text-gray-300"
                 >
                     目標時刻
                 </label>
@@ -246,7 +246,7 @@
         <div>
             <label
                 for="timer-adjust"
-                class="mb-1 block text-sm text-gray-600 dark:text-gray-300"
+                class="mb-1 block text-base text-gray-600 dark:text-gray-300"
             >
                 延長/削減の単位（分）
             </label>
@@ -265,7 +265,7 @@
         <div>
             <label
                 for="timer-ring-seconds"
-                class="mb-1 block text-sm text-gray-600 dark:text-gray-300"
+                class="mb-1 block text-base text-gray-600 dark:text-gray-300"
             >
                 鳴らす時間（秒）
             </label>

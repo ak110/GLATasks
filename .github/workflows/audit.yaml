@@ -66,7 +66,7 @@ jobs:
                  "${RUNNER_TEMP}/audit.sarif" > /dev/null 2>&1; then
               # 脆弱性検出: SARIFをアップロードしCode Scanningに委ねる（次ステップ）。
               # ワークフローは成功扱いとする（Code Scanning側でアラートを管理するため）。
-              echo "脆弱性が検出されました。Code Scanningへアップロードします。リポジトリのSecurity > Code scanningのアラートで対象の依存と修正版を確認し、依存更新で対応してください（このworkflowは成功として扱います）。"
+              echo "脆弱性が検出されました。Code Scanningへアップロードします。リポジトリのSecurity > Code scanningのアラートで対象の依存と修正済みバージョンを確認し、依存更新で対応してください（このworkflowは成功として扱います）。"
             else
               # ツール異常: 空のSARIFをアップロードすると既存アラートが誤クローズされるため、
               # アップロードせずワークフローを失敗させる。

@@ -77,3 +77,21 @@ export async function getOwnedList(
   if (rows.length === 0) throw new ApiError("not_found_or_forbidden");
   return rows[0];
 }
+
+export async function lockOwnedLists(
+  db: DbConnection,
+  userId: number,
+  listIds: number[],
+) {
+  const locked = new Map<number, typeof lists.$inferSelect>();
+  for (const listId of [...new Set(listIds)].sort((a, b) => a - b)) {
+    const [list] = await db
+      .select()
+      .from(lists, { forceIndex: "PRIMARY" })
+      .where(and(eq(lists.id, listId), eq(lists.user_id, userId)))
+      .for("update");
+    if (!list) throw new ApiError("not_found_or_forbidden");
+    locked.set(listId, list);
+  }
+  return locked;
+}

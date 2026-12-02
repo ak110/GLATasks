@@ -15,7 +15,7 @@
                 queryClient.isMutating() > 0 || hasPendingDirectWrites(),
             isServerHealthy: async () => (await classifyHealth()) === "healthy",
             reload: () => {
-                // eslint-disable-next-line no-restricted-syntax -- 新しい版の検知後、接続が健全と判定できた場合だけ再読み込みする
+                // eslint-disable-next-line no-restricted-syntax -- 新しいバージョンを検知した後、接続が健全と判定できた場合だけ再読み込みする
                 location.reload();
             },
         });

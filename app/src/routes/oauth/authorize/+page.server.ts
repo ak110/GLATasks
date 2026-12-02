@@ -30,13 +30,13 @@ type AuthorizeParams = z.infer<typeof QuerySchema>;
 type UnverifiedTargetError =
   "unknown_client" | "invalid_redirect_uri" | "invalid_request";
 
-function ensureRegisteredClient(url: URL) {
+async function ensureRegisteredClient(url: URL) {
   const parsed = RedirectTargetSchema.safeParse(
     Object.fromEntries(url.searchParams),
   );
   if (!parsed.success) throw new Error("invalid_request");
   const params = parsed.data;
-  const client = getClient(params.client_id);
+  const client = await getClient(params.client_id);
   if (!client) {
     throw new Error("unknown_client");
   }
@@ -46,7 +46,7 @@ function ensureRegisteredClient(url: URL) {
   return { client, params };
 }
 
-type ValidatedTarget = ReturnType<typeof ensureRegisteredClient>;
+type ValidatedTarget = Awaited<ReturnType<typeof ensureRegisteredClient>>;
 
 function unverifiedTargetError(error: unknown): UnverifiedTargetError {
   return error instanceof Error &&
@@ -116,7 +116,7 @@ function parseQuery(url: URL, target: ValidatedTarget): AuthorizeParams {
 export const load: PageServerLoad = async ({ url, locals }) => {
   let target: ValidatedTarget;
   try {
-    target = ensureRegisteredClient(url);
+    target = await ensureRegisteredClient(url);
   } catch (e) {
     return {
       error: unverifiedTargetError(e) as string | null,
@@ -145,7 +145,7 @@ export const actions: Actions = {
     }
     let target: ValidatedTarget;
     try {
-      target = ensureRegisteredClient(url);
+      target = await ensureRegisteredClient(url);
     } catch (e) {
       return fail(400, { error: unverifiedTargetError(e) });
     }

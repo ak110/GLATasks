@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, expect, it } from "vitest";
 
+import { ApiError } from "../api-errors";
 import {
   cleanupFixtures,
   createFixtureTask,
@@ -12,14 +13,52 @@ import { getDb } from "../db";
 import { attachments, lists, schedules, tasks } from "../schema";
 import { createAttachment, downloadAttachment } from "./attachments";
 import { createSchedule, listSchedules } from "./schedules";
-import { deleteList, mergeLists } from "./lists";
-import { createTask } from "./tasks";
+import { clearList, deleteList, mergeLists } from "./lists";
+import { createTask, updateTask } from "./tasks";
 
 const rrule = "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY";
+
+async function runningQueryCount(where: (query: string) => boolean) {
+  const [rows] = await getDb().execute(sql`SHOW FULL PROCESSLIST`);
+  if (!Array.isArray(rows)) throw new Error("process list must be an array");
+  return rows.filter(
+    ({ Info }: { Info?: unknown }) => typeof Info === "string" && where(Info),
+  ).length;
+}
 
 describeDb("リストの削除と統合", () => {
   const userIds: number[] = [];
   afterAll(async () => cleanupFixtures(userIds));
+
+  it("指定リストの完了済みタスクだけをアーカイブする", async () => {
+    const own = await createFixtureList();
+    const other = await createFixtureList();
+    userIds.push(own.userId, other.userId);
+    const first = await createTask(own.userId, own.listId, "完了1");
+    const active = await createTask(own.userId, own.listId, "未完了");
+    const second = await createTask(own.userId, own.listId, "完了2");
+    const foreign = await createTask(other.userId, other.listId, "他人の完了");
+    const completed = { status: "completed", keepOrder: true } as const;
+    await updateTask(own.userId, own.listId, first, completed);
+    await updateTask(own.userId, own.listId, second, completed);
+    await updateTask(other.userId, other.listId, foreign, completed);
+
+    await expect(clearList(other.userId, own.listId)).rejects.toThrow(
+      "not_found_or_forbidden",
+    );
+    await clearList(own.userId, own.listId);
+    const rows = await getDb()
+      .select({ id: tasks.id, status: tasks.status })
+      .from(tasks)
+      .where(inArray(tasks.id, [first, active, second, foreign]))
+      .orderBy(tasks.id);
+    expect(rows).toEqual([
+      { id: first, status: "archived" },
+      { id: active, status: "active" },
+      { id: second, status: "archived" },
+      { id: foreign, status: "completed" },
+    ]);
+  });
 
   it("RESTRICTの下で添付・タスク・定期TODOを先に削除し、他の所有者の削除と再削除は何もしない", async () => {
     const own = await createFixtureTask();
@@ -173,5 +212,192 @@ describeDb("リストの削除と統合", () => {
     } finally {
       await db.execute(sql`DROP TABLE ${blocker}`);
     }
+  });
+
+  it.each([true, false])(
+    "同じタスクの移動とリスト統合は直列実行と同じ結果になる (移動を先に開始: %s)",
+    async (startMoveFirst) => {
+      const source = await createFixtureTask();
+      const target = await createFixtureList(source.userId);
+      userIds.push(source.userId);
+      const targetTask = await createTask(
+        source.userId,
+        target.listId,
+        "移動先",
+      );
+      const move = () =>
+        updateTask(source.userId, source.listId, source.taskId, {
+          moveTo: target.listId,
+          keepOrder: true,
+        });
+      const merge = () =>
+        mergeLists(source.userId, source.listId, target.listId);
+      const [first, second] = startMoveFirst ? [move, merge] : [merge, move];
+      const results = await Promise.allSettled([first(), second()]);
+      const [moveResult, mergeResult] = startMoveFirst
+        ? results
+        : results.toReversed();
+      if (mergeResult.status === "rejected") throw mergeResult.reason;
+      if (moveResult.status === "rejected") {
+        expect(moveResult.reason).toBeInstanceOf(ApiError);
+        expect(moveResult.reason).toMatchObject({
+          message: expect.stringMatching(
+            /^(not_found_or_forbidden|task_not_found)$/,
+          ),
+        });
+      }
+      expect(
+        await getDb()
+          .select({ id: tasks.id, listId: tasks.list_id })
+          .from(tasks)
+          .where(inArray(tasks.id, [source.taskId, targetTask]))
+          .orderBy(tasks.id),
+      ).toEqual([
+        { id: source.taskId, listId: target.listId },
+        { id: targetTask, listId: target.listId },
+      ]);
+      expect(
+        await getDb().select().from(lists).where(eq(lists.id, source.listId)),
+      ).toHaveLength(0);
+    },
+  );
+
+  it.each(["追加", "移動"])(
+    "候補取得後に統合元へ%sされたタスクも統合する",
+    async (operation) => {
+      const source = await createFixtureTask();
+      const target = await createFixtureList(source.userId);
+      const third = await createFixtureTask(source.userId);
+      userIds.push(source.userId);
+      const db = getDb();
+      let merge: Promise<void> | undefined;
+      let insertedId: number | undefined;
+
+      try {
+        await db.transaction(async (blocker) => {
+          await blocker
+            .select({ id: tasks.id })
+            .from(tasks, { forceIndex: "PRIMARY" })
+            .where(eq(tasks.id, source.taskId))
+            .for("update");
+          merge = mergeLists(source.userId, source.listId, target.listId);
+          void merge.catch(() => {});
+
+          const blockedQuery = `where \`task\`.\`id\` = ${source.taskId} for update`;
+          await expect
+            .poll(() =>
+              runningQueryCount((query) => query.includes(blockedQuery)),
+            )
+            .toBe(1);
+
+          if (operation === "追加") {
+            insertedId = await createTask(source.userId, source.listId, "追加");
+          } else {
+            await updateTask(source.userId, third.listId, third.taskId, {
+              moveTo: source.listId,
+              keepOrder: true,
+            });
+            insertedId = third.taskId;
+          }
+        });
+      } finally {
+        await merge;
+      }
+
+      expect(insertedId).toBeDefined();
+      expect(
+        await db
+          .select({ id: tasks.id, listId: tasks.list_id })
+          .from(tasks)
+          .where(inArray(tasks.id, [source.taskId, insertedId!]))
+          .orderBy(tasks.id),
+      ).toEqual([
+        { id: source.taskId, listId: target.listId },
+        { id: insertedId, listId: target.listId },
+      ]);
+      expect(
+        await db.select().from(lists).where(eq(lists.id, source.listId)),
+      ).toHaveLength(0);
+    },
+  );
+
+  it("統合が先に進むと重なって開始した追加と移動は対象不在となる", async () => {
+    const source = await createFixtureTask();
+    const target = await createFixtureList(source.userId);
+    const third = await createFixtureTask(source.userId);
+    userIds.push(source.userId);
+    const schedule = await createSchedule(source.userId, {
+      listId: source.listId,
+      title: "同時操作の予定",
+      rrule,
+    });
+    const db = getDb();
+    let merge: Promise<void> | undefined;
+    let actions: Promise<PromiseSettledResult<number | void>[]> | undefined;
+    try {
+      await db.transaction(async (blocker) => {
+        await blocker
+          .select({ id: schedules.id })
+          .from(schedules)
+          .where(eq(schedules.id, schedule.id))
+          .for("update");
+        merge = mergeLists(source.userId, source.listId, target.listId);
+        void merge.catch(() => {});
+
+        await expect
+          .poll(() =>
+            runningQueryCount(
+              (query) =>
+                query.startsWith("update `schedule` ") &&
+                query.includes(
+                  `where \`schedule\`.\`list_id\` = ${source.listId}`,
+                ),
+            ),
+          )
+          .toBe(1);
+        actions = Promise.allSettled([
+          createTask(source.userId, source.listId, "統合に重なる追加"),
+          updateTask(source.userId, third.listId, third.taskId, {
+            moveTo: source.listId,
+            keepOrder: true,
+          }),
+        ]);
+        await expect
+          .poll(() =>
+            runningQueryCount(
+              (query) =>
+                query.includes(`\`list\`.\`id\` = ${source.listId} and`) &&
+                query.endsWith("for update"),
+            ),
+          )
+          .toBe(2);
+      });
+    } finally {
+      await merge;
+      await actions;
+    }
+    for (const result of (await actions) ?? []) {
+      expect(result).toMatchObject({
+        status: "rejected",
+        reason: { code: "not_found_or_forbidden" },
+      });
+    }
+    expect(await actions).toHaveLength(2);
+    expect(
+      await db.select().from(lists).where(eq(lists.id, source.listId)),
+    ).toHaveLength(0);
+    expect(await listSchedules(source.userId, target.listId)).toMatchObject([
+      { id: schedule.id, listId: target.listId },
+    ]);
+    expect(
+      await db
+        .select({ id: tasks.id, listId: tasks.list_id })
+        .from(tasks)
+        .where(inArray(tasks.list_id, [target.listId, third.listId]))
+        .orderBy(tasks.id),
+    ).toEqual([
+      { id: source.taskId, listId: target.listId },
+      { id: third.taskId, listId: third.listId },
+    ]);
   });
 });

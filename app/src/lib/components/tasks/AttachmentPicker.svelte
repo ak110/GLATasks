@@ -27,7 +27,7 @@
     >
         {#each attachments as file, i (i)}
             <li
-                class="flex items-center justify-between gap-2 rounded border border-gray-200 px-2 py-1 text-sm dark:border-gray-600"
+                class="flex items-center justify-between gap-2 rounded border border-gray-200 px-2 py-1 text-base dark:border-gray-600"
             >
                 <span
                     class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200"
@@ -52,5 +52,5 @@
     type="file"
     multiple
     onchange={handleFileChange}
-    class="block w-full text-sm text-gray-700 file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-gray-700 hover:file:bg-gray-200 dark:text-gray-200 dark:file:bg-gray-700 dark:file:text-gray-200 dark:hover:file:bg-gray-600"
+    class="block w-full text-base text-gray-700 file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-gray-700 hover:file:bg-gray-200 dark:text-gray-200 dark:file:bg-gray-700 dark:file:text-gray-200 dark:hover:file:bg-gray-600"
 />

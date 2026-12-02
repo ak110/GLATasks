@@ -61,10 +61,11 @@ describe("sse-client", () => {
 
     const es = MockEventSource.instances[0];
     es.dispatch("connected", String(Date.now()));
-    expect(reset).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalled();
 
+    reset.mockClear();
     es.dispatch("connected", String(Date.now()));
-    expect(reset).toHaveBeenCalledTimes(2);
+    expect(reset).toHaveBeenCalled();
 
     disconnect();
   });
@@ -173,7 +174,7 @@ describe("sse-client", () => {
     expect(MockEventSource.instances.length).toBe(1);
 
     MockEventSource.instances[0].dispatch("reset", "", "");
-    expect(reset).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalled();
 
     disconnect();
   });

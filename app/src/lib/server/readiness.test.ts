@@ -8,6 +8,8 @@ import {
   vi,
 } from "vitest";
 
+import { forgetProcessState } from "./process-state.test-support";
+
 const database = vi.hoisted(() => ({
   execute: vi.fn(),
   rows: vi.fn(),
@@ -32,9 +34,8 @@ beforeAll(async () => {
   await import("../../routes/healthcheck/ready/+server");
 }, 60_000);
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.resetModules();
-  (await import("./process-state"))._resetProcessStateForTest();
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
   database.execute.mockReset().mockResolvedValue([]);
@@ -45,6 +46,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.clearAllTimers();
+  forgetProcessState("scheduler", "interval.scheduler.poll");
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

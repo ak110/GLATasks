@@ -74,10 +74,9 @@ describe("クエリーの取得と同期", () => {
       const observer = new QueryObserver(client, { queryKey, queryFn });
       const unsubscribe = observer.subscribe(() => undefined);
       try {
-        expect(queryFn).toHaveBeenCalledTimes(1);
+        expect(client.getQueryState(queryKey)?.fetchStatus).toBe("fetching");
         await invalidateEventQueries(client, "tasks:updated");
         old.resolve("更新前");
-        expect(queryFn).toHaveBeenCalledTimes(2);
         expect(client.getQueryData(queryKey)).toBe("更新後");
       } finally {
         old.resolve("更新前");

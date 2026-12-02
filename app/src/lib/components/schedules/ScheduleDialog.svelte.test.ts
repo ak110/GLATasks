@@ -43,7 +43,6 @@ describe("ScheduleDialogの非同期応答", () => {
       target: { value: "A" },
     });
     await fireEvent.submit(screen.getByTestId("recurrence-editor"));
-    expect(mocks.create).toHaveBeenCalledTimes(1);
     await fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
     await fireEvent.click(screen.getByTestId("schedule-add-btn"));
     await fireEvent.input(screen.getByLabelText("タイトル"), {
@@ -56,10 +55,9 @@ describe("ScheduleDialogの非同期応答", () => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument(),
     );
     expect(screen.getByLabelText("タイトル")).toHaveValue("B");
-    expect(mocks.create.mock.calls[0][0]).toMatchObject({
-      listId: 1,
-      title: "A",
-    });
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ listId: 1, title: "A" }),
+    );
   });
 
   it("定期TODOの取得待機をアイコンと読み上げで示す", () => {

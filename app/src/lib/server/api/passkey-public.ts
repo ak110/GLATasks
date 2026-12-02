@@ -34,6 +34,7 @@ const UNKNOWN_BROWSER_NAME = "このブラウザー";
 export async function publicPasskey(
   input: z.infer<typeof PublicPasskeySchema>,
   cookies: Cookies,
+  onPasskeysChanged?: (userId: number) => void,
 ) {
   if (input.action === "beginLogin") {
     const result = await beginAuthentication();
@@ -154,6 +155,8 @@ export async function publicPasskey(
     },
     { isolationLevel: "read committed" },
   );
+  if (input.action === "finishRegister" || input.action === "finishRecovery")
+    onPasskeysChanged?.(result.id);
   setSessionCookie(
     cookies,
     await createSessionToken(result.id, result.generation),

@@ -140,7 +140,7 @@
                 autocomplete="off"
                 data-testid="recovery-code"
             />
-            <p class="text-sm">
+            <p class="text-base">
                 このブラウザーで本人確認済みなら、15分以内は登録を再開できます。
             </p>
             <button

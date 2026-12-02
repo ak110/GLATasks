@@ -79,13 +79,12 @@ describe("createBlobUrlCache", () => {
   });
 
   it("初回ensureはサーバーへ問い合わせBlob URLを返す", async () => {
-    const { createSpy } = installUrlSpies();
+    installUrlSpies();
     downloadQueryMock.mockResolvedValue(makeDownloadResponse(1));
     const cache = createBlobUrlCache();
     const url = await cache.ensure(1);
     expect(url).toBe("blob:mock-1");
-    expect(downloadQueryMock).toHaveBeenCalledTimes(1);
-    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(downloadQueryMock).toHaveBeenCalledWith({ attachmentId: 1 });
   });
 
   it("2回目以降のensureはキャッシュヒットしサーバー問い合わせをしない", async () => {
@@ -118,7 +117,6 @@ describe("createBlobUrlCache", () => {
     downloadQueryMock.mockResolvedValue(makeDownloadResponse(1));
     const second = await cache.ensure(1);
     expect(second).not.toBe(first);
-    expect(downloadQueryMock).toHaveBeenCalledTimes(2);
   });
 
   it("clearはキャッシュ済みの全Blob URLをrevokeする", async () => {

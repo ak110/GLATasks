@@ -34,7 +34,7 @@
                 </p>
             </div>
             <div class="flex shrink-0 items-center gap-1">
-                <label class="flex cursor-pointer items-center gap-1 text-sm">
+                <label class="flex cursor-pointer items-center gap-1 text-base">
                     <input
                         type="checkbox"
                         checked={schedule.enabled}

@@ -49,7 +49,7 @@
         >
             {#each tags as tag (tag.name)}
                 <span
-                    class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] leading-tight {getTagColorClass(
+                    class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-sm leading-tight {getTagColorClass(
                         tag.color,
                     )}"
                     data-testid="tag-editor-current"
@@ -58,7 +58,7 @@
                     <button
                         type="button"
                         onclick={() => removeTag(tag.name)}
-                        class="cursor-pointer text-inherit opacity-70 hover:opacity-100"
+                        class="cursor-pointer text-base opacity-70 hover:opacity-100"
                         aria-label="タグ {tag.name} を外す"
                         title="外す"
                     >
@@ -70,7 +70,7 @@
     {/if}
     {#if availableCandidates.length > 0}
         <div class="flex flex-col gap-1">
-            <span class="text-[11px] text-gray-500 dark:text-gray-400">
+            <span class="text-sm text-gray-500 dark:text-gray-400">
                 候補:
             </span>
             <div
@@ -83,7 +83,7 @@
                             type="button"
                             onclick={() =>
                                 addTag(candidate.name, candidate.color)}
-                            class="inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-[11px] leading-tight opacity-70 hover:opacity-100 {getTagColorClass(
+                            class="inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-base leading-tight opacity-70 hover:opacity-100 {getTagColorClass(
                                 candidate.color,
                             )}"
                             data-testid="tag-editor-candidate"
@@ -102,14 +102,14 @@
             onkeydown={handleInputKeydown}
             placeholder="新しいタグ"
             maxlength={40}
-            class="flex-1 rounded border border-gray-200 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            class="flex-1 rounded border border-gray-200 px-2 py-1 text-base focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             data-testid="tag-editor-input"
         />
         <button
             type="button"
             onclick={handleAddClick}
             disabled={!input.trim()}
-            class="cursor-pointer rounded px-2 py-1 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400 dark:text-gray-300 dark:hover:bg-gray-700 dark:disabled:text-gray-500"
+            class="cursor-pointer rounded px-2 py-1 text-base text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400 dark:text-gray-300 dark:hover:bg-gray-700 dark:disabled:text-gray-500"
             data-testid="tag-editor-add"
         >
             追加

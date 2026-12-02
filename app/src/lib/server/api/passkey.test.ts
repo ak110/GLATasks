@@ -24,7 +24,11 @@ import {
 import { getSessionGeneration } from "./passkey-common";
 import { readRecoveryCookie, setRecoveryCookie } from "../passkey-cookies";
 import { validateCredentials } from "./auth";
+import { security } from "../operations/security";
+import { sendEvent } from "../sse";
+import { SSE_EVENTS } from "#lib/sse-events.ts";
 
+vi.mock("../sse", () => ({ sendEvent: vi.fn() }));
 vi.mock("../env", () => ({
   getEnv: vi.fn(() => ({
     WEBAUTHN_RP_ID: "example.test",
@@ -69,6 +73,44 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       );
     return { ...fixture, user, codes: result.codes, response };
   }
+
+  it("実際に変更したパスキーだけ、認証済みの所有者へ通知する", async () => {
+    const owner = await registered();
+    const other = await registered();
+    const ctx = {
+      userId: owner.user.id,
+      cookies: owner.jar.cookies,
+      tabId: "test-tab",
+    };
+    const send = vi.mocked(sendEvent);
+    send.mockClear();
+
+    await security.manage(ctx, {
+      action: "rename",
+      id: other.key.id,
+      name: "別人のパスキー",
+    });
+    await security.manage(ctx, {
+      action: "rename",
+      id: owner.key.id,
+      name: "新しい名前",
+    });
+    await security.manage(ctx, {
+      action: "rename",
+      id: owner.key.id,
+      name: "新しい名前",
+    });
+    await expect(
+      security.manage(ctx, {
+        action: "finishAdd",
+        response: owner.response,
+        name: "登録開始なし",
+      }),
+    ).rejects.toThrow();
+    expect(send.mock.calls).toEqual([
+      [owner.user.id, SSE_EVENTS.passkeysUpdated, "test-tab"],
+    ]);
+  });
   async function proof(
     fixture: Awaited<ReturnType<typeof registered>>,
     jar = fixture.jar,
@@ -837,18 +879,26 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       f.key.id,
     ]);
     const created = authenticator();
+    const send = vi.mocked(sendEvent);
+    send.mockClear();
     await expect(
-      manageSecurity(f.user.id, session.jar.cookies, {
-        action: "finishAutoAdd",
-        response: created.register(
-          options.challenge,
-          undefined,
-          undefined,
-          ATTESTED,
-        ),
-        name: "Chrome",
-      }),
+      security.manage(
+        { userId: f.user.id, cookies: session.jar.cookies },
+        {
+          action: "finishAutoAdd",
+          response: created.register(
+            options.challenge,
+            undefined,
+            undefined,
+            ATTESTED,
+          ),
+          name: "Chrome",
+        },
+      ),
     ).resolves.toEqual({ success: true });
+    expect(send.mock.calls).toEqual([
+      [f.user.id, SSE_EVENTS.passkeysUpdated, undefined],
+    ]);
     expect(
       (await listSecurity(f.user.id)).passkeys.map((key) => key.id).sort(),
     ).toEqual([f.key.id, created.id].sort());

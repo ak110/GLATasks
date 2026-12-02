@@ -62,7 +62,7 @@
 >
     <div class="p-6">
         <label
-            class="mb-1 block text-sm text-gray-700 dark:text-gray-200"
+            class="mb-1 block text-base text-gray-700 dark:text-gray-200"
             for={inputId}
         >
             {inputLabel}
@@ -82,7 +82,7 @@
             class="w-full {dialogInputClass}"
         />
         {#if validationError}
-            <p class="mt-1 text-sm text-red-600 dark:text-red-400">
+            <p class="mt-1 text-base text-red-600 dark:text-red-400">
                 {validationError}
             </p>
         {/if}

@@ -23,6 +23,7 @@ export const queryKeys = {
   listSchedules: (listId: RouterInputs["schedules"]["list"]["listId"] | null) =>
     ["schedules", listId] as const,
   timers: ["timers"] as const,
+  passkeys: ["passkeys"] as const,
   preferences: ["user-preferences"] as const,
   calories: ["calories"] as const,
   calorieItems: ["calories", "items"] as const,
@@ -94,6 +95,11 @@ export const schedulesOptions = (
 export const preferencesOptions = () => ({
   queryKey: queryKeys.preferences,
   queryFn: () => trpc.users.getPreferences.query(),
+});
+export const passkeysOptions = (userId: number | undefined) => ({
+  queryKey: [...queryKeys.passkeys, userId] as const,
+  queryFn: async () => (await trpc.security.list.query()).passkeys,
+  refetchOnMount: "always" as const,
 });
 export const timersOptions = () => ({
   queryKey: queryKeys.timers,

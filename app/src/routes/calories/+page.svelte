@@ -227,7 +227,7 @@
         {#if !query.error && query.isPending}
             <span
                 aria-hidden="true"
-                class="text-sm text-gray-600 dark:text-gray-300"
+                class="text-base text-gray-600 dark:text-gray-300"
             >
                 {label}
             </span>

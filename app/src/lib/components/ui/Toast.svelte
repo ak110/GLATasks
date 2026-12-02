@@ -21,7 +21,7 @@
                 role="alert"
                 data-testid="toast-error"
             >
-                <span class="px-4 py-3 text-sm">{toast.message}</span>
+                <span class="px-4 py-3 text-base">{toast.message}</span>
                 <button
                     class="cursor-pointer rounded p-1 pr-3 hover:bg-red-200 dark:hover:bg-red-900/60"
                     aria-label="エラー通知を閉じる"

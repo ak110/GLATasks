@@ -447,7 +447,7 @@
                 type="button"
                 disabled={windowOffset === 0}
                 onclick={() => onWindowChange(windowOffset - 1)}
-                class="cursor-pointer rounded bg-gray-100 px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                class="cursor-pointer rounded bg-gray-100 px-3 py-1.5 text-base text-gray-600 hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
             >
                 次の30日
             </button>
@@ -504,7 +504,7 @@
     {/snippet}
     {#snippet temporaryNotice(inDialog: boolean)}
         <p
-            class="text-sm text-gray-600 dark:text-gray-300"
+            class="text-base text-gray-600 dark:text-gray-300"
             data-testid="calorie-record-temporary-notice"
         >
             {inDialog
@@ -529,7 +529,7 @@
             <div class="flex gap-1">
                 <button
                     type="submit"
-                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
                 >
                     追加
                 </button>
@@ -556,7 +556,7 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-record-datetime"
-                            class="text-sm font-medium text-gray-700 dark:text-gray-200"
+                            class="text-base font-medium text-gray-700 dark:text-gray-200"
                         >
                             日時
                         </label>
@@ -565,7 +565,7 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-record-item"
-                            class="text-sm font-medium text-gray-700 dark:text-gray-200"
+                            class="text-base font-medium text-gray-700 dark:text-gray-200"
                         >
                             品目
                         </label>
@@ -574,7 +574,7 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-record-quantity"
-                            class="text-sm font-medium text-gray-700 dark:text-gray-200"
+                            class="text-base font-medium text-gray-700 dark:text-gray-200"
                         >
                             {quantityLabel}
                         </label>
@@ -585,7 +585,7 @@
                     <div class="mt-3">{@render temporaryNotice(true)}</div>
                     {#if keepTemporary && !matchedItem}
                         <p
-                            class="mt-2 text-sm text-gray-600 dark:text-gray-300"
+                            class="mt-2 text-base text-gray-600 dark:text-gray-300"
                         >
                             通常項目に変換するには、品目表にある名前を選択してください。
                         </p>
@@ -611,7 +611,7 @@
                     {/if}
                     <button
                         type="submit"
-                        class="ml-auto cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700"
+                        class="ml-auto cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
                     >
                         変更
                     </button>
@@ -638,7 +638,7 @@
                         </p>
                         <label
                             for="calorie-conversion-quantity"
-                            class="text-sm text-gray-700 dark:text-gray-200"
+                            class="text-base text-gray-700 dark:text-gray-200"
                         >
                             数量
                         </label>
@@ -677,7 +677,7 @@
     {/if}
 
     <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
-    <table class="w-full table-fixed text-left text-sm">
+    <table class="w-full table-fixed text-left text-base">
         <colgroup>
             <col class="w-14 sm:w-36" /><col /><col class="w-12 sm:w-16" /><col
                 class="w-14 sm:w-16"

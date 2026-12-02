@@ -66,16 +66,3 @@ export function processInterval(
     },
   };
 }
-
-export function _resetProcessStateForTest(): void {
-  const store = holder();
-  for (const key of Object.getOwnPropertySymbols(store)) {
-    const description = key.description;
-    if (!description?.startsWith(KEY_PREFIX)) continue;
-    if (description.startsWith(`${KEY_PREFIX}interval.`)) {
-      const entry = store[key] as IntervalEntry;
-      if (entry.timer !== undefined) clearInterval(entry.timer);
-    }
-    delete store[key];
-  }
-}

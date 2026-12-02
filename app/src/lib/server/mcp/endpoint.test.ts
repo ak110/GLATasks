@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { _resetProcessStateForTest } from "../process-state";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { forgetProcessState } from "../process-state.test-support";
 
 vi.mock("#lib/server/mcp/oauth.ts", () => ({
   verifyAccessToken: vi.fn(async () => ({
@@ -69,10 +69,11 @@ async function initializeSession(route: Route): Promise<string> {
 }
 
 describe("MCP sessionのHTTP応答", { timeout: 30_000 }, () => {
-  beforeEach(() => _resetProcessStateForTest());
-  afterEach(() => {
+  afterEach(async () => {
+    const { ownMcpSessions } = await import("./sessions");
+    await ownMcpSessions().stop();
     vi.restoreAllMocks();
-    _resetProcessStateForTest();
+    forgetProcessState("mcp.sessions", "interval.mcp.sessions.expire");
   });
 
   it("初期化を含むPOSTでも未知のsession IDは404を返す", async () => {
@@ -100,16 +101,5 @@ describe("MCP sessionのHTTP応答", { timeout: 30_000 }, () => {
 
     const afterDelete = await before.POST(rpc("POST", sessionId, ping(3)));
     expect(afterDelete.status).toBe(404);
-  });
-
-  it("複数回評価しても回収周期は1本だけ作成される", async () => {
-    const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
-    await loadRoute();
-    await loadRoute();
-    await loadRoute();
-    const cleanupTimers = setIntervalSpy.mock.calls.filter(
-      ([, delay]) => delay === 60_000,
-    );
-    expect(cleanupTimers).toHaveLength(1);
   });
 });

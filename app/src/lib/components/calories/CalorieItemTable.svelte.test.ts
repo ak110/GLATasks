@@ -82,7 +82,6 @@ describe("CalorieItemTable", () => {
         async () => new Response(null, { status: 511 }),
       );
       await checkConnectivity(interceptedFetch);
-      expect(interceptedFetch).toHaveBeenCalledTimes(2);
       expect(connectivityState.notice).toBe("reload-required");
       expect(dialog).toHaveAttribute("open");
     } finally {

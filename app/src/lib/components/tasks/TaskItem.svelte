@@ -122,7 +122,7 @@
     >
         {#if task.kind === "todo"}
             <span
-                class="mb-0.5 inline-flex items-center rounded bg-red-100 px-1.5 py-0.5 text-[11px] leading-tight text-red-700 dark:bg-red-900/40 dark:text-red-400"
+                class="mb-0.5 inline-flex items-center rounded bg-red-100 px-1.5 py-0.5 text-sm leading-tight text-red-700 dark:bg-red-900/40 dark:text-red-400"
                 data-testid="task-kind-todo"
             >
                 TODO
@@ -170,7 +170,7 @@
                             </button>
                         {:catch}
                             <span
-                                class="text-xs text-gray-400"
+                                class="text-sm text-gray-400"
                                 title={attachment.filename}
                                 aria-label={`${attachment.filename}の画像取得に失敗`}
                             >
@@ -181,7 +181,7 @@
                         <button
                             type="button"
                             onclick={() => handleDownloadClick(attachment.id)}
-                            class="cursor-pointer rounded p-0.5 text-xs hover:bg-gray-100 dark:hover:bg-gray-700"
+                            class="cursor-pointer rounded p-0.5 text-base hover:bg-gray-100 dark:hover:bg-gray-700"
                             data-testid="task-attachment-icon"
                             title={attachment.filename}
                             aria-label={`${attachment.filename}をダウンロード`}
@@ -194,7 +194,7 @@
                     <div class="flex flex-wrap gap-1" data-testid="task-tags">
                         {#each task.tags as tag (tag.name)}
                             <span
-                                class="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] leading-tight {getTagColorClass(
+                                class="inline-flex items-center rounded px-1.5 py-0.5 text-sm leading-tight {getTagColorClass(
                                     tag.color,
                                 )}"
                             >
@@ -308,7 +308,7 @@
     {/if}
     {#if copyMessage}
         <div
-            class="absolute top-1 right-2 rounded bg-gray-800 px-2 py-1 text-xs text-white shadow"
+            class="absolute top-1 right-2 rounded bg-gray-800 px-2 py-1 text-sm text-white shadow"
         >
             {copyMessage}
         </div>

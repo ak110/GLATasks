@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Browser, CDPSession, Page } from "@playwright/test";
 import {
+  isTrpcUrl,
   makeContextOptions,
   uniqueTestName,
   waitForSuccessfulMutationResponse,
@@ -69,6 +70,77 @@ async function logout(page: Page) {
 async function credentials(cdp: CDPSession, id: string) {
   return (await cdp.send("WebAuthn.getCredentials", { authenticatorId: id }))
     .credentials;
+}
+
+for (const focusedField of ["名前欄", "パスワード欄"]) {
+  test(`パスキー: 別タブの追加・名前変更・削除を反映し、編集中の入力を保つ (${focusedField})`, async ({
+    browser,
+  }) => {
+    const context = await freshContext(browser);
+    try {
+      const actor = await context.newPage();
+      await registerWithPassword(
+        actor,
+        testUserName("passkeysync"),
+        "passkey-test-password-123",
+      );
+
+      const observer = await context.newPage();
+      for (const page of [actor, observer]) {
+        await Promise.all([
+          page.waitForResponse((res) => isTrpcUrl(res.url(), "security.list")),
+          page.goto("/account/security"),
+        ]);
+      }
+      const fullPageDataRequests: string[] = [];
+      observer.on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path === "/account/security/__data.json")
+          fullPageDataRequests.push(path);
+      });
+
+      const passwordDraft = observer.getByTestId("new-password");
+      await passwordDraft.fill("保存前のパスワード");
+      await actor.bringToFront();
+      await virtualAuthenticator(actor);
+      await actor.getByTestId("passkey-add").click();
+      const rows = observer.getByTestId("passkey-row");
+      await expect(rows).toHaveCount(1);
+      await expect(passwordDraft).toHaveValue("保存前のパスワード");
+      await expect(observer.getByTestId("passkey-name")).toHaveText("Chrome");
+
+      await actor.getByTestId("passkey-rename").click();
+      await actor.getByTestId("passkey-name-input").fill("別タブで変更");
+      await actor.getByTestId("passkey-name-save").click();
+      await expect(observer.getByTestId("passkey-name")).toHaveText(
+        "別タブで変更",
+      );
+
+      await observer.getByTestId("passkey-rename").click();
+      const nameDraft = observer.getByTestId("passkey-name-input");
+      await nameDraft.fill("保存前のパスキー名");
+      const focused = focusedField === "名前欄" ? nameDraft : passwordDraft;
+      await focused.focus();
+      await actor.getByTestId("passkey-delete").click();
+      await confirmDialog(actor, "パスキーの削除", "削除");
+      await expect(rows).toHaveCount(0);
+      await expect(nameDraft).toHaveValue("保存前のパスキー名");
+      await expect(observer.getByTestId("passkey-name-save")).toBeDisabled();
+      await expect(passwordDraft).toHaveValue("保存前のパスワード");
+      await expect(focused).toBeFocused();
+      await expect(
+        observer
+          .getByRole("status")
+          .filter({ hasText: "編集中のパスキーは削除されました。" }),
+      ).toContainText("キャンセル");
+      await observer.getByTestId("passkey-name-cancel").click();
+      await expect(nameDraft).toHaveCount(0);
+      await expect(observer.getByTestId("passkey-add")).toBeFocused();
+      expect(fullPageDataRequests).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
 }
 
 test("パスキー: パスワードアカウントの初回追加は認証getなしで登録createを呼ぶ", async ({

@@ -1,7 +1,7 @@
 import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { PublicPasskeySchema } from "#lib/passkey-schemas.ts";
-import { publicPasskey } from "#lib/server/api/passkey-public.ts";
+import { security } from "#lib/server/operations/security.ts";
 import {
   ApiError,
   getErrorStatus,
@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
         },
         { status: 400 },
       );
-    return json(await publicPasskey(parsed.data, cookies), {
+    return json(await security.publicPasskey(parsed.data, cookies), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

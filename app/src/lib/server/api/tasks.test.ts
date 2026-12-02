@@ -16,6 +16,7 @@ import {
   findArchivePage,
   searchTaskPage,
   reorderArchivePage,
+  reorderTasks,
   planArchivePageReorder,
   updateTask,
   createTask,
@@ -80,6 +81,27 @@ describe("planArchivePageReorder", () => {
 describeDb("タスク更新と差分同期", () => {
   const userIds: number[] = [];
   afterAll(async () => cleanupFixtures(userIds));
+
+  it("IDと逆順の並べ替えを表示へ反映し、他のリストのタスクには書き込まない", async () => {
+    const { userId, listId } = await createFixtureList();
+    const other = await createFixtureList();
+    userIds.push(userId, other.userId);
+    const first = await createTask(userId, listId, "先に作成");
+    const second = await createTask(userId, listId, "後で作成");
+    const foreign = await createTask(other.userId, other.listId, "対象外");
+    const db = getDb();
+    const readForeign = () =>
+      db.select().from(tasks).where(eq(tasks.id, foreign));
+    const before = await readForeign();
+    await expect(
+      reorderTasks(other.userId, listId, [first, second]),
+    ).rejects.toThrow("not_found_or_forbidden");
+    await reorderTasks(userId, listId, [second, foreign, first]);
+    await expect(listTasks(userId, listId, "active")).resolves.toMatchObject({
+      data: [{ id: second }, { id: first }],
+    });
+    expect(await readForeign()).toEqual(before);
+  });
 
   it("部分更新・完了日時・移動を反映し、他の利用者のリストへは移動しない", async () => {
     const source = await createFixtureList();

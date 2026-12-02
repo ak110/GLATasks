@@ -19,7 +19,7 @@ async function handleAuthorizationCode(
   request: Request,
   form: FormData,
 ): Promise<Response> {
-  const credentials = authenticateClient(request, form);
+  const credentials = await authenticateClient(request, form);
   if (credentials instanceof Response) return credentials;
   const code = form.get("code");
   const redirectUri = form.get("redirect_uri");
@@ -89,7 +89,7 @@ async function handleRefreshToken(
   request: Request,
   form: FormData,
 ): Promise<Response> {
-  const credentials = authenticateClient(request, form);
+  const credentials = await authenticateClient(request, form);
   if (credentials instanceof Response) return credentials;
   const refreshToken = form.get("refresh_token");
   if (typeof refreshToken !== "string") {

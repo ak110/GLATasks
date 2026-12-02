@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { forgetProcessState } from "./process-state.test-support";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 
 type SseModule = typeof import("./sse");
@@ -32,12 +33,11 @@ describe("SSEバッファとリプレイ", () => {
   beforeEach(async () => {
     vi.resetModules();
     sse = await import("./sse");
-    sse._resetForTest();
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    sse._resetForTest();
+    forgetProcessState("sse");
   });
 
   it.each([
@@ -219,20 +219,29 @@ describe("SSEのモジュール再評価をまたぐ接続と通知", () => {
     };
   }
 
-  async function connect(
+  function requestEvents(
     route: EventsRoute,
     userId: number,
     lastEventId?: number,
+    signal?: AbortSignal,
   ) {
     const url = new URL("http://localhost/api/events");
     const headers = new Headers();
     if (lastEventId !== undefined)
       headers.set("Last-Event-ID", String(lastEventId));
-    const response = await route.GET({
+    return route.GET({
       locals: { user_id: userId },
-      request: new Request(url, { headers }),
+      request: new Request(url, { headers, signal }),
       url,
     } as unknown as Parameters<EventsRoute["GET"]>[0]);
+  }
+
+  async function connect(
+    route: EventsRoute,
+    userId: number,
+    lastEventId?: number,
+  ) {
+    const response = await requestEvents(route, userId, lastEventId);
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     return {
@@ -244,13 +253,59 @@ describe("SSEのモジュール再評価をまたぐ接続と通知", () => {
     };
   }
 
-  beforeEach(async () => {
-    (await import("./process-state"))._resetProcessStateForTest();
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    forgetProcessState("sse");
   });
 
-  afterEach(async () => {
-    vi.useRealTimers();
-    (await import("./process-state"))._resetProcessStateForTest();
+  it("同じユーザーの8接続を上限とし、キャンセルと切断の後は枠を再利用できる", async () => {
+    const { route } = await loadGeneration();
+    const opened: Response[] = [];
+    const open = async (userId: number, signal?: AbortSignal) => {
+      const response = await requestEvents(route, userId, undefined, signal);
+      opened.push(response);
+      return response;
+    };
+    const expectConnected = async (response: Response) => {
+      const reader = response.body!.getReader();
+      try {
+        expect(new TextDecoder().decode((await reader.read()).value)).toContain(
+          `event: ${SSE_EVENTS.connected}`,
+        );
+      } finally {
+        reader.releaseLock();
+      }
+    };
+    const abort = new AbortController();
+    try {
+      for (let i = 0; i < 8; i++)
+        await expectConnected(
+          await open(1, i === 0 ? abort.signal : undefined),
+        );
+      const expectRetry = async () => {
+        const deferred = await open(1);
+        expect(deferred.status).toBe(200);
+        expect(deferred.headers.get("Content-Type")).toBe("text/event-stream");
+        expect(await deferred.text()).toBe("retry: 30000\n");
+      };
+      await expectRetry();
+      await expectConnected(await open(2));
+
+      await opened[1].body?.cancel();
+      await expectConnected(await open(1));
+      await expectRetry();
+
+      abort.abort();
+      await expectConnected(await open(1));
+      await expectRetry();
+    } finally {
+      await Promise.all(
+        opened
+          .filter((response) => !response.body?.locked)
+          .map((response) => response.body?.cancel()),
+      );
+    }
   });
 
   it("再評価前の接続へ再評価後の通知が届き、採番が継続する", async () => {
