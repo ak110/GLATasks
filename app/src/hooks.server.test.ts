@@ -172,7 +172,7 @@ describe("他オリジンからの更新要求", () => {
 });
 
 describe("他オリジンへの埋め込み", () => {
-  it("全ルートの応答へ埋め込み元を制限するヘッダーを付ける", async () => {
+  it("サーバールートのフックを直接呼ぶと埋め込み元を制限するヘッダーが付く", async () => {
     for (const pathname of listRoutePaths()) {
       const { response } = await run(
         makeEvent(pathname, { method: "GET", fetchSite: "same-origin" }),

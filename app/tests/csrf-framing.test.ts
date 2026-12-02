@@ -41,7 +41,7 @@ test("Cookieを読まない入口は、他オリジンからの更新要求を�
   }
 });
 
-test("全ルートの応答が埋め込み元を制限するヘッダーを持つ", async ({
+test("SSEを除くHTTP応答が埋め込み元を制限するヘッダーを持つ", async ({
   request,
 }) => {
   for (const pathname of routes.filter((p) => !STREAMING_PATHS.has(p))) {

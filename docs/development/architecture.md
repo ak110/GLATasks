@@ -85,7 +85,12 @@ Chrome拡張のポップアップ内iframeでログイン状態を使うため�
 
 SvelteKitが組み込みで行うOriginヘッダーの判定は、リバースプロキシ経由の利用でブラウザーのOriginとアプリの認識するオリジンが一致しないため無効にしている（`vite.config.ts`の`trustedOrigins: ["*"]`）。
 `Sec-Fetch-Site`はブラウザーが自分の見ているオリジン同士で判定するため、プロキシ経由でも同じ画面からの送信は`same-origin`になる。
-E2Eの`app/tests/csrf-framing.test.ts`が全ルートについて不変条件を確かめ、フレームワークの更新や`handle`の構成変更で保護が外れた場合も検出する。
+
+- `app/tests/csrf-framing.test.ts`はHTTPで`+server.ts`・`+page.server.ts`・`+page.svelte`のルートへアクセスして埋め込みヘッダーを確かめる。
+  SSEの`/api/events`は本文が終わらず、クライアントが応答全体を受け取れないため対象外とする。
+  HTTPの更新要求を確かめる試験では、これとは別にセッションCookieを読まないルートを区別する。
+- `app/src/hooks.server.test.ts`は`+server.ts`と`+page.server.ts`のルートを対象にフックを直接呼び、埋め込みヘッダーを確かめる。
+  `+page.svelte`だけのページは含まない。この試験は実機のSSE応答を確かめるものではない。
 
 ### ログアウト後の戻る操作
 
