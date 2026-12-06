@@ -108,7 +108,7 @@ describe("TaskItem", () => {
     expect(screen.getByRole("checkbox")).toBeChecked();
   });
 
-  it("running 状態は indeterminate で灰色表示になる", () => {
+  it("running 状態は indeterminate で灰色にも打ち消し線にもならない", () => {
     render(TaskItem, {
       props: {
         task: makeTask({ status: "running" }),
@@ -122,7 +122,7 @@ describe("TaskItem", () => {
     expect(checkbox).not.toBeChecked();
     const taskText = screen.getByTestId("task-text");
     expect(taskText).not.toHaveClass("line-through");
-    expect(screen.getByText("テストタスク")).toHaveClass("text-gray-400");
+    expect(screen.getByText("テストタスク")).not.toHaveClass("text-gray-400");
   });
 
   it("active 状態のチェック操作は running へ遷移させる", async () => {
