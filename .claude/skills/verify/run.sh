@@ -13,10 +13,7 @@ if [[ $# != 3 ]]; then
 fi
 [[ "$(git rev-parse --show-toplevel)" == "$PWD" ]] ||
   fail "カレントディレクトリ $PWD がGit作業ツリーの最上位ではありません。" \
-    "主作業ツリーの最上位へ移動してから実行してください。"
-[[ "$(git rev-parse --absolute-git-dir)" == "$(git rev-parse --path-format=absolute --git-common-dir)" ]] ||
-  fail "$PWD は追加のworktreeです。試験用のComposeは主作業ツリーでだけ起動します。" \
-    "変更を主作業ツリーへ統合し、主作業ツリーで実行してください。"
+    "検証する作業ツリーの最上位へ移動してから実行してください。"
 head=$(git rev-parse HEAD)
 [[ "$1" == "$head" ]] ||
   fail "対象のcommit $1 がHEAD $head と一致しません。" \
@@ -25,8 +22,8 @@ head=$(git rev-parse HEAD)
   fail "作業ツリーに未commitの変更か未追跡のファイルがあります（git status --short で確認できます）。" \
     "検証する変更をcommitし、作業ツリーの差分を無くしてから実行してください。"
 [[ "$PWD" =~ ^/[a-zA-Z0-9_./-]+$ ]] ||
-  fail "主作業ツリーのパス $PWD に英数字・「_」「.」「/」「-」以外の文字があります。" \
-    "これらの文字だけから成るパスへ主作業ツリーを置いてください。"
+  fail "作業ツリーのパス $PWD に英数字・「_」「.」「/」「-」以外の文字があります。" \
+    "これらの文字だけから成るパスへ作業ツリーを置いてください。"
 # 証拠はPlaywrightのコンテナーとホストの双方が読めるbind mount内（gitignore済みの.cache直下）に置く。
 # .cache直下には test-e2e が毎回削除する e2e-data などがあるため、verify- 接頭辞でそれらと名前を分ける。
 [[ "$2" =~ ^"$PWD"/\.cache/verify-[a-zA-Z0-9_-]+$ ]] ||
@@ -48,6 +45,9 @@ mkdir -p "$PWD/.cache"
   fail "証拠ディレクトリ $2 は既に存在します。" "verify-02 のような未使用の名前を渡してください。"
 mkdir -- "$2"
 export VERIFY_COMMIT=$1
+# pyfltr: allow-comment — 追加のworktreeの.gitはマウントの外を指し、app内のgitで照合できないため、一意の値をapp内から読ませる。
+export VERIFY_MARKER="$2/marker"
+od -An -N16 -tx1 /dev/urandom | tr -d ' \n' >"$VERIFY_MARKER"
 GID=$(id -g)
 export UID GID
 unset MAKEFLAGS MFLAGS MAKEFILES GNUMAKEFLAGS

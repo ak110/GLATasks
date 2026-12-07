@@ -1,3 +1,7 @@
+# .envが無いとincludeが失敗し、原因の分からないエラーになるため、先に有無を確かめて作り方を示す。
+ifeq ($(wildcard .env),)
+$(error .envがありません。主作業ツリーでは cp .env-example .env の後に値を設定してください（docs/development/development.md の「セットアップ手順」）。worktreeで画面操作テストを動かす場合は、docs/development/development.md の「worktreeで画面操作テストを動かす」の手順で最小の.envを作ってください)
+endif
 include .env
 ifndef COMPOSE_PROFILE
 $(error COMPOSE_PROFILE が定義されていません。.envへCOMPOSE_PROFILE=development（開発）かCOMPOSE_PROFILE=production（本番）を書いてから再実行してください)
@@ -231,6 +235,7 @@ test-e2e:  # E2Eテスト（E2E_GREP=... 指定で対象限定実行）。ロー
 ifeq ($(CI),true)
 	$(MAKE) --no-print-directory test-e2e-run
 else
+	bash scripts/check-e2e-prerequisites.sh $(E2E_PROJECT) $(CURDIR)
 	mkdir -p $(dir $(E2E_LOCK))
 	flock $(E2E_LOCK) $(MAKE) --no-print-directory test-e2e-isolated
 endif

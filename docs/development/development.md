@@ -89,11 +89,43 @@ V8でカバレッジを測るときは`NODE_DISABLE_COMPILE_CACHE=1`を指定す
 | `make test-e2e` | e2eテスト（Playwright）単独実行 |
 | `make update` | 依存更新 |
 
-e2eテスト（`make test-e2e`）は開発環境とは別のComposeプロジェクト（`glatasks-e2e`）を空の試験用DBと空のデータ置き場で起動して実行する。
+e2eテスト（`make test-e2e`）は開発環境とは別のComposeプロジェクト（`<作業ツリーのディレクトリ名>-e2e`。主作業ツリーでは`glatasks-e2e`）を空の試験用DBと空のデータ置き場で起動して実行する。
 開発用DB・添付ファイル・鍵と公開ポートを使わないため、開発中のデータは残り、稼働中の開発環境も不要である。
 試験は毎回空のDBから始まるため、必要なリスト・設定などのデータは試験自身が用意する。
 成功・失敗とも終了時に試験用の資源を回収し、途中で止まった前回の資源も次回の開始時に回収する。
 CI（`CI=true`）では新しいデータ置き場で起動済みのproduction構成へそのまま接続する。
+開始時に自己署名証明書（`web/ssl/server.crt`と`server.key`）が無いか、同じプロジェクト名のコンテナーを別の作業ツリーが使っている場合は、`docker compose`を呼ぶ前に原因と直し方を示して止まる。
+
+### worktreeで画面操作テストを動かす
+
+統合前の変更を画面で確かめる時は、次の条件を満たすworktreeで`make test-e2e`とverifyスキル（`.claude/skills/verify/`）を実行してよい。
+試験用のComposeプロジェクト、DB（tmpfs）、データ置き場、直列化のロック（`.cache/test-e2e.lock`）は作業ツリーごとに分かれ、webの公開ポートも外れるため、稼働中の開発環境と衝突しない。
+
+- 作業ツリーのディレクトリ名が、同じホストの他の作業ツリー（主作業ツリーの`glatasks`を含む）と重ならない。
+  同名だとComposeのプロジェクト名が同じになり、開始時の`down --volumes`が互いの試験用の資源を消す。
+  `atk lane create`の既定の作成先（`.claude/worktrees/process-wi-<番号>`）は満たす
+- Dockerが作業ツリーのパスを読める（`/tmp`配下のworktreeではbind mountが権限エラーになった事例がある）
+- worktreeで実行するのは`make test-e2e`とそれを使うverifyスキルに限る。
+  公開ポートとDBの保存先が稼働中の環境と衝突するため、`make start`、`make deploy`、`make test-db`、`make test-backup`などは主作業ツリーで実行する
+
+準備として、worktreeの最上位で最小の`.env`と使い捨ての自己署名証明書を作る。
+主作業ツリーの`.env`は`DATA_DIR`などの稼働環境の値を含むため複製しない（`DATA_DIR`は`make test-e2e`が専用の値へ差し替え、`DB_CREDENTIAL`は開発プロファイルでMakeが補う）。
+証明書はCIと同じ手順で作る。
+
+```bash
+printf 'COMPOSE_PROFILE=development\nUID=%s\nGID=%s\n' "$(id -u)" "$(id -g)" > .env
+cp web/openssl.cnf-example web/openssl.cnf
+bash web/keygen.sh
+make test-e2e E2E_GREP="<試験名の一部>"
+```
+
+確かめ終わったら、作ったファイルを消す。
+いずれもgitignore済みで統合の差分には含まれないが、残すと次の担当が手順外の状態を前提にする。
+試験の起動で作られる`node_modules`と`app/.svelte-kit`はworktreeの通常の準備でも作るため、残してよい。
+
+```bash
+rm -rf .env web/openssl.cnf web/ssl
+```
 
 ### 稼働中の開発環境を更新する
 

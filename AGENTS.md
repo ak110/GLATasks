@@ -57,7 +57,7 @@ SvelteのマークアップとTailwindのクラス順を同じ整形処理で保
 - Svelte、TypeScript、CSS、tRPC、画面状態、Vitestを編集する場合は`sveltekit`を起動し、作業に該当する資料を読む
 - 手続きの追加、スキーマの拡張、新しい場所からの呼び出し、表示種別の意味の変更は`add-trpc-procedure`を起動する
 - `app/tests/`の編集とE2Eの診断・再実行は`e2etest`を起動する
-- 主作業ツリーへ統合した変更の画面操作と証拠取得は[verify](.claude/skills/verify/SKILL.md)を使う
+- 画面操作と証拠取得は[verify](.claude/skills/verify/SKILL.md)を使う
 - タイマーの保存状態・並行操作の変更は[timer-state-check](.claude/skills/timer-state-check/SKILL.md)で有界網羅検査を実行する
 - tRPC、入力スキーマ、DB、operations、SSE、再取得対象を変更した後は、変更ファイルと意図を渡して`trpc-zod-contract-reviewer`へレビューを依頼する
 
@@ -68,7 +68,8 @@ SvelteのマークアップとTailwindのクラス順を同じ整形処理で保
 DBスキーマ生成が列の追加と改名を問う場合は対話端末を割り当てて応答し、生成SQLを検収する。
 
 Docker ComposeとDockerを使う`make`は主作業ツリーで実行する。
-worktreeは`.env`を持たず、複製すると公開ポートとDBの保存先が稼働中の環境と衝突する。
+worktreeは`.env`を持たず、複製すると公開ポートとDBの保存先が稼働中の環境と衝突するためである。
+例外として`make test-e2e`とverifyは、[worktreeで画面操作テストを動かす](docs/development/development.md#worktreeで画面操作テストを動かす)の条件を満たすworktreeで、統合前に実行してよい。
 worktreeでは`pnpm install --frozen-lockfile`後にアプリの型を生成し、対象のpyfltrと文書ビルドを実行する。
 型生成の方法とtsconfigの構成は[開発環境の構築手順](docs/development/development.md#開発環境の構築手順)を参照。
-E2Eとバックアップテストは主作業ツリーへ統合してから実行する。
+バックアップテストは主作業ツリーへ統合してから実行する。

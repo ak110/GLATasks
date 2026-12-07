@@ -62,11 +62,12 @@ actual=$(git rev-parse HEAD)
 [[ "$actual" == "$VERIFY_COMMIT" && -z "$(git status --porcelain)" ]] ||
   fail "実行中に作業ツリーが変わりました（HEAD $actual、対象 $VERIFY_COMMIT）。" \
     "検証の実行中はチェックアウトとソースの編集をしないでください。$rerun"
-mounted_commit=$("${compose[@]}" exec -T app git rev-parse HEAD)
-[[ "$mounted_commit" == "$VERIFY_COMMIT" ]] ||
-  fail "app内のcommitが $mounted_commit で、対象 $VERIFY_COMMIT と一致しません。" \
-    "appが主作業ツリーをマウントしているか確認してください。$rerun"
-printf '%s %s app=%s db=%s web=%s\n' "$phase" "$mounted_commit" "$app" "$db" "$web"
+expected=$(<"$VERIFY_MARKER")
+mounted_marker=$("${compose[@]}" exec -T app cat "$VERIFY_MARKER") || mounted_marker=
+[[ -n "$expected" && "$mounted_marker" == "$expected" ]] ||
+  fail "app内から読んだ $VERIFY_MARKER が、この実行で作業ツリーに書いた値と一致しません（app内: ${mounted_marker:-読めず}）。" \
+    "appが実行中の作業ツリー $PWD を同じパスでマウントしているか、compose.yaml の app の volumes を確認してください。$rerun"
+printf '%s %s app=%s db=%s web=%s\n' "$phase" "$VERIFY_COMMIT" "$app" "$db" "$web"
 
 "${compose[@]}" exec -T app node --input-type=module --eval '
   const response = await fetch("http://localhost:3000/healthcheck");
