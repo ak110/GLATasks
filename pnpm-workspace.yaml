@@ -57,7 +57,3 @@ overrides:
 # bracesが修正済みバージョンを公開したら、バージョンを更新してパッチとこの指定を撤去できる。
 patchedDependencies:
   braces@3.0.3: patches/braces@3.0.3.patch
-  # GHSA-gcqx-w48m-w2h4: Viteプラグインの設定マージで使うdeepmergeに修正済みバージョンが未公開。
-  # target・source双方から__proto__を除き、返却オブジェクトのプロトタイプ変更を防ぐ。
-  # バージョン番号による監査警告は残す。上流の修正済みバージョンへ更新できたらパッチを撤去する。
-  deepmerge@4.3.1: patches/deepmerge@4.3.1.patch

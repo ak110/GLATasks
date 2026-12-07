@@ -29,6 +29,10 @@ Svelteはkey値の変化でコンポーネントインスタンスを再生成�
 ファイル・ディレクトリ名が`.`または`_`で始まる場合、SvelteKitはこれらの名前を持つパスをprivate扱いしルート対象から除外する。
 公開する必要があれば`[x+<hex>]`エスケープ構文でディレクトリ名を表現する（例: `/.well-known/foo`は`src/routes/[x+2e]well-known/foo/+server.ts`）。
 
+`+page.svelte`を追加する時は、`<svelte:head>`で「<画面名> - GLATasks」の`<title>`を付ける。
+タブと履歴で画面を見分けるためであり、画面名にはヘッダーのナビゲーションのラベルか画面の見出しを使う。
+表示状態で見出しが変わる画面は、題名も同じ条件で切り替える（`/oauth/authorize`を参照）。
+
 ## ESLintルール対応
 
 ### svelte/no-navigation-without-resolve

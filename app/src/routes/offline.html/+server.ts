@@ -6,6 +6,7 @@
  */
 
 import connectivityCheckSource from "#lib/client/sse/connectivity-check.js?raw";
+import faviconDataUrl from "../../../static/img/favicon-32.png?inline";
 
 const HTML = `<!doctype html>
 <html lang="ja">
@@ -15,9 +16,14 @@ const HTML = `<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
     <title>GLATasks(オフライン)</title>
+    <link rel="icon" href="${faviconDataUrl}" />
 
     <!-- inline the webpage's stylesheet -->
     <style>
+      :root {
+        --heading-color: #373fff;
+      }
+
       body {
         font-family: helvetica, arial, sans-serif;
         margin: 2em;
@@ -25,7 +31,7 @@ const HTML = `<!doctype html>
 
       h1 {
         font-style: italic;
-        color: #373fff;
+        color: var(--heading-color);
       }
 
       button {

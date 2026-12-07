@@ -1,6 +1,6 @@
 const SW_SCRIPT = `\
 // offline.html/+server.ts または connectivity-check.js を変更したら更新する。
-const OFFLINE_VERSION = 7;
+const OFFLINE_VERSION = 8;
 const CACHE_NAME = "offline-v" + OFFLINE_VERSION;
 const OFFLINE_URL = "/offline.html";
 

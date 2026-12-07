@@ -15,9 +15,6 @@
     "等で手動検証する想定。": 1,
     "縮小した Desktop Chrome を使う。": 1
   },
-  "app/src/deepmerge-patch.test.js": {
-    "* @param {unknown[]} _target @param {unknown[]} source": 1
-  },
   "app/src/hooks.server.ts": {
     "* * セッションCookieは`SameSite=None`（Chrome拡張のポップアップ内iframeでログイン状態を使うため）なので、 * 他サイトからの要求にも付く。その補償として、次の不変条件をこの関数で全経路へ既定で適用する。 * * - Cookie認証の更新要求は同一オリジンからだけ受け付ける（`Sec-Fetch-Site`で判定し、Cookieを読まない入口だけを除く） * - 画面は許可した埋め込み元（GLATasks自身と、拡張が開く画面に限りChrome拡張）以外から埋め込めない * * SvelteKit組み込みのOrigin検査はリバースプロキシ経由の利用でOriginが一致しないため無効のまま保つ。 * `Sec-Fetch-Site`はブラウザーが自分の見ているオリジン同士で判定するため、プロキシ経由でも同じ画面からの送信はsame-originになる。": 1,
     "* 埋め込み元を制限する応答ヘッダーを付ける。旧ブラウザー向けの`X-Frame-Options`は拡張を表せないため拡張用の画面には付けない。": 1,

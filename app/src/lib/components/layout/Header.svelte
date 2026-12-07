@@ -7,6 +7,7 @@
     import {
         menuFrameClass,
         menuItemClass,
+        UI_LAYERS,
     } from "#lib/components/ui/styles.ts";
 
     let accountOpen = $state(false);
@@ -75,7 +76,7 @@
 </script>
 
 <header
-    class="z-10 flex min-h-12 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 bg-gray-800 px-1.5 py-1.5 text-white shadow sm:gap-x-2 sm:px-4 dark:bg-gray-950"
+    class="{UI_LAYERS.header} flex min-h-12 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 bg-gray-800 px-1.5 py-1.5 text-white shadow sm:gap-x-2 sm:px-4 dark:bg-gray-950"
 >
     {#each navigationItems as item (item.key)}
         {#if item.key !== "tasks"}

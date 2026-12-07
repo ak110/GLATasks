@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/svelte";
+import type { ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import ConfirmDialog from "./ConfirmDialog.svelte";
 
@@ -8,6 +9,7 @@ describe("ConfirmDialog", () => {
       props: {
         open: true,
         message: "本当に削除しますか？",
+        confirmLabel: "削除",
         onConfirm: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -21,6 +23,7 @@ describe("ConfirmDialog", () => {
       props: {
         open: false,
         message: "本当に削除しますか？",
+        confirmLabel: "削除",
         onConfirm: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -35,6 +38,7 @@ describe("ConfirmDialog", () => {
         open: true,
         title: "削除の確認",
         message: "この操作は取り消せません。",
+        confirmLabel: "削除",
         onConfirm: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -59,5 +63,16 @@ describe("ConfirmDialog", () => {
 
     expect(screen.getByRole("button", { name: "はい" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "いいえ" })).toBeInTheDocument();
+  });
+
+  it("確定の操作名を省くと型検査で失敗する", () => {
+    // @ts-expect-error confirmLabelは必須で、汎用の語の既定値を持たない
+    const props: ComponentProps<typeof ConfirmDialog> = {
+      open: true,
+      message: "確認してください。",
+      onConfirm: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    expect(props).not.toHaveProperty("confirmLabel");
   });
 });

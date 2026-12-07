@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/svelte";
+import type { ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 
 import PromptDialog from "./PromptDialog.svelte";
@@ -9,6 +10,7 @@ describe("PromptDialog", () => {
       props: {
         open: true,
         inputLabel: "リスト名",
+        submitLabel: "作成",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -22,6 +24,7 @@ describe("PromptDialog", () => {
       props: {
         open: false,
         inputLabel: "リスト名",
+        submitLabel: "作成",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -36,6 +39,7 @@ describe("PromptDialog", () => {
         open: true,
         title: "リスト名を入力",
         inputLabel: "リスト名",
+        submitLabel: "作成",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -51,6 +55,7 @@ describe("PromptDialog", () => {
       props: {
         open: true,
         inputLabel: "リスト名",
+        submitLabel: "作成",
         onSubmit: vi.fn(),
         onCancel: vi.fn(),
       },
@@ -73,5 +78,16 @@ describe("PromptDialog", () => {
 
     expect(screen.getByRole("button", { name: "作成" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "やめる" })).toBeInTheDocument();
+  });
+
+  it("確定の操作名を省くと型検査で失敗する", () => {
+    // @ts-expect-error submitLabelは必須で、汎用の語の既定値を持たない
+    const props: ComponentProps<typeof PromptDialog> = {
+      open: true,
+      inputLabel: "リスト名",
+      onSubmit: vi.fn(),
+      onCancel: vi.fn(),
+    };
+    expect(props).not.toHaveProperty("submitLabel");
   });
 });

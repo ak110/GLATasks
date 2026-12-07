@@ -1,6 +1,9 @@
 <script lang="ts">
     import { invalidateEventQueries } from "#lib/client/query-sync.ts";
-    import { UI_LAYERS } from "#lib/components/ui/styles.ts";
+    import {
+        FAVICON_BADGE_COLOR,
+        UI_LAYERS,
+    } from "#lib/components/ui/styles.ts";
     import { notificationLayer } from "#lib/client/ui/notification-layer.ts";
     import { timersOptions, queryKeys } from "#lib/client/query-options.ts";
 
@@ -92,7 +95,7 @@
         const r = 6;
         ctx.beginPath();
         ctx.arc(size - r, r, r, 0, Math.PI * 2);
-        ctx.fillStyle = "#ef4444";
+        ctx.fillStyle = FAVICON_BADGE_COLOR;
         ctx.fill();
         return canvas.toDataURL("image/png");
     }

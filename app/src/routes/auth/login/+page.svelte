@@ -17,6 +17,10 @@
     });
 </script>
 
+<svelte:head>
+    <title>ログイン - GLATasks</title>
+</svelte:head>
+
 <AuthCard title="GLATasksにログイン" error={form?.error}>
     <PasskeyAuth mode="login" />
     <a

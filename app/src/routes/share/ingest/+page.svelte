@@ -15,6 +15,10 @@
     });
 </script>
 
+<svelte:head>
+    <title>タスクを追加 - GLATasks</title>
+</svelte:head>
+
 <div class="flex min-h-screen items-center justify-center bg-gray-100 p-4">
     <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow">
         <h1 class="mb-4 font-bold text-gray-800">タスクを追加</h1>

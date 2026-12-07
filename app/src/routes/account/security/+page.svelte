@@ -248,6 +248,10 @@
     }
 </script>
 
+<svelte:head>
+    <title>アカウント設定 - GLATasks</title>
+</svelte:head>
+
 {#snippet renameForm(id: string, available: boolean)}
     <form
         class="space-y-2"

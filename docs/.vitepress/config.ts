@@ -14,14 +14,32 @@ const slugify = (text: string) => text
   .toLowerCase()
   .normalize('NFC')
 
+const base = '/GLATasks/'
+const siteUrl = `https://ak110.github.io${base}`
+
+const pageUrl = (page: string) =>
+  siteUrl + page.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '.html')
+
 export default defineConfig({
   lang: 'ja',
   title: 'GLATasks',
   description: 'タスク管理とカウントダウンタイマーを統合した Web アプリ',
-  base: '/GLATasks/',
+  base,
+  head: [
+    ['link', { rel: 'icon', type: 'image/png', href: `${base}img/favicon-32.png` }],
+  ],
   markdown: {
     anchor: { slugify },
   },
+
+  transformHead: ({ page, title, description }) => [
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'GLATasks' }],
+    ['meta', { property: 'og:title', content: title }],
+    ['meta', { property: 'og:description', content: description }],
+    ['meta', { property: 'og:url', content: pageUrl(page) }],
+    ['meta', { property: 'og:image', content: `${siteUrl}img/favicon-256.png` }],
+  ],
 
   themeConfig: {
     nav: [

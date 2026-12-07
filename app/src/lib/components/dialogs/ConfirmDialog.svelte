@@ -5,7 +5,7 @@
         open: boolean;
         title?: string;
         message: string;
-        confirmLabel?: string;
+        confirmLabel: string;
         cancelLabel?: string;
         confirmDisabled?: boolean;
         variant?: "default" | "danger";
@@ -17,7 +17,7 @@
         open,
         title,
         message,
-        confirmLabel = "OK",
+        confirmLabel,
         cancelLabel = "キャンセル",
         confirmDisabled = false,
         variant = "default",

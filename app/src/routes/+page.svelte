@@ -474,6 +474,10 @@
     }
 </script>
 
+<svelte:head>
+    <title>タスク - GLATasks</title>
+</svelte:head>
+
 <svelte:window
     onkeydown={handleMainKeyboard}
     onresize={() => void reconcileVisibleQueryErrorToasts()}

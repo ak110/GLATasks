@@ -1,9 +1,12 @@
 export const UI_LAYERS = {
+  header: "z-10",
   menu: "z-20",
   banner: "z-40",
   dialog: "z-50",
   notification: "z-[60]",
 } as const;
+
+export const FAVICON_BADGE_COLOR = "#ef4444";
 
 export const menuFrameClass = `absolute top-full right-0 min-w-max rounded border border-gray-200 bg-white py-1 text-left shadow-lg dark:border-gray-600 dark:bg-gray-800 ${UI_LAYERS.menu}`;
 export const menuItemClass =

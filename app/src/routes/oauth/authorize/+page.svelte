@@ -14,6 +14,12 @@
     };
 </script>
 
+<svelte:head>
+    <title>
+        {data.error ? "認可リクエストエラー" : "アクセスの許可"} - GLATasks
+    </title>
+</svelte:head>
+
 <div
     class="mx-auto mt-20 max-w-md rounded border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
 >

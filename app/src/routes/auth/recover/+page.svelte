@@ -5,6 +5,10 @@
     import { resolve } from "$app/paths";
 </script>
 
+<svelte:head>
+    <title>アカウントの復旧 - GLATasks</title>
+</svelte:head>
+
 <AuthCard title="アカウントの復旧">
     <p>登録済みのパスキーと以前の復旧コードは使えなくなります。</p>
     <PasskeyAuth mode="recover" />

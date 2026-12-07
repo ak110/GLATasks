@@ -61,6 +61,7 @@ test("OAuth登録から認可とトークン交換を経てMCPへ接続できる
     page.getByRole("heading", { name: "アクセスを許可しますか" }),
   ).toBeVisible();
   await expect(page.getByText("E2E MCP client")).toBeVisible();
+  await expect(page).toHaveTitle("アクセスの許可 - GLATasks");
   const consent = await page.request.post(`/oauth/authorize?${query}`, {
     form: { decision: "allow" },
     maxRedirects: 0,

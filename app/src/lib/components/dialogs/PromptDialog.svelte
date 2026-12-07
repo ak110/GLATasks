@@ -8,7 +8,7 @@
         inputLabel: string;
         placeholder?: string;
         defaultValue?: string;
-        submitLabel?: string;
+        submitLabel: string;
         cancelLabel?: string;
         onSubmit: (value: string) => void | Promise<void>;
         onCancel: () => void;
@@ -21,7 +21,7 @@
         inputLabel,
         placeholder = "",
         defaultValue = "",
-        submitLabel = "OK",
+        submitLabel,
         cancelLabel = "キャンセル",
         onSubmit,
         onCancel,

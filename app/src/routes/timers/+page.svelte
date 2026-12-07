@@ -284,6 +284,10 @@
     }
 </script>
 
+<svelte:head>
+    <title>タイマー - GLATasks</title>
+</svelte:head>
+
 <Header page="timers" {isLoading} />
 
 <PageScrollArea>

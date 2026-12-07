@@ -192,6 +192,10 @@
     }
 </script>
 
+<svelte:head>
+    <title>カロリー - GLATasks</title>
+</svelte:head>
+
 <Header page="calories" {isLoading} />
 
 {#snippet queryStatus(
