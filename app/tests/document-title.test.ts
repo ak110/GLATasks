@@ -26,6 +26,9 @@ test("ログイン後の各画面とエラー表示が画面名を含む題名�
   }
   await page.goto("/");
   await expect(page.locator("header").first()).toHaveCSS("z-index", "10");
+  await page.goto("/no-such-page");
+  await page.getByRole("link", { name: "タスク画面へ戻る" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test.describe("未認証", () => {
