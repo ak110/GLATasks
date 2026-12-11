@@ -54,7 +54,8 @@
         type RouterOutputs,
     } from "#lib/client/trpc.ts";
 
-    type RecordRow = RouterOutputs["calories"]["records"]["records"][number];
+    type RecordsData = RouterOutputs["calories"]["records"];
+    type RecordRow = RecordsData["records"][number];
     const RECORD_ITEM_DRAFT_KEY = "calorie-record-add-item";
 
     const queryClient = useQueryClient();
@@ -62,6 +63,10 @@
     const windowOffset = $derived(readCalorieWindow(currentUrl.searchParams));
 
     function changeWindow(offset: number) {
+        windowChangeOrigin =
+            document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : undefined;
         const url = new URL(currentUrl.href);
         if (offset === 0) {
             url.searchParams.delete(CALORIE_WINDOW_PARAM);
@@ -85,6 +90,7 @@
             changeWindow(0);
         }
     });
+    let windowChangeOrigin: HTMLElement | undefined;
     let deleteTarget = $state<RecordRow | undefined>();
     let deleting = $state<symbol | undefined>();
     let recordAddItemName = $state("");
@@ -228,7 +234,16 @@
 
     const items = $derived(itemsQuery.data ?? []);
     const autoRecords = $derived(autoRecordsQuery.data ?? []);
-    const records = $derived(recordsQuery.data?.records ?? []);
+    let lastRecordsData = $state.raw<RecordsData | undefined>();
+    $effect(() => {
+        if (recordsQuery.data) lastRecordsData = recordsQuery.data;
+        if (recordsQuery.isSuccess && !recordsQuery.isPlaceholderData)
+            windowChangeOrigin = undefined;
+    });
+    const recordsView = $derived(
+        recordsQuery.data ?? (recordsQuery.error ? lastRecordsData : undefined),
+    );
+    const records = $derived(recordsView?.records ?? []);
     const isLoading = $derived(
         itemsQuery.isLoading ||
             recordsQuery.isLoading ||
@@ -268,15 +283,23 @@
     }
     const recordsRetryFocus: Attachment<HTMLButtonElement> = (button) => {
         void recordsQuery.errorUpdatedAt;
-        if (isFocusUnclaimed()) button.focus();
+        const origin = windowChangeOrigin;
+        windowChangeOrigin = undefined;
+        if (
+            isFocusUnclaimed() ||
+            (origin !== undefined && document.activeElement === origin)
+        )
+            button.focus();
         return () => {
             void tick().then(() => {
                 const area = recordsArea;
                 if (!area || recordsQuery.error || !isFocusUnclaimed()) return;
-                (
+                const control =
                     findLastRecordsControl(area) ??
-                    area.querySelector<HTMLElement>(RECORDS_CONTROL_SELECTOR)
-                )?.focus();
+                    area.querySelector<HTMLElement>(RECORDS_CONTROL_SELECTOR);
+                control?.focus();
+                if (control && recordsQuery.isPlaceholderData)
+                    windowChangeOrigin = control;
             });
         };
     };
@@ -374,12 +397,12 @@
                     queryKeys.calorieRecords(windowOffset, tzOffsetMinutes),
                     recordsRetryFocus,
                 )}
-                {#if recordsQuery.data && itemsQuery.data}
+                {#if recordsView && itemsQuery.data}
                     <CalorieRecordTable
                         {items}
                         {records}
-                        windowOffset={recordsQuery.data.windowOffset}
-                        period={recordsQuery.data.period}
+                        windowOffset={recordsView.windowOffset}
+                        period={recordsView.period}
                         loadingPeriod={recordsQuery.isPlaceholderData}
                         onWindowChange={changeWindow}
                         onCreate={(input) =>

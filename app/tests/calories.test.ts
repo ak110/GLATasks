@@ -942,10 +942,7 @@ test.describe("calories", () => {
   }) => {
     let failRecords = false;
     let failedRequests = 0;
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    let hold: Promise<void> | undefined;
     await page.route(
       (url) => new URL(url.href).pathname === "/api/trpc/calories.records",
       async (route) => {
@@ -954,28 +951,52 @@ test.describe("calories", () => {
           return;
         }
         failedRequests++;
-        if (failedRequests === 1) await released;
+        const held = hold;
+        hold = undefined;
+        if (held) await held;
         await route.fulfill({ status: 503, body: "Service Unavailable" });
       },
     );
-    await expectCalorieRecordPeriod(page, 0, Date.now());
     const alert = page
       .getByRole("alert")
       .filter({ hasText: "記録の取得に失敗しました" });
+    const typeDuringFailure = async (
+      field: Locator,
+      typed: string,
+      continued: string,
+    ) => {
+      await expectCalorieRecordPeriod(page, 0, Date.now());
+      let release!: () => void;
+      hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const before = failedRequests;
+      failRecords = true;
+      await page.getByRole("button", { name: "前の30日" }).press("Enter");
+      await expect.poll(() => failedRequests).toBe(before + 1);
+      await field.click();
+      await field.press("ControlOrMeta+a");
+      await page.keyboard.type(typed);
+      release();
+      await expect(alert).toBeVisible();
+      expect(failedRequests).toBeGreaterThanOrEqual(before + 2);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue(typed);
+      await page.keyboard.type(continued);
+      await expect(field).toHaveValue(`${typed}${continued}`);
+    };
 
-    failRecords = true;
-    await page.getByRole("button", { name: "前の30日" }).press("Enter");
-    await expect.poll(() => failedRequests).toBe(1);
-    const itemName = page.locator("#calorie-item-name");
-    await itemName.click();
-    await page.keyboard.type("途中");
-    release();
-    await expect(alert).toBeVisible();
-    expect(failedRequests).toBeGreaterThanOrEqual(2);
-    await expect(itemName).toBeFocused();
-    await expect(itemName).toHaveValue("途中");
-    await page.keyboard.type("入力");
-    await expect(itemName).toHaveValue("途中入力");
+    await typeDuringFailure(page.locator("#calorie-item-name"), "途中", "入力");
+
+    for (const [selector, typed, continued] of [
+      ["#calorie-record-datetime", "2026/01/0", "2 12:00"],
+      ["#calorie-record-item", "記録", "途中"],
+      ["#calorie-record-quantity", "3", "5"],
+    ]) {
+      failRecords = false;
+      await openCalories(page);
+      await typeDuringFailure(page.locator(selector), typed, continued);
+    }
   });
 
   test("品目と記録のCSVを入出力できる", async ({ page }) => {
