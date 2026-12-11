@@ -189,10 +189,11 @@ TypeScriptのバージョンを6系に留める。
 この指定が適用されずに7系へ上がった場合は、rootを`pnpm add -D -w 'typescript@^6.0.3'`、appを`pnpm --dir app add -D 'typescript@^6.0.3'`で戻す。
 rootへの追加は`-w`を付けないとpnpmが`ERR_PNPM_ADDING_TO_ROOT`で拒否する。
 両ツールがTypeScript 7へ対応した時点で本運用を解除し、TypeScript 7へ移行するときに`updateConfig.ignoreDependencies`から`typescript`を取り除く。
-対応状況は次の2点で判定する。
+公開版で次の2点が両方成り立つかで対応状況を判定する。
+上流のissueの終了や、版確認のスクリプトが例外を送出しないことだけでは対応済みと判定しない。
 
-- `typescript-eslint`: 対応issue（<https://github.com/typescript-eslint/typescript-eslint/issues/10940>）がcloseされていること
-- `svelte-check`: `node_modules/svelte-check/bin/ts-version-check.js`がTypeScript 7の単独構成で例外を送出しないこと
+- `typescript-eslint`: `npm view @typescript-eslint/typescript-estree@latest peerDependencies`の`typescript`がTypeScript 7系を受け入れること。他のパッケージのpeerだけでは判定しない
+- `svelte-check`: 公開版のREADMEと隔離した環境での実行で、TypeScript 7だけを入れ、TypeScript 6を併存させず、専用のフラグも指定せずに動くこと
 
 #### Playwrightのイメージのタグ
 
