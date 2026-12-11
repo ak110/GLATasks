@@ -235,13 +235,22 @@
     const items = $derived(itemsQuery.data ?? []);
     const autoRecords = $derived(autoRecordsQuery.data ?? []);
     let lastRecordsData = $state.raw<RecordsData | undefined>();
+    let restoreRecordsFocusOnSuccess = false;
     $effect(() => {
         if (recordsQuery.data) lastRecordsData = recordsQuery.data;
-        if (recordsQuery.isSuccess && !recordsQuery.isPlaceholderData)
-            windowChangeOrigin = undefined;
+        if (!recordsQuery.isSuccess || recordsQuery.isPlaceholderData) return;
+        windowChangeOrigin = undefined;
+        if (!restoreRecordsFocusOnSuccess) return;
+        restoreRecordsFocusOnSuccess = false;
+        void tick().then(() => {
+            if (isFocusUnclaimed()) focusRecordsControl();
+        });
     });
     const recordsView = $derived(
         recordsQuery.data ?? (recordsQuery.error ? lastRecordsData : undefined),
+    );
+    const showingStaleRecords = $derived(
+        recordsQuery.data === undefined && recordsView !== undefined,
     );
     const records = $derived(recordsView?.records ?? []);
     const isLoading = $derived(
@@ -257,7 +266,11 @@
         "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href]";
     function isFocusUnclaimed() {
         const active = document.activeElement;
-        return active === null || active === document.body;
+        return (
+            active === null ||
+            active === document.body ||
+            active.matches(":disabled")
+        );
     }
     function rememberRecordsControl(event: FocusEvent) {
         if (!(event.target instanceof HTMLElement)) return;
@@ -281,8 +294,18 @@
         );
         return sameLabel.length === 1 ? sameLabel[0] : undefined;
     }
+    function focusRecordsControl() {
+        const area = recordsArea;
+        if (!area) return undefined;
+        const control =
+            findLastRecordsControl(area) ??
+            area.querySelector<HTMLElement>(RECORDS_CONTROL_SELECTOR);
+        control?.focus();
+        return control ?? undefined;
+    }
     const recordsRetryFocus: Attachment<HTMLButtonElement> = (button) => {
         void recordsQuery.errorUpdatedAt;
+        restoreRecordsFocusOnSuccess = false;
         const origin = windowChangeOrigin;
         windowChangeOrigin = undefined;
         if (
@@ -292,14 +315,12 @@
             button.focus();
         return () => {
             void tick().then(() => {
-                const area = recordsArea;
-                if (!area || recordsQuery.error || !isFocusUnclaimed()) return;
-                const control =
-                    findLastRecordsControl(area) ??
-                    area.querySelector<HTMLElement>(RECORDS_CONTROL_SELECTOR);
-                control?.focus();
-                if (control && recordsQuery.isPlaceholderData)
+                if (recordsQuery.error || !isFocusUnclaimed()) return;
+                const control = focusRecordsControl();
+                if (recordsQuery.isPlaceholderData) {
                     windowChangeOrigin = control;
+                    restoreRecordsFocusOnSuccess = true;
+                }
             });
         };
     };
@@ -334,6 +355,7 @@
     },
     queryKey: QueryKey,
     retryAttachment?: Attachment<HTMLButtonElement>,
+    detail?: string,
 )}
     {#if query.error}
         <div
@@ -342,6 +364,9 @@
             class="mb-3 rounded border border-red-300 p-3 text-red-700 dark:border-red-700 dark:text-red-300"
         >
             <p>{label}の取得に失敗しました: {query.error.message}</p>
+            {#if detail}
+                <p>{detail}</p>
+            {/if}
             <button
                 type="button"
                 {@attach retryAttachment}
@@ -396,12 +421,17 @@
                     recordsQuery,
                     queryKeys.calorieRecords(windowOffset, tzOffsetMinutes),
                     recordsRetryFocus,
+                    showingStaleRecords && recordsView
+                        ? `表示中の記録は、前回取得した${recordsView.period.startDate}〜${recordsView.period.endDate}のものです。`
+                        : undefined,
                 )}
                 {#if recordsView && itemsQuery.data}
                     <CalorieRecordTable
                         {items}
                         {records}
-                        windowOffset={recordsView.windowOffset}
+                        windowOffset={showingStaleRecords
+                            ? windowOffset
+                            : recordsView.windowOffset}
                         period={recordsView.period}
                         loadingPeriod={recordsQuery.isPlaceholderData}
                         onWindowChange={changeWindow}
