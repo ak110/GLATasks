@@ -246,6 +246,11 @@ describeDb("カロリー計算API", () => {
       { windowOffset: 1, tzOffsetMinutes: 0 },
       new Date("2026-09-01T12:00:00.000Z"),
     );
+    expect(first.range).toEqual({
+      start: new Date("2026-08-03T00:00:00.000Z"),
+      endExclusive: new Date("2026-09-02T00:00:00.000Z"),
+    });
+    expect(previous.range.endExclusive).toEqual(first.range.start);
     expect(first.records.map((record) => record.consumedAt)).toEqual([
       "2026-09-01T00:00:00.000Z",
       "2026-08-03T00:00:00.000Z",

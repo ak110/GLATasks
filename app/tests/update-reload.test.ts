@@ -5,7 +5,11 @@ import {
   uniqueTestName,
   waitForMutationResponse,
 } from "./helpers/common";
-import { openCalories, openCaloriesAsNewUser } from "./helpers/calorie-page";
+import {
+  expectCalorieRecordPeriod,
+  openCalories,
+  openCaloriesAsNewUser,
+} from "./helpers/calorie-page";
 import { test, expect, type Page } from "@playwright/test";
 
 const RETRY_INTERVAL_MS = 3_000;
@@ -186,11 +190,9 @@ test("記録追加欄の品目名が期間切替後も残る間は新版を待�
   const input = page.locator("#calorie-record-item");
   const draft = `新版を待つ品目名_${uniqueTestName("e2e")}`;
   await input.fill(draft);
-  await input.evaluate((element) =>
-    element.setAttribute("data-before-switch", ""),
-  );
+  const switchedAt = Date.now();
   await page.getByRole("button", { name: "前の30日" }).click();
-  await expect(page.locator("[data-before-switch]")).toHaveCount(0);
+  const previousPeriod = await expectCalorieRecordPeriod(page, 1, switchedAt);
   await expect(input).toHaveValue(draft);
   await expect
     .poll(() => page.evaluate(() => document.activeElement?.tagName))
@@ -207,6 +209,16 @@ test("記録追加欄の品目名が期間切替後も残る間は新版を待�
   await version.detect();
   await expect(page.getByTestId("update-banner")).toBeVisible();
   try {
+    const previousAt = Date.now();
+    await page.getByRole("button", { name: "前の30日" }).click();
+    await expect(page).toHaveURL(/\/calories\?window=2$/);
+    await expectCalorieRecordPeriod(page, 2, previousAt);
+    await expect(input).toHaveValue(draft);
+
+    const nextAt = Date.now();
+    await page.getByRole("button", { name: "次の30日" }).click();
+    await expect(page).toHaveURL(/\/calories\?window=1$/);
+    await expectCalorieRecordPeriod(page, 1, nextAt, previousPeriod);
     await page.clock.runFor(RETRY_INTERVAL_MS * 2 + 1_000);
     expect(healthChecks).toBe(0);
   } finally {
@@ -219,10 +231,13 @@ test("記録追加欄の品目名が期間切替後も残る間は新版を待�
   await input.blur();
   version.reset();
   const reloaded = page.waitForEvent("load");
+  const reloadedAt = Date.now();
   await page.clock.runFor(RETRY_INTERVAL_MS);
   await reloaded;
   await expect.poll(() => readReloadMarker(page)).toBeUndefined();
   await expect(input).toHaveValue("");
+  await expect(page.getByRole("button", { name: "次の30日" })).toBeEnabled();
+  await expectCalorieRecordPeriod(page, 1, reloadedAt);
 });
 
 test("検索の開始と解除でタスク追加フォームが作り直されても、未保存の入力が残る間は再読み込みしない", async ({

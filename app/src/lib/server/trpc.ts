@@ -199,7 +199,9 @@ export const appRouter = t.router({
 
     records: encryptedProcedure
       .input(ListCalorieRecordsSchema)
-      .query(({ ctx, input }) => operations.calories.records(ctx, input)),
+      .query(({ ctx, input }) =>
+        operations.calories.recordsWithPeriod(ctx, input),
+      ),
 
     allRecords: encryptedProcedure.query(({ ctx }) =>
       operations.calories.allRecords(ctx),

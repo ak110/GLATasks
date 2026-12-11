@@ -19,6 +19,14 @@ vi.mock("../api", async (importOriginal) => {
       },
     ),
     getCalorieSummary: vi.fn(async () => ({ goalKcal: 1615 })),
+    getCalorieRecords: vi.fn(async () => ({
+      records: [],
+      windowOffset: 2,
+      range: {
+        start: new Date("2026-10-11T15:00:00.000Z"),
+        endExclusive: new Date("2026-11-10T15:00:00.000Z"),
+      },
+    })),
     mergeLists: vi.fn(async () => {}),
     listLists: vi.fn(async () => [{ id: 1, title: "仕事" }]),
     createTask: vi.fn(async () => {
@@ -34,6 +42,7 @@ vi.mock("../sse", async (importOriginal) => {
 
 const { createMcpServer } = await import("./server");
 const {
+  getCalorieRecords,
   getCalorieSummary,
   getUserPreferences,
   listLists,
@@ -307,6 +316,32 @@ describe("MCPツール", () => {
       expect(getCalorieSummary).toHaveBeenCalledWith(42, 540);
       expect(result.content).toEqual([
         { type: "text", text: JSON.stringify({ goalKcal: 1615 }, null, 2) },
+      ]);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("カロリー記録の取得はWeb専用の期間をMCP出力に含めない", async () => {
+    const { client, server } = await createClient({
+      token: "test-token",
+      clientId: "test-client",
+      scopes: [],
+      extra: { userId: 42 },
+    });
+    try {
+      const input = { tzOffsetMinutes: 540, windowOffset: 2 };
+      const result = await client.callTool({
+        name: "calories.listRecords",
+        arguments: input,
+      });
+      expect(getCalorieRecords).toHaveBeenCalledWith(42, input);
+      expect(result.content).toEqual([
+        {
+          type: "text",
+          text: JSON.stringify({ records: [], windowOffset: 2 }, null, 2),
+        },
       ]);
     } finally {
       await client.close();

@@ -7,6 +7,7 @@ import {
 import { test, expect, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import {
+  expectCalorieRecordPeriod,
   openCalories,
   addItem,
   expectLabelPlacement,
@@ -766,6 +767,8 @@ test.describe("calories", () => {
   test("過去行を現在日時でコピーでき、前の30日を表示できる", async ({
     page,
   }) => {
+    const openedAt = await page.evaluate(() => performance.timeOrigin);
+    const initialPeriod = await expectCalorieRecordPeriod(page, 0, openedAt);
     const itemName = `コピー_${uniqueTestName("e2e")}`;
     await addItem(page, itemName);
     const pastDateTime = await page.evaluate(() => {
@@ -787,7 +790,14 @@ test.describe("calories", () => {
       .click();
     await createResponse;
 
-    await page.getByRole("button", { name: "前の30日" }).click();
+    const beforeHistory = await page.evaluate(() => history.length);
+    const previous = page.getByRole("button", { name: "前の30日" });
+    const previousAt = Date.now();
+    await previous.press("Enter");
+    await expect(page).toHaveURL(/\/calories\?window=1$/);
+    expect(await page.evaluate(() => history.length)).toBe(beforeHistory);
+    await expectCalorieRecordPeriod(page, 1, previousAt);
+    await expect(previous).toBeFocused();
     await expect(
       page.getByTestId("calorie-record-row").filter({ hasText: itemName }),
     ).toBeVisible();
@@ -800,6 +810,38 @@ test.describe("calories", () => {
     await expect(page.locator("#calorie-record-datetime")).not.toHaveValue(
       pastDateTime,
     );
+
+    const nextAt = Date.now();
+    await page.getByRole("button", { name: "次の30日" }).click();
+    await expect(page).toHaveURL(/\/calories$/);
+    await expectCalorieRecordPeriod(page, 0, nextAt, initialPeriod);
+
+    const maximumAt = Date.now();
+    await page.goto("/calories?window=120");
+    await expect(page.getByText("この期間の記録はありません")).toBeVisible();
+    await expectCalorieRecordPeriod(page, 120, maximumAt);
+    await expect(page.getByRole("button", { name: "前の30日" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "次の30日" })).toBeEnabled();
+
+    const invalidAt = Date.now();
+    await page.goto("/calories?keep=other&window=121#calorie-records-title");
+    await expect(page).toHaveURL(
+      /\/calories\?keep=other#calorie-records-title$/,
+    );
+    const defaultPeriod = await expectCalorieRecordPeriod(page, 0, invalidAt);
+
+    const preservedAt = Date.now();
+    await previous.click();
+    await expect(page).toHaveURL(
+      /\/calories\?keep=other&window=1#calorie-records-title$/,
+    );
+    await expectCalorieRecordPeriod(page, 1, preservedAt);
+    await page.getByTestId("header-nav-timers").click();
+    await expect(page).toHaveURL(/\/timers$/);
+    const headerAt = Date.now();
+    await page.getByRole("link", { name: "カロリー" }).click();
+    await expect(page).toHaveURL(/\/calories$/);
+    await expectCalorieRecordPeriod(page, 0, headerAt, defaultPeriod);
   });
 
   test("品目と記録のCSVを入出力できる", async ({ page }) => {

@@ -334,12 +334,14 @@ export const CalorieRecordIdSchema = z.object({
   recordId: z.number().int().positive(),
 });
 
+export const MAX_CALORIE_WINDOW_OFFSET = 120;
+
 export const ListCalorieRecordsSchema = z.object({
   windowOffset: z
     .number()
     .int()
     .min(0)
-    .max(120)
+    .max(MAX_CALORIE_WINDOW_OFFSET)
     .default(0)
     .describe(
       "取得する30日単位の期間。0 は今日までの30日、1 はその前の30日（0～120）。日の境界は現地時刻の4時。省略時は 0",

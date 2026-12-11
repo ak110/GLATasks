@@ -38,6 +38,7 @@ function renderTable(overrides: Record<string, unknown> = {}) {
     items: [],
     records: [],
     windowOffset: 0,
+    period: { startDate: "2026/07/03", endDate: "2026/08/01" },
     onWindowChange: vi.fn(),
     onCreate: vi.fn(),
     onUpdate: vi.fn(),
@@ -255,9 +256,25 @@ describe("CalorieRecordTable", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("記録が0件のときは既存の空状態の文面を表示する", () => {
-    renderTable({ records: [] });
+  it("記録が0件でも取得期間と空状態を表示する", () => {
+    renderTable();
 
+    expect(screen.getByTestId("calorie-record-period")).toHaveTextContent(
+      "2026/07/03〜2026/08/01",
+    );
     expect(screen.getByText("この期間の記録はありません")).toBeInTheDocument();
+  });
+
+  it("取得上限では先に戻れず、次の期間には移動できる", async () => {
+    const onWindowChange = vi.fn();
+    renderTable({ windowOffset: 120, onWindowChange });
+
+    const previous = screen.getByRole("button", { name: "前の30日" });
+    expect(previous).toBeDisabled();
+    previous.click();
+    expect(onWindowChange).not.toHaveBeenCalled();
+
+    await fireEvent.click(screen.getByRole("button", { name: "次の30日" }));
+    expect(onWindowChange).toHaveBeenCalledExactlyOnceWith(119);
   });
 });

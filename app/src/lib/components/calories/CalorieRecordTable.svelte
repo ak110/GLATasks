@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { MAX_CALORIE_WINDOW_OFFSET } from "#lib/schemas.ts";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { grayButtonClass, inputClass } from "#lib/components/ui/styles.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
@@ -31,6 +32,9 @@
     } from "./send-first.ts";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
+    const periodButtonClass =
+        "cursor-pointer rounded bg-gray-100 px-3 py-1.5 text-base text-gray-600 hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600";
+
     type Item = Pick<
         RouterOutputs["calories"]["items"][number],
         "id" | "name" | "kcal"
@@ -41,6 +45,8 @@
         items: Item[];
         records: RecordRow[];
         windowOffset: number;
+        period: RouterOutputs["calories"]["records"]["period"];
+        loadingPeriod?: boolean;
         onWindowChange: (
             offset: NonNullable<
                 RouterInputs["calories"]["records"]["windowOffset"]
@@ -58,6 +64,8 @@
         items,
         records,
         windowOffset,
+        period,
+        loadingPeriod = false,
         onWindowChange,
         onCreate,
         onUpdate,
@@ -425,7 +433,7 @@
     class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
     aria-labelledby="calorie-records-title"
 >
-    <div class="mb-3 flex items-center justify-between gap-2">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
             <h2
                 id="calorie-records-title"
@@ -433,24 +441,36 @@
             >
                 記録
             </h2>
-            <BusyIndicator busy={pending > 0} label="記録を保存中" />
+            <BusyIndicator
+                busy={pending > 0 || loadingPeriod}
+                label={pending > 0 ? "記録を保存中" : "記録を取得中"}
+            />
         </div>
-        <div class="flex gap-1">
-            <button
-                type="button"
-                onclick={() => onWindowChange(windowOffset + 1)}
-                class={grayButtonClass}
+        <div class="flex flex-wrap items-center gap-2">
+            <span
+                class="text-sm whitespace-nowrap text-gray-600 dark:text-gray-300"
+                data-testid="calorie-record-period"
             >
-                前の30日
-            </button>
-            <button
-                type="button"
-                disabled={windowOffset === 0}
-                onclick={() => onWindowChange(windowOffset - 1)}
-                class="cursor-pointer rounded bg-gray-100 px-3 py-1.5 text-base text-gray-600 hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-            >
-                次の30日
-            </button>
+                {period.startDate}〜{period.endDate}
+            </span>
+            <div class="flex gap-1">
+                <button
+                    type="button"
+                    disabled={windowOffset === MAX_CALORIE_WINDOW_OFFSET}
+                    onclick={() => onWindowChange(windowOffset + 1)}
+                    class={periodButtonClass}
+                >
+                    前の30日
+                </button>
+                <button
+                    type="button"
+                    disabled={windowOffset === 0}
+                    onclick={() => onWindowChange(windowOffset - 1)}
+                    class={periodButtonClass}
+                >
+                    次の30日
+                </button>
+            </div>
         </div>
     </div>
     <CalorieUnsavedList

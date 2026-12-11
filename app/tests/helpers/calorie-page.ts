@@ -21,6 +21,34 @@ export async function openCalories(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+export async function expectCalorieRecordPeriod(
+  page: Page,
+  windowOffset: number,
+  requestedAt: number,
+  cachedLabel?: string,
+): Promise<string> {
+  const offsetMinutes = await page.evaluate(
+    () => -new Date().getTimezoneOffset(),
+  );
+  const dayMs = 86_400_000;
+  const dateLabel = (millis: number) =>
+    new Date(millis).toISOString().slice(0, 10).replaceAll("-", "/");
+  const expectedLabel = (timestamp: number) => {
+    const clientDay = Math.floor((timestamp + offsetMinutes * 60_000) / dayMs);
+    const end = (clientDay - windowOffset * 30) * dayMs;
+    return `${dateLabel(end - 29 * dayMs)}〜${dateLabel(end)}`;
+  };
+  const period = page.getByTestId("calorie-record-period");
+  let actual = "";
+  await expect(async () => {
+    actual = (await period.textContent())?.trim() ?? "";
+    const allowed = [expectedLabel(requestedAt), expectedLabel(Date.now())];
+    if (cachedLabel !== undefined) allowed.push(cachedLabel);
+    expect(allowed).toContain(actual);
+  }).toPass({ timeout: 5_000 });
+  return actual;
+}
+
 export async function addItem(
   page: Page,
   name: string,

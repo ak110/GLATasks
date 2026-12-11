@@ -38,6 +38,11 @@ vi.mock("#lib/client/query-sync.ts", () => ({
   invalidateEventQueries: vi.fn(),
 }));
 
+const currentRecords = {
+  records: [],
+  windowOffset: 0,
+  period: { startDate: "2026/07/03", endDate: "2026/08/01" },
+};
 const clients: QueryClient[] = [];
 const summary = {
   periods: [],
@@ -64,15 +69,11 @@ describe("カロリー画面の取得状態", () => {
     "%sの取得待機と初回エラーを空成功と区別し再取得できる",
     async (name, label) => {
       queries.items.mockResolvedValue([]);
-      queries.records.mockResolvedValue({ records: [] });
+      queries.records.mockResolvedValue(currentRecords);
       queries.autoRecords.mockResolvedValue([]);
       queries.summary.mockResolvedValue(summary);
       const result =
-        name === "records"
-          ? { records: [] }
-          : name === "summary"
-            ? summary
-            : [];
+        name === "records" ? currentRecords : name === "summary" ? summary : [];
       const pending = Promise.withResolvers<unknown>();
       queries[name]
         .mockReturnValueOnce(pending.promise)

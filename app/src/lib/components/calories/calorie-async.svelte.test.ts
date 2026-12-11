@@ -27,6 +27,7 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+const period = { startDate: "2026/07/03", endDate: "2026/08/01" };
 const items = [
   {
     id: 1,
@@ -83,6 +84,7 @@ describe("カロリーの非同期フォーム", () => {
           items,
           records: [],
           windowOffset: 0,
+          period,
           onWindowChange: vi.fn(),
           onCreate,
           onUpdate: vi.fn(),
@@ -137,6 +139,7 @@ describe("カロリーの非同期フォーム", () => {
           items,
           records,
           windowOffset: 0,
+          period,
           onWindowChange: vi.fn(),
           onCreate: vi.fn(),
           onUpdate,
@@ -195,6 +198,7 @@ describe("カロリーの非同期フォーム", () => {
             items,
             records: [],
             windowOffset: 0,
+            period,
             onWindowChange: vi.fn(),
             onCreate: onCreate,
             onUpdate: vi.fn(),
@@ -259,6 +263,7 @@ describe("カロリーの非同期フォーム", () => {
           items,
           records: records,
           windowOffset: 0,
+          period,
           onWindowChange: vi.fn(),
           onCreate: vi.fn(),
           onUpdate: onUpdate,
@@ -314,6 +319,7 @@ describe("カロリーの非同期フォーム", () => {
           items,
           records,
           windowOffset: 0,
+          period,
           onWindowChange: vi.fn(),
           onCreate: vi.fn(),
           onUpdate,
@@ -373,6 +379,7 @@ describe("カロリーの非同期フォーム", () => {
       items,
       records: [],
       windowOffset: 0,
+      period,
       onWindowChange: vi.fn(),
       onCreate,
       onUpdate: vi.fn(),
@@ -466,6 +473,7 @@ describe("保存対象と確認対象の寿命", () => {
           items,
           records: [],
           windowOffset: 0,
+          period,
           onWindowChange: vi.fn(),
           onCreate,
           onUpdate: vi.fn(),
@@ -552,6 +560,7 @@ describe("保存対象と確認対象の寿命", () => {
           items,
           records: [],
           windowOffset: 0,
+          period,
           onWindowChange: vi.fn(),
           onCreate,
           onUpdate: vi.fn(),
@@ -723,6 +732,7 @@ describe("保存対象と確認対象の寿命", () => {
           records[1],
         ],
         windowOffset: 0,
+        period,
         onWindowChange: vi.fn(),
         onCreate: vi.fn(),
         onUpdate,
@@ -778,6 +788,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         items,
         records: [],
         windowOffset: 0,
+        period,
         onWindowChange: vi.fn(),
         filterKeywords: [],
         onClearFilter: vi.fn(),

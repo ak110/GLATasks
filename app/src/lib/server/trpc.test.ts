@@ -13,9 +13,14 @@ vi.mock("#lib/server/api.ts", async (importOriginal) => {
     deleteAttachment: vi.fn().mockResolvedValue(undefined),
     getCalorieItems: vi.fn().mockResolvedValue([]),
     createCalorieItem: vi.fn().mockResolvedValue(undefined),
-    getCalorieRecords: vi
-      .fn()
-      .mockResolvedValue({ records: [], windowOffset: 0 }),
+    getCalorieRecords: vi.fn().mockResolvedValue({
+      records: [],
+      windowOffset: 2,
+      range: {
+        start: new Date("2026-10-11T15:00:00.000Z"),
+        endExclusive: new Date("2026-11-10T15:00:00.000Z"),
+      },
+    }),
     getCalorieSummary: vi.fn().mockResolvedValue({
       goalKcal: 1615,
       periods: [],
@@ -44,6 +49,7 @@ const { createAttachment, deleteAttachment } =
 const { createCalorieItem, getCalorieRecords, getCalorieSummary } =
   await import("#lib/server/api.ts");
 const { sendEvent } = await import("#lib/server/sse.ts");
+const { encryptObject } = await import("#lib/server/crypto.ts");
 
 function makeCtx(userId: number, tabId: string | null) {
   return {
@@ -170,6 +176,11 @@ describe("caloriesルーター", () => {
     await caller.calories.records({
       windowOffset: 2,
       tzOffsetMinutes: 540,
+    });
+    expect(encryptObject).toHaveBeenCalledExactlyOnceWith({
+      records: [],
+      windowOffset: 2,
+      period: { startDate: "2026/10/12", endDate: "2026/11/10" },
     });
     await caller.calories.createItem({
       name: "食品",

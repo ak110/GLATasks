@@ -226,11 +226,12 @@ export async function getCalorieRecords(
   userId: number,
   input: ListCalorieRecordsInput,
   now = new Date(),
-): Promise<{ records: CalorieRecord[]; windowOffset: number }> {
+) {
   const range = calculateWindow(input.windowOffset, input.tzOffsetMinutes, now);
   return {
     records: await selectRecords(userId, range),
     windowOffset: input.windowOffset,
+    range,
   };
 }
 

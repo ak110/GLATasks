@@ -3,7 +3,10 @@ import {
   setupTestList,
   uniqueTestName,
 } from "./helpers/common";
-import { openCalories } from "./helpers/calorie-page";
+import {
+  expectCalorieRecordPeriod,
+  openCalories,
+} from "./helpers/calorie-page";
 import { test, expect } from "@playwright/test";
 
 test("オフライン画面は接続回復時に自動再読み込みする", async ({ page }) => {
@@ -171,11 +174,9 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
     await input.fill(draft);
     await input.blur();
     if (scenario !== "期間切替なし") {
-      await input.evaluate((element) =>
-        element.setAttribute("data-before-switch", ""),
-      );
+      const switchedAt = Date.now();
       await page.getByRole("button", { name: "前の30日" }).click();
-      await expect(page.locator("[data-before-switch]")).toHaveCount(0);
+      await expectCalorieRecordPeriod(page, 1, switchedAt);
       await expect(input).toHaveValue(draft);
     }
     if (scenario === "期間切替後・退避不能") {
@@ -220,11 +221,18 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
       timeout: 15_000,
     });
     await page.unrouteAll();
+    const reloadedAt = Date.now();
     await page.reload();
     await expect(page).toHaveURL(original);
     await expect(input).toHaveValue(draft);
     await expect(banner).toHaveCount(0);
     await expect(page.getByText("入力中の内容を復元しました。")).toBeVisible();
+    if (scenario === "期間切替後") {
+      await expect(
+        page.getByRole("button", { name: "次の30日" }),
+      ).toBeEnabled();
+      await expectCalorieRecordPeriod(page, 1, reloadedAt);
+    }
   });
 }
 

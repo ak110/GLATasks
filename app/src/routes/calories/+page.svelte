@@ -1,4 +1,11 @@
 <script lang="ts">
+    import { goto } from "$app/navigation";
+    import { resolve } from "$app/paths";
+    import { page } from "$app/state";
+    import {
+        CALORIE_WINDOW_PARAM,
+        readCalorieWindow,
+    } from "#lib/client/calorie-window.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { queryKeys } from "#lib/client/query-options.ts";
     import {
@@ -19,6 +26,7 @@
         createQuery,
         useQueryClient,
         hashKey,
+        keepPreviousData,
         type QueryKey,
     } from "@tanstack/svelte-query";
 
@@ -49,7 +57,33 @@
     const RECORD_ITEM_DRAFT_KEY = "calorie-record-add-item";
 
     const queryClient = useQueryClient();
-    let windowOffset = $state(0);
+    const currentUrl = $derived(page.shallow?.url ?? page.url);
+    const windowOffset = $derived(readCalorieWindow(currentUrl.searchParams));
+
+    function changeWindow(offset: number) {
+        const url = new URL(currentUrl.href);
+        if (offset === 0) {
+            url.searchParams.delete(CALORIE_WINDOW_PARAM);
+        } else {
+            url.searchParams.set(CALORIE_WINDOW_PARAM, String(offset));
+        }
+        const search = url.search ? (`?${url.search.slice(1)}` as const) : "";
+        const hash = url.hash ? (`#${url.hash.slice(1)}` as const) : "";
+        void goto(resolve(`/calories${search}${hash}`), {
+            shallow: true,
+            replace: true,
+            state: page.state,
+        });
+    }
+
+    $effect(() => {
+        if (
+            windowOffset === 0 &&
+            currentUrl.searchParams.has(CALORIE_WINDOW_PARAM)
+        ) {
+            changeWindow(0);
+        }
+    });
     let deleteTarget = $state<RecordRow | undefined>();
     let deleting = $state<symbol | undefined>();
     let recordAddItemName = $state("");
@@ -67,9 +101,10 @@
     const tzOffsetMinutes = getUtcOffsetMinutes();
 
     const itemsQuery = createQuery(() => calorieItemsOptions());
-    const recordsQuery = createQuery(() =>
-        calorieRecordsOptions(windowOffset, tzOffsetMinutes),
-    );
+    const recordsQuery = createQuery(() => ({
+        ...calorieRecordsOptions(windowOffset, tzOffsetMinutes),
+        placeholderData: keepPreviousData,
+    }));
     const autoRecordsQuery = createQuery(() => calorieAutoRecordsOptions());
     const summaryQuery = createQuery(() =>
         calorieSummaryOptions(tzOffsetMinutes),
@@ -294,8 +329,10 @@
                     <CalorieRecordTable
                         {items}
                         {records}
-                        {windowOffset}
-                        onWindowChange={(offset) => (windowOffset = offset)}
+                        windowOffset={recordsQuery.data.windowOffset}
+                        period={recordsQuery.data.period}
+                        loadingPeriod={recordsQuery.isPlaceholderData}
+                        onWindowChange={changeWindow}
                         onCreate={(input) =>
                             createRecordMutation.mutateAsync(input)}
                         onUpdate={(input) =>
