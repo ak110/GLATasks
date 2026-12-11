@@ -59,7 +59,18 @@ jobs:
           push: true
           tags: ghcr.io/ak110/glatasks:latest
 
+      - name: Validate pushed image digest
+        env:
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            printf 'pushしたイメージのdigestが不正: %q\n「Build and push Docker image to GHCR」の出力を確認する。\n' "$IMAGE_DIGEST" >&2
+            exit 1
+          fi
+
       - name: Attest image provenance
+        id: attest
+        continue-on-error: true
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/ak110/glatasks
@@ -68,12 +79,34 @@ jobs:
           # ストレージレコードは組織所有のリポジトリに限られる。
           create-storage-record: false
 
+      - name: Wait before retrying image provenance
+        id: attest-retry-delay
+        if: success() && !cancelled() && steps.attest.outcome == 'failure'
+        run: sleep 5
+
+      - name: Retry image provenance
+        id: attest-retry
+        if: success() && !cancelled() && steps.attest-retry-delay.outcome == 'success'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/ak110/glatasks
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
       - name: Record verification command
         id: summary
+        if: success() && !cancelled()
         env:
           IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
+          ATTEST_OUTCOME: ${{ steps.attest.outcome }}
+          RETRY_OUTCOME: ${{ steps.attest-retry.outcome }}
         run: |
           set -euo pipefail
+          if [[ "$ATTEST_OUTCOME" != success && "$RETRY_OUTCOME" != success ]]; then
+            printf '来歴発行の成功を確認できませんでした。Attest image provenanceとRetry image provenanceの結果を確認する。\n' >&2
+            exit 1
+          fi
           command="gh attestation verify oci://ghcr.io/ak110/glatasks@${IMAGE_DIGEST} --repo ak110/GLATasks --signer-workflow ak110/GLATasks/.github/workflows/deploy.yaml --source-digest ${GITHUB_SHA}"
           printf 'command=%s\n' "$command" >> "$GITHUB_OUTPUT"
           {

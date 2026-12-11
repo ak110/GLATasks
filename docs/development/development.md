@@ -345,6 +345,22 @@ CIでは失敗したケースを2回まで再試行して証拠を集め、再�
 リリース経由の配備では、成功した後にだけ対応するRelease本文へdigestと検証コマンドを追記する。
 単独で起動し、`update_release`を指定しない場合は、実行のジョブ要約でpush済みdigestと検証コマンドを確認できる。
 
+リリース経由でも単独起動でも、pushが成功してdigestが正しい場合に限り、来歴発行に失敗すると同じ実行内で5秒待って一度だけ発行し直す。
+再試行で使うのは最初にpushしたdigestと起動時のソースSHAであり、イメージはビルドし直さない。
+
+[Deployの実行一覧](https://github.com/ak110/GLATasks/actions/workflows/deploy.yaml)で、対象のタグまたはコミットから起動した今回の実行を開く。
+`build-and-push`ジョブの`Record verification command`が成功していれば、来歴は発行済みである。
+その場合、`Retry image provenance`が成功なら再試行で回復し、スキップなら初回で成功している。
+`Record verification command`が成功していなければ、再試行がスキップされていても初回の成功とは判断しない。
+`Build and push Docker image to GHCR`と`Validate pushed image digest`で、pushとdigestの結果を確認する。
+pushとdigestの確認結果が正常なら、`Attest image provenance`から発行と待機のログを順に確認する。
+発行の成功を確認できなければ`deploy`に進まない。
+
+Releaseの作成に成功しても、今回の配備が成功したとは限らない。
+今回の配備結果はDeploy実行の`deploy`ジョブで確認する。
+Release本文に「最後に成功した配備の検証」があっても、それだけでは今回の配備結果は分からない。
+今回の結果がRelease本文に反映されたかは、同じ実行の`record-release-deployment`ジョブの成功で確認する。
+
 GitHub CLIで`gh auth login`を実行するか`GH_TOKEN`を設定してから、`IMAGE_DIGEST`に`sha256:`で始まるdigestを指定して検証する。
 リリース経由ではタグのコミットを`SOURCE_COMMIT`に指定する。単独起動では`deploy.yaml`を起動したrefの実行時のコミットを指定する。
 
