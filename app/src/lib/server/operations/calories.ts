@@ -1,6 +1,6 @@
 import * as api from "../api";
 import { notify, type OperationContext } from "./context";
-import { DAY_MS, formatLocalDate, toLocalDate } from "#lib/calorie-date.ts";
+import { formatWindowPeriod } from "#lib/calorie-date.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 import type { z } from "zod";
 import type {
@@ -75,15 +75,10 @@ export const calories = {
       ctx.userId,
       input,
     );
-    const dateLabel = (date: Date) =>
-      formatLocalDate(toLocalDate(date, input.tzOffsetMinutes));
     return {
       records,
       windowOffset,
-      period: {
-        startDate: dateLabel(range.start),
-        endDate: dateLabel(new Date(range.endExclusive.getTime() - DAY_MS)),
-      },
+      period: formatWindowPeriod(range, input.tzOffsetMinutes),
     };
   },
 

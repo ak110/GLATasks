@@ -19,6 +19,7 @@
         subscribeQueryEvents,
     } from "#lib/client/query-sync.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
+    import { calculateWindow, formatWindowPeriod } from "#lib/calorie-date.ts";
 
     import { onMount, tick } from "svelte";
     import type { Attachment } from "svelte/attachments";
@@ -249,19 +250,16 @@
     const recordsView = $derived(
         recordsQuery.data ?? (recordsQuery.error ? lastRecordsData : undefined),
     );
-    function shiftDate(date: string, days: number) {
-        const [year, month, day] = date.split("/").map(Number);
-        return new Date(Date.UTC(year, month - 1, day + days))
-            .toISOString()
-            .slice(0, 10)
-            .replaceAll("-", "/");
-    }
     const staleRecordsNotice = $derived.by(() => {
         if (recordsQuery.data !== undefined || recordsView === undefined)
             return undefined;
+        void recordsQuery.errorUpdatedAt;
+        const failed = formatWindowPeriod(
+            calculateWindow(windowOffset, tzOffsetMinutes, new Date()),
+            tzOffsetMinutes,
+        );
         const { startDate, endDate } = recordsView.period;
-        const shift = (recordsView.windowOffset - windowOffset) * 30;
-        return `取得できなかった期間: ${shiftDate(startDate, shift)}〜${shiftDate(endDate, shift)}。表示中の記録は、前回取得した${startDate}〜${endDate}のものです。`;
+        return `取得できなかった期間: ${failed.startDate}〜${failed.endDate}。表示中の記録は、前回取得した${startDate}〜${endDate}のものです。`;
     });
     const records = $derived(recordsView?.records ?? []);
     const isLoading = $derived(

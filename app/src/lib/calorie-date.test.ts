@@ -4,6 +4,7 @@ import {
   calculateWindow,
   countDays,
   dayStartOf,
+  formatWindowPeriod,
   localMinuteToUtc,
   nextRunAt,
   parseLocalDate,
@@ -25,6 +26,14 @@ describe("現地日時とカロリー記録の期間", () => {
     expect(first.start.toISOString()).toBe("2025-12-02T15:00:00.000Z");
     expect(first.endExclusive.toISOString()).toBe("2026-01-01T15:00:00.000Z");
     expect(previous.endExclusive).toEqual(first.start);
+    expect(formatWindowPeriod(first, 540)).toEqual({
+      startDate: "2025/12/03",
+      endDate: "2026/01/01",
+    });
+    expect(formatWindowPeriod(previous, 540)).toEqual({
+      startDate: "2025/11/03",
+      endDate: "2025/12/02",
+    });
     expect(
       countDays(parseLocalDate("2024/02/28"), parseLocalDate("2024/03/01")),
     ).toBe(3);
