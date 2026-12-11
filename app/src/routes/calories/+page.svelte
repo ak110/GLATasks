@@ -34,6 +34,10 @@
     import CalorieSummary from "#lib/components/calories/CalorieSummary.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import { startMinuteTicker } from "#lib/client/minute-ticker.ts";
+    import {
+        holdUnsavedDraft,
+        restoreRecoveryDraft,
+    } from "#lib/client/ui/user-busy.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import {
         trpc,
@@ -42,6 +46,7 @@
     } from "#lib/client/trpc.ts";
 
     type RecordRow = RouterOutputs["calories"]["records"]["records"][number];
+    const RECORD_ITEM_DRAFT_KEY = "calorie-record-add-item";
 
     const queryClient = useQueryClient();
     let windowOffset = $state(0);
@@ -69,6 +74,23 @@
     const summaryQuery = createQuery(() =>
         calorieSummaryOptions(tzOffsetMinutes),
     );
+
+    const hasRecordItemDraft = $derived(recordAddItemName.trim() !== "");
+    $effect(() => {
+        if (!hasRecordItemDraft) return;
+        return holdUnsavedDraft({
+            key: RECORD_ITEM_DRAFT_KEY,
+            serialize: () => recordAddItemName,
+        });
+    });
+
+    $effect(() => {
+        if (!recordsQuery.data || !itemsQuery.data) return;
+        restoreRecoveryDraft(RECORD_ITEM_DRAFT_KEY, (value) => {
+            recordAddItemName = value;
+            return true;
+        });
+    });
 
     const invalidateCalories = () =>
         invalidateEventQueries(queryClient, SSE_EVENTS.caloriesUpdated);

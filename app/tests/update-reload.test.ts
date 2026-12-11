@@ -176,6 +176,55 @@ test("1日目標は保存に失敗した入力を残す間は再読み込みせ�
   }
 });
 
+test("記録追加欄の品目名が期間切替後も残る間は新版を待ち、空にすると新版を適用する", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const version = await routeNewVersion(page);
+  await openCalories(page);
+  const marker = await placeReloadMarker(page);
+  const input = page.locator("#calorie-record-item");
+  const draft = `新版を待つ品目名_${uniqueTestName("e2e")}`;
+  await input.fill(draft);
+  await input.evaluate((element) =>
+    element.setAttribute("data-before-switch", ""),
+  );
+  await page.getByRole("button", { name: "前の30日" }).click();
+  await expect(page.locator("[data-before-switch]")).toHaveCount(0);
+  await expect(input).toHaveValue(draft);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.tagName))
+    .not.toMatch(/^(INPUT|TEXTAREA|SELECT)$/);
+
+  let healthChecks = 0;
+  const allowHealthCheck = Promise.withResolvers<void>();
+  await page.route("**/healthcheck", async (route) => {
+    healthChecks++;
+    await allowHealthCheck.promise;
+    await route.continue();
+  });
+
+  await version.detect();
+  await expect(page.getByTestId("update-banner")).toBeVisible();
+  try {
+    await page.clock.runFor(RETRY_INTERVAL_MS * 2 + 1_000);
+    expect(healthChecks).toBe(0);
+  } finally {
+    allowHealthCheck.resolve();
+  }
+  expect(await readReloadMarker(page)).toBe(marker);
+  await expect(input).toHaveValue(draft);
+
+  await input.fill("");
+  await input.blur();
+  version.reset();
+  const reloaded = page.waitForEvent("load");
+  await page.clock.runFor(RETRY_INTERVAL_MS);
+  await reloaded;
+  await expect.poll(() => readReloadMarker(page)).toBeUndefined();
+  await expect(input).toHaveValue("");
+});
+
 test("検索の開始と解除でタスク追加フォームが作り直されても、未保存の入力が残る間は再読み込みしない", async ({
   page,
 }) => {

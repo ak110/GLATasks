@@ -3,6 +3,7 @@ import {
   setupTestList,
   uniqueTestName,
 } from "./helpers/common";
+import { openCalories } from "./helpers/calorie-page";
 import { test, expect } from "@playwright/test";
 
 test("オフライン画面は接続回復時に自動再読み込みする", async ({ page }) => {
@@ -159,6 +160,73 @@ test("オフライン画面は応答の横取りでもonlineイベントなし�
   await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
   await expect(page.getByText("You are offline")).toHaveCount(0);
 });
+
+for (const scenario of ["期間切替なし", "期間切替後", "期間切替後・退避不能"]) {
+  test(`記録追加欄の品目名を接続回復で守る（${scenario}）`, async ({
+    page,
+  }) => {
+    await openCalories(page);
+    const input = page.locator("#calorie-record-item");
+    const draft = `認証前の品目名_${uniqueTestName("e2e")}`;
+    await input.fill(draft);
+    await input.blur();
+    if (scenario !== "期間切替なし") {
+      await input.evaluate((element) =>
+        element.setAttribute("data-before-switch", ""),
+      );
+      await page.getByRole("button", { name: "前の30日" }).click();
+      await expect(page.locator("[data-before-switch]")).toHaveCount(0);
+      await expect(input).toHaveValue(draft);
+    }
+    if (scenario === "期間切替後・退避不能") {
+      await page.evaluate(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        };
+      });
+    }
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.tagName))
+      .not.toMatch(/^(INPUT|TEXTAREA|SELECT)$/);
+    const original = page.url();
+    await page.route("**/healthcheck**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<html><body>login</body></html>",
+      }),
+    );
+    await page.route(
+      (url) => url.pathname === "/calories",
+      (route) =>
+        route.request().isNavigationRequest()
+          ? route.fulfill({
+              contentType: "text/html; charset=utf-8",
+              body: "<p>認証画面</p>",
+            })
+          : route.fallback(),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+    const banner = page.getByTestId("connectivity-recovery-banner");
+    if (scenario === "期間切替後・退避不能") {
+      await expect(banner).toContainText(
+        "再読み込みすると認証画面が開きますが、入力中の内容が消える場合があります。",
+        { timeout: 15_000 },
+      );
+      await expect(input).toHaveValue(draft);
+      return;
+    }
+    await expect(page.getByText("認証画面", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.unrouteAll();
+    await page.reload();
+    await expect(page).toHaveURL(original);
+    await expect(input).toHaveValue(draft);
+    await expect(banner).toHaveCount(0);
+    await expect(page.getByText("入力中の内容を復元しました。")).toBeVisible();
+  });
+}
 
 test.describe("入力中の応答の横取り", () => {
   const listName = `横取りテスト_${uniqueTestName("e2e")}`;

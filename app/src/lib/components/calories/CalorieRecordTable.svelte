@@ -477,6 +477,7 @@
         <input
             id="calorie-record-item"
             bind:value={() => itemName, setItemName}
+            data-clean-value={editingId === undefined ? addItemName : undefined}
             list="calorie-item-options"
             required
             maxlength="255"
