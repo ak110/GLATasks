@@ -14,6 +14,7 @@
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+    import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
     import { uploadAttachment } from "#lib/client/attachments/attachment-utils.ts";
     import { SvelteMap } from "svelte/reactivity";
     import type { TaskStatus } from "#lib/schemas.ts";
@@ -54,6 +55,17 @@
     $effect(() => {
         void mobileView;
         void reconcileVisibleQueryErrorToasts();
+    });
+
+    const hasAddTaskDraft = $derived(state.addTaskText.trim() !== "");
+
+    $effect(() => {
+        const listId = state.selectedListId;
+        if (listId === null || !hasAddTaskDraft) return;
+        return holdUnsavedDraft({
+            key: `task-add-text:${listId}`,
+            serialize: () => state.addTaskText,
+        });
     });
 
     $effect(() => {

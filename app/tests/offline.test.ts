@@ -277,6 +277,60 @@ test.describe("入力中の応答の横取り", () => {
     });
   }
 
+  for (const searching of [false, true]) {
+    test(`タスク追加フォームが${searching ? "検索中で外れていても" : "検索の解除で作り直されても"}、認証画面への自動再読み込みの後に下書きを戻す`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.click(
+        `[data-testid="list-select-btn"]:has-text("${listName}")`,
+      );
+      const input = page.getByTestId("task-add-form").locator("textarea");
+      const typed = `検索の切替認証前の下書き_${uniqueTestName("e2e")}`;
+      await input.fill(typed);
+      const search = page.getByTestId("search-input");
+      await search.fill("検索の切替");
+      await expect(page.getByTestId("task-add-form")).toHaveCount(0);
+      if (!searching) {
+        await search.fill("");
+        await expect(input).toHaveValue(typed);
+      }
+      await search.blur();
+      const original = page.url();
+      await page.route("**/healthcheck**", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: "<html><body>login</body></html>",
+        }),
+      );
+      await page.route(
+        (url) => url.pathname === "/",
+        async (route) => {
+          if (!route.request().isNavigationRequest()) return route.fallback();
+          await route.fulfill({
+            contentType: "text/html; charset=utf-8",
+            body: "<p>認証画面</p>",
+          });
+        },
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await expect(page.getByText("認証画面", { exact: true })).toBeVisible({
+        timeout: 15_000,
+      });
+      await page.unrouteAll();
+      await page.reload();
+      await expect(page).toHaveURL(original);
+      if (searching) {
+        await expect(search).toHaveValue("検索の切替");
+        await search.fill("");
+      }
+      await expect(input).toHaveValue(typed);
+      await expect(page.getByText("入力中の内容を復元しました。")).toHaveCount(
+        1,
+      );
+    });
+  }
+
   test("横取りでも認証画面が自動で通過すれば、画面を遷移せずエラー通知も出さずに回復する", async ({
     page,
     context,

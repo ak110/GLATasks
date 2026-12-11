@@ -39,6 +39,13 @@
     );
 
     $effect(() => {
+        restoreRecoveryDraft(`task-add-text:${listId}`, (raw) => {
+            value = raw;
+            return true;
+        });
+    });
+
+    $effect(() => {
         restoreRecoveryDraft(`task-add-options:${listId}`, (raw) => {
             const data = JSON.parse(raw) as { tags: unknown; isTodo: unknown };
             const result = TagsSchema.safeParse(data.tags);

@@ -175,3 +175,51 @@ test("1日目標は保存に失敗した入力を残す間は再読み込みせ�
     await context.close();
   }
 });
+
+test("検索の開始と解除でタスク追加フォームが作り直されても、未保存の入力が残る間は再読み込みしない", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const version = await routeNewVersion(page);
+  await openTasks(page);
+  await page
+    .getByTestId("list-select-btn")
+    .filter({ hasText: LIST_NAME })
+    .click();
+  const textarea = page.getByTestId("task-add-form").locator("textarea");
+  await expect(textarea).toBeVisible();
+  const marker = await placeReloadMarker(page);
+
+  const draft = `検索の切替入力 ${uniqueTestName("e2e")}`;
+  await textarea.fill(draft);
+  const search = page.getByTestId("search-input");
+  await search.fill("検索の切替");
+  await expect(page.getByTestId("task-add-form")).toHaveCount(0);
+  await search.fill("");
+  await search.blur();
+  await expect(textarea).toHaveValue(draft);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.tagName))
+    .not.toMatch(/^(INPUT|TEXTAREA|SELECT)$/);
+
+  await page.evaluate(() => {
+    const original = window.fetch;
+    const counted = window as typeof window & { __healthChecks?: number };
+    counted.__healthChecks = 0;
+    window.fetch = (input, init) => {
+      if (String(input).endsWith("/healthcheck"))
+        counted.__healthChecks = (counted.__healthChecks ?? 0) + 1;
+      return original(input, init);
+    };
+  });
+  await version.detect();
+  await expect(page.getByTestId("update-banner")).toBeVisible();
+  await page.clock.runFor(RETRY_INTERVAL_MS * 2 + 1_000);
+  const healthChecks = await page.evaluate(
+    () =>
+      (window as typeof window & { __healthChecks?: number }).__healthChecks,
+  );
+  if (healthChecks !== 0) await page.waitForEvent("load");
+  expect(await readReloadMarker(page)).toBe(marker);
+  await expect(textarea).toHaveValue(draft);
+});
