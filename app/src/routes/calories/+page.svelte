@@ -249,9 +249,20 @@
     const recordsView = $derived(
         recordsQuery.data ?? (recordsQuery.error ? lastRecordsData : undefined),
     );
-    const showingStaleRecords = $derived(
-        recordsQuery.data === undefined && recordsView !== undefined,
-    );
+    function shiftDate(date: string, days: number) {
+        const [year, month, day] = date.split("/").map(Number);
+        return new Date(Date.UTC(year, month - 1, day + days))
+            .toISOString()
+            .slice(0, 10)
+            .replaceAll("-", "/");
+    }
+    const staleRecordsNotice = $derived.by(() => {
+        if (recordsQuery.data !== undefined || recordsView === undefined)
+            return undefined;
+        const { startDate, endDate } = recordsView.period;
+        const shift = (recordsView.windowOffset - windowOffset) * 30;
+        return `取得できなかった期間: ${shiftDate(startDate, shift)}〜${shiftDate(endDate, shift)}。表示中の記録は、前回取得した${startDate}〜${endDate}のものです。`;
+    });
     const records = $derived(recordsView?.records ?? []);
     const isLoading = $derived(
         itemsQuery.isLoading ||
@@ -421,17 +432,13 @@
                     recordsQuery,
                     queryKeys.calorieRecords(windowOffset, tzOffsetMinutes),
                     recordsRetryFocus,
-                    showingStaleRecords && recordsView
-                        ? `表示中の記録は、前回取得した${recordsView.period.startDate}〜${recordsView.period.endDate}のものです。`
-                        : undefined,
+                    staleRecordsNotice,
                 )}
                 {#if recordsView && itemsQuery.data}
                     <CalorieRecordTable
                         {items}
                         {records}
-                        windowOffset={showingStaleRecords
-                            ? windowOffset
-                            : recordsView.windowOffset}
+                        {windowOffset}
                         period={recordsView.period}
                         loadingPeriod={recordsQuery.isPlaceholderData}
                         onWindowChange={changeWindow}
