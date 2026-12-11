@@ -89,18 +89,6 @@ export function calculateWindow(
   };
 }
 
-export function formatWindowPeriod(
-  range: { start: Date; endExclusive: Date },
-  offsetMinutes: number,
-): { startDate: string; endDate: string } {
-  const dateLabel = (date: Date) =>
-    formatLocalDate(toLocalDate(date, offsetMinutes));
-  return {
-    startDate: dateLabel(range.start),
-    endDate: dateLabel(new Date(range.endExclusive.getTime() - DAY_MS)),
-  };
-}
-
 export function dayStartOf(value: Date, offsetMinutes: number): Date {
   const shifted = new Date(value.getTime() - DAY_BOUNDARY_HOUR * 60 * 60_000);
   return localToUtc(

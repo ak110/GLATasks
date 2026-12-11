@@ -1023,19 +1023,14 @@ test.describe("calories", () => {
     const retry = alert.getByRole("button", { name: "再試行" });
     const initialPeriod = await expectCalorieRecordPeriod(page, 0, Date.now());
 
-    const failedPeriod = async () => {
-      const text = (await alert.textContent()) ?? "";
-      return /取得できなかった期間: ([0-9/]+〜[0-9/]+)。/u.exec(text)?.[1];
-    };
-
     failRecords = true;
     await previous.press("Enter");
     await expect(alert).toContainText(
       `表示中の記録は、前回取得した${initialPeriod}のものです。`,
     );
-    const firstFailedPeriod = await failedPeriod();
-    expect(firstFailedPeriod).toBeDefined();
-    expect(firstFailedPeriod).not.toBe(initialPeriod);
+    await expect(alert).toContainText(
+      "取得できなかった期間: 直近30日より1区間前の30日。",
+    );
     await expect(page.getByTestId("calorie-record-period")).toHaveText(
       initialPeriod,
     );
@@ -1047,18 +1042,19 @@ test.describe("calories", () => {
       .poll(() => failedRequests)
       .toBeGreaterThan(failedBeforePrevious);
     await expect(alert).toBeVisible();
-    await expect.poll(failedPeriod).not.toBe(firstFailedPeriod);
+    await expect(alert).toContainText(
+      "取得できなかった期間: 直近30日より2区間前の30日。",
+    );
     await expect(alert).toContainText(
       `表示中の記録は、前回取得した${initialPeriod}のものです。`,
     );
 
     failRecords = false;
+    const nextAt = Date.now();
     await next.press("Enter");
     await expect(page).toHaveURL(/\/calories\?window=1$/);
     await expect(alert).toHaveCount(0);
-    await expect(page.getByTestId("calorie-record-period")).toHaveText(
-      firstFailedPeriod ?? "",
-    );
+    await expectCalorieRecordPeriod(page, 1, nextAt);
     await expect(next).toBeFocused();
 
     const reloadedAt = Date.now();

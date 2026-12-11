@@ -19,7 +19,6 @@
         subscribeQueryEvents,
     } from "#lib/client/query-sync.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
-    import { calculateWindow, formatWindowPeriod } from "#lib/calorie-date.ts";
 
     import { onMount, tick } from "svelte";
     import type { Attachment } from "svelte/attachments";
@@ -253,13 +252,12 @@
     const staleRecordsNotice = $derived.by(() => {
         if (recordsQuery.data !== undefined || recordsView === undefined)
             return undefined;
-        void recordsQuery.errorUpdatedAt;
-        const failed = formatWindowPeriod(
-            calculateWindow(windowOffset, tzOffsetMinutes, new Date()),
-            tzOffsetMinutes,
-        );
+        const failed =
+            windowOffset === 0
+                ? "直近30日"
+                : `直近30日より${windowOffset}区間前の30日`;
         const { startDate, endDate } = recordsView.period;
-        return `取得できなかった期間: ${failed.startDate}〜${failed.endDate}。表示中の記録は、前回取得した${startDate}〜${endDate}のものです。`;
+        return `取得できなかった期間: ${failed}。表示中の記録は、前回取得した${startDate}〜${endDate}のものです。`;
     });
     const records = $derived(recordsView?.records ?? []);
     const isLoading = $derived(
