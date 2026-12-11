@@ -49,6 +49,7 @@
     } from "#lib/client/ui/user-busy.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import {
+        ResponseDecryptionError,
         trpc,
         type RouterInputs,
         type RouterOutputs,
@@ -370,7 +371,10 @@
             data-query-error-key={hashKey(queryKey)}
             class="mb-3 rounded border border-red-300 p-3 text-red-700 dark:border-red-700 dark:text-red-300"
         >
-            <p>{label}の取得に失敗しました: {query.error.message}</p>
+            <p>{label}の取得に失敗しました</p>
+            {#if query.error.cause instanceof ResponseDecryptionError}
+                <p>ページを再読み込みしてください</p>
+            {/if}
             {#if detail}
                 <p>{detail}</p>
             {/if}

@@ -8,6 +8,8 @@ import { notifyRequestStarted } from "#lib/client/request-start.ts";
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type RouterInputs = inferRouterInputs<AppRouter>;
 
+export class ResponseDecryptionError extends Error {}
+
 export const tabId = crypto.randomUUID();
 
 let encryptKey: string | null = null;
@@ -50,7 +52,7 @@ const encryptionLink: TRPCLink<AppRouter> = () => {
                 });
               } catch (error) {
                 observer.error(
-                  new Error(
+                  new ResponseDecryptionError(
                     "サーバーからの応答を復号できませんでした。サーバーの暗号鍵が変わった可能性があります。ページを再読み込みして暗号鍵を取得し直してください",
                     { cause: error },
                   ) as never,

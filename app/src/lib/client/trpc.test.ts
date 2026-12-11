@@ -30,7 +30,8 @@ vi.mock("#lib/server/sse.ts", async (importOriginal) => {
 const { appRouter } = await import("#lib/server/trpc.ts");
 const api = await import("#lib/server/api.ts");
 const { decrypt } = await import("#lib/crypto.ts");
-const { trpc, setEncryptKey } = await import("./trpc");
+const { trpc, setEncryptKey, ResponseDecryptionError } =
+  await import("#lib/client/trpc.ts");
 
 const sent: { url: string; body: string | undefined }[] = [];
 
@@ -130,5 +131,19 @@ describe("tRPCクライアントの送信本文の暗号化", () => {
     expect(sent[0].body).toBeUndefined();
     expect(sent[0].url).toContain("tzOffsetMinutes");
     expect(api.getCalorieSummary).toHaveBeenCalledWith(42, 540);
+  });
+
+  it("応答を復号できないqueryは失敗原因を型で区別できる", async () => {
+    const wrongKey = Buffer.alloc(32).toString("base64");
+    setEncryptKey(wrongKey);
+
+    await expect(
+      trpc.calories.summary.query({ tzOffsetMinutes: 540 }),
+    ).rejects.toMatchObject({
+      cause: expect.any(ResponseDecryptionError),
+      message: expect.stringContaining(
+        "ページを再読み込みして暗号鍵を取得し直してください",
+      ),
+    });
   });
 });

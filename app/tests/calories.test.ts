@@ -894,6 +894,10 @@ test.describe("calories", () => {
     failRecords = true;
     await previous.press("Enter");
     await expect(alert).toBeVisible();
+    await expect(
+      alert.getByText("記録の取得に失敗しました", { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("Service Unavailable");
     expect(failedRequests).toBeGreaterThanOrEqual(2);
     await expect(retry).toBeFocused();
 
@@ -935,6 +939,37 @@ test.describe("calories", () => {
     await expect(next).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/calories$/);
+  });
+
+  test("記録の取得で応答を復号できないときは再読み込みを案内し、再試行もできる", async ({
+    page,
+  }) => {
+    const invalidCiphertext = "calorie-response-test";
+    const recordsRequest = (url: URL) =>
+      url.pathname === "/api/trpc/calories.records";
+    await page.route(recordsRequest, (route) =>
+      route.fulfill({
+        json: [{ result: { data: { encrypted: invalidCiphertext } } }],
+      }),
+    );
+    await page.getByRole("button", { name: "前の30日" }).press("Enter");
+    const alert = page.getByRole("alert");
+    await expect(
+      alert.getByText("記録の取得に失敗しました", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      alert.getByText("ページを再読み込みしてください"),
+    ).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(
+      "復号できませんでした",
+    );
+    await expect(page.locator("body")).not.toContainText(invalidCiphertext);
+
+    await page.unroute(recordsRequest);
+    const recoveredAt = Date.now();
+    await alert.getByRole("button", { name: "再試行" }).click();
+    await expect(alert).toHaveCount(0);
+    await expectCalorieRecordPeriod(page, 1, recoveredAt);
   });
 
   test("記録の取得の最終失敗より前に別の入力欄へ移った利用者は、失敗の表示後もその欄で入力を続けられる", async ({

@@ -20,7 +20,8 @@ const queries = vi.hoisted(() => ({
   autoRecords: vi.fn(),
   summary: vi.fn(),
 }));
-vi.mock("#lib/client/trpc.ts", () => ({
+vi.mock("#lib/client/trpc.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("#lib/client/trpc.ts")>()),
   trpc: {
     calories: {
       items: { query: queries.items },
@@ -92,9 +93,21 @@ describe("カロリー画面の取得状態", () => {
         "true",
       );
       expect(screen.getByText(label, { exact: true })).toBeVisible();
-      pending.reject(new Error("試験用取得エラー"));
+      await waitFor(() => {
+        for (const query of Object.values(queries)) {
+          expect(query).toHaveBeenCalledTimes(1);
+        }
+      });
+      const diagnostic = "Unexpected token '<' in HTTP response";
+      pending.reject(new Error(diagnostic));
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("試験用取得エラー");
+      expect(
+        within(alert).getByText(`${label}の取得に失敗しました`, {
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(screen.queryByText(diagnostic, { exact: false })).toBeNull();
+      expect(screen.queryByText("ページを再読み込みしてください")).toBeNull();
       expect(pendingLabel).not.toBeInTheDocument();
       if (name === "records")
         expect(
@@ -112,6 +125,9 @@ describe("カロリー画面の取得状態", () => {
       await waitFor(() =>
         expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
       );
+      for (const query of Object.values(queries)) {
+        expect(query).toHaveBeenCalledTimes(query === queries[name] ? 2 : 1);
+      }
     },
   );
 });
