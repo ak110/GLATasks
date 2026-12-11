@@ -20,7 +20,8 @@
     } from "#lib/client/query-sync.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
 
-    import { onMount } from "svelte";
+    import { onMount, tick } from "svelte";
+    import type { Attachment } from "svelte/attachments";
     import {
         createMutation,
         createQuery,
@@ -235,6 +236,26 @@
             autoRecordsQuery.isLoading,
     );
 
+    let recordsArea = $state<HTMLElement>();
+    function isFocusUnclaimed() {
+        const active = document.activeElement;
+        return active === null || active === document.body;
+    }
+    const recordsRetryFocus: Attachment<HTMLButtonElement> = (button) => {
+        void recordsQuery.errorUpdatedAt;
+        if (isFocusUnclaimed()) button.focus();
+        return () => {
+            void tick().then(() => {
+                if (recordsQuery.error || !isFocusUnclaimed()) return;
+                recordsArea
+                    ?.querySelector<HTMLElement>(
+                        "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href]",
+                    )
+                    ?.focus();
+            });
+        };
+    };
+
     async function confirmDelete() {
         if (!deleteTarget || deleting) return;
         const target = deleteTarget;
@@ -264,6 +285,7 @@
         refetch: () => Promise<unknown>;
     },
     queryKey: QueryKey,
+    retryAttachment?: Attachment<HTMLButtonElement>,
 )}
     {#if query.error}
         <div
@@ -274,6 +296,7 @@
             <p>{label}の取得に失敗しました: {query.error.message}</p>
             <button
                 type="button"
+                {@attach retryAttachment}
                 disabled={query.isFetching}
                 onclick={() => {
                     void query.refetch();
@@ -319,11 +342,12 @@
             <CalorieAchievement achievement={summaryQuery.data.achievement} />
         {/if}
         <div class="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-            <div>
+            <div bind:this={recordsArea}>
                 {@render queryStatus(
                     "記録",
                     recordsQuery,
                     queryKeys.calorieRecords(windowOffset, tzOffsetMinutes),
+                    recordsRetryFocus,
                 )}
                 {#if recordsQuery.data && itemsQuery.data}
                     <CalorieRecordTable

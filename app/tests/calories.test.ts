@@ -844,6 +844,97 @@ test.describe("calories", () => {
     await expectCalorieRecordPeriod(page, 0, headerAt, defaultPeriod);
   });
 
+  test("記録の取得だけが自動再試行も含めて失敗したとき、キーボードだけで再試行して記録欄の操作を続けられる", async ({
+    page,
+  }) => {
+    let failRecords = false;
+    let failedRequests = 0;
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.records"),
+      async (route) => {
+        if (!failRecords) {
+          await route.continue();
+          return;
+        }
+        failedRequests++;
+        await route.fulfill({ status: 503, body: "Service Unavailable" });
+      },
+    );
+    await expectCalorieRecordPeriod(page, 0, Date.now());
+    const previous = page.getByRole("button", { name: "前の30日" });
+    const alert = page
+      .getByRole("alert")
+      .filter({ hasText: "記録の取得に失敗しました" });
+    const retry = alert.getByRole("button", { name: "再試行" });
+
+    failRecords = true;
+    await previous.press("Enter");
+    await expect(alert).toBeVisible();
+    expect(failedRequests).toBeGreaterThanOrEqual(2);
+    await expect(retry).toBeFocused();
+
+    const failedBeforeRetry = failedRequests;
+    await page.keyboard.press("Enter");
+    await expect.poll(() => failedRequests).toBeGreaterThan(failedBeforeRetry);
+    await expect(retry).toBeEnabled();
+    await expect(retry).toBeFocused();
+
+    failRecords = false;
+    const recoveredAt = Date.now();
+    await page.keyboard.press("Enter");
+    await expect(alert).toHaveCount(0);
+    await expect(page).toHaveURL(/\/calories\?window=1$/);
+    await expectCalorieRecordPeriod(page, 1, recoveredAt);
+    await expect(previous).toBeFocused();
+
+    const nextAt = Date.now();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/calories\?window=2$/);
+    await expectCalorieRecordPeriod(page, 2, nextAt);
+    await expect(previous).toBeFocused();
+  });
+
+  test("記録の取得の最終失敗より前に別の入力欄へ移った利用者は、失敗の表示後もその欄で入力を続けられる", async ({
+    page,
+  }) => {
+    let failRecords = false;
+    let failedRequests = 0;
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.records"),
+      async (route) => {
+        if (!failRecords) {
+          await route.continue();
+          return;
+        }
+        failedRequests++;
+        if (failedRequests === 1) await released;
+        await route.fulfill({ status: 503, body: "Service Unavailable" });
+      },
+    );
+    await expectCalorieRecordPeriod(page, 0, Date.now());
+    const alert = page
+      .getByRole("alert")
+      .filter({ hasText: "記録の取得に失敗しました" });
+
+    failRecords = true;
+    await page.getByRole("button", { name: "前の30日" }).press("Enter");
+    await expect.poll(() => failedRequests).toBe(1);
+    const itemName = page.locator("#calorie-item-name");
+    await itemName.click();
+    await page.keyboard.type("途中");
+    release();
+    await expect(alert).toBeVisible();
+    expect(failedRequests).toBeGreaterThanOrEqual(2);
+    await expect(itemName).toBeFocused();
+    await expect(itemName).toHaveValue("途中");
+    await page.keyboard.type("入力");
+    await expect(itemName).toHaveValue("途中入力");
+  });
+
   test("品目と記録のCSVを入出力できる", async ({ page }) => {
     const itemName = `CSV_${uniqueTestName("e2e")}`;
     const itemCsv = `\uFEFF品目,kcal,備考\r\n${itemName},50,移行\r\n`;
