@@ -237,21 +237,46 @@
     );
 
     let recordsArea = $state<HTMLElement>();
+    let lastRecordsControl: { id: string; label: string } | undefined;
+    const RECORDS_CONTROL_SELECTOR =
+        "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href]";
     function isFocusUnclaimed() {
         const active = document.activeElement;
         return active === null || active === document.body;
+    }
+    function rememberRecordsControl(event: FocusEvent) {
+        if (!(event.target instanceof HTMLElement)) return;
+        if (event.target.closest('[role="alert"]')) return;
+        lastRecordsControl = {
+            id: event.target.id,
+            label: event.target.textContent.trim(),
+        };
+    }
+    function findLastRecordsControl(area: HTMLElement) {
+        const controls = [
+            ...area.querySelectorAll<HTMLElement>(RECORDS_CONTROL_SELECTOR),
+        ];
+        const last = lastRecordsControl;
+        if (!last) return undefined;
+        if (last.id) return controls.find((control) => control.id === last.id);
+        const sameLabel = controls.filter(
+            (control) =>
+                control instanceof HTMLButtonElement &&
+                control.textContent.trim() === last.label,
+        );
+        return sameLabel.length === 1 ? sameLabel[0] : undefined;
     }
     const recordsRetryFocus: Attachment<HTMLButtonElement> = (button) => {
         void recordsQuery.errorUpdatedAt;
         if (isFocusUnclaimed()) button.focus();
         return () => {
             void tick().then(() => {
-                if (recordsQuery.error || !isFocusUnclaimed()) return;
-                recordsArea
-                    ?.querySelector<HTMLElement>(
-                        "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href]",
-                    )
-                    ?.focus();
+                const area = recordsArea;
+                if (!area || recordsQuery.error || !isFocusUnclaimed()) return;
+                (
+                    findLastRecordsControl(area) ??
+                    area.querySelector<HTMLElement>(RECORDS_CONTROL_SELECTOR)
+                )?.focus();
             });
         };
     };
@@ -342,7 +367,7 @@
             <CalorieAchievement achievement={summaryQuery.data.achievement} />
         {/if}
         <div class="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-            <div bind:this={recordsArea}>
+            <div bind:this={recordsArea} onfocusin={rememberRecordsControl}>
                 {@render queryStatus(
                     "記録",
                     recordsQuery,

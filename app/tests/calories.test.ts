@@ -847,10 +847,31 @@ test.describe("calories", () => {
   test("記録の取得だけが自動再試行も含めて失敗したとき、キーボードだけで再試行して記録欄の操作を続けられる", async ({
     page,
   }) => {
+    const itemName = `取得失敗_${uniqueTestName("e2e")}`;
+    await addItem(page, itemName);
+    const pastDateTime = await page.evaluate(() => {
+      const date = new Date();
+      date.setDate(date.getDate() - 45);
+      const pad = (value: number) => String(value).padStart(2, "0");
+      return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} 12:00`;
+    });
+    await page.locator("#calorie-record-datetime").fill(pastDateTime);
+    await page.locator("#calorie-record-item").fill(itemName);
+    const createResponse = waitForSuccessfulMutationResponse(
+      page,
+      "calories.createRecord",
+    );
+    await page
+      .locator("#calorie-record-item")
+      .locator("..")
+      .getByRole("button", { name: "追加", exact: true })
+      .click();
+    await createResponse;
+
     let failRecords = false;
     let failedRequests = 0;
     await page.route(
-      (url) => isTrpcUrl(url.href, "calories.records"),
+      (url) => new URL(url.href).pathname === "/api/trpc/calories.records",
       async (route) => {
         if (!failRecords) {
           await route.continue();
@@ -860,12 +881,15 @@ test.describe("calories", () => {
         await route.fulfill({ status: 503, body: "Service Unavailable" });
       },
     );
-    await expectCalorieRecordPeriod(page, 0, Date.now());
     const previous = page.getByRole("button", { name: "前の30日" });
+    const next = page.getByRole("button", { name: "次の30日" });
     const alert = page
       .getByRole("alert")
       .filter({ hasText: "記録の取得に失敗しました" });
     const retry = alert.getByRole("button", { name: "再試行" });
+    const pastRow = page
+      .getByTestId("calorie-record-row")
+      .filter({ hasText: itemName });
 
     failRecords = true;
     await previous.press("Enter");
@@ -885,13 +909,32 @@ test.describe("calories", () => {
     await expect(alert).toHaveCount(0);
     await expect(page).toHaveURL(/\/calories\?window=1$/);
     await expectCalorieRecordPeriod(page, 1, recoveredAt);
+    await expect(pastRow).toBeVisible();
     await expect(previous).toBeFocused();
 
-    const nextAt = Date.now();
+    const previousAt = Date.now();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/calories\?window=2$/);
-    await expectCalorieRecordPeriod(page, 2, nextAt);
+    await expectCalorieRecordPeriod(page, 2, previousAt);
     await expect(previous).toBeFocused();
+
+    const reloadedAt = Date.now();
+    await page.reload();
+    await expectCalorieRecordPeriod(page, 2, reloadedAt);
+    failRecords = true;
+    await next.press("Enter");
+    await expect(alert).toBeVisible();
+    await expect(retry).toBeFocused();
+    failRecords = false;
+    const forwardAt = Date.now();
+    await page.keyboard.press("Enter");
+    await expect(alert).toHaveCount(0);
+    await expect(page).toHaveURL(/\/calories\?window=1$/);
+    await expectCalorieRecordPeriod(page, 1, forwardAt);
+    await expect(pastRow).toBeVisible();
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/calories$/);
   });
 
   test("記録の取得の最終失敗より前に別の入力欄へ移った利用者は、失敗の表示後もその欄で入力を続けられる", async ({
@@ -904,7 +947,7 @@ test.describe("calories", () => {
       release = resolve;
     });
     await page.route(
-      (url) => isTrpcUrl(url.href, "calories.records"),
+      (url) => new URL(url.href).pathname === "/api/trpc/calories.records",
       async (route) => {
         if (!failRecords) {
           await route.continue();
