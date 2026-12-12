@@ -1,10 +1,12 @@
 import {
   uniqueTestName,
   addTask,
+  createListFromPage,
   setupTestList,
   cleanupTestList,
   toggleTaskAndWaitForUpdate,
 } from "./helpers/common";
+import { expectEmptyStateContrast } from "./helpers/empty-state-contrast";
 import { test, expect } from "@playwright/test";
 
 test.describe("todo-badge", () => {
@@ -34,10 +36,24 @@ test.describe("todo-badge", () => {
       .locator('[data-testid="todo-badge"]');
   }
 
-  test("TODOタスク作成でバッジが表示される", async ({ page }) => {
+  test("TODOタスク作成で選択中も未選択でもバッジの件数が読める", async ({
+    page,
+    browser,
+  }) => {
     const title = `TODO作成_${uniqueTestName("e2e")}`;
     await addTask(page, title, { todo: true });
-    await expect(badgeLocator(page)).toHaveText("1", { timeout: 15000 });
+    const badge = badgeLocator(page);
+    await expect(badge).toHaveText("1", { timeout: 15000 });
+    await expectEmptyStateContrast(badge);
+
+    const otherList = uniqueTestName("切替先");
+    try {
+      await createListFromPage(page, otherList);
+      await expect(badge).toHaveText("1");
+      await expectEmptyStateContrast(badge);
+    } finally {
+      await cleanupTestList(browser, otherList);
+    }
   });
 
   test("TODOタスク完了でバッジ件数が減少し0件で非表示になる", async ({

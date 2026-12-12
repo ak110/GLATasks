@@ -58,7 +58,7 @@
         <span class="min-w-0 flex-1 truncate">{list.title}</span>
         {#if list.todoCount > 0}
             <span
-                class="inline-flex shrink-0 items-center rounded-full bg-red-500 px-1.5 py-0.5 text-sm text-white"
+                class="inline-flex shrink-0 items-center rounded-full bg-red-600 px-1.5 py-0.5 text-sm text-white"
                 data-testid="todo-badge"
             >
                 {list.todoCount}
