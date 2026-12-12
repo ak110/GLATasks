@@ -91,10 +91,9 @@ export function signalRemovedPasskeys(
       signalName: "unknownCredential",
       rpID: removed.rpID,
       credentialID,
-    }).catch((error) => {
+    }).catch(() => {
       console.warn(
         "削除済みのパスキーをブラウザーへ伝えられませんでした。ログインと削除の結果には影響しません。",
-        error,
       );
     });
   }

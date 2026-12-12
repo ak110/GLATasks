@@ -161,7 +161,6 @@
         }
         const title = timerName ? `${timerName} 完了` : "タイマー完了";
         const notification = new Notification(title, {
-            body: "タイマーが終了しました",
             tag: "timer",
         });
         notification.onclick = () => {
@@ -194,12 +193,13 @@
             replaceRun(run);
             return;
         }
-        const isCompleted = timer.expired && !timer.running;
-        const isAboutToComplete =
-            timer.running &&
-            timer.startedAt === run.startedAt &&
-            calcRemainingMs(timer) <= 0;
-        if (!isCompleted && !isAboutToComplete) {
+        if (timer.running && timer.startedAt === run.startedAt) {
+            const remainingMs = calcRemainingMs(timer);
+            if (remainingMs > 0) {
+                replaceRun(run, reserveAlarm(timer, remainingMs));
+                return;
+            }
+        } else if (timer.running || !timer.expired) {
             replaceRun(run);
             return;
         }
@@ -263,21 +263,24 @@
             )
                 continue;
 
-            const remainingMs = calcRemainingMs(timer);
-            const run: AlarmRun = {
-                timerId: timer.id,
-                timerName: timer.name,
-                startedAt: timer.startedAt,
-                kind: "reserved",
-                timeout: setTimeout(
-                    () => {
-                        void checkAndAlarm(run);
-                    },
-                    Math.max(0, remainingMs),
-                ),
-            };
-            runs = [...runs, run];
+            runs = [...runs, reserveAlarm(timer, calcRemainingMs(timer))];
         }
+    }
+
+    function reserveAlarm(timer: TimerInfo, remainingMs: number): AlarmRun {
+        const run: AlarmRun = {
+            timerId: timer.id,
+            timerName: timer.name,
+            startedAt: timer.startedAt,
+            kind: "reserved",
+            timeout: setTimeout(
+                () => {
+                    void checkAndAlarm(run);
+                },
+                Math.max(0, remainingMs),
+            ),
+        };
+        return run;
     }
 </script>
 
@@ -289,7 +292,7 @@
     >
         {#each alarms as alarm (alarm.timerId)}
             <div
-                class="flex items-center gap-2 rounded-lg bg-red-500 text-white shadow-lg"
+                class="flex items-center gap-2 rounded-lg bg-red-600 text-white shadow-lg"
             >
                 <a
                     href={resolve("/timers")}
@@ -300,7 +303,7 @@
                         : "タイマー完了"}
                 </a>
                 <button
-                    class="cursor-pointer rounded p-1 pr-3 hover:bg-red-600"
+                    class="cursor-pointer rounded p-1 pr-3 hover:bg-red-700"
                     aria-label="タイマー完了の通知を閉じる"
                     title="タイマー完了の通知を閉じる"
                     onclick={() => dismissAlarm(alarm)}

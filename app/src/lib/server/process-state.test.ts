@@ -1,3 +1,4 @@
+import { formatLocalIso } from "#lib/date-time.ts";
 import {
   afterEach,
   beforeAll,
@@ -131,16 +132,16 @@ describe("schedulerのモジュール再評価", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).scheduler).toMatchObject({
       status: "ok",
-      last_success_at: "2026-01-01T00:00:00.000Z",
+      last_success_at: formatLocalIso(new Date("2026-01-01T00:00:00.000Z")),
     });
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(generations.calls).toEqual([1, 2]);
     expect(after.scheduler.getSchedulerHealth().last_success_at).toBe(
-      "2026-01-01T00:01:00.000Z",
+      formatLocalIso(new Date("2026-01-01T00:01:00.000Z")),
     );
     expect(before.scheduler.getSchedulerHealth().last_success_at).toBe(
-      "2026-01-01T00:01:00.000Z",
+      formatLocalIso(new Date("2026-01-01T00:01:00.000Z")),
     );
 
     after.scheduler.stopScheduler();

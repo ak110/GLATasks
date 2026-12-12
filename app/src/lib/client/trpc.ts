@@ -111,10 +111,9 @@ async function encryptedFetch(
           body: JSON.stringify(Object.fromEntries(encryptedEntries)),
         };
       }
-    } catch (error) {
+    } catch {
       console.error(
-        "送信内容を暗号化できなかったため、暗号化せずに送信しました。操作は続きます。繰り返し出力される場合はページを再読み込みしてください:",
-        error,
+        "送信内容を暗号化できなかったため、暗号化せずに送信しました。操作は続きます。繰り返し出力される場合はページを再読み込みしてください。",
       );
     }
   }

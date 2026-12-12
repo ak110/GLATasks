@@ -10,7 +10,7 @@ const SCHEDULER_ACTIONS = {
   starting:
     "起動後の定期処理がまだ完了していません。2分後に再確認し、続く場合はmake logs-appで[scheduler]の行を確認してください。",
   error:
-    "直前の定期処理が失敗しました。make logs-appで[scheduler]の行の失敗した予定と例外を確認してください。次の周期で再試行します。",
+    "直前の定期処理が失敗しました。make logs-appで[scheduler]の行の処理名と対象IDから設定やDBの状態を確認してください。次の周期で再試行します。",
   stale:
     "定期処理が2周期を超えて実行されていません。make logs-appで[scheduler]の行を確認し、止まっている場合はmake restart-appでアプリを再起動してください。",
 } as const;

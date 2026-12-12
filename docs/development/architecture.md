@@ -67,6 +67,10 @@ SSEの受信途絶の監視とは独立に、`/healthcheck`への能動的な問
 `GET /healthcheck`はHTTP応答の生存確認とブラウザーの接続回復に使う。
 DB接続と定期処理の状態を監視する場合は`GET /healthcheck/ready`を使い、不健全ならHTTP 503と状態ごとの確認先（`next_action`）を返す。
 DBが不健全な場合はDBの稼働状況を、定期処理が不健全な場合はアプリの`[scheduler]`ログを確認する。
+定期処理の最終成功・終了時刻とアプリの障害ログは、アプリが動く環境の時差を含む。
+`make logs-app`の出力から時間帯と`ERROR operation=schedule id=1 [scheduler]`のような文字列で検索すると、同じ予定の失敗をまとめて調べられる。
+カロリー自動記録は`operation=calorie`、周期全体の失敗は`operation=poll`で探す。
+例外の本文やスタックは出力しない。
 運用監視による障害検知とコンテナーの生存確認を分け、DB障害だけでアプリの再起動を繰り返さない。
 
 ## 定期処理スケジューラー

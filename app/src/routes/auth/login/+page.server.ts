@@ -1,3 +1,4 @@
+import { logFailure } from "#lib/server/service-log.ts";
 import { fail, redirect } from "@sveltejs/kit";
 import * as api from "#lib/server/api.ts";
 import { getSessionGeneration } from "#lib/server/api/passkey-common.ts";
@@ -52,7 +53,7 @@ export const actions: Actions = {
           sessionIdOf(token),
         );
       } catch {
-        console.warn("パスキーの自動作成を準備できませんでした。");
+        logFailure("passkey");
       }
     }
 

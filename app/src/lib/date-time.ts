@@ -13,3 +13,11 @@ export function formatLocalMinute(value: Date | string): string {
   const date = typeof value === "string" ? new Date(value) : value;
   return `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
+
+export function formatLocalIso(date: Date): string {
+  const offset = -date.getTimezoneOffset();
+  const minutes = Math.abs(offset);
+  const zone = `${offset < 0 ? "-" : "+"}${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
+  const local = new Date(date.getTime() + offset * 60_000);
+  return local.toISOString().slice(0, -1) + zone;
+}

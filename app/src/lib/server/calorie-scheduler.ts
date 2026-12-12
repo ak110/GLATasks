@@ -1,3 +1,4 @@
+import { logFailure } from "#lib/server/service-log.ts";
 import { and, eq, lte } from "drizzle-orm";
 import { DAY_MS } from "#lib/calorie-date.ts";
 import { getDb } from "./db";
@@ -54,12 +55,9 @@ export async function processCalorieAutoRecords(
           .where(eq(calorieAutoRecords.id, rule.id));
       });
       notifiedUserIds.add(rule.user_id);
-    } catch (error) {
+    } catch {
       succeeded = false;
-      console.error(
-        `[scheduler] カロリー自動記録 ${rule.id} の処理に失敗しました。他の設定の処理は続け、この設定は次の周期で再試行します。続く例外とDBの状態を確認してください`,
-        error,
-      );
+      logFailure("calorie", rule.id);
     }
   }
   return { userIds: [...notifiedUserIds], succeeded };

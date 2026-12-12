@@ -49,6 +49,34 @@ test.describe("schedule", () => {
     ).toBeVisible({ timeout: 15000 });
   }
 
+  test("定期TODOの曜日、現地時刻、終了日が再読込後も変わらない", async ({
+    page,
+  }) => {
+    const title = uniqueTestName("現地時刻");
+    await openScheduleDialog(page);
+    await page.getByTestId("schedule-add-btn").click();
+    await page.getByTestId("schedule-title-input").fill(title);
+    const editor = page.getByTestId("recurrence-editor");
+    const monday = editor.getByRole("button", { name: "月", exact: true });
+    await monday.click();
+    await editor.getByLabel("時刻").fill("00:15");
+    await editor.getByRole("radio", { name: "日付指定" }).check();
+    const endDate = editor.locator('input[type="date"]');
+    await endDate.fill("2099-12-31");
+    await page.getByTestId("recur-submit-btn").click();
+    const item = page.getByTestId("schedule-item").filter({ hasText: title });
+    await expect(item.getByTestId("schedule-summary")).toHaveText("毎週月曜日");
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes("/api/trpc")),
+      page.reload(),
+    ]);
+    await openScheduleDialog(page);
+    await item.getByTestId("schedule-edit-btn").click();
+    await expect(monday).toHaveAttribute("aria-pressed", "true");
+    await expect(editor.getByLabel("時刻")).toHaveValue("00:15");
+    await expect(endDate).toHaveValue("2099-12-31");
+  });
+
   test("定期TODOの作成とスケジュール一覧への表示", async ({ page }) => {
     const title = `週次TODO_${uniqueTestName("e2e")}`;
     await openScheduleDialog(page);

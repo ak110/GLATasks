@@ -1,3 +1,4 @@
+import { formatLocalIso } from "#lib/date-time.ts";
 import { fail, redirect } from "@sveltejs/kit";
 import * as operations from "#lib/server/operations/index.ts";
 import { getErrorStatus, getPublicError } from "#lib/server/api-errors.ts";
@@ -17,7 +18,10 @@ export const load: PageServerLoad = async ({ locals, url, fetch }) => {
       },
       {
         fetch,
-        log: (message) => console.info(`[share/ingest] ${message}`),
+        log: (message) =>
+          console.info(
+            `${formatLocalIso(new Date())} INFO [share/ingest] ${message}`,
+          ),
         deeplApiKey: getEnv().DEEPL_API_KEY?.trim() || undefined,
       },
     ),

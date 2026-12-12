@@ -14,7 +14,7 @@ vi.mock("#lib/server/session.ts", async (importOriginal) => {
     ),
   };
 });
-const { handle } = await import("./hooks.server");
+const { handle, handleError } = await import("./hooks.server");
 const { COOKIELESS_MUTATION_PATHS, EXTENSION_EMBEDDABLE_PATHS, safeReturnTo } =
   await import("#lib/server/auth-routes.ts");
 
@@ -49,6 +49,27 @@ async function run(event: HandleEvent) {
 
 afterEach(() => {
   delete process.env.SESSION_COOKIE_NAME;
+});
+
+it("未知の例外や検証エラーの詳細とリクエストをログに出さない", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const event = makeEvent("/?key=private");
+  try {
+    await handleError({ kind: "unknown", event, error: new Error("private") });
+    await handleError({
+      kind: "validation",
+      event,
+      error: { status: 400, message: "private" },
+      issues: [{ message: "private" }],
+    });
+    expect(log.mock.calls).toEqual([
+      [expect.stringContaining(" ERROR operation=request ")],
+      [expect.stringContaining(" ERROR operation=validation ")],
+    ]);
+    for (const [line] of log.mock.calls) expect(line).not.toContain("private");
+  } finally {
+    log.mockRestore();
+  }
 });
 
 describe("セッション認証の入口", () => {

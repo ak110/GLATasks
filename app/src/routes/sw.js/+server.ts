@@ -43,11 +43,8 @@ self.addEventListener("fetch", (event) => {
             return preloadResponse;
           }
           return await fetch(event.request);
-        } catch (error) {
-          console.log(
-            "Fetch failed; returning offline page instead. No action is needed (the offline page is shown).",
-            error,
-          );
+        } catch {
+          console.warn("[ServiceWorker] 通信に失敗したためオフライン画面を表示します。接続の回復を待ってください。");
           const cache = await caches.open(CACHE_NAME);
           return await cache.match(OFFLINE_URL);
         }

@@ -1,4 +1,9 @@
-import type { Handle, ServerInit } from "@sveltejs/kit/hooks";
+import { logFailure } from "#lib/server/service-log.ts";
+import type {
+  Handle,
+  HandleServerError,
+  ServerInit,
+} from "@sveltejs/kit/hooks";
 import { redirect } from "@sveltejs/kit";
 import { building } from "$app/env";
 import {
@@ -16,6 +21,11 @@ import {
 
 const REJECTED_FETCH_SITES = new Set(["same-site", "cross-site"]);
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+export const handleError: HandleServerError = ({ kind }) => {
+  if (kind === "unknown") logFailure("request");
+  if (kind === "validation") logFailure("validation");
+};
 
 export const init: ServerInit = () => {
   if (building) return;

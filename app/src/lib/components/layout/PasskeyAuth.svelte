@@ -112,15 +112,15 @@
     {:else if codes.length}
         <RecoveryCodes {codes} onSaved={finish} />
     {:else}
-        <h2 class="font-semibold">
-            {mode === "login"
-                ? "パスキーでログイン"
-                : mode === "register"
-                  ? "パスキーで登録"
-                  : recovering
-                    ? "2. 新しいパスキーを登録"
-                    : "1. 復旧コードで本人確認"}
-        </h2>
+        {#if mode !== "login"}
+            <h2 class="font-semibold">
+                {mode === "register"
+                    ? "パスキーで登録"
+                    : recovering
+                      ? "2. 新しいパスキーを登録"
+                      : "1. 復旧コードで本人確認"}
+            </h2>
+        {/if}
         {#if mode !== "login" && !recovering}
             <label class="block" for="passkey-user">ユーザーID</label>
             <input

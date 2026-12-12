@@ -32,6 +32,56 @@ test.describe("timers", () => {
     await expect(page.locator('[data-testid="timer-add-btn"]')).toBeVisible();
   });
 
+  test("満了通知は終了を繰り返さず、押すとタイマー画面を開く", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      Object.defineProperty(window, "Notification", {
+        configurable: true,
+        value: class {
+          static permission = "granted";
+          onclick?: () => void;
+          constructor(title: string, options: NotificationOptions) {
+            const button = document.createElement("button");
+            button.dataset.testid = "notification-probe";
+            button.textContent = [title, options.body]
+              .filter(Boolean)
+              .join(" ");
+            button.onclick = () => this.onclick?.();
+            document.body.append(button);
+          }
+          close() {}
+        },
+      });
+    });
+    const name = uniqueTestName("完了通知");
+    const card = page.getByTestId("timer-card").filter({ hasText: name });
+    await page.getByTestId("timer-add-btn").click();
+    await page.getByTestId("timer-name-input").fill(name);
+    await page.getByTestId("timer-base-time-input").fill("00:00:02");
+    await page.getByTestId("timer-adjust-input").fill("1");
+    await page.getByTestId("timer-ring-seconds-input").fill("1");
+    await page.getByTestId("timer-submit-btn").click();
+    try {
+      await card.getByTestId("timer-start-btn").click();
+      const notice = page
+        .getByTestId("notification-probe")
+        .filter({ hasText: name });
+      await expect(notice).toHaveText(`${name} 完了`, { timeout: 10000 });
+      await Promise.all([
+        page.waitForRequest(
+          (req) =>
+            req.isNavigationRequest() &&
+            new URL(req.url()).pathname === "/timers",
+        ),
+        notice.evaluate((el) => (el as HTMLElement).click()),
+      ]);
+      await expect(card).toBeVisible();
+    } finally {
+      await deleteTimerCard(page, card);
+    }
+  });
+
   test("タイマー状態回帰: 別タイマーの実行中も再満了を通知する", async ({
     page,
   }) => {

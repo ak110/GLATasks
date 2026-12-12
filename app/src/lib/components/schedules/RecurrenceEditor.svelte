@@ -243,6 +243,7 @@
                 <button
                     type="button"
                     onclick={() => toggleWeekday(opt.code)}
+                    aria-pressed={selectedWeekdays.includes(opt.code)}
                     class="cursor-pointer rounded px-2 py-1 text-base {selectedWeekdays.includes(
                         opt.code,
                     )

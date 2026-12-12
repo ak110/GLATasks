@@ -31,9 +31,6 @@
             {errorReasons[data.error] ?? "認可リクエストの内容が不正です。"}
             MCPクライアントから接続をやり直してください。
         </p>
-        <p class="mt-2 text-base text-gray-500 dark:text-gray-400">
-            エラー: {data.error}
-        </p>
     {:else if data.params}
         <h1 class="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-100">
             アクセスを許可しますか

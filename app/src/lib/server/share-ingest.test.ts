@@ -341,6 +341,18 @@ describe("DeepL APIによる訳の補完", () => {
     expect(fetch.calls).toEqual([FX_URL]);
   });
 
+  it("外部取得に失敗したログにURLや例外の内容を含めない", async () => {
+    const logs: string[] = [];
+    await buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch: async () => {
+        throw new Error("模擬の秘密");
+      },
+      log: (message) => logs.push(message),
+    });
+    expect(logs).toHaveLength(2);
+    expect(logs.join(" ")).not.toMatch(/https:|模擬の秘密/);
+  });
+
   it("DeepLの例外のログにキーを含めない", async () => {
     const logs: string[] = [];
     const base = fakeFetch({ [FX_URL]: { status: 200, body: fxBody(null) } });

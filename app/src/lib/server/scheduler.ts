@@ -1,6 +1,7 @@
+import { logFailure } from "#lib/server/service-log.ts";
 import { eq } from "drizzle-orm";
 import { rrulestr } from "rrule";
-import { SCHEDULE_TIMEZONE } from "#lib/date-time.ts";
+import { formatLocalIso, SCHEDULE_TIMEZONE } from "#lib/date-time.ts";
 
 import { getDb } from "./db";
 import { processInterval, processState } from "./process-state";
@@ -52,8 +53,8 @@ export function getSchedulerHealth(now = new Date()) {
   }
   return {
     status,
-    last_success_at: lastSuccessAt?.toISOString() ?? null,
-    last_finished_at: lastFinishedAt?.toISOString() ?? null,
+    last_success_at: lastSuccessAt ? formatLocalIso(lastSuccessAt) : null,
+    last_finished_at: lastFinishedAt ? formatLocalIso(lastFinishedAt) : null,
   };
 }
 
@@ -152,12 +153,9 @@ export async function processSchedules(now: Date): Promise<boolean> {
       });
 
       notifyScheduleExecution(userId);
-    } catch (error) {
+    } catch {
       succeeded = false;
-      console.error(
-        `[scheduler] スケジュール ${schedule.id} の処理に失敗しました。他の予定の処理は続け、この予定は次の周期で再試行します。続く例外と、この予定のrruleとDBの状態を確認してください`,
-        error,
-      );
+      logFailure("schedule", schedule.id);
     }
   }
   return succeeded;
@@ -175,12 +173,9 @@ async function tick(): Promise<void> {
     }
     state.lastRunFailed = !schedulesSucceeded || !caloriesResult.succeeded;
     if (!state.lastRunFailed) state.lastSuccessAt = new Date();
-  } catch (error) {
+  } catch {
     state.lastRunFailed = true;
-    console.error(
-      "[scheduler] 定期処理に失敗しました。DB接続と直前のログを確認してください。次の周期で再試行します。",
-      error,
-    );
+    logFailure("poll");
   } finally {
     state.lastFinishedAt = new Date();
     state.processing = false;

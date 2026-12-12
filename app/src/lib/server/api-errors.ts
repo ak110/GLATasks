@@ -1,3 +1,4 @@
+import { logFailure } from "#lib/server/service-log.ts";
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_TASK,
@@ -204,10 +205,7 @@ export function getPublicError(error: unknown): {
       message: formatApiErrorMessage(definition),
     };
   }
-  console.error(
-    "サーバー操作に失敗し、入口へinternal_error（時間をおいた再試行の案内）を返しました。続く例外のスタックトレースで失敗した箇所を確認してください",
-    error,
-  );
+  logFailure("api");
   const internal = API_ERRORS.internal_error;
   return { code: internal.code, message: formatApiErrorMessage(internal) };
 }

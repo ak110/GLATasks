@@ -196,6 +196,14 @@ test("OAuth認可の入力不正は検証済み戻り先へ分類とstateを返�
   await expect(
     page.getByRole("heading", { name: "認可リクエストエラー" }),
   ).toBeVisible();
+  await expect(
+    page.getByText("戻り先のURLがクライアントの登録内容と一致しません。", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("invalid_redirect_uri", { exact: false }),
+  ).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe("/oauth/authorize");
 });
 

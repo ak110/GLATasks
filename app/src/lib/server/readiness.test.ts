@@ -1,3 +1,4 @@
+import { formatLocalIso } from "#lib/date-time.ts";
 import {
   afterEach,
   beforeAll,
@@ -58,6 +59,61 @@ async function start() {
 }
 
 describe("GET /healthcheck/ready", () => {
+  it("日付境界でも成功・終了をホスト現地の時差付きで返す", async () => {
+    const now = new Date("2026-01-01T16:05:06.789Z");
+    vi.setSystemTime(now);
+    await start();
+    const { GET } = await import("../../routes/healthcheck/ready/+server");
+    const { scheduler } = await (await GET()).json();
+    for (const value of [
+      scheduler.last_success_at,
+      scheduler.last_finished_at,
+    ]) {
+      expect(value).toMatch(/[+-]\d{2}:\d{2}$/);
+      expect(Date.parse(value)).toBe(now.getTime());
+      expect(Number(value.slice(8, 10))).toBe(now.getDate());
+      expect(Number(value.slice(11, 13))).toBe(now.getHours());
+      expect(Number(value.slice(14, 16))).toBe(now.getMinutes());
+    }
+  });
+
+  it("時間帯と重大度と予定IDで失敗を集約でき、例外の詳細は出力しない", async () => {
+    const row = (id: number) => ({
+      userId: 123,
+      schedule: {
+        id,
+        rrule: "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY",
+        created: new Date("2025-12-31T00:00:00Z"),
+        last_fired: null,
+      },
+    });
+    database.transaction.mockRejectedValue(new Error("模擬の秘密"));
+    for (let i = 0; i < 3; i++) {
+      database.rows
+        .mockResolvedValueOnce([row(1), row(12)])
+        .mockResolvedValueOnce([]);
+    }
+    await start();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(database.transaction).toHaveBeenCalledTimes(6);
+    const calls = vi.mocked(console.error).mock.calls;
+    expect(calls).toHaveLength(6);
+    const lines = calls.map((args) => {
+      expect(args).toHaveLength(1);
+      expect(args[0]).not.toContain("模擬の秘密");
+      return String(args[0]);
+    });
+    const selected = lines.filter((line) => {
+      const timestamp = Date.parse(line.split(" ")[0]!);
+      return (
+        timestamp > Date.now() - 120_000 &&
+        timestamp <= Date.now() &&
+        line.includes(" ERROR operation=schedule id=1 [scheduler]")
+      );
+    });
+    expect(selected).toHaveLength(2);
+  });
+
   it("不健全な応答は状態ごとの確認先をnext_actionで返し、健全な応答は返さない", async () => {
     const { GET } = await import("../../routes/healthcheck/ready/+server");
     let body = await (await GET()).json();
@@ -95,8 +151,8 @@ describe("GET /healthcheck/ready", () => {
       database: "ok",
       scheduler: {
         status: "ok",
-        last_success_at: "2026-01-01T00:00:00.000Z",
-        last_finished_at: "2026-01-01T00:00:00.000Z",
+        last_success_at: formatLocalIso(new Date("2026-01-01T00:00:00.000Z")),
+        last_finished_at: formatLocalIso(new Date("2026-01-01T00:00:00.000Z")),
       },
     });
 
@@ -142,7 +198,7 @@ describe("GET /healthcheck/ready", () => {
       response = await GET();
       expect(response.status).toBe(200);
       expect((await response.json()).scheduler.last_success_at).toBe(
-        "2026-01-01T00:01:00.000Z",
+        formatLocalIso(new Date("2026-01-01T00:01:00.000Z")),
       );
     },
   );

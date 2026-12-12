@@ -234,12 +234,10 @@ export async function fetchXPost(
     const content = status === 200 ? parseFxTwitter(body, log) : undefined;
     if (content) return content;
     log(
-      `FxTwitter APIから投稿内容を取得できず、X公式のoEmbedで続行する（対応不要、HTTP ${status}）: ${fxUrl}`,
+      `FxTwitter APIから投稿内容を取得できず、X公式のoEmbedで続行する（対応不要、HTTP ${status}）`,
     );
-  } catch (error) {
-    log(
-      `FxTwitter APIの取得に失敗し、X公式のoEmbedで続行する（対応不要）: ${fxUrl}: ${String(error)}`,
-    );
+  } catch {
+    log(`FxTwitter APIの取得に失敗し、X公式のoEmbedで続行する（対応不要）`);
   }
   const canonical = `https://x.com/${post.screenName}/status/${post.id}`;
   const oembedUrl = `https://publish.twitter.com/oembed?url=${encodeURIComponent(canonical)}&omit_script=1`;
@@ -253,12 +251,10 @@ export async function fetchXPost(
       status === 200 ? parseOEmbed(body, post.screenName) : undefined;
     if (content) return content;
     log(
-      `X公式のoEmbedから投稿内容を取得できず、共有元の内容で続行する（対応不要、HTTP ${status}）: ${oembedUrl}`,
+      `X公式のoEmbedから投稿内容を取得できず、共有元の内容で続行する（対応不要、HTTP ${status}）`,
     );
-  } catch (error) {
-    log(
-      `X公式のoEmbedの取得に失敗し、共有元の内容で続行する（対応不要）: ${oembedUrl}: ${String(error)}`,
-    );
+  } catch {
+    log(`X公式のoEmbedの取得に失敗し、共有元の内容で続行する（対応不要）`);
   }
   return undefined;
 }
@@ -309,12 +305,10 @@ export async function translateWithDeepL(
     const translation = status === 200 ? parseDeepL(body) : undefined;
     if (translation) return translation;
     log(
-      `DeepL APIの日本語訳を使わず原文で続行する（日本語の原文か応答の不備、HTTP ${status}）: ${endpoint}`,
+      `DeepL APIの日本語訳を使わず原文で続行する（日本語の原文か応答の不備、HTTP ${status}）`,
     );
-  } catch (error) {
-    log(
-      `DeepL APIの翻訳に失敗し、原文で続行する（キーと利用上限を確認）: ${endpoint}: ${error instanceof Error ? error.name : typeof error}`,
-    );
+  } catch {
+    log(`DeepL APIの翻訳に失敗し、原文で続行する（キーと利用上限を確認）`);
   }
   return undefined;
 }

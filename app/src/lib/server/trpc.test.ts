@@ -139,7 +139,10 @@ describe("withApiErrorsのエラーマッピング", () => {
           data: "",
         }),
       ).rejects.toThrow("処理に失敗しました。時間をおいて再試行してください。");
-      expect(log).toHaveBeenCalled();
+      expect(log.mock.calls).toEqual([
+        [expect.stringContaining(" ERROR operation=api ")],
+      ]);
+      expect(log.mock.calls[0][0]).not.toContain("database private detail");
     } finally {
       log.mockRestore();
     }

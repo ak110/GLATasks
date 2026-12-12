@@ -17,8 +17,8 @@ function consumeFlag(): boolean {
   return found;
 }
 
-function warn(message: string, error?: unknown) {
-  console.warn(`${message}従来どおり使えます。`, error);
+function warn(message: string) {
+  console.warn(`${message}従来どおり使えます。`);
 }
 
 export async function tryAutoAddPasskey() {
@@ -38,8 +38,8 @@ export async function tryAutoAddPasskey() {
     const begin = await trpc.security.manage.mutate({ action: "beginAutoAdd" });
     if (!("options" in begin)) return;
     options = begin.options;
-  } catch (error) {
-    warn("パスキーの自動作成を開始できませんでした。", error);
+  } catch {
+    warn("パスキーの自動作成を開始できませんでした。");
     return;
   }
   let response;
@@ -48,8 +48,8 @@ export async function tryAutoAddPasskey() {
       optionsJSON: options,
       useAutoRegister: true,
     });
-  } catch (error) {
-    warn("パスキーは自動で作成されませんでした。", error);
+  } catch {
+    warn("パスキーは自動で作成されませんでした。");
     return;
   }
   try {
@@ -69,6 +69,6 @@ export async function tryAutoAddPasskey() {
         rpID: options.rp.id,
         credentialIds: [response.id],
       });
-    warn("自動で作成したパスキーを保存できませんでした。", error);
+    warn("自動で作成したパスキーを保存できませんでした。");
   }
 }
