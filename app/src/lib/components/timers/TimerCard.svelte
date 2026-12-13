@@ -298,14 +298,14 @@
         <div class="flex flex-nowrap items-center gap-2">
             <button
                 onclick={() => onAdjust(timer.id, timer.adjustMinutes)}
-                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
+                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 dark:hover:text-blue-400"
                 data-testid="timer-plus-btn"
             >
                 +{timer.adjustMinutes}分
             </button>
             <button
                 onclick={() => onAdjust(timer.id, -timer.adjustMinutes)}
-                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
+                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 dark:hover:text-blue-400"
                 data-testid="timer-minus-btn"
             >
                 -{timer.adjustMinutes}分

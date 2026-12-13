@@ -253,7 +253,7 @@
             {/if}
             <button
                 onclick={openNewForm}
-                class="mt-4 w-full cursor-pointer rounded bg-blue-100 px-4 py-2 text-blue-600 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
+                class="mt-4 w-full cursor-pointer rounded bg-blue-100 px-4 py-2 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
                 data-testid="schedule-add-btn"
             >
                 定期TODOを追加

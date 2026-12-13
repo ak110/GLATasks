@@ -1,3 +1,4 @@
+import { expectButtonContrast } from "./helpers/empty-state-contrast";
 import {
   isTrpcUrl,
   uniqueTestName,
@@ -36,13 +37,24 @@ test.describe("tasks", () => {
 
   test("タスクを追加すると一覧に表示される", async ({ page }) => {
     const taskTitle = `タスク_${uniqueTestName("e2e")}`;
-    await page.fill('textarea[placeholder*="タスクを追加"]', taskTitle);
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-    await expect(
-      page.locator('[data-testid="task-item"]').filter({ hasText: taskTitle }),
-    ).toBeVisible({
-      timeout: 15000,
-    });
+    const form = page.getByTestId("task-add-form");
+    const input = form.locator("textarea");
+    const submit = form.locator('button[type="submit"]');
+    await expect(submit).toBeHidden();
+    const rows = page.getByTestId("task-item");
+    const count = await rows.count();
+    await input.focus();
+    await expectButtonContrast(submit);
+    await expect(input).toBeFocused();
+    await submit.click();
+    await expect(rows).toHaveCount(count);
+    await input.fill(taskTitle);
+    await expectButtonContrast(submit);
+    await submit.click();
+    const task = rows.filter({ hasText: taskTitle });
+    await expect(task).toBeVisible({ timeout: 15000 });
+    await waitForPersistedTask(task);
+    await expect(rows).toHaveCount(count + 1);
   });
 
   test("タスク追加後は入力欄が折りたたまれる", async ({ page }) => {

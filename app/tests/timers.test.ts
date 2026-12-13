@@ -1,3 +1,4 @@
+import { expectButtonContrast } from "./helpers/empty-state-contrast";
 import { uniqueTestName, makeContextOptions } from "./helpers/common";
 import {
   test,
@@ -369,13 +370,17 @@ test.describe("timers", () => {
       .filter({ hasText: timerName });
     await expect(card).toBeVisible({ timeout: 10000 });
 
-    await card.locator('[data-testid="timer-plus-btn"]').click();
+    const plus = card.getByTestId("timer-plus-btn");
+    await expectButtonContrast(plus);
+    await plus.click();
     await expect(card.locator('[data-testid="timer-display"]')).toHaveText(
       "00:10:00",
       { timeout: 5000 },
     );
 
-    await card.locator('[data-testid="timer-minus-btn"]').click();
+    const minus = card.getByTestId("timer-minus-btn");
+    await expectButtonContrast(minus);
+    await minus.click();
     await expect(card.locator('[data-testid="timer-display"]')).toHaveText(
       "00:05:00",
       { timeout: 5000 },

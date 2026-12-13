@@ -143,7 +143,7 @@
                     type="submit"
                     onfocus={() => (formFocused = true)}
                     onblur={handleBlur}
-                    class="cursor-pointer rounded bg-blue-100 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
+                    class="cursor-pointer rounded bg-blue-100 px-3 py-1.5 text-base text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
                 >
                     追加
                 </button>

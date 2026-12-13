@@ -1,3 +1,4 @@
+import { expectButtonContrast } from "./helpers/empty-state-contrast";
 import {
   uniqueTestName,
   setupTestList,
@@ -80,6 +81,7 @@ test.describe("schedule", () => {
   test("定期TODOの作成とスケジュール一覧への表示", async ({ page }) => {
     const title = `週次TODO_${uniqueTestName("e2e")}`;
     await openScheduleDialog(page);
+    await expectButtonContrast(page.getByTestId("schedule-add-btn"));
     await createWeeklySchedule(page, title);
 
     const item = page
