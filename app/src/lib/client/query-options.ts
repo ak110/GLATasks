@@ -4,6 +4,7 @@ import {
   mergeActiveTasks,
   type ActiveTasksCache,
 } from "#lib/client/tasks/task-cache.ts";
+import { collectTagCandidates } from "#lib/tag-sort.ts";
 import { setServerOffset } from "#lib/client/timers/time-sync.ts";
 
 type ShowType = RouterInputs["lists"]["list"];
@@ -60,6 +61,18 @@ export const activeTasksOptions = (client: QueryClient) => ({
     );
   },
   staleTime: Infinity,
+});
+export const activeTagCandidatesOptions = (listId: number | null) => ({
+  queryKey: [...queryKeys.tasks, listId, "active", "tag-candidates"] as const,
+  enabled: listId !== null,
+  meta: { dismissToastOnDeactivate: true },
+  queryFn: async () => {
+    const result = await trpc.tasks.list.query({
+      listId: listId!,
+      showType: "active",
+    });
+    return result.status === 200 ? collectTagCandidates(result.data) : [];
+  },
 });
 export const archiveTagCandidatesOptions = (listId: number | null) => ({
   queryKey: [...queryKeys.archivedTasks(listId), "tag-candidates"] as const,

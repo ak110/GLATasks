@@ -2,6 +2,15 @@
     import { onMount } from "svelte";
     import type { ActionData, PageData } from "./$types";
 
+    import {
+        createQuery,
+        hashKey,
+        useQueryClient,
+    } from "@tanstack/svelte-query";
+    import { activeTagCandidatesOptions } from "#lib/client/query-options.ts";
+    import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
+    import { SSE_EVENTS } from "#lib/sse-events.ts";
+    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import TagEditor from "#lib/components/tasks/TagEditor.svelte";
     import { TagsSchema, type TagInfo } from "#lib/schemas.ts";
@@ -31,6 +40,17 @@
         if (!added) return undefined;
         return data.lists.find((list) => list.id === added.listId)?.title ?? "";
     });
+    let listId = $state<number>();
+    const candidateOptions = $derived(
+        activeTagCandidatesOptions(
+            ready && addedListTitle === undefined ? (listId ?? null) : null,
+        ),
+    );
+    const candidates = createQuery(() => candidateOptions);
+    subscribeQueryEvents(useQueryClient(), [
+        SSE_EVENTS.tasksUpdated,
+        SSE_EVENTS.listsUpdated,
+    ]);
 </script>
 
 <svelte:head>
@@ -96,6 +116,7 @@
                         <select
                             id="list_id"
                             name="list_id"
+                            bind:value={listId}
                             required
                             class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700"
                         >
@@ -106,7 +127,33 @@
                     </div>
                     <fieldset class="mb-3 min-w-0" disabled={!ready}>
                         <legend class="mb-1 font-medium">タグ</legend>
-                        <TagEditor bind:tags bind:input candidates={[]} />
+                        {#if candidates.isLoading}
+                            <p role="status">タグ候補を読み込んでいます。</p>
+                        {:else if candidates.isError}
+                            <div
+                                role="alert"
+                                data-query-error-key={hashKey(
+                                    candidateOptions.queryKey,
+                                )}
+                            >
+                                <p>
+                                    タグ候補を更新できませんでした。タグは手入力できます。
+                                </p>
+                                <button
+                                    type="button"
+                                    class={grayButtonClass}
+                                    disabled={candidates.isFetching}
+                                    onclick={() => void candidates.refetch()}
+                                >
+                                    再試行
+                                </button>
+                            </div>
+                        {/if}
+                        <TagEditor
+                            bind:tags
+                            bind:input
+                            candidates={candidates.data ?? []}
+                        />
                         <input
                             type="hidden"
                             name="tags"

@@ -86,7 +86,7 @@
                             type="button"
                             onclick={() =>
                                 addTag(candidate.name, candidate.color)}
-                            class="inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-base leading-tight opacity-70 hover:opacity-100 {getTagColorClass(
+                            class="inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-base leading-tight hover:underline {getTagColorClass(
                                 candidate.color,
                             )}"
                             data-testid="tag-editor-candidate"

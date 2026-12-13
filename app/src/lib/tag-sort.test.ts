@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { TagInfo } from "./types";
-import { compareTagName } from "./tag-sort";
+import { collectTagCandidates, compareTagName } from "./tag-sort";
 
 function makeTag(name: string): TagInfo {
   return { name, color: "slate" };
@@ -41,4 +41,14 @@ describe("compareTagName", () => {
     expect(compareTagName(makeTag("b"), makeTag("a"))).toBeGreaterThan(0);
     expect(compareTagName(makeTag("a"), makeTag("b"))).toBeLessThan(0);
   });
+});
+
+it("候補は名前順に並び、同名なら先のタスクの色を保つ", () => {
+  const first: TagInfo = { name: "資料", color: "red" };
+  expect(
+    collectTagCandidates([
+      { tags: [first] },
+      { tags: [makeTag("資料"), makeTag("確認")] },
+    ]),
+  ).toEqual([makeTag("確認"), first]);
 });

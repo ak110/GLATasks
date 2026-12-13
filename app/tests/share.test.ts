@@ -1,20 +1,92 @@
 import {
   uniqueTestName,
   makeContextOptions,
+  addTask,
+  setupTestLists,
+  cleanupTestLists,
+  toggleTaskAndWaitForUpdate,
+  waitForSuccessfulMutationResponse,
   setupTestList,
   cleanupTestList,
 } from "./helpers/common";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
-const LIST_NAME = `shareテスト_${uniqueTestName("e2e")}`;
+const LIST_NAME = `000_shareテスト_${uniqueTestName("e2e")}`;
+
+const OTHER_LIST = uniqueTestName("旅行リスト");
+const ENTRIES = ["Android共有", "右クリック", "ポップアップ"];
+const EMPTY_LISTS = ENTRIES.map((entry) => uniqueTestName(entry + "空"));
+const LISTS = [LIST_NAME, OTHER_LIST, ...EMPTY_LISTS];
+
+async function addTaggedTask(page: Page, ...tags: string[]) {
+  const form = page.getByTestId("task-add-form");
+  await form.locator("textarea").focus();
+  const input = form.getByTestId("tag-editor-input");
+  for (const tag of tags) {
+    await input.fill(tag);
+    await input.press("Enter");
+  }
+  return addTask(page, uniqueTestName("候補元"));
+}
+
+async function openShare(page: Page, entry: string, title: string) {
+  const params = new URLSearchParams(
+    entry === "Android共有"
+      ? { text: title }
+      : { title, url: "https://example.com/article" },
+  );
+  if (entry === "Android共有") {
+    await page.setViewportSize({ width: 360, height: 740 });
+  }
+  if (entry === "ポップアップ") {
+    params.set("in_popup", "1");
+    await page.goto("/auth/login");
+    await page.setContent(
+      `<iframe title="取り込み" width="500" height="500" src="/share/ingest?${params}"></iframe>`,
+    );
+    return page.frameLocator("iframe").locator("form");
+  }
+  await page.goto("/share/ingest?" + params.toString());
+  return page.locator("form");
+}
 
 test.describe("share/ingest", () => {
   test.beforeAll(async ({ browser }) => {
-    await setupTestList(browser, LIST_NAME);
+    await setupTestLists(browser, LISTS);
+    const page = await browser.newPage(makeContextOptions());
+    try {
+      await Promise.all([
+        page.goto("/"),
+        waitForSuccessfulMutationResponse(page, "lists.list"),
+      ]);
+      const lists = page.getByTestId("list-select-btn");
+      await lists.filter({ hasText: OTHER_LIST }).click();
+      await addTaggedTask(page, "旅行");
+      await lists.filter({ hasText: LIST_NAME }).click();
+      const archived = await addTaggedTask(page, "過去");
+      const checkbox = archived.getByRole("checkbox");
+      await toggleTaskAndWaitForUpdate(page, checkbox);
+      await toggleTaskAndWaitForUpdate(page, checkbox);
+      await Promise.all([
+        waitForSuccessfulMutationResponse(page, "lists.clear"),
+        page.getByTitle("完了済みタスクを非表示にする").click(),
+      ]);
+      await expect(archived).toHaveCount(0);
+      await addTaggedTask(page, "確認", "資料");
+      await addTaggedTask(page, "確認");
+      const form = page.getByTestId("task-add-form");
+      await form.locator("textarea").focus();
+      await expect(form.getByTestId("tag-editor-candidate")).toHaveText([
+        "+ 確認",
+        "+ 資料",
+      ]);
+    } finally {
+      await page.close();
+    }
   });
 
   test.afterAll(async ({ browser }) => {
-    await cleanupTestList(browser, LIST_NAME);
+    await cleanupTestLists(browser, LISTS);
   });
 
   test("title と url を渡すとフォームに初期値が表示される", async ({
@@ -75,66 +147,144 @@ test.describe("share/ingest", () => {
     expect(new URL(page.url()).pathname).toBe("/share/ingest");
   });
 
-  for (const entry of ["Android共有", "右クリック", "ポップアップ"]) {
-    test(entry + "から複数タグとTODOを付けて保存できる", async ({ page }) => {
-      const title = uniqueTestName(entry);
-      const url = "https://example.com/article";
-      const params = new URLSearchParams(
-        entry === "Android共有" ? { text: title } : { title, url },
-      );
-      const popup = entry === "ポップアップ";
-      if (entry === "Android共有") {
-        await page.setViewportSize({ width: 360, height: 740 });
-      }
-      if (popup) params.set("in_popup", "1");
-      const target = "/share/ingest?" + params.toString();
-      if (popup) {
-        await page.goto("/auth/login");
-        await page.setContent(
-          `<iframe title="取り込み" width="500" height="500" src="${target}"></iframe>`,
+  for (const [index, entry] of ENTRIES.entries()) {
+    test(
+      entry + "からリスト別の候補を選び複数タグとTODOを付けて保存できる",
+      async ({ page }) => {
+        const title = uniqueTestName(entry);
+        const form = await openShare(page, entry, title);
+        const list = form.getByLabel("リスト");
+        const candidates = form.getByTestId("tag-editor-candidate");
+        await expect(list.locator("option:checked")).toHaveText(LIST_NAME);
+        await expect(candidates).toHaveText(["+ 確認", "+ 資料"]);
+        await list.selectOption({ label: OTHER_LIST });
+        await expect(candidates).toHaveText(["+ 旅行"]);
+        await list.selectOption({ label: LIST_NAME });
+        await expect(candidates).toHaveText(["+ 確認", "+ 資料"]);
+        const id = await list.inputValue();
+        const candidate = candidates.filter({ hasText: "資料" });
+        const color = await candidate.evaluate(
+          (el) => getComputedStyle(el).backgroundColor,
         );
-      } else {
-        await page.goto(target);
-      }
-      const form = (popup ? page.frameLocator("iframe") : page).locator("form");
-      const list = form.getByLabel("リスト");
-      await list.selectOption({ label: LIST_NAME });
-      const id = await list.inputValue();
-      const input = form.getByTestId("tag-editor-input");
-      await input.fill("資料");
-      await form.getByTestId("tag-editor-add").click();
-      await input.fill("確認");
-      await input.press("Enter");
-      await expect(form.getByTestId("tag-editor-current")).toHaveCount(2);
-      await form.getByLabel("TODO").check();
-      const submit = form.getByRole("button", { name: "タスクを追加" });
-      await expect(submit).toBeInViewport();
-      await submit.click();
-      if (popup) {
-        const frame = page.frameLocator("iframe");
-        const status = frame.getByRole("status").filter({ hasText: LIST_NAME });
-        await expect(status.getByRole("heading", { level: 1 })).toHaveText(
-          `「${LIST_NAME}」にタスクを追加しました。`,
-        );
-        await expect(frame.getByRole("heading", { level: 1 })).toHaveCount(1);
-      } else {
-        await page.waitForURL("/#" + id);
-      }
-      await page.goto("/#" + id);
-      await page.reload();
-      const row = page.getByTestId("task-item").filter({ hasText: title });
-      await expect(row).toHaveCount(1);
-      if (entry !== "Android共有") await expect(row).toContainText(url);
-      await expect(
-        row.getByTestId("task-tags").getByText("資料", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        row.getByTestId("task-tags").getByText("確認", { exact: true }),
-      ).toBeVisible();
-      await expect(row.getByTestId("task-kind-todo")).toBeVisible();
-      await expect(row.getByRole("checkbox")).not.toBeChecked();
-    });
+        await candidate.click();
+        await expect(candidates).toHaveText(["+ 確認"]);
+        await form.getByRole("button", { name: "タグ 資料 を外す" }).click();
+        await expect(candidate).toBeVisible();
+        await candidate.click();
+        const input = form.getByTestId("tag-editor-input");
+        await input.fill("確認");
+        await input.press("Enter");
+        await expect(form.getByTestId("tag-editor-current")).toHaveCount(2);
+        await form.getByLabel("TODO").check();
+        const submit = form.getByRole("button", { name: "タスクを追加" });
+        await expect(submit).toBeInViewport();
+        await submit.click();
+        if (entry === "ポップアップ") {
+          const frame = page.frameLocator("iframe");
+          const status = frame
+            .getByRole("status")
+            .filter({ hasText: LIST_NAME });
+          await expect(status.getByRole("heading", { level: 1 })).toHaveText(
+            `「${LIST_NAME}」にタスクを追加しました。`,
+          );
+          await expect(frame.getByRole("heading", { level: 1 })).toHaveCount(1);
+        } else {
+          await page.waitForURL("/#" + id);
+        }
+        await page.goto("/#" + id);
+        await page.reload();
+        const row = page.getByTestId("task-item").filter({ hasText: title });
+        await expect(row).toHaveCount(1);
+        if (entry !== "Android共有")
+          await expect(row).toContainText("https://example.com/article");
+        await expect(
+          row.getByTestId("task-tags").getByText("資料", { exact: true }),
+        ).toHaveCSS("background-color", color);
+        await expect(
+          row.getByTestId("task-tags").getByText("確認", { exact: true }),
+        ).toBeVisible();
+        await expect(row.getByTestId("task-kind-todo")).toBeVisible();
+        await expect(row.getByRole("checkbox")).not.toBeChecked();
+      },
+    );
+
+    test(
+      entry + "の候補がないリストではタグなしでも手入力でも追加できる",
+      async ({ page }) => {
+        const emptyList = EMPTY_LISTS[index];
+        for (const tag of ["", "手入力"]) {
+          const title = uniqueTestName(entry);
+          const form = await openShare(page, entry, title);
+          const candidates = form.getByTestId("tag-editor-candidate");
+          await expect(candidates).toHaveCount(2);
+          const list = form.getByLabel("リスト");
+          await Promise.all([
+            waitForSuccessfulMutationResponse(page, "tasks.list"),
+            list.selectOption({ label: emptyList }),
+          ]);
+          await expect(candidates).toHaveCount(0);
+          const id = await list.inputValue();
+          if (tag) await form.getByTestId("tag-editor-input").fill(tag);
+          await form.getByRole("button", { name: "タスクを追加" }).click();
+          if (entry === "ポップアップ") {
+            await expect(
+              page.frameLocator("iframe").getByTestId("ingest-added"),
+            ).toContainText(emptyList);
+          } else {
+            await page.waitForURL("/#" + id);
+          }
+          await page.goto("/#" + id);
+          await page.reload();
+          const row = page.getByTestId("task-item").filter({ hasText: title });
+          await expect(row).toHaveCount(1);
+          if (tag) await expect(row.getByTestId("task-tags")).toHaveText(tag);
+          else await expect(row.getByTestId("task-tags")).toHaveCount(0);
+        }
+      },
+    );
   }
+
+  test("タグ候補の取得に失敗しても入力を保ち、再試行できる", async ({
+    page,
+  }) => {
+    let fail = true;
+    await page.route("**/api/trpc/**", async (route) => {
+      const procedures = new URL(route.request().url()).pathname
+        .slice("/api/trpc/".length)
+        .split(",");
+      const index = procedures.indexOf("tasks.list");
+      if (!fail || index < 0) return route.continue();
+      const response = await route.fetch();
+      const json: unknown[] = await response.json();
+      json[index] = {
+        error: {
+          message: "タグ候補の取得失敗",
+          code: -32603,
+          data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+        },
+      };
+      await route.fulfill({ response, json });
+    });
+    const title = uniqueTestName("再試行");
+    const form = await openShare(page, "Android共有", title);
+    const input = form.getByTestId("tag-editor-input");
+    await input.fill("手入力");
+    const alert = form.getByRole("alert");
+    await expect(alert).toContainText("タグ候補を更新できませんでした");
+    await expect(page.getByTestId("toast-error")).toHaveCount(0);
+    await expect(
+      form.getByRole("button", { name: "タスクを追加" }),
+    ).toBeEnabled();
+    fail = false;
+    await alert.getByRole("button", { name: "再試行" }).click();
+    await expect(form.getByTestId("tag-editor-candidate")).toHaveText([
+      "+ 確認",
+      "+ 資料",
+    ]);
+    await expect(alert).toHaveCount(0);
+    await expect(input).toHaveValue("手入力");
+    await expect(form.getByLabel("内容")).toHaveValue(title);
+  });
 
   for (const mode of ["タグのみ", "TODOのみ", "指定を解除", "指定なし"]) {
     test(mode + "で保存した種別とタグを確認できる", async ({ page }) => {

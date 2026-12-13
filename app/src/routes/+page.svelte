@@ -16,13 +16,12 @@
     import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
     import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
     import { uploadAttachment } from "#lib/client/attachments/attachment-utils.ts";
-    import { SvelteMap } from "svelte/reactivity";
     import type { TaskStatus } from "#lib/schemas.ts";
     import type {
         TaskAddSubmission,
         TaskEditSubmission,
     } from "#lib/client/tasks/task-form-types.ts";
-    import type { TagInfo, TaskListItem } from "#lib/types.ts";
+    import type { TaskListItem } from "#lib/types.ts";
     import {
         isTempTaskId,
         sortByTaskOrder,
@@ -30,7 +29,7 @@
         type ActiveTasksCache,
     } from "#lib/client/tasks/task-cache.ts";
     import { groupSearchResultsByList } from "#lib/client/search/search-grouping.ts";
-    import { compareTagName } from "#lib/tag-sort.ts";
+    import { collectTagCandidates, compareTagName } from "#lib/tag-sort.ts";
     import Header from "#lib/components/layout/Header.svelte";
     import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import ListSidebar from "#lib/components/lists/ListSidebar.svelte";
@@ -134,13 +133,7 @@
                 compareTagName,
             );
         }
-        const seen = new SvelteMap<string, TagInfo>();
-        for (const t of tasks) {
-            for (const tag of t.tags) {
-                if (!seen.has(tag.name)) seen.set(tag.name, tag);
-            }
-        }
-        return [...seen.values()].sort(compareTagName);
+        return collectTagCandidates(tasks);
     });
     const isLoading = $derived(
         listsQuery.isLoading ||
