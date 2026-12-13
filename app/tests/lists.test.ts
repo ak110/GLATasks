@@ -192,8 +192,16 @@ test.describe("lists", () => {
     const listRow = page
       .locator('[data-testid="list-item"]')
       .filter({ hasText: originalName });
+    const menuButton = listRow.getByTestId("list-menu-btn");
+    await page.mouse.move(0, 0);
+    await listRow.getByTestId("list-select-btn").press("Tab");
+    await expect(menuButton).toBeFocused();
+    await expect(menuButton).toHaveCSS("opacity", "1");
+    await page.keyboard.press("Shift+Tab");
+    await expect(menuButton).toHaveCSS("opacity", "0");
     await listRow.hover();
-    await listRow.locator('[data-testid="list-menu-btn"]').click();
+    await expect(menuButton).toHaveCSS("opacity", "1");
+    await menuButton.click();
     await page.click('button:has-text("名前変更")');
     const dialogInput = page.locator('[role="dialog"] input[type="text"]');
     await dialogInput.fill(newName);

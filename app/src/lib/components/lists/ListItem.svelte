@@ -73,7 +73,7 @@
         }}
     >
         <button
-            class="cursor-pointer rounded px-2 py-2.5 text-base text-gray-400 hover:bg-gray-100 hover:text-gray-700 sm:opacity-0 sm:group-hover:opacity-100 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+            class="min-w-11 cursor-pointer rounded px-2 py-2.5 text-base text-gray-600 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current sm:min-w-6 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-200"
             onclick={(e) => {
                 e.stopPropagation();
                 onToggleMenu(list.id);
