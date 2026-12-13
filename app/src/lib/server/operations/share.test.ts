@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createTask } from "#lib/server/api.ts";
 import { ApiError } from "../api-errors";
 
 vi.mock("#lib/server/api.ts", () => ({
@@ -9,6 +10,37 @@ vi.mock("#lib/server/api.ts", () => ({
 const { actions } = await import("../../../routes/share/ingest/+page.server");
 
 describe("共有取り込みのエラー", () => {
+  it.each([
+    { tags: "{" },
+    { tags: JSON.stringify([{ name: "資料", color: "unknown" }]) },
+    {
+      tags: JSON.stringify(
+        Array.from({ length: 33 }, (_, i) => ({
+          name: String(i),
+          color: "sky",
+        })),
+      ),
+    },
+    { kind: "completed" },
+  ])("不正な指定は保存前に拒否する: %o", async (fields) => {
+    vi.mocked(createTask).mockClear();
+    const body = new URLSearchParams({ list_id: "1", text: "追加" });
+    for (const [key, value] of Object.entries(fields)) body.set(key, value);
+    const request = new Request("http://localhost/share/ingest", {
+      method: "POST",
+      body,
+    });
+    const response = await actions.default({
+      request,
+      locals: { user_id: 42 },
+    } as Parameters<typeof actions.default>[0]);
+    expect(response).toMatchObject({
+      status: 400,
+      data: { error: "タグとTODOの指定を確認してください。" },
+    });
+    expect(createTask).not.toHaveBeenCalled();
+  });
+
   it("存在しないリストへの追加はMCPと同じ表示文言を返す", async () => {
     const request = new Request("http://localhost/share/ingest", {
       method: "POST",

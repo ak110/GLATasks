@@ -5,11 +5,14 @@
     interface Props {
         tags: TagInfo[];
         candidates: TagInfo[];
+        input?: string;
     }
 
-    let { tags = $bindable(), candidates }: Props = $props();
-
-    let input = $state("");
+    let {
+        tags = $bindable(),
+        candidates,
+        input = $bindable(""),
+    }: Props = $props();
 
     const availableCandidates = $derived(
         candidates.filter((c) => !tags.some((t) => t.name === c.name)),
@@ -28,7 +31,7 @@
     }
 
     function handleInputKeydown(e: KeyboardEvent) {
-        if (e.key === "Enter") {
+        if (e.key === "Enter" && !e.isComposing) {
             e.preventDefault();
             addTag(input);
             input = "";
@@ -49,7 +52,7 @@
         >
             {#each tags as tag (tag.name)}
                 <span
-                    class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-sm leading-tight {getTagColorClass(
+                    class="inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-sm leading-tight wrap-anywhere {getTagColorClass(
                         tag.color,
                     )}"
                     data-testid="tag-editor-current"
@@ -102,7 +105,8 @@
             onkeydown={handleInputKeydown}
             placeholder="新しいタグ"
             maxlength={40}
-            class="flex-1 rounded border border-gray-200 px-2 py-1 text-base focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            aria-label="新しいタグ"
+            class="min-w-0 flex-1 rounded border border-gray-200 px-2 py-1 text-base focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             data-testid="tag-editor-input"
         />
         <button

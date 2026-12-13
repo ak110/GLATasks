@@ -37,8 +37,29 @@ export const actions: Actions = {
     const listId = Number(data.get("list_id"));
     const text = data.get("text");
 
-    const parsed = CreateTaskSchema.safeParse({ listId, text });
+    const rawTags = data.get("tags");
+    let tags: unknown = [];
+    if (rawTags !== null) {
+      try {
+        tags = JSON.parse(String(rawTags));
+      } catch {
+        return fail(400, { error: "タグとTODOの指定を確認してください。" });
+      }
+    }
+    const parsed = CreateTaskSchema.safeParse({
+      listId,
+      text,
+      tags,
+      kind: data.get("kind") ?? "normal",
+    });
     if (!parsed.success) {
+      if (
+        parsed.error.issues.some(
+          (issue) => issue.path[0] === "tags" || issue.path[0] === "kind",
+        )
+      ) {
+        return fail(400, { error: "タグとTODOの指定を確認してください。" });
+      }
       return fail(400, {
         error:
           "入力内容が不正です。共有するテキストを1文字以上入力し、追加先のリストを選んでください。",

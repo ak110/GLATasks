@@ -75,6 +75,126 @@ test.describe("share/ingest", () => {
     expect(new URL(page.url()).pathname).toBe("/share/ingest");
   });
 
+  for (const entry of ["Android共有", "右クリック", "ポップアップ"]) {
+    test(entry + "から複数タグとTODOを付けて保存できる", async ({ page }) => {
+      const title = uniqueTestName(entry);
+      const url = "https://example.com/article";
+      const params = new URLSearchParams(
+        entry === "Android共有" ? { text: title } : { title, url },
+      );
+      const popup = entry === "ポップアップ";
+      if (entry === "Android共有") {
+        await page.setViewportSize({ width: 360, height: 740 });
+      }
+      if (popup) params.set("in_popup", "1");
+      const target = "/share/ingest?" + params.toString();
+      if (popup) {
+        await page.goto("/auth/login");
+        await page.setContent(
+          `<iframe title="取り込み" width="500" height="500" src="${target}"></iframe>`,
+        );
+      } else {
+        await page.goto(target);
+      }
+      const form = (popup ? page.frameLocator("iframe") : page).locator("form");
+      const list = form.getByLabel("リスト");
+      await list.selectOption({ label: LIST_NAME });
+      const id = await list.inputValue();
+      const input = form.getByTestId("tag-editor-input");
+      await input.fill("資料");
+      await form.getByTestId("tag-editor-add").click();
+      await input.fill("確認");
+      await input.press("Enter");
+      await expect(form.getByTestId("tag-editor-current")).toHaveCount(2);
+      await form.getByLabel("TODO").check();
+      const submit = form.getByRole("button", { name: "タスクを追加" });
+      await expect(submit).toBeInViewport();
+      await submit.click();
+      if (popup) {
+        const frame = page.frameLocator("iframe");
+        const status = frame.getByRole("status").filter({ hasText: LIST_NAME });
+        await expect(status.getByRole("heading", { level: 1 })).toHaveText(
+          `「${LIST_NAME}」にタスクを追加しました。`,
+        );
+        await expect(frame.getByRole("heading", { level: 1 })).toHaveCount(1);
+      } else {
+        await page.waitForURL("/#" + id);
+      }
+      await page.goto("/#" + id);
+      await page.reload();
+      const row = page.getByTestId("task-item").filter({ hasText: title });
+      await expect(row).toHaveCount(1);
+      if (entry !== "Android共有") await expect(row).toContainText(url);
+      await expect(
+        row.getByTestId("task-tags").getByText("資料", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        row.getByTestId("task-tags").getByText("確認", { exact: true }),
+      ).toBeVisible();
+      await expect(row.getByTestId("task-kind-todo")).toBeVisible();
+      await expect(row.getByRole("checkbox")).not.toBeChecked();
+    });
+  }
+
+  for (const mode of ["タグのみ", "TODOのみ", "指定を解除", "指定なし"]) {
+    test(mode + "で保存した種別とタグを確認できる", async ({ page }) => {
+      const title = uniqueTestName(mode);
+      await page.goto("/share/ingest?text=" + encodeURIComponent(title));
+      await page.getByLabel("リスト").selectOption({ label: LIST_NAME });
+      const input = page.getByTestId("tag-editor-input");
+      const todo = page.getByLabel("TODO");
+      if (mode === "タグのみ") await input.fill("資料");
+      if (mode === "TODOのみ") await todo.check();
+      if (mode === "指定を解除") {
+        await input.fill("確認");
+        await input.press("Enter");
+        await page.getByRole("button", { name: "タグ 確認 を外す" }).click();
+        await todo.check();
+        await todo.uncheck();
+      }
+      await page.getByRole("button", { name: "タスクを追加" }).click();
+      await page.waitForURL(/\/#\d+$/);
+      await page.reload();
+      const row = page.getByTestId("task-item").filter({ hasText: title });
+      await expect(row).toHaveCount(1);
+      await expect(row.getByTestId("task-kind-todo")).toHaveCount(
+        mode === "TODOのみ" ? 1 : 0,
+      );
+      if (mode === "タグのみ") {
+        await expect(row.getByTestId("task-tags")).toHaveText("資料");
+      } else {
+        await expect(row.getByTestId("task-tags")).toHaveCount(0);
+      }
+    });
+  }
+
+  test("タグが33個のときは追加できず、減らしてから1件だけ登録できる", async ({
+    page,
+  }) => {
+    const title = uniqueTestName("上限");
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/share/ingest?text=" + encodeURIComponent(title));
+    await page.getByLabel("リスト").selectOption({ label: LIST_NAME });
+    const input = page.getByTestId("tag-editor-input");
+    for (let i = 1; i <= 33; i++) {
+      await input.fill("分類" + i);
+      await input.press("Enter");
+    }
+    const submit = page.getByRole("button", { name: "タスクを追加" });
+    await expect(page.getByRole("alert")).toContainText("32個");
+    await expect(submit).toBeDisabled();
+    await page.getByRole("button", { name: "タグ 分類33 を外す" }).click();
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await page.waitForURL(/\/#\d+$/);
+    await page.reload();
+    const row = page.getByTestId("task-item").filter({ hasText: title });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByTestId("task-tags").getByText(/^分類/)).toHaveCount(
+      32,
+    );
+  });
+
   test("text パラメータがフォームに反映される", async ({ page }) => {
     const title = "テストページ";
     const text = "共有テキスト";
