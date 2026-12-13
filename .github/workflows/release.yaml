@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$(git rev-parse --verify HEAD)" != "$GITHUB_SHA" ]]; then
-            echo "Checked-out HEAD does not match the dispatched commit. Check the checkout log and the run's commit before retrying." >&2
+            echo "Checked-out HEAD does not match the dispatched commit." >&2
             exit 1
           fi
 
@@ -173,8 +173,9 @@ jobs:
           TAG: ${{ steps.next.outputs.next }}
         run: |
           set -euo pipefail
+          guide='[配備イメージの来歴を検証する](https://ak110.github.io/GLATasks/development/development.html#配備イメージの来歴を検証する) · [証明一覧](https://github.com/ak110/GLATasks/attestations)'
           if gh release view --json body --jq .body -- "$TAG" > release-notes.md; then
-            if grep -Fxq '### ビルド来歴の検証' release-notes.md; then
+            if grep -Fxq -e '### ビルド来歴の検証' -e "$guide" release-notes.md; then
               exit 0
             fi
             existing_release=true
@@ -183,21 +184,7 @@ jobs:
             existing_release=false
           fi
 
-          cat >> release-notes.md <<'NOTES'
-
-          ### ビルド来歴の検証
-
-          [証明一覧](https://github.com/ak110/GLATasks/attestations)。
-          証明のソースコミットはこのReleaseのタグが指すコミット。
-          GitHub CLIで `gh auth login` を実行するか、`GH_TOKEN` を設定してから検証する。
-          配備に成功すると、実際のイメージのdigestを指定したコマンドが追記される。
-
-          ```bash
-          gh attestation verify "oci://ghcr.io/ak110/glatasks@${IMAGE_DIGEST}" \
-            --repo ak110/GLATasks --signer-workflow ak110/GLATasks/.github/workflows/deploy.yaml \
-            --source-digest "${SOURCE_COMMIT}"
-          ```
-          NOTES
+          printf '\n%s\n' "$guide" >> release-notes.md
 
           if "$existing_release"; then
             gh release edit --notes-file release-notes.md -- "$TAG"

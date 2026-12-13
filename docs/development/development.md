@@ -351,10 +351,7 @@ CIでは失敗したケースを2回まで再試行して証拠を集め、再�
 
 [Deployの実行一覧](https://github.com/ak110/GLATasks/actions/workflows/deploy.yaml)で、対象のタグまたはコミットから起動した今回の実行を開く。
 `build-and-push`ジョブの`Record verification command`が成功していれば、来歴は発行済みである。
-その場合、`Retry image provenance`が成功なら再試行で回復し、スキップなら初回で成功している。
-`Record verification command`が成功していなければ、再試行がスキップされていても初回の成功とは判断しない。
-`Build and push Docker image to GHCR`と`Validate pushed image digest`で、pushとdigestの結果を確認する。
-pushとdigestの確認結果が正常なら、`Attest image provenance`から発行と待機のログを順に確認する。
+成功していなければ、イメージのpush、digestの検証、来歴発行の順にログで停止箇所を確認する。
 発行の成功を確認できなければ`deploy`に進まない。
 
 Releaseの作成に成功しても、今回の配備が成功したとは限らない。
