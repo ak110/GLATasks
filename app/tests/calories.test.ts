@@ -417,8 +417,9 @@ test.describe("calories", () => {
       await dialog.getByLabel("kcal").fill(kcal);
       await dialog.getByRole("button", { name: "変更", exact: true }).click();
       await expect(dialog).toHaveCount(0);
+      if (kcal === "300") await expect.poll(itemUpdate.count).toBe(1);
     }
-    await page.waitForTimeout(500);
+    await expect(page.getByText("品目を保存中")).toBeAttached();
     expect(itemUpdate.count()).toBe(1);
     itemUpdate.release();
     await expect.poll(itemUpdate.count).toBe(2);

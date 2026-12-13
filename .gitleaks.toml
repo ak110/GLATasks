@@ -1,0 +1,15 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "公開されているパスキー提供元のAAGUID"
+condition = "AND"
+regexes = ["^[0-9a-f-]{36}$"]
+paths = ['''(^|/)src/lib/server/passkey-providers\.ts$''']
+
+[[allowlists]]
+description = "暗号化の単体試験で使う固定入力"
+condition = "AND"
+paths = ['''(^|/)src/lib/crypto\.test\.ts$''']
+regexTarget = "line"
+regexes = ['''^\s*const (testKey|wrongKey) = "[A-Za-z0-9+/]{43}=";''']

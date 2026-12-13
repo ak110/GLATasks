@@ -46,6 +46,50 @@ export default [
     },
   },
   {
+    files: [
+      "app/src/routes/**/*.{ts,svelte}",
+      "app/src/lib/server/trpc.ts",
+      "app/src/lib/server/mcp/**/*.ts",
+    ],
+    ignores: [
+      "**/*.test.ts",
+      "app/src/routes/auth/login/+page.server.ts",
+      "app/src/routes/account/security/+page.server.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/api/*"],
+              message:
+                "更新通知と戻り値の変換を共有するため、operationsを呼び出してください。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["app/src/lib/server/api/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/operations", "**/operations/*"],
+              message:
+                "apiはDB操作を担当します。通知は呼び出し元のoperationsに置いてください。",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["chrome_extension/**/*.js"],
     ...ts.configs.disableTypeChecked,
   },

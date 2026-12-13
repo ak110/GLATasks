@@ -5,6 +5,7 @@ exclude-newer = "1 day"
 
 [tool.pyfltr]
 preset = "latest"
+gitleaks = true
 colloquial-check = true
 colloquial-check-exclude = ["app/src/routes/timers/+page.svelte"]
 comment-check = true

@@ -75,65 +75,67 @@ async function globalSetup(_config: FullConfig) {
   fs.mkdirSync(authDir, { recursive: true });
 
   const browser = await chromium.launch();
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  const page = await context.newPage();
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const page = await context.newPage();
 
-  let authenticated = false;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS && !authenticated; attempt++) {
-    if (attempt > 0) {
-      await page.waitForTimeout(RETRY_INTERVAL_MS);
-    }
+    let authenticated = false;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS && !authenticated; attempt++) {
+      if (attempt > 0) {
+        await page.waitForTimeout(RETRY_INTERVAL_MS);
+      }
 
-    if (await isAuthenticated(page, "/auth/login")) {
-      authenticated = true;
-      break;
-    }
-    if (
-      await tryFillAndSubmit(page, [
-        ['[name="user"]', TEST_USER],
-        ['[name="password"]', TEST_PASSWORD],
-      ])
-    ) {
-      if (await waitForLoginSuccess(page)) {
+      if (await isAuthenticated(page, "/auth/login")) {
         authenticated = true;
         break;
       }
-    }
+      if (
+        await tryFillAndSubmit(page, [
+          ['[name="user"]', TEST_USER],
+          ['[name="password"]', TEST_PASSWORD],
+        ])
+      ) {
+        if (await waitForLoginSuccess(page)) {
+          authenticated = true;
+          break;
+        }
+      }
 
-    if (await isAuthenticated(page, "/auth/regist_user")) {
-      authenticated = true;
-      break;
-    }
-    if (
-      await tryFillAndSubmit(page, [
-        ['[name="user_id"]', TEST_USER],
-        ['[name="password"]', TEST_PASSWORD],
-        ['[name="password_confirm"]', TEST_PASSWORD],
-      ])
-    ) {
-      if (await waitForNonAuthUrl(page)) {
+      if (await isAuthenticated(page, "/auth/regist_user")) {
         authenticated = true;
         break;
       }
+      if (
+        await tryFillAndSubmit(page, [
+          ['[name="user_id"]', TEST_USER],
+          ['[name="password"]', TEST_PASSWORD],
+          ['[name="password_confirm"]', TEST_PASSWORD],
+        ])
+      ) {
+        if (await waitForNonAuthUrl(page)) {
+          authenticated = true;
+          break;
+        }
+      }
     }
-  }
 
-  if (authenticated) {
-    await page.goto(`${BASE_URL}/`);
-    if (page.url().includes("/auth/")) {
-      authenticated = false;
+    if (authenticated) {
+      await page.goto(`${BASE_URL}/`);
+      if (page.url().includes("/auth/")) {
+        authenticated = false;
+      }
     }
-  }
 
-  if (!authenticated) {
+    if (!authenticated) {
+      throw new Error(
+        `E2E テスト用の認証に失敗しました: current URL = ${page.url()}`,
+      );
+    }
+
+    await context.storageState({ path: STORAGE_STATE_PATH });
+  } finally {
     await browser.close();
-    throw new Error(
-      `E2E テスト用の認証に失敗しました: current URL = ${page.url()}`,
-    );
   }
-
-  await context.storageState({ path: STORAGE_STATE_PATH });
-  await browser.close();
 }
 
 export default globalSetup;

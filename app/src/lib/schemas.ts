@@ -203,7 +203,6 @@ export const TIMER_DEFAULT_RING_SECONDS = 3;
 
 export const TIMER_MODES = ["countdown", "alarm"] as const;
 export const TimerModeSchema = z.enum(TIMER_MODES);
-export type TimerMode = z.infer<typeof TimerModeSchema>;
 
 export const TimezoneOffsetSchema = z.number().int().min(-720).max(840);
 export const TimerSecondsSchema = z.number().int().min(0).max(359999);
