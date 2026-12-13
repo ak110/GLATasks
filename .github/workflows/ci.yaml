@@ -131,6 +131,25 @@ jobs:
         if: matrix.shard == null
         run: make test-migrations
 
+      - name: Playwrightイメージを取得
+        shell: bash
+        run: |
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          max_attempts=3
+          for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+            echo "Playwrightイメージ取得: $attempt/$max_attempts（再試行 $((attempt - 1)) 回）"
+            if docker compose --profile production --profile ci pull --policy missing playwright; then
+              break
+            else
+              status=$?
+            fi
+            if ((status >= 128 || attempt == max_attempts)); then
+              exit "$status"
+            fi
+            sleep 5
+          done
+
       - name: Run DB integration test
         if: matrix.shard == null
         run: make test-db COMPOSE_EXTRA_PROFILES=ci CI=true
