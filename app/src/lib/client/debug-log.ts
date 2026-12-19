@@ -5,6 +5,9 @@ export function debugLog(
   event: string,
   data?: Record<string, unknown>,
 ): void {
+  if (!import.meta.env.DEV) {
+    return;
+  }
   const label = `[glatasks:${category}] ${event}`;
   if (data === undefined) {
     console.debug(label);
