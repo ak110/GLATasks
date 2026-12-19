@@ -15,7 +15,7 @@ SvelteKit、tRPC、Drizzleで構築し、Docker Composeで運用する。
 全ターゲットは`make help`で確認する。
 
 - 手元の検証は、変更したファイルと参照をたどって特定した利用側のテスト・lintを対象に指定した
-  `uvx --exclude-newer-package pyfltr=false pyfltr run <path>`で行う。
+  `uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run <path>`で行う。
   単体テストは、指定したテストファイルと、指定した実装ファイルの静的な依存関係から特定した利用側だけを実行する。
   自動選択に入らない利用側は、テストファイルを対象に併記する。
   対象を渡さない全体の実行（`make test`、対象なしの`pyfltr run`）は求めず、全体のlintとテストはpush後のCIの結果で判定する

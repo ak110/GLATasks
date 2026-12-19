@@ -68,5 +68,5 @@ pnpm --dir app exec vitest run --project node --silent=false src/lib/server/api/
 対象実装と検査の一致を確認してから、リポジトリのルートで検証記録を更新する。
 
 ```bash
-uvx --exclude-newer-package pyfltr=false pyfltr verification-sync --update .claude/skills/timer-state-check/SKILL.md
+uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr verification-sync --update .claude/skills/timer-state-check/SKILL.md
 ```

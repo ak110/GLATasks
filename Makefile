@@ -175,12 +175,12 @@ update-actions:
 	GITHUB_TOKEN=$$(gh auth token) mise exec -- pinact run --update --min-age=1
 
 # pyfltrの推奨ガイドから意図して外れる指定。グローバルuv設定の公開待機（exclude-newer）は`uvx`にも適用され、
-# 公開直後のpyfltrを解決しないため、コマンドラインでpyfltrだけを公開待機から外す（個人の開発環境向けの対処）。
+# 公開直後のpyfltrを解決しないため、コマンドラインで配布パッケージのpyfltr2だけを公開待機から外す（個人の開発環境向けの対処）。
 format:  # 整形 + 軽量lint
-	uvx --exclude-newer-package pyfltr=false pyfltr fast
+	uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr fast
 
 test:  # 全チェック実行（これを通過すればコミット可能）
-	uvx --exclude-newer-package pyfltr=false pyfltr run
+	uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run
 	$(MAKE) test-backup
 	$(MAKE) test-migrations
 	$(MAKE) test-db

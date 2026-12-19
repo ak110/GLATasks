@@ -57,5 +57,5 @@ pnpm --dir app exec vitest run --project node --reporter=verbose src/lib/server/
 対象実装と検査の一致を確認した後、リポジトリのルートで記録を更新する。
 
 ```bash
-uvx --exclude-newer-package pyfltr=false pyfltr verification-sync --update .claude/skills/oauth-grant-check/SKILL.md
+uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr verification-sync --update .claude/skills/oauth-grant-check/SKILL.md
 ```
