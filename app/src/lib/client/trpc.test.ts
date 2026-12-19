@@ -14,6 +14,7 @@ vi.mock("#lib/server/api.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#lib/server/api.ts")>();
   return {
     ...actual,
+    restoreTask: vi.fn().mockResolvedValue(undefined),
     createAttachment: vi.fn().mockResolvedValue({ attachmentId: 1 }),
     createCalorieItem: vi.fn().mockResolvedValue(undefined),
     getCalorieSummary: vi
@@ -66,6 +67,12 @@ describe("tRPCクライアントの送信本文の暗号化", () => {
     sent.length = 0;
     vi.stubGlobal("fetch", serve);
     setEncryptKey(ENCRYPT_KEY);
+  });
+
+  it("アーカイブから戻したタスクの成功応答を復号できる", async () => {
+    const result = await trpc.tasks.restore.mutate({ listId: 5, taskId: 7 });
+    expect(result).toEqual({ success: true });
+    expect(api.restoreTask).toHaveBeenCalledWith(42, 5, 7);
   });
 
   it("単一のmutationの入力を暗号化し、サーバーが元の入力へ復号する", async () => {

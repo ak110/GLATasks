@@ -18,6 +18,7 @@ import {
   reorderArchivePage,
   reorderTasks,
   planArchivePageReorder,
+  restoreTask,
   updateTask,
   createTask,
 } from "./tasks";
@@ -101,6 +102,34 @@ describeDb("タスク更新と差分同期", () => {
       data: [{ id: second }, { id: first }],
     });
     expect(await readForeign()).toEqual(before);
+  });
+
+  it("自分のアーカイブだけを元の完了日時のまま戻す", async () => {
+    const { userId, listId } = await createFixtureList();
+    const other = await createFixtureList();
+    userIds.push(userId, other.userId);
+    const id = await createTask(userId, listId, "復元");
+    const db = getDb();
+    const read = async () =>
+      (await db.select().from(tasks).where(eq(tasks.id, id)))[0];
+    await expect(restoreTask(userId, listId, id)).rejects.toThrow(
+      "task_not_found",
+    );
+    expect((await read()).status).toBe("active");
+    for (const completed of [new Date("2023-06-07T08:09:10Z"), null]) {
+      await db
+        .update(tasks)
+        .set({ status: "archived", completed })
+        .where(eq(tasks.id, id));
+      await expect(restoreTask(other.userId, listId, id)).rejects.toThrow(
+        "not_found_or_forbidden",
+      );
+      await expect(restoreTask(other.userId, other.listId, id)).rejects.toThrow(
+        "task_not_found",
+      );
+      await restoreTask(userId, listId, id);
+      expect(await read()).toMatchObject({ status: "completed", completed });
+    }
   });
 
   it("部分更新・完了日時・移動を反映し、他の利用者のリストへは移動しない", async () => {

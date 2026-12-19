@@ -185,6 +185,28 @@ export async function createTask(
   return connection ? insertTask(connection) : getDb().transaction(insertTask);
 }
 
+export async function restoreTask(
+  userId: number,
+  listId: number,
+  taskId: number,
+): Promise<void> {
+  await getDb().transaction(async (db) => {
+    await getOwnedList(listId, userId, db);
+    const [result] = await db
+      .update(tasks)
+      .set({ status: "completed", updated: new Date() })
+      .where(
+        and(
+          eq(tasks.id, taskId),
+          eq(tasks.list_id, listId),
+          eq(tasks.status, "archived"),
+        ),
+      );
+    if (result.affectedRows !== 1) throw new ApiError("task_not_found");
+    await touchListUpdated(listId, db);
+  });
+}
+
 export async function updateTask(
   userId: number,
   listId: number,

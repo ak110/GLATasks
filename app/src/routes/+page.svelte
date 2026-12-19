@@ -95,6 +95,7 @@
         clearListMutation,
         mergeListMutation,
         reorderTasksMutation,
+        restoreTaskMutation,
         reorderArchivePageMutation,
     } = createMainMutations(queryClient, state, resetActiveTasks);
 
@@ -161,7 +162,10 @@
             next: (data.page + 1) * data.pageSize < data.total,
             disabled:
                 archivedTasksQuery.isFetching ||
+                restoreTaskMutation.isPending ||
                 reorderArchivePageMutation.isPending,
+            restore: (taskId: number) =>
+                restoreTaskMutation.mutate({ listId, taskId }),
             move: (taskId: number, kind: "previous" | "next") =>
                 reorderArchivePageMutation.mutate({
                     listId,

@@ -27,6 +27,7 @@
         isDragging?: boolean;
         isRemoteUpdated?: boolean;
         isTempTask?: boolean;
+        hasActionsBelow?: boolean;
         dropIndicator?: "before" | "after" | null;
         onDragStart?: (taskId: number, e: PointerEvent) => void;
     }
@@ -38,6 +39,7 @@
         isDragging = false,
         isRemoteUpdated = false,
         isTempTask = false,
+        hasActionsBelow = false,
         dropIndicator = null,
         onDragStart,
     }: Props = $props();
@@ -95,7 +97,9 @@
 </script>
 
 <div
-    class="relative flex items-start gap-3 border-b border-gray-200 px-3 py-3 hover:bg-gray-50 sm:px-5 dark:border-gray-700 dark:hover:bg-gray-700"
+    class="relative flex items-start gap-3 border-gray-200 px-3 pt-3 hover:bg-gray-50 sm:px-5 dark:border-gray-700 dark:hover:bg-gray-700"
+    class:border-b={!hasActionsBelow}
+    class:pb-3={!hasActionsBelow}
     class:opacity-50={task.status === "archived" || isDragging}
     class:border-t-2={dropIndicator === "before"}
     class:border-t-blue-500={dropIndicator === "before"}

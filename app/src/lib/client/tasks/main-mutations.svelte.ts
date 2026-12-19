@@ -20,6 +20,11 @@ export function createMainMutations(
 ) {
   const refreshTasks = () =>
     invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
+  const restoreTaskMutation = createMutation(() => ({
+    mutationFn: (input: RouterInputs["tasks"]["restore"]) =>
+      trpc.tasks.restore.mutate(input),
+    onSettled: refreshTasks,
+  }));
   const reorderArchivePageMutation = createMutation(() => ({
     mutationFn: (input: RouterInputs["tasks"]["reorderArchivePage"]) =>
       trpc.tasks.reorderArchivePage.mutate(input),
@@ -295,6 +300,7 @@ export function createMainMutations(
     clearListMutation,
     mergeListMutation,
     reorderTasksMutation,
+    restoreTaskMutation,
     reorderArchivePageMutation,
   };
 }

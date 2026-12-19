@@ -1,5 +1,6 @@
 import { expectButtonContrast } from "./helpers/empty-state-contrast";
 import {
+  addTask,
   isTrpcUrl,
   uniqueTestName,
   cleanupTestList,
@@ -134,6 +135,67 @@ test.describe("tasks", () => {
     ).not.toBeVisible({
       timeout: 15000,
     });
+  });
+
+  test("非表示にしたタスクを1件だけ完了済みのまま戻す", async ({ page }) => {
+    const target = uniqueTestName("復元対象");
+    const other = uniqueTestName("非表示のまま");
+    for (const title of [target, other]) {
+      const row = await addTask(page, title);
+      const checkbox = row.getByRole("checkbox");
+      await toggleTaskAndWaitForUpdate(page, checkbox);
+      await toggleTaskAndWaitForUpdate(page, checkbox);
+      await expect(checkbox).toBeChecked();
+    }
+    await Promise.all([
+      waitForSuccessfulMutationResponse(page, "lists.clear"),
+      page.getByTitle("完了済みタスクを非表示にする").click(),
+    ]);
+    const rows = page.getByTestId("task-item");
+    const restored = rows.filter({ hasText: target });
+    const hidden = rows.filter({ hasText: other });
+    await expect(restored).toHaveCount(0);
+    await expect(hidden).toHaveCount(0);
+    const select = page.locator("header select");
+    await select.selectOption("archived");
+    await expect(hidden).toBeVisible();
+    const restore = page.getByRole("button", {
+      name: `完了済みのまま戻す: ${target}`,
+      exact: true,
+    });
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL が必要です");
+    const db = await createConnection(url);
+    try {
+      await db.execute(
+        "UPDATE task SET completed = '2020-01-02 03:04:05' WHERE text = ?",
+        [target],
+      );
+      await page.setViewportSize({ width: 320, height: 720 });
+      await restore.focus();
+      await expect(restore).toBeFocused();
+      await Promise.all([
+        waitForSuccessfulMutationResponse(page, "tasks.restore"),
+        page.keyboard.press("Enter"),
+      ]);
+      await expect(restored).toHaveCount(0);
+      await expect(hidden).toBeVisible();
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await select.selectOption("active");
+      await expect(restored.getByRole("checkbox")).toBeChecked();
+      await expect(hidden).toHaveCount(0);
+      await page.reload();
+      await expect(restored.getByRole("checkbox")).toBeChecked();
+      const [saved] = await db.execute(
+        "SELECT status, CAST(completed AS CHAR) AS completed FROM task WHERE text = ?",
+        [target],
+      );
+      expect(saved).toEqual([
+        { status: "completed", completed: "2020-01-02 03:04:05" },
+      ]);
+    } finally {
+      await db.end();
+    }
   });
 
   test("チェックボックスはアーカイブ状態と未知状態からも操作できる", async ({

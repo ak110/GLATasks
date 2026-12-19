@@ -173,11 +173,13 @@ export const ListTaskPageSchema = GetListTasksSchema.pick({
 }).extend({
   page: TaskPageIndexSchema,
 });
-export const FindArchivePageSchema = GetListTasksSchema.pick({
+const ArchivedTaskSchema = GetListTasksSchema.pick({
   listId: true,
 }).extend({
   taskId: z.number().int().positive(),
 });
+export const FindArchivePageSchema = ArchivedTaskSchema;
+export const RestoreTaskSchema = ArchivedTaskSchema;
 export const SearchTaskPageSchema = SearchTasksSchema.extend({
   page: TaskPageIndexSchema,
   selectedListId: GetListTasksSchema.shape.listId.nullable(),

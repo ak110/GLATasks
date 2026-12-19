@@ -9,6 +9,7 @@ import type {
   UpdateTaskSchema,
   ListTaskPageSchema,
   FindArchivePageSchema,
+  RestoreTaskSchema,
   SearchTaskPageSchema,
   ReorderArchivePageSchema,
   SearchTasksSchema,
@@ -48,6 +49,15 @@ export const tasks = {
       input.selectedListId,
       input.page,
     );
+  },
+
+  async restore(
+    ctx: OperationContext,
+    input: z.infer<typeof RestoreTaskSchema>,
+  ) {
+    await api.restoreTask(ctx.userId, input.listId, input.taskId);
+    notify(ctx, [SSE_EVENTS.tasksUpdated]);
+    return { success: true as const };
   },
 
   async reorderArchivePage(

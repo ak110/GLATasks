@@ -26,6 +26,7 @@ import {
   ResetTimerSchema,
   ListTaskPageSchema,
   FindArchivePageSchema,
+  RestoreTaskSchema,
   SearchTaskPageSchema,
   ReorderArchivePageSchema,
   SearchTasksSchema,
@@ -333,6 +334,9 @@ export const appRouter = t.router({
       .input(SearchTaskPageSchema)
       .query(({ ctx, input }) => operations.tasks.searchPage(ctx, input)),
 
+    restore: encryptedProcedure
+      .input(RestoreTaskSchema)
+      .mutation(({ ctx, input }) => operations.tasks.restore(ctx, input)),
     reorderArchivePage: encryptedProcedure
       .input(ReorderArchivePageSchema)
       .mutation(({ ctx, input }) =>

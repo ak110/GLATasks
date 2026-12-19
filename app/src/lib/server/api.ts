@@ -24,6 +24,7 @@ export type {
 export {
   listTaskPage,
   findArchivePage,
+  restoreTask,
   archiveTagCandidates,
   searchTaskPage,
   reorderArchivePage,

@@ -23,6 +23,7 @@
             previous: boolean;
             next: boolean;
             disabled: boolean;
+            restore: (taskId: number) => void;
             move: (taskId: number, direction: "previous" | "next") => void;
         };
         updatedTaskIds?: Set<number>;
@@ -90,6 +91,7 @@
                 {task}
                 {onToggle}
                 {onEdit}
+                hasActionsBelow={!!archivePageActions}
                 isTempTask={isTempTaskId(task.id)}
                 isDragging={dnd.isActive && dnd.draggedId === task.id}
                 isRemoteUpdated={updatedTaskIds?.has(task.id) ?? false}
@@ -101,7 +103,18 @@
                     : undefined}
             />
             {#if archivePageActions}
-                <div class="flex flex-wrap gap-2 px-4">
+                <div
+                    class="flex flex-wrap gap-2 border-b border-gray-200 px-3 pt-1 pb-4 sm:px-5 dark:border-gray-700"
+                >
+                    <button
+                        type="button"
+                        class={grayButtonClass}
+                        aria-label={`完了済みのまま戻す: ${task.title || task.notes.slice(0, 40)}`}
+                        disabled={archivePageActions.disabled}
+                        onclick={() => archivePageActions?.restore(task.id)}
+                    >
+                        完了済みのまま戻す
+                    </button>
                     {#if archivePageActions.previous}
                         <button
                             type="button"

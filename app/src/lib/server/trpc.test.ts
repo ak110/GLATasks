@@ -9,6 +9,7 @@ vi.mock("#lib/server/api.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#lib/server/api.ts")>();
   return {
     ...actual,
+    restoreTask: vi.fn().mockResolvedValue(undefined),
     createAttachment: vi.fn().mockResolvedValue({ attachmentId: 1 }),
     deleteAttachment: vi.fn().mockResolvedValue(undefined),
     getCalorieItems: vi.fn().mockResolvedValue([]),
@@ -44,7 +45,7 @@ vi.mock("#lib/server/crypto.ts", () => ({
 }));
 
 const { appRouter } = await import("./trpc");
-const { createAttachment, deleteAttachment } =
+const { createAttachment, deleteAttachment, restoreTask } =
   await import("#lib/server/api.ts");
 const { createCalorieItem, getCalorieRecords, getCalorieSummary } =
   await import("#lib/server/api.ts");
@@ -57,6 +58,34 @@ function makeCtx(userId: number, tabId: string | null) {
     tabId,
   };
 }
+
+describe("tasks.restore", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("復元成功時にだけ呼び出し元のタブを付けて通知する", async () => {
+    const caller = appRouter.createCaller(makeCtx(42, "tab-1"));
+    await expect(
+      caller.tasks.restore({ listId: 5, taskId: 0 }),
+    ).rejects.toThrow();
+    expect(restoreTask).not.toHaveBeenCalled();
+    vi.mocked(restoreTask).mockRejectedValueOnce(
+      new ApiError("task_not_found"),
+    );
+    await expect(
+      caller.tasks.restore({ listId: 5, taskId: 7 }),
+    ).rejects.toThrow();
+    expect(sendEvent).not.toHaveBeenCalled();
+    await caller.tasks.restore({ listId: 5, taskId: 7 });
+    expect(restoreTask).toHaveBeenLastCalledWith(42, 5, 7);
+    expect(sendEvent).toHaveBeenCalledWith(
+      42,
+      SSE_EVENTS.tasksUpdated,
+      "tab-1",
+    );
+  });
+});
 
 describe("attachmentsルーターのSSE通知", () => {
   beforeEach(() => {
