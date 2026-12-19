@@ -66,6 +66,7 @@ export const tasks = {
   ) {
     await api.reorderArchivePage(ctx.userId, input);
     notify(ctx, [SSE_EVENTS.tasksUpdated]);
+    return { success: true as const };
   },
 
   async list(ctx: OperationContext, input: z.infer<typeof GetListTasksSchema>) {

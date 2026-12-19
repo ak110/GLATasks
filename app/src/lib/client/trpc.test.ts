@@ -15,6 +15,7 @@ vi.mock("#lib/server/api.ts", async (importOriginal) => {
   return {
     ...actual,
     restoreTask: vi.fn().mockResolvedValue(undefined),
+    reorderArchivePage: vi.fn().mockResolvedValue(undefined),
     createAttachment: vi.fn().mockResolvedValue({ attachmentId: 1 }),
     createCalorieItem: vi.fn().mockResolvedValue(undefined),
     getCalorieSummary: vi
@@ -73,6 +74,17 @@ describe("tRPCクライアントの送信本文の暗号化", () => {
     const result = await trpc.tasks.restore.mutate({ listId: 5, taskId: 7 });
     expect(result).toEqual({ success: true });
     expect(api.restoreTask).toHaveBeenCalledWith(42, 5, 7);
+  });
+
+  it("アーカイブのタスクを前のページへ移したときの成功応答を復号できる", async () => {
+    const input = {
+      listId: 5,
+      page: 1,
+      change: { kind: "previous" as const, taskId: 7 },
+    };
+    const result = await trpc.tasks.reorderArchivePage.mutate(input);
+    expect(result).toEqual({ success: true });
+    expect(api.reorderArchivePage).toHaveBeenCalledWith(42, input);
   });
 
   it("単一のmutationの入力を暗号化し、サーバーが元の入力へ復号する", async () => {
