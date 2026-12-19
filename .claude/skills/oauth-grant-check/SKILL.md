@@ -1,6 +1,7 @@
 ---
 verified-digest: ff1afc4f11cfc81e7d4baf329ac4c01dc32bded299bc7c89a43667688012731c
 name: oauth-grant-check
+user-invocable: false
 description: >
   MCPのOAuthで認可コードの交換、トークンの更新・検証を変更したとき、発行時の権限が保たれることを確かめる。
 verifies:
@@ -18,6 +19,8 @@ verifies:
 
 ## 対象と範囲
 
+発行時の条件を満たす要求と拒否すべき要求を区別する。
+
 Vitestはテスト用のデータと時計でトークンルートと検証関数を呼ぶ。
 認可コードの交換では、利用者2人とクライアント2種を使い、クライアントの認証情報、
 戻り先、PKCE、期限を変えた要求を同じコードに対して最大2件送る。
@@ -31,11 +34,11 @@ Vitestはテスト用のデータと時計でトークンルートと検証関�
 
 合成した許可・拒否の結果を、実ルートの応答にも使う判定器に渡す。
 期待と異なる結果では違反を返し、一致する結果では違反を返さないことを確かめる。
-この試験では製品の関数を差し替えない。
+実装の変更を試験で捉えるため、製品の関数はそのまま使う。
 
 ## 再実行
 
-型生成済みの作業ツリーで実行する。
+成功と拒否の両方に到達したことを確かめるため、型生成済みの作業ツリーで実行する。
 
 ```bash
 pnpm --dir app exec vitest run --project node --reporter=verbose src/lib/server/mcp/oauth-grants-exhaustive.test.ts
@@ -54,7 +57,7 @@ pnpm --dir app exec vitest run --project node --reporter=verbose src/lib/server/
 期限切れ4件と更新トークン4件を拒否した。到達件数は条件の重なりを含む。
 
 失敗した場合は、出力が示した入力と期待値を、トークン発行時の権限と比較する。
-対象実装と検査の一致を確認した後、リポジトリのルートで記録を更新する。
+対象実装と試験の一致を確認した後、リポジトリのルートで記録を更新する。
 
 ```bash
 uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr verification-sync --update .claude/skills/oauth-grant-check/SKILL.md

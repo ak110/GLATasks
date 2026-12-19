@@ -1,22 +1,22 @@
 ---
 name: e2etest
+user-invocable: false
 description: >-
-  GLATasks の e2e テスト（Playwright）実装リファレンス。
-  `app/tests/` 配下のテストファイルを編集するとき、または SvelteKit の hydration パターン・
-  ダイアログ操作・マルチブラウザ同期テスト・SSE 制御を扱うときに呼び出す。
-  E2Eの失敗を調査するとき、失敗したE2Eを再実行するときにも呼び出す。
+  app/tests/の編集、hydration、ダイアログ操作、複数ブラウザー同期、SSE制御、E2E失敗の診断と再実行に使う。
 ---
 
-# e2eテスト (Playwright)
+# E2Eテスト（Playwright）
+
+テスト担当は、開発環境とCIで同じ利用者操作を再現し、失敗時に初回の状態から原因を調べられるようにする。
 
 ## 基本方針
 
-- テストファイルは`app/tests/`に配置する
-- セレクタは`data-testid`属性を使用する（CSSクラスに依存しない）
-- テストデータは`beforeAll` / `afterAll`で作成・削除し、
-  共通ヘルパーでテスト用の名前を一意にする
-- ローカルの`make test-e2e`もCIも空のDBから始まる。リストの選択や利用者設定など試験が前提とする状態は試験自身で用意し、
-  開発用DBに残ったデータへ依存させない（ローカルは別のComposeプロジェクトを毎回空の試験用DBで起動する。`Makefile`の`test-e2e`を参照）
+実行順や開発用データにかかわらず、空の試験用DBから操作を再現できるようにする。
+
+- テストは`app/tests/`へ置き、スタイルの変更で操作対象を見失わないよう`data-testid`を使う
+- ローカルの`make test-e2e`は毎回別のComposeプロジェクトで空のDBを起動するため、CIと同様にリストの選択や利用者設定も試験自身で用意する
+- `beforeAll`と`afterAll`でデータを作成・削除し、共通ヘルパーで試験用の名前を一意にする
+- PlaywrightのChromiumにはブラウザー内蔵AIがないため、`page.addInitScript`でスタブする
 
 ## 失敗時の診断成果物の保持
 
@@ -51,6 +51,7 @@ await Promise.all([
 
 ## 複数ブラウザ・マルチタブ
 
+ログイン状態の取り違えを防ぎ、別端末からの操作を再現する。
 Playwright Testの`browser.newContext()`では、呼び出しで指定しなかったキーへ`playwright.config.ts`の`use`（`storageState`・`baseURL`・`ignoreHTTPSErrors`を含む）が既定値として入る。
 このため、オプションを省略したコンテキストは共通テストユーザーでログイン済みになる。
 未ログインのコンテキストや、テスト内で新しいユーザーを登録するコンテキストでは`storageState: { cookies: [], origins: [] }`を明示する。
@@ -75,6 +76,7 @@ SSEイベントを受信しない状態を再現する場合は、
 
 ## UI操作
 
+内容が増えても主要操作に到達できることを確かめる。
 ページ全体のスクロールを内部スクロールへ変更する場合など、高さ制約を変える作業では次をテスト設計時に確認する。
 
 - 可変高の子要素を列挙し、各要素の公開上限と複数要素が同時に上限へ達する組合せを検証する
@@ -82,6 +84,7 @@ SSEイベントを受信しない状態を再現する場合は、
 
 ### ダイアログ操作の規約
 
+表示中のダイアログへ操作を届け、閉じた後のフォーカス復帰を確かめる。
 確認・入力ダイアログは`ConfirmDialog`と`PromptDialog`を使い、共通のDialogがHTMLの`dialog`要素を開く。
 ネイティブの`window.confirm` / `window.prompt`は発火しない。
 そのため、e2eテストではPlaywrightの`dialog`イベント経由（`page.once("dialog", ...)`）ではなく、
@@ -94,7 +97,7 @@ SSEイベントを受信しない状態を再現する場合は、
 ネスト時に外側ダイアログのボタンを誤選択しないよう、アクセシブル名を含む`getByRole("dialog")`でlocatorを構築する。
 複数候補がある場合は`.last()`で最前面のダイアログを取り出す。
 TabとShift+Tabの循環、閉じた後のフォーカス復帰、Escapeで最前面だけが閉じることを実ブラウザーで検証する。
-固定の`waitForTimeout`ではなく、操作成功の応答と画面状態を待つ。
+固定時間の待機では遅い応答を待ちきれないため、操作成功の応答と画面状態を待つ。
 
 ### クリップボード操作
 
@@ -113,6 +116,7 @@ expect(copied).toBe(`${title}\n\n${notes}`);
 
 ## モバイルテスト
 
+モバイル幅での表示と実タッチ操作を分けて検証する。
 `playwright.config.ts`の`mobile-chrome`プロジェクトはモバイルブレークポイントの回帰検知用。
 `viewport`のみPixel 5サイズへoverrideする構成を採用している（完全なmobile emulationではない）。
 実タッチ入力でのD&D動作確認はChrome DevToolsのデバイスエミュレーション等で手動検証する。
@@ -123,6 +127,7 @@ expect(copied).toBe(`${title}\n\n${notes}`);
 
 ## 状態依存テストのリセット
 
+前回の失敗が次の検証に影響しないよう、開始時に状態をそろえる。
 ユーザー設定（`users.preferences`等のサーバー側状態）に依存するテストは、
 前回テスト失敗時の状態が残ると正しく動作しない。
 本題の検証に入る前に冒頭で必ず初期状態へリセットしてから進める。
@@ -130,32 +135,11 @@ expect(copied).toBe(`${title}\n\n${notes}`);
 
 ## 共通ヘルパーの利用
 
-e2eテストでは共通ヘルパー（`app/tests/helpers/common.ts`）を利用する。
-各テストファイルで`BASE_URL`やstorageStateパスを再定義しない。
-
-公開シンボル一覧:
-
-- `BASE_URL`はテスト対象のベースURL（環境変数`BASE_URL`優先、指定が無ければ`https://localhost:38180`）
-- `makeContextOptions(overrides?)`は認証状態、接続先、HTTPSと画面サイズの共通オプションを返す
-- `uniqueTestName(prefix)`はテスト用の名前を一意にする
-- `requireBoundingBox(locator)`は要素の位置と寸法を取得し、取得できなければ失敗する
-- `createListFromPage(page, listName, select = true)`は画面からリストを作成し、必要に応じて選択する
-- `addTask(page, text, { todo?, openEdit? })`はタスクを追加し、その行のLocatorを返す
-- `isTrpcUrl(url, procedure)`は指定手続きへのtRPC通信か判定する
-- `STORAGE_STATE_PATH`は認証状態ファイルの絶対パス（`import.meta.dirname`基準）
-- `isMutationResponse(response, procedure)`は指定したprocedureを含むtRPC応答かどうかを判定する
-- `waitForMutationResponse(page, procedure)`は操作前に登録し、指定procedureのmutation応答を待つ
-- `waitForSuccessfulMutationResponse(page, procedure)`は指定procedureのmutationがHTTP成功で完了するまで待つ
-- `waitForTaskUpdateResponse(page)`はタスク更新mutationの応答を待つ
-- `waitForPersistedTask(taskRow)`は楽観追加されたタスクが実IDへ置き換わるまで待つ
-- `toggleTaskAndWaitForUpdate(page, checkbox)`はタスク状態を1段階進め、成功応答と画面状態の反映後に返る
-- `setupTestList(browser, listName)`は`beforeAll`からテスト用リストを作成する
-- `setupTestLists(browser, listNames)`は1つのブラウザーコンテキストで複数のテスト用リストを作成する
-- `cleanupTestList(browser, listName)`は`afterAll`からテスト用リストを削除する
-- `cleanupTestLists(browser, listNames)`は1つのブラウザーコンテキストで複数のテスト用リストを削除する
+接続先と認証状態を全テストでそろえるため、共通ヘルパー（`app/tests/helpers/common.ts`）を利用する。
+接続先や認証状態、リスト操作や応答待ちを選ぶ時は、環境ごとの設定と待機条件を確認するため`.claude/skills/e2etest/references/playwright.md`「共通ヘルパー」を読む。
 
 テスト用リストの作成・削除は公開UI（サイドバーのリスト追加と削除ダイアログ）を操作する。
-開発サーバーだけに存在するViteのソースモジュールへは依存させない。
+開発用のViteモジュールから操作するとproductionで再現できない。
 
 ## 開発サーバーとCIで同じ仕組みを観測に使う
 
@@ -163,9 +147,5 @@ e2eテストでは共通ヘルパー（`app/tests/helpers/common.ts`）を利用
 テストデータの作成・削除と、試験が観測のきっかけにする仕組み（バナーの表示、通知、状態の変化など）は、両方の環境で働く公開の操作や応答から選ぶ。
 片方の環境だけで働く仕組みを使うと、ローカル検証の合否がCIと一致しなくなる。
 
-- SvelteKitの`version.json`の定期確認と`updated.check()`は開発時に動作しないため、更新案内（`update-banner`）を表示させる試験はデータ応答（`__data.json`）の`x-sveltekit-version`を`page.route`で読み込み時と異なる値へ書き換える
-- ルートlayoutのサーバーloadがパスを参照するため、別の画面の先読みと画面遷移のたびにデータ応答が返る
-- ルートlayoutのbeforeNavigateは、新しいバージョンを検知した後の画面遷移を再読み込みへ切り替え、再読み込み後は更新案内が出ない
-- クリックのmousedownとhoverによる先読みは遷移の前に`__data.json`を取得するので、遷移中に書き換えたバージョンを返すと検知が遷移より先になり、応答の速いproductionで更新案内が消える
-- 書き換えたバージョンは画面遷移の完了をURLの変化で確かめてから返し、遷移を伴わない操作（別の画面へのリンクのhoverによる先読みなど）で検知させる
-- 観測に新しい仕組みを使う場合は、`make test-e2e E2E_GREP="パターン"`で開発サーバーでも成功することを確かめる
+更新案内の試験では、開発時にも検知できるように`.claude/skills/e2etest/references/playwright.md`「更新案内の表示」を読み、画面遷移後の先読みでバージョンが変わったデータ応答を返す。
+観測に新しい仕組みを使う場合は、`make test-e2e E2E_GREP="パターン"`で開発サーバーでも成功することを確かめる

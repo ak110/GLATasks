@@ -1,6 +1,10 @@
 # Vitestのテスト環境
 
-## Vitest テスト環境
+テスト担当は、DOMの有無に合った環境を選び、対象の処理が実際に動くことを確かめる。
+
+## 実行先とファイル名
+
+Node環境とDOM環境のテストを独立して実行する。
 
 設定の実体は`app/vitest.config.ts`に置き、ルートの`vitest.config.ts`から再exportする。
 `test.projects`で`node`と`dom`の2プロジェクトへ分割する。
@@ -14,6 +18,7 @@ DOM環境を要するテストは`dom`プロジェクトに置き、Node環境�
 
 ### `onMount`を含むユーティリティのテスト戦略
 
+初期化と解除の両方をNode環境でも検証する。
 Svelteの`onMount`はコンポーネントの初期化スコープ外では動作しない。
 `onMount`を内部で呼ぶユーティリティモジュールをそのままテストすると、
 Node環境では`onMount`内のコールバックが起動しない。
@@ -26,4 +31,8 @@ Node環境では`onMount`内のコールバックが起動しない。
 テストはコア関数を直接呼び出し、戻り値のcleanup関数で解除する。
 これによりNode環境（`*.test.ts`）で`onMount`の制約を回避できる。
 
-例: `app/src/lib/client/sse/sse-subscribe.ts`の`setupSseSubscriptions`（コア）と`subscribeOnMount`（ラッパー）。
+<例>
+
+`app/src/lib/client/sse/sse-subscribe.ts`の`setupSseSubscriptions`（コア）と`subscribeOnMount`（ラッパー）。
+
+</例>

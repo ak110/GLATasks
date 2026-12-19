@@ -1,6 +1,10 @@
 # tRPCの実装規約
 
+実装担当は画面とMCPの両方から所有者のデータを安全に操作し、更新結果を各タブへ届ける。
+
 ## 責務と入出力
+
+呼び出し元による結果のずれを防ぐため、入力・処理・保存の責務を分ける。
 
 ルーターは`app/src/lib/server/trpc.ts`、共通入力スキーマは`app/src/lib/schemas.ts`、DB定義は`app/src/lib/server/schema.ts`に置く。
 ユーザーデータを扱う手続きは`encryptedProcedure`を使う。
@@ -15,18 +19,19 @@ api層はDB操作を担当する。
 
 APIの入力と戻り値はcamelCaseを使う。
 DB列とCSV列の名前は各形式のまま保持し、境界で変換する。
-入力スキーマは`<Verb><Domain>Schema`で命名し、`InputSchema`接尾辞を使わない。
+入力スキーマは`<Verb><Domain>Schema`形式に統一し、動詞とドメインから定義を探せるようにする。
 apiの操作名は`create`、`update`などドメインの動作を表す。
-関数の入力型はZodから推論し、`Record<string, unknown>`を使わない。
+関数の入力型は、`Record<string, unknown>`ではキーの誤りを検出できないため、Zodから推論する。
 入力型の別名は、使用する箇所がある場合に追加する。
 
 戻り値の定義はサーバー側へ集める。
-クライアントは`AppRouter`から推論した`RouterInputs`と`RouterOutputs`を使い、同じDTOを手書きで複製しない。
+クライアントは`AppRouter`から推論した`RouterInputs`と`RouterOutputs`を使い、手書きのDTOと実際の応答がずれるのを防ぐ。
 `as Promise<T>`などのキャストが必要になった場合は、推論できない原因を調べる。
 status、kind、modeなどは入力スキーマの列挙値とDBのTypeScript列型をそろえる。
 
 ## 入力とDBの検証
 
+変換の誤りや権限外の書き込みを防ぐため、入力から決まる条件と保存済みデータに基づく条件を分ける。
 数値入力は`z.coerce.number()`または呼び出し側の`Number()`変換を選ぶ。
 クライアントの入力型に`number`を残す場合は`z.number()`と呼び出し側の変換を使う。
 入力値だけで決まる制約は共有の値スキーマへ集約する。
@@ -41,27 +46,28 @@ status、kind、modeなどは入力スキーマの列挙値とDBのTypeScript列
 共通の所有権確認と更新関数にも、そのトランザクションを渡す。
 親の削除は子を先に削除し、外部キーの`RESTRICT`を守る。
 削除は対象が無い場合と他のユーザーの対象でも変更せず成功する。
-取得と更新の対象不在エラーを、この削除の扱いへ広げない。
+取得と更新では対象不在を成功と誤認させないよう、不在エラーを返す。
 
 ## SSEとエラー
 
-operationsは操作が成功してから必要なドメインの更新イベントを送る。
+失敗した操作で画面が更新されないよう、operationsは操作が成功してから必要なドメインの更新イベントを送る。
 送出元のタブIDは操作コンテキストから渡し、イベントのdataへ載せる。
 共有接続は自タブの通知も配送し、送出元タブの扱いは各購読処理が担当する。
-イベント集合は[アーキテクチャ](../../../../docs/development/architecture.md#リアルタイム同期sse)を参照。
+イベント集合は`docs/development/architecture.md`「リアルタイム同期（SSE）」を参照。
 リストのマージはlists、tasks、schedulesへ通知する。
 リストの完了済みタスクの非表示はtasksへ通知する。
 
 api層のドメイン関数は型付き`ApiError`を送出する。
 コードのunionと日本語の文言・エラー分類の対応表を同じ変更で更新する。
-未知の例外はログに残し、内部の詳細を応答へ含めない。
-入力エラーはerrorFormatterの構造化されたZod情報で返し、message文字列のJSON解析を使わない。
+内部情報の漏えいを防ぐため、未知の例外の詳細はログに残し、応答へ含めない。
+入力エラーはmessageの文面変更で解析に失敗しないよう、errorFormatterの構造化されたZod情報で返す。
 
 tRPCのミドルウェアは`await next()`の戻り値の`result.ok`を判定して下流のエラーを扱う。
 `withApiErrors`と`withEncryption`の実装を参照。
 
 ## 難読化とクライアント同期
 
+難読化の有無にかかわらず認証と所有権の確認を保ち、最新の応答を画面へ反映する。
 `encryptedProcedure`の応答はqueryとmutationの両方を難読化する。
 要求本文の難読化はmutationが対象で、GETのquery入力は平文のURLで送る。
 暗号化失敗時の平文入力は受け付けるため、認証と所有権の確認は独立に保つ。
