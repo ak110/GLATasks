@@ -7,7 +7,18 @@ export function clampDetector(
     onClamp(isClamped);
   };
   check();
-  const observer = new ResizeObserver(check);
+  let frame: number | undefined;
+  const observer = new ResizeObserver(() => {
+    frame ??= requestAnimationFrame(() => {
+      frame = undefined;
+      check();
+    });
+  });
   observer.observe(node);
-  return { destroy: () => observer.disconnect() };
+  return {
+    destroy() {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    },
+  };
 }

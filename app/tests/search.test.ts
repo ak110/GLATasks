@@ -312,3 +312,53 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     await cleanupTestLists(browser, [title]);
   }
 });
+
+for (const title of ["タイトルあり", ""]) {
+  test(`一覧と検索結果で幅を変えてメモを展開できる（${title || "タイトルなし"}）`, async ({
+    page,
+    browser,
+  }) => {
+    const keyword = uniqueTestName("折り返し");
+    const notes = keyword + "W".repeat(190);
+    await setupTestLists(browser, [keyword]);
+    try {
+      await page.setViewportSize({ width: 1600, height: 900 });
+      await Promise.all([
+        page.goto("/"),
+        page.waitForResponse((response) =>
+          response.url().includes("/api/trpc"),
+        ),
+      ]);
+      await selectList(page, keyword);
+      const errors = await page.evaluateHandle(() => {
+        const messages: string[] = [];
+        window.addEventListener("error", (event) => {
+          if (event.message.includes("ResizeObserver"))
+            messages.push(event.message);
+        });
+        return messages;
+      });
+      await addTask(page, `${title}\n${notes}`);
+      const expand = page.getByRole("button", { name: "notesを展開" });
+      const collapse = page.getByRole("button", { name: "notesを折りたたむ" });
+      for (const view of ["一覧", "検索結果"]) {
+        if (view === "検索結果") {
+          await page.getByTestId("search-input").fill(keyword);
+          await expect(
+            page.getByRole("button", { name: title || notes, exact: true }),
+          ).toBeVisible();
+        }
+        await expect(expand).toHaveCount(0);
+        await page.setViewportSize({ width: 720, height: 900 });
+        await expand.click();
+        await collapse.click();
+        await expect(expand).toBeVisible();
+        await page.setViewportSize({ width: 1600, height: 900 });
+        await expect(expand).toHaveCount(0);
+        expect(await errors.jsonValue(), view).toEqual([]);
+      }
+    } finally {
+      await cleanupTestLists(browser, [keyword]);
+    }
+  });
+}
