@@ -100,7 +100,8 @@
     class="relative flex items-start gap-3 border-gray-200 px-3 pt-3 hover:bg-gray-50 sm:px-5 dark:border-gray-700 dark:hover:bg-gray-700"
     class:border-b={!hasActionsBelow}
     class:pb-3={!hasActionsBelow}
-    class:opacity-50={task.status === "archived" || isDragging}
+    class:opacity-50={isDragging}
+    data-status={task.status}
     class:border-t-2={dropIndicator === "before"}
     class:border-t-blue-500={dropIndicator === "before"}
     class:border-b-2={dropIndicator === "after"}

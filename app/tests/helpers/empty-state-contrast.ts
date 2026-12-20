@@ -10,7 +10,7 @@ export async function expectButtonContrast(button: Locator): Promise<void> {
   await expectContrast(button, true);
 }
 
-async function expectContrast(message: Locator, checkHover: boolean) {
+export async function expectContrast(message: Locator, checkHover: boolean) {
   const page = message.page();
   try {
     for (const colorScheme of ["light", "dark"] as const) {
@@ -88,7 +88,7 @@ async function checkColors(
       ratio,
     };
   });
-  const label = pointer ? "button-contrast" : "empty-state-contrast";
+  const label = pointer ? "hover-contrast" : "empty-state-contrast";
   console.log(
     `${label} ${JSON.stringify({ colorScheme, pointer, ...colors })}`,
   );

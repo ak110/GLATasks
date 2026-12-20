@@ -7,7 +7,10 @@ import {
   cleanupTestLists,
   setupTestLists,
 } from "./helpers/common";
-import { expectEmptyStateContrast } from "./helpers/empty-state-contrast";
+import {
+  expectEmptyStateContrast,
+  expectContrast,
+} from "./helpers/empty-state-contrast";
 import { test, expect, type Page, type Response } from "@playwright/test";
 
 const STAMP = uniqueTestName("e2e");
@@ -263,6 +266,10 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     await next.click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(titleAt(50));
+    await expectContrast(
+      rows.first().getByTestId("task-text").locator("p").first(),
+      true,
+    );
     const moved = page.getByRole("button", {
       name: `前のページの末尾へ移す: ${titleAt(50)}`,
     });
@@ -286,6 +293,7 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     await destination.fill("2");
     await destination.press("Enter");
     await expect(lastResult).toBeVisible();
+    await expectContrast(lastResult, true);
     await search.fill(`${keyword} 該当なし`);
     await expectEmptyStateContrast(
       page.getByText("該当するタスクがありません", { exact: true }),

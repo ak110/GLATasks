@@ -70,9 +70,8 @@ export async function toggleTaskAndWaitForUpdate(
   const wasRunning = await checkbox.evaluate(
     (element: HTMLInputElement) => element.indeterminate,
   );
-  const wasArchived = await taskRow.evaluate((element) =>
-    element.classList.contains("opacity-50"),
-  );
+  const wasArchived =
+    (await taskRow.getAttribute("data-status")) === "archived";
   const responsePromise = waitForSuccessfulMutationResponse(
     page,
     "tasks.update",
