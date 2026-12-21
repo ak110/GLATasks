@@ -56,10 +56,22 @@ export const SearchTasksSchema = z.object({
 
 export const MAX_TASK_TEXT_BYTES = 16_000_000;
 
-const taskTextEncoder = new TextEncoder();
+const STORABLE_MIN_MS = Date.UTC(1970, 0, 1, 0, 0, 1);
+const STORABLE_MAX_MS = Date.UTC(2038, 0, 19, 3, 14, 7);
+const STORABLE_MIN_LOCAL_YEAR = 1971;
+const STORABLE_MAX_LOCAL_YEAR = 2037;
+const storableRangeMessage =
+  "日時は1970-01-01T00:00:01Zから2038-01-19T03:14:07Zまでの範囲で指定してください";
+
+function isStorableUtcIso(value: string): boolean {
+  const ms = Date.parse(value);
+  return ms >= STORABLE_MIN_MS && ms <= STORABLE_MAX_MS;
+}
+
+const utf8Encoder = new TextEncoder();
 
 function isWithinMaxTaskTextBytes(text: string): boolean {
-  return taskTextEncoder.encode(text).length <= MAX_TASK_TEXT_BYTES;
+  return utf8Encoder.encode(text).length <= MAX_TASK_TEXT_BYTES;
 }
 
 const taskTextTooLongMessage = `タスク内容は${MAX_TASK_TEXT_BYTES.toLocaleString("ja-JP")}バイト以下にしてください`;
@@ -98,6 +110,7 @@ export const UpdateTaskSchema = z
     completed: z
       .string()
       .datetime()
+      .refine(isStorableUtcIso, storableRangeMessage)
       .nullable()
       .optional()
       .describe(
@@ -268,7 +281,11 @@ const LocalMinuteSchema = z
     const [year, month, day] = datePart.split("/").map(Number);
     const [hour, minute] = timePart.split(":").map(Number);
     return isRealDateTime(year, month, day, hour, minute);
-  }, "実在する日時を入力してください");
+  }, "実在する日時を入力してください")
+  .refine((value) => {
+    const year = Number(value.slice(0, 4));
+    return year >= STORABLE_MIN_LOCAL_YEAR && year <= STORABLE_MAX_LOCAL_YEAR;
+  }, `${STORABLE_MIN_LOCAL_YEAR}年から${STORABLE_MAX_LOCAL_YEAR}年までの日時を入力してください`);
 const LocalDateSchema = z
   .string()
   .regex(/^\d{4}\/\d{2}\/\d{2}$/, "日付はyyyy/MM/dd形式で入力してください")
@@ -575,6 +592,20 @@ export const SetTimerTimeSchema = z.object({
   ),
 });
 
+export const MAX_PASSWORD_BYTES = 72;
+
+export const PASSWORD_TOO_LONG_MESSAGE =
+  "パスワードは72バイト以内（半角英数字なら72文字、日本語なら24文字程度）にしてください";
+
+export function isPasswordWithinLimit(password: string): boolean {
+  return utf8Encoder.encode(password).length <= MAX_PASSWORD_BYTES;
+}
+
+export const NewPasswordSchema = z
+  .string()
+  .min(1, "パスワードは必須です")
+  .refine(isPasswordWithinLimit, PASSWORD_TOO_LONG_MESSAGE);
+
 export const RegisterUserSchema = z.object({
   userId: z
     .string()
@@ -582,7 +613,7 @@ export const RegisterUserSchema = z.object({
       /^[a-zA-Z0-9]{4,32}$/,
       "ユーザーIDは4～32文字の英数字としてください",
     ),
-  password: z.string().min(1, "パスワードは必須です"),
+  password: NewPasswordSchema,
 });
 
 export const GetActiveTasksSchema = z.object({

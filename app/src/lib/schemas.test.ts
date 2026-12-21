@@ -6,6 +6,8 @@ import {
   CreateCalorieRecordSchema,
   CreateTaskSchema,
   CreateTimerSchema,
+  MAX_PASSWORD_BYTES,
+  RegisterUserSchema,
   UpdateTimerSchema,
   MAX_TASK_TEXT_BYTES,
   SearchTasksSchema,
@@ -17,6 +19,7 @@ import {
   UpdateTaskSchema,
   UserPreferencesSchema,
 } from "./schemas";
+import { ManageSecuritySchema } from "./passkey-schemas";
 
 describe("TaskStatusSchema / SearchTasksSchema", () => {
   it("running 状態を受け入れる", () => {
@@ -375,5 +378,60 @@ describe("並べ替え対象の一意性", () => {
     expect(ReorderTimersSchema.parse({ timerIds: [1, 2] }).timerIds).toEqual([
       1, 2,
     ]);
+  });
+});
+
+describe("DBのTIMESTAMP列へ保存する日時の範囲", () => {
+  it("完了日時は範囲の両端を受け入れ、1秒外れた日時を拒否する", () => {
+    const update = (completed: string) =>
+      UpdateTaskSchema.safeParse({
+        listId: 1,
+        taskId: 2,
+        status: "completed",
+        completed,
+      }).success;
+    expect(update("1970-01-01T00:00:01Z")).toBe(true);
+    expect(update("2038-01-19T03:14:07Z")).toBe(true);
+    expect(update("1970-01-01T00:00:00Z")).toBe(false);
+    expect(update("2038-01-19T03:14:08Z")).toBe(false);
+    expect(update("0001-01-01T00:00:00Z")).toBe(false);
+  });
+
+  it("カロリーの記録日時は1971年から2037年までを受け入れる", () => {
+    const create = (consumedAt: string) =>
+      CreateCalorieRecordSchema.safeParse({
+        consumedAt,
+        itemId: 1,
+        quantity: 1,
+        tzOffsetMinutes: 540,
+      }).success;
+    expect(create("1971/01/01 00:00")).toBe(true);
+    expect(create("2037/12/31 23:59")).toBe(true);
+    expect(create("1970/12/31 23:59")).toBe(false);
+    expect(create("2038/01/01 00:00")).toBe(false);
+  });
+});
+
+describe("新しいパスワードのバイト長上限", () => {
+  const register = (password: string) =>
+    RegisterUserSchema.safeParse({ userId: "user1", password });
+
+  it("UTF-8で上限ちょうどを受け入れ、1バイト超えを拒否する", () => {
+    expect(register("a".repeat(MAX_PASSWORD_BYTES)).success).toBe(true);
+    expect(register("a".repeat(MAX_PASSWORD_BYTES + 1)).success).toBe(false);
+  });
+
+  it("マルチバイト文字はバイト数で判定する", () => {
+    expect(register("あ".repeat(24)).success).toBe(true);
+    const result = register("あ".repeat(25));
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toContain("72バイト以内");
+  });
+
+  it("アカウント設定のパスワード変更にも同じ上限を適用する", () => {
+    const change = (password: string) =>
+      ManageSecuritySchema.safeParse({ action: "password", password }).success;
+    expect(change("a".repeat(MAX_PASSWORD_BYTES))).toBe(true);
+    expect(change("a".repeat(MAX_PASSWORD_BYTES + 1))).toBe(false);
   });
 });

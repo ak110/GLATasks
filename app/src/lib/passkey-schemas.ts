@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RegisterUserSchema } from "#lib/schemas.ts";
+import { NewPasswordSchema, RegisterUserSchema } from "#lib/schemas.ts";
 
 const encoded = z
   .string()
@@ -73,7 +73,7 @@ export const ManageSecuritySchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("password"),
-    password: z.string().min(1).max(1000),
+    password: NewPasswordSchema,
     proof: AuthProofSchema.optional(),
   }),
   z.object({

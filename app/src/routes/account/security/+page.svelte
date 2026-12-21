@@ -8,6 +8,10 @@
     } from "@tanstack/svelte-query";
     import { invalidateAll } from "$app/navigation";
     import type { PageData } from "./$types";
+    import {
+        isPasswordWithinLimit,
+        PASSWORD_TOO_LONG_MESSAGE,
+    } from "#lib/schemas.ts";
     import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
     import { passkeysOptions } from "#lib/client/query-options.ts";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
@@ -187,6 +191,9 @@
     async function submitPassword() {
         if (!newPassword) {
             passwordError = "新しいパスワードを入力してください。";
+            passwordErrorField = "new";
+        } else if (!isPasswordWithinLimit(newPassword)) {
+            passwordError = `${PASSWORD_TOO_LONG_MESSAGE}。`;
             passwordErrorField = "new";
         } else if (newPassword !== newPasswordConfirm) {
             passwordError =
