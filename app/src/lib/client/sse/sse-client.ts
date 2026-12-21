@@ -250,7 +250,7 @@ function setHealthState(next: HealthState): void {
   }
 }
 
-function forceReconnect(): void {
+export function forceReconnect(): void {
   const client = queryClientRef;
   if (!client) return;
   debugLog("sse", "reconnect");

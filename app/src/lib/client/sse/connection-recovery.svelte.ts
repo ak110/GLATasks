@@ -76,6 +76,12 @@ export function stopConnectivityWatch(): void {
   recoverConnectivity();
 }
 
+function markHealthy(): void {
+  const recovered = connection.phase !== "healthy";
+  recoverConnectivity();
+  if (recovered) window.dispatchEvent(new Event(CONNECTIVITY_RECOVERED_EVENT));
+}
+
 function recoverConnectivity(): void {
   transitionConnection({ phase: "healthy" }, "none");
   stopAutoOpen();
@@ -112,7 +118,7 @@ async function runCheck(
   if (current !== generation) return health;
   debugLog("connectivity", "check", { health });
   if (health === "healthy") {
-    recoverConnectivity();
+    markHealthy();
   } else if (health === "unreachable") {
     handleUnreachable(fetchFn);
   } else {
@@ -125,8 +131,7 @@ async function runCheck(
     const afterPass = await trySilentPass(fetchFn, current);
     if (current !== generation) return health;
     if (afterPass === "healthy") {
-      recoverConnectivity();
-      window.dispatchEvent(new Event(CONNECTIVITY_RECOVERED_EVENT));
+      markHealthy();
     } else if (afterPass === "unreachable") {
       handleUnreachable(fetchFn);
       return afterPass;

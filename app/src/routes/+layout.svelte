@@ -17,8 +17,10 @@
         connect,
         disconnect,
         checkConnection,
+        forceReconnect,
     } from "#lib/client/sse/sse-client.ts";
     import {
+        CONNECTIVITY_RECOVERED_EVENT,
         startConnectivityWatch,
         stopConnectivityWatch,
     } from "#lib/client/sse/connection-recovery.svelte.ts";
@@ -106,6 +108,10 @@
                 }
             };
             document.addEventListener("visibilitychange", visibilityHandler);
+            window.addEventListener(
+                CONNECTIVITY_RECOVERED_EVENT,
+                forceReconnect,
+            );
         }
 
         theme = getStoredTheme();
@@ -143,6 +149,10 @@
                     visibilityHandler,
                 );
             }
+            window.removeEventListener(
+                CONNECTIVITY_RECOVERED_EVENT,
+                forceReconnect,
+            );
             stopConnectivityWatch();
             disconnect();
             stopEditedFieldTracking();

@@ -66,11 +66,16 @@ function toTaskInfo(
 export type TaskInfo = ReturnType<typeof toTaskInfo>;
 export type SearchTaskResult = Awaited<ReturnType<typeof searchTasks>>[number];
 export type GetTasksResult = Awaited<ReturnType<typeof listTasks>>;
+// pyfltr: allow-comment — updatedは確定前に記録するため、読み取りの後に確定した更新も次の差分に含める。
+// pyfltr: allow-comment — 余裕は書き込みのトランザクションの所要を覆う。重ねて返す分はクライアントがIDで併合する。
+const DELTA_CURSOR_MARGIN_MS = 60_000;
+
 export type GetActiveTasksResult = Awaited<ReturnType<typeof listActiveTasks>>;
 export type TaskListItem = GetActiveTasksResult["tasks"][number];
 
 export async function listActiveTasks(userId: number, since?: Date) {
   const db = getDb();
+  const readStartedAt = Date.now();
 
   const userLists = await db
     .select({ id: lists.id })
@@ -110,12 +115,9 @@ export async function listActiveTasks(userId: number, since?: Date) {
     updated: toUtcIso(t.updated),
   }));
 
-  // 1秒overlap: DB の TIMESTAMP 秒精度に合わせ、現在時刻のミリ秒を除去した上で
-  // さらに1秒以上前の値を返す。リクエスト間隔に応じて最大で約2秒前にずれるが、
-  // gte(updated, since) は包含比較なので同秒内の更新を取り逃さない。
-  const now = new Date();
-  const overlapMs = Math.floor((now.getTime() - 1000) / 1000) * 1000;
-  const serverTime = new Date(overlapMs).toISOString();
+  const serverTime = new Date(
+    Math.floor((readStartedAt - DELTA_CURSOR_MARGIN_MS) / 1000) * 1000,
+  ).toISOString();
 
   return { tasks: taskList, serverTime, mode };
 }

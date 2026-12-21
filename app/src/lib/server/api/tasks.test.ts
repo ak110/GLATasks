@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   cleanupFixtures,
@@ -226,6 +226,43 @@ describeDb("タスク更新と差分同期", () => {
     });
     expect(Date.parse(delta.serverTime) % 1000).toBe(0);
     expect(Date.parse(delta.serverTime)).toBeLessThanOrEqual(Date.now() - 1000);
+  });
+
+  describe("読み取りの後に確定したタスク", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("前回の差分の読み取りより後に確定し、updatedが前回の応答時刻より前のタスクを次の差分で返す", async () => {
+      const { userId, listId } = await createFixtureList();
+      userIds.push(userId);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const stampedAt = new Date("2026-03-01T00:00:00.400Z");
+      vi.setSystemTime(stampedAt);
+
+      const gate = Promise.withResolvers<void>();
+      const inserted = Promise.withResolvers<number>();
+      const writing = getDb().transaction(async (tx) => {
+        inserted.resolve(
+          await createTask(userId, listId, "確定前", [], "normal", tx),
+        );
+        await gate.promise;
+      });
+      const taskId = await inserted.promise;
+
+      vi.setSystemTime(new Date(stampedAt.getTime() + 3_000));
+      const before = await listActiveTasks(
+        userId,
+        new Date(stampedAt.getTime() - 10_000),
+      );
+      expect(before.tasks.map((t) => t.id)).not.toContain(taskId);
+
+      gate.resolve();
+      await writing;
+
+      const after = await listActiveTasks(userId, new Date(before.serverTime));
+      expect(after.tasks.map((t) => t.id)).toContain(taskId);
+    });
   });
 });
 
