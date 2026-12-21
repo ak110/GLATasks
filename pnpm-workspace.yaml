@@ -14,9 +14,7 @@ allowBuilds:
   esbuild: true
 ignoredBuiltDependencies:
   - "@tailwindcss/oxide"
-  - bcrypt
   - esbuild
-  - unrs-resolver
 # 推移的依存（直接インストールしていない依存の依存）の脆弱性は、依存元パッケージの要求範囲内に
 # 修正済みバージョンがない場合、依存の自動更新（minimumReleaseAge・pnpm update）だけでは解消できず、
 # この設定で依存元の要求範囲を上書きして引き上げる必要がある。
