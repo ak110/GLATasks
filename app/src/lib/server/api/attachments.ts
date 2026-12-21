@@ -8,7 +8,7 @@ import {
 } from "#lib/schemas.ts";
 import { getDb } from "../db";
 import { attachments, lists, tasks } from "../schema";
-import { toUtcIso, type DbConnection } from "./common";
+import { toUtcIso, touchListUpdated, type DbConnection } from "./common";
 
 function toAttachmentMeta(row: Omit<typeof attachments.$inferSelect, "data">) {
   return {
@@ -74,10 +74,7 @@ export async function createAttachment(params: {
       .$returningId();
 
     await tx.update(tasks).set({ updated: now }).where(eq(tasks.id, task.id));
-    await tx
-      .update(lists)
-      .set({ last_updated: now })
-      .where(eq(lists.id, list.id));
+    await touchListUpdated(list.id, tx);
 
     return { attachmentId: inserted[0]!.id };
   });
@@ -113,10 +110,7 @@ export async function deleteAttachment(params: {
     const now = new Date();
     await tx.delete(attachments).where(eq(attachments.id, params.attachmentId));
     await tx.update(tasks).set({ updated: now }).where(eq(tasks.id, task.id));
-    await tx
-      .update(lists)
-      .set({ last_updated: now })
-      .where(eq(lists.id, list.id));
+    await touchListUpdated(list.id, tx);
   });
 }
 

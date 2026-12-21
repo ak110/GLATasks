@@ -14,7 +14,7 @@ import { attachments, lists, schedules, tasks } from "../schema";
 import { createAttachment, downloadAttachment } from "./attachments";
 import { createSchedule, listSchedules } from "./schedules";
 import { clearList, deleteList, mergeLists } from "./lists";
-import { createTask, updateTask } from "./tasks";
+import { createTask, listTasks, reorderArchivePage, updateTask } from "./tasks";
 
 const rrule = "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY";
 
@@ -26,9 +26,58 @@ async function runningQueryCount(where: (query: string) => boolean) {
   ).length;
 }
 
-describeDb("リストの削除と統合", () => {
+describeDb("リストの更新・削除・統合", () => {
   const userIds: number[] = [];
   afterAll(async () => cleanupFixtures(userIds));
+
+  it("リストの行ロックを待った並べ替えも、先に確定した更新日時を指定して取得できる", async () => {
+    const { userId, listId } = await createFixtureList();
+    userIds.push(userId);
+    const first = await createTask(userId, listId, "先に作成");
+    const second = await createTask(userId, listId, "後に作成");
+    const db = getDb();
+    await db
+      .update(tasks)
+      .set({ status: "archived" })
+      .where(eq(tasks.list_id, listId));
+    const previous = new Date((Math.floor(Date.now() / 1000) + 60) * 1000);
+    let reorder: Promise<void> | undefined;
+    try {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(lists)
+          .set({ last_updated: previous })
+          .where(eq(lists.id, listId));
+        reorder = reorderArchivePage(userId, {
+          listId,
+          page: 0,
+          change: { kind: "reorder", taskIds: [first, second] },
+        });
+        void reorder.catch(() => {});
+        await expect
+          .poll(() =>
+            runningQueryCount(
+              (query) =>
+                query.startsWith("update `list` set `last_updated`") &&
+                query.endsWith(`where \`list\`.\`id\` = ${listId}`),
+            ),
+          )
+          .toBe(1);
+      });
+    } finally {
+      await reorder;
+    }
+    const [row] = await db.select().from(lists).where(eq(lists.id, listId));
+    expect.soft(row.last_updated.getTime()).toBeGreaterThan(previous.getTime());
+    const read = (since: Date) =>
+      listTasks(userId, listId, "archived", since.toISOString());
+    await expect(read(previous)).resolves.toMatchObject({
+      status: 200,
+      data: [{ id: first }, { id: second }],
+      lastModified: row.last_updated.toISOString(),
+    });
+    await expect(read(row.last_updated)).resolves.toEqual({ status: 304 });
+  });
 
   it("指定リストの完了済みタスクだけをアーカイブする", async () => {
     const own = await createFixtureList();

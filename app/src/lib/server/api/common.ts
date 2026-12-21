@@ -1,6 +1,6 @@
 import { ApiError } from "../api-errors";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { TAG_COLOR_KEYS } from "#lib/schemas.ts";
 import type { TagColorKey, TagInfo } from "#lib/schemas.ts";
@@ -60,7 +60,10 @@ export async function touchListUpdated(
 ): Promise<void> {
   await db
     .update(lists)
-    .set({ last_updated: new Date() })
+    .set({
+      // pyfltr: allow-comment — 同じ秒でも304を返さないよう、行ロック取得後の値から最低1秒進める。
+      last_updated: sql`GREATEST(CURRENT_TIMESTAMP, ${lists.last_updated} + INTERVAL 1 SECOND)`,
+    })
     .where(eq(lists.id, listId));
 }
 
