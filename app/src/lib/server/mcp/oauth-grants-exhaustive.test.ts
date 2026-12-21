@@ -2,7 +2,15 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { createMemoryRefreshTokens } from "./refresh-tokens.test-support";
+
+vi.mock("./refresh-tokens", async () => {
+  const support = await import("./refresh-tokens.test-support");
+  const memory = support.createMemoryRefreshTokens();
+  return { ...memory.api, memory };
+});
 
 type Store = typeof import("./store");
 type OAuth = typeof import("./oauth");
@@ -54,6 +62,7 @@ let dataDir: string;
 let store: Store;
 let oauth: OAuth;
 let route: TokenRoute;
+let memory: ReturnType<typeof createMemoryRefreshTokens>;
 const savedEnv = { ...process.env };
 
 let c1: Client;
@@ -134,6 +143,41 @@ function expectedExchange(
   return { granted, consumes: true };
 }
 
+function identityOf(spec: CodeSpec): Identity {
+  return identities.find(
+    (i) => i.authenticated && i.clientId === spec.client.id,
+  )!;
+}
+
+async function obtain(
+  spec: CodeSpec,
+): Promise<{ access_token: string; refresh_token: string }> {
+  const code = issue(spec);
+  const response = await post(identityOf(spec), {
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: spec.client.redirect,
+    code_verifier: spec.verifier,
+  });
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+async function legacyRefreshToken(spec: CodeSpec): Promise<string> {
+  const { getSecret } = await import("../jwt-key");
+  vi.setSystemTime(T0);
+  return new SignJWT({
+    sub: String(spec.userId),
+    client_id: spec.client.id,
+    scope: spec.scope,
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setAudience("glatasks-mcp-refresh")
+    .setExpirationTime(Math.floor((T0 + REFRESH_TTL_MS) / 1000))
+    .sign(getSecret());
+}
+
 function inspectDecision(expected: boolean, status: number): string[] {
   if (expected && status !== 200) return [`拒否された（${status}）`];
   if (!expected && status === 200) return ["条件外で成功した"];
@@ -203,6 +247,9 @@ beforeAll(async () => {
   store = await import("./store");
   oauth = await import("./oauth");
   route = await import("../../../routes/oauth/token/+server");
+  ({ memory } = (await import("./refresh-tokens")) as unknown as {
+    memory: ReturnType<typeof createMemoryRefreshTokens>;
+  });
   const register = async (
     redirect: string,
     secret?: string,
@@ -413,49 +460,41 @@ describe(
       ).toEqual([]);
     });
 
-    it("更新トークンは発行先のクライアントが期限内に使う時だけ、同じ利用者・クライアント・スコープのアクセス権を発行する", async () => {
+    it("更新トークンは発行先のクライアントが期限内に使う時だけ、同じ利用者・クライアント・スコープのアクセス権と新しい更新トークンを発行する", async () => {
       const tokens: {
         label: string;
-        token: string;
+        token: () => Promise<string>;
         refresh: boolean;
         grant: Grant;
       }[] = [];
       for (const spec of codeSpecs) {
-        const code = issue(spec);
-        const identity = identities.find(
-          (i) => i.authenticated && i.clientId === spec.client.id,
-        )!;
-        const response = await post(identity, {
-          grant_type: "authorization_code",
-          code,
-          redirect_uri: spec.client.redirect,
-          code_verifier: spec.verifier,
-        });
-        expect(response.status).toBe(200);
-        const body = await response.json();
+        const sample = await obtain(spec);
         tokens.push(
           {
             label: `${spec.label}の更新トークン`,
-            token: body.refresh_token,
+            token: async () => (await obtain(spec)).refresh_token,
             refresh: true,
             grant: grantOf(spec),
           },
           {
             label: `${spec.label}のアクセストークン`,
-            token: body.access_token,
+            token: async () => sample.access_token,
             refresh: false,
             grant: grantOf(spec),
           },
         );
       }
-      const [header, payload, signature] = tokens[0].token.split(".");
+      const [header, payload, signature] = (
+        await obtain(codeSpecs[0])
+      ).refresh_token.split(".");
       const forged = JSON.parse(Buffer.from(payload, "base64url").toString());
       forged.sub = "2";
+      const forgedToken = `${header}.${Buffer.from(JSON.stringify(forged)).toString("base64url")}.${signature}`;
       tokens.push({
         label: "利用者を書き換えた更新トークン",
-        token: `${header}.${Buffer.from(JSON.stringify(forged)).toString("base64url")}.${signature}`,
+        token: async () => forgedToken,
         refresh: false,
-        grant: tokens[0].grant,
+        grant: grantOf(codeSpecs[0]),
       });
 
       const failures: string[] = [];
@@ -470,10 +509,11 @@ describe(
           ])
             for (const extraScope of [undefined, "mcp admin"]) {
               requests++;
+              const presented = await entry.token();
               vi.setSystemTime(at);
               const params: Record<string, string> = {
                 grant_type: "refresh_token",
-                refresh_token: entry.token,
+                refresh_token: presented,
               };
               if (extraScope) params.scope = extraScope;
               const response = await post(identity, params);
@@ -503,11 +543,15 @@ describe(
                 observe(observed, "更新に使えないトークンを拒否");
               }
               const problems = inspectDecision(granted, response.status);
-              if (problems.length === 0 && response.status === 200)
+              if (problems.length === 0 && response.status === 200) {
+                const body = await response.clone().json();
                 problems.push(
-                  ...(await inspectGrantResponse(response, entry.grant, false)),
+                  ...(await inspectGrantResponse(response, entry.grant, true)),
                 );
-              else if (problems.length === 0)
+                if (body.refresh_token === presented)
+                  problems.push("同じ更新トークンを返した");
+                else observe(observed, "新しい更新トークンを返す");
+              } else if (problems.length === 0)
                 problems.push(...(await inspectRejection(response)));
               if (problems.length > 0)
                 failures.push(
@@ -518,6 +562,7 @@ describe(
       reportReachability("更新", observed, [
         "更新",
         "追加scope指定ありで更新",
+        "新しい更新トークンを返す",
         "更新期限を拒否",
         "更新に使えないトークンを拒否",
       ]);
@@ -525,6 +570,166 @@ describe(
         failures.slice(0, MAX_REPORTED),
         `違反${failures.length}件`,
       ).toEqual([]);
+    });
+
+    it("使用済みの更新トークンを拒否し、その系列から取り替えた後続のトークンも失効させる", async () => {
+      const failures: string[] = [];
+      const observed = new Map<string, number>();
+      for (const spec of codeSpecs) {
+        const identity = identityOf(spec);
+        const first = await obtain(spec);
+        vi.setSystemTime(T0 + 1_000);
+        const chain = [first.refresh_token];
+        for (let i = 0; i < 2; i++) {
+          const response = await post(identity, {
+            grant_type: "refresh_token",
+            refresh_token: chain[chain.length - 1],
+          });
+          if (response.status !== 200) {
+            failures.push(`${spec.label}: ${i + 1}回目の取り替えが失敗した`);
+            break;
+          }
+          chain.push((await response.json()).refresh_token);
+          observe(observed, "取り替えた更新トークンで続けて更新");
+        }
+        for (const [index, used] of chain.slice(0, -1).entries()) {
+          const response = await post(identity, {
+            grant_type: "refresh_token",
+            refresh_token: used,
+          });
+          if (response.status === 200)
+            failures.push(
+              `${spec.label}: 使用済みの${index + 1}番目を受け付けた`,
+            );
+          else observe(observed, "使用済みを拒否");
+        }
+        const latest = await post(identity, {
+          grant_type: "refresh_token",
+          refresh_token: chain[chain.length - 1],
+        });
+        if (latest.status === 200)
+          failures.push(`${spec.label}: 再使用の後も系列の最新を受け付けた`);
+        else observe(observed, "再使用の後に系列の後続を拒否");
+
+        const legacy = await legacyRefreshToken(spec);
+        const legacyResponses = [];
+        for (let i = 0; i < 2; i++)
+          legacyResponses.push(
+            await post(identity, {
+              grant_type: "refresh_token",
+              refresh_token: legacy,
+            }),
+          );
+        const [legacyFirst, legacySecond] = legacyResponses;
+        if (legacyFirst.status !== 200)
+          failures.push(`${spec.label}: 旧形式の初回を拒否した`);
+        else {
+          observe(observed, "旧形式を1回目は受け付ける");
+          failures.push(
+            ...(
+              await inspectGrantResponse(legacyFirst, grantOf(spec), true)
+            ).map((problem) => `${spec.label}: 旧形式の取り替え: ${problem}`),
+          );
+        }
+        if (legacySecond.status === 200)
+          failures.push(`${spec.label}: 旧形式の2回目を受け付けた`);
+        else observe(observed, "旧形式の2回目を拒否");
+      }
+      reportReachability("再使用", observed, [
+        "取り替えた更新トークンで続けて更新",
+        "使用済みを拒否",
+        "再使用の後に系列の後続を拒否",
+        "旧形式を1回目は受け付ける",
+        "旧形式の2回目を拒否",
+      ]);
+      expect(failures).toEqual([]);
+    });
+
+    it("同じ更新トークンで同時に更新しても成功は高々1回で、両方が正当なら1回成功する", async () => {
+      const failures: string[] = [];
+      const observed = new Map<string, number>();
+      let pairs = 0;
+      for (const spec of codeSpecs)
+        for (const first of identities)
+          for (const second of identities) {
+            pairs++;
+            const { refresh_token } = await obtain(spec);
+            vi.setSystemTime(T0 + 1_000);
+            const responses = await Promise.all(
+              [first, second].map((identity) =>
+                post(identity, {
+                  grant_type: "refresh_token",
+                  refresh_token,
+                }),
+              ),
+            );
+            const valid = [first, second].map(
+              (identity) =>
+                identity.authenticated && identity.clientId === spec.client.id,
+            );
+            const granted = responses.filter((r) => r.status === 200).length;
+            const problems: string[] = [];
+            if (granted > 1) problems.push(`${granted}回成功した`);
+            if (valid[0] && valid[1]) {
+              if (granted === 1) observe(observed, "両方が正当で片方だけ成功");
+              else problems.push(`両方正当なのに成功${granted}回`);
+            }
+            if (!valid[0] && !valid[1] && granted === 0)
+              observe(observed, "両方を拒否");
+            for (const [i, response] of responses.entries())
+              if (response.status === 200 && !valid[i])
+                problems.push(`${i + 1}番目が条件外で成功した`);
+            if (problems.length > 0)
+              failures.push(
+                `${spec.label}: ${first.label} ∥ ${second.label}: ${problems.join("、")}`,
+              );
+          }
+      expect(pairs).toBe(36);
+      reportReachability("同時更新", observed, [
+        "両方が正当で片方だけ成功",
+        "両方を拒否",
+      ]);
+      expect(failures).toEqual([]);
+    });
+
+    it("利用者のセッションの世代を進めると、それ以前に発行したアクセストークンと更新トークンを拒否する", async () => {
+      const failures: string[] = [];
+      const observed = new Map<string, number>();
+      for (const spec of codeSpecs) {
+        const before = await obtain(spec);
+        vi.setSystemTime(T0 + 1_000);
+        memory.generations.set(spec.userId, 1);
+        try {
+          if (await oauth.verifyAccessToken(before.access_token))
+            failures.push(
+              `${spec.label}: 世代を進めた後のアクセスを受け付けた`,
+            );
+          else observe(observed, "世代を進めた後のアクセスを拒否");
+          const refreshed = await post(identityOf(spec), {
+            grant_type: "refresh_token",
+            refresh_token: before.refresh_token,
+          });
+          if (refreshed.status === 200)
+            failures.push(`${spec.label}: 世代を進めた後の更新を受け付けた`);
+          else observe(observed, "世代を進めた後の更新を拒否");
+          const after = await obtain(spec);
+          vi.setSystemTime(T0 + 1_000);
+          if (await oauth.verifyAccessToken(after.access_token))
+            observe(observed, "進めた後に発行したアクセスを許可");
+          else
+            failures.push(
+              `${spec.label}: 進めた後に発行したアクセスを拒否した`,
+            );
+        } finally {
+          memory.generations.delete(spec.userId);
+        }
+      }
+      reportReachability("世代", observed, [
+        "世代を進めた後のアクセスを拒否",
+        "世代を進めた後の更新を拒否",
+        "進めた後に発行したアクセスを許可",
+      ]);
+      expect(failures).toEqual([]);
     });
 
     it("アクセストークンの検証はアクセス用途の期限内のトークンだけを発行時の内容で受け付ける", async () => {

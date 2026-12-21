@@ -9,10 +9,17 @@ import { consumeAuthorizationCode } from "#lib/server/mcp/store.ts";
 import {
   createAccessToken,
   createRefreshToken,
+  hashRefreshToken,
+  newRefreshFamily,
   verifyPkce,
   verifyRefreshToken,
   ACCESS_TOKEN_TTL_SECONDS,
 } from "#lib/server/mcp/oauth.ts";
+import {
+  getSessionGeneration,
+  recordRefreshToken,
+  rotateRefreshToken,
+} from "#lib/server/mcp/refresh-tokens.ts";
 import type { RequestHandler } from "./$types";
 
 async function handleAuthorizationCode(
@@ -66,18 +73,28 @@ async function handleAuthorizationCode(
       nextAction: `Send the code_verifier that produced the code_challenge. ${RESTART_AUTHORIZATION}`,
     });
   }
-  const accessToken = await createAccessToken({
+  const generation = await getSessionGeneration(record.user_id);
+  if (generation === null)
+    return errorResponse("invalid_grant", {
+      reason: "The user who approved the authorization no longer exists.",
+      nextAction: RESTART_AUTHORIZATION,
+    });
+  const grant = {
     userId: record.user_id,
     clientId: credentials.clientId,
     scope: record.scope,
-  });
-  const refreshToken = await createRefreshToken({
-    userId: record.user_id,
-    clientId: credentials.clientId,
-    scope: record.scope,
+    generation,
+  };
+  const family = newRefreshFamily();
+  const refreshToken = await createRefreshToken({ ...grant, ...family });
+  await recordRefreshToken({
+    tokenHash: hashRefreshToken(refreshToken),
+    familyId: family.familyId,
+    userId: grant.userId,
+    expiresAt: new Date(family.expiresAt * 1000),
   });
   return json({
-    access_token: accessToken,
+    access_token: await createAccessToken(grant),
     token_type: "Bearer",
     expires_in: ACCESS_TOKEN_TTL_SECONDS,
     refresh_token: refreshToken,
@@ -102,7 +119,8 @@ async function handleRefreshToken(
   const payload = await verifyRefreshToken(refreshToken);
   if (!payload)
     return errorResponse("invalid_grant", {
-      reason: "The refresh token is invalid or expired.",
+      reason:
+        "The refresh token is invalid, expired, or revoked by an account session reset.",
       nextAction: RESTART_AUTHORIZATION,
     });
   if (payload.clientId !== credentials.clientId) {
@@ -111,15 +129,57 @@ async function handleRefreshToken(
       nextAction: `Send the refresh token with the client_id that obtained it. ${RESTART_AUTHORIZATION}`,
     });
   }
-  const accessToken = await createAccessToken({
+  const generation =
+    payload.rotation.kind === "current"
+      ? payload.rotation.generation
+      : await getSessionGeneration(payload.userId);
+  if (generation === null)
+    return errorResponse("invalid_grant", {
+      reason: "The user who approved the authorization no longer exists.",
+      nextAction: RESTART_AUTHORIZATION,
+    });
+  const grant = {
     userId: payload.userId,
     clientId: payload.clientId,
     scope: payload.scope,
+    generation,
+  };
+  const familyId =
+    payload.rotation.kind === "current"
+      ? payload.rotation.familyId
+      : newRefreshFamily().familyId;
+  const nextRefreshToken = await createRefreshToken({
+    ...grant,
+    familyId,
+    expiresAt: payload.expiresAt,
   });
+  const expiresAt = new Date(payload.expiresAt * 1000);
+  const rotation = await rotateRefreshToken({
+    tokenHash: hashRefreshToken(refreshToken),
+    legacy:
+      payload.rotation.kind === "legacy"
+        ? { userId: payload.userId, expiresAt }
+        : undefined,
+    next: {
+      tokenHash: hashRefreshToken(nextRefreshToken),
+      familyId,
+      userId: payload.userId,
+      expiresAt,
+    },
+  });
+  if (rotation !== "rotated")
+    return errorResponse("invalid_grant", {
+      reason:
+        rotation === "reused"
+          ? "The refresh token was already used. Tokens issued from it are revoked."
+          : "The refresh token has been revoked.",
+      nextAction: RESTART_AUTHORIZATION,
+    });
   return json({
-    access_token: accessToken,
+    access_token: await createAccessToken(grant),
     token_type: "Bearer",
     expires_in: ACCESS_TOKEN_TTL_SECONDS,
+    refresh_token: nextRefreshToken,
     scope: payload.scope,
   });
 }

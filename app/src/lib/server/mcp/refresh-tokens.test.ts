@@ -1,0 +1,156 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterAll, expect, it } from "vitest";
+
+import {
+  cleanupFixtures,
+  createFixtureUser,
+  describeDb,
+} from "../db-test-helpers";
+import { getDb } from "../db";
+import { mcpRefreshTokens, users } from "../schema";
+import {
+  getSessionGeneration,
+  recordRefreshToken,
+  rotateRefreshToken,
+  type IssuedRefreshToken,
+} from "./refresh-tokens";
+
+const EXPIRES_AT = new Date("2099-01-01T00:00:00.000Z");
+
+function issued(userId: number, familyId: string): IssuedRefreshToken {
+  return {
+    tokenHash: randomUUID().replaceAll("-", "").padEnd(64, "0"),
+    familyId,
+    userId,
+    expiresAt: EXPIRES_AT,
+  };
+}
+
+async function familyRows(familyId: string) {
+  return getDb()
+    .select()
+    .from(mcpRefreshTokens)
+    .where(eq(mcpRefreshTokens.family_id, familyId));
+}
+
+describeDb("MCPのrefresh tokenの保存", () => {
+  const userIds: number[] = [];
+  afterAll(async () => cleanupFixtures(userIds));
+
+  async function newUser(): Promise<number> {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    return userId;
+  }
+
+  it("取り替えは1回だけ成功し、使用済みの再提示で系列の全トークンを使用済みにする", async () => {
+    const userId = await newUser();
+    const familyId = randomUUID();
+    const first = issued(userId, familyId);
+    await recordRefreshToken(first);
+    const second = issued(userId, familyId);
+
+    expect(
+      await rotateRefreshToken({ tokenHash: first.tokenHash, next: second }),
+    ).toBe("rotated");
+    const rows = await familyRows(familyId);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.expires_at.getTime() === +EXPIRES_AT)).toBe(
+      true,
+    );
+
+    expect(
+      await rotateRefreshToken({
+        tokenHash: first.tokenHash,
+        next: issued(userId, familyId),
+      }),
+    ).toBe("reused");
+    expect(
+      (await familyRows(familyId)).every((row) => row.used_at !== null),
+    ).toBe(true);
+    expect(
+      await rotateRefreshToken({
+        tokenHash: second.tokenHash,
+        next: issued(userId, familyId),
+      }),
+    ).toBe("reused");
+    expect(
+      await rotateRefreshToken({
+        tokenHash: issued(userId, familyId).tokenHash,
+        next: issued(userId, familyId),
+      }),
+    ).toBe("unknown");
+  });
+
+  it("同じトークンの同時の取り替えは高々1回成功する", async () => {
+    const userId = await newUser();
+    const familyId = randomUUID();
+    const first = issued(userId, familyId);
+    await recordRefreshToken(first);
+
+    const results = await Promise.all(
+      [0, 1].map(() =>
+        rotateRefreshToken({
+          tokenHash: first.tokenHash,
+          next: issued(userId, familyId),
+        }),
+      ),
+    );
+    expect(results.toSorted()).toEqual(["reused", "rotated"]);
+    const rows = await familyRows(familyId);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.used_at !== null)).toBe(true);
+  });
+
+  it("旧形式のトークンは1回だけ取り替え、同時の提示でも高々1回成功する", async () => {
+    const userId = await newUser();
+    const tokenHash = randomUUID().replaceAll("-", "").padEnd(64, "1");
+    const legacy = { userId, expiresAt: EXPIRES_AT };
+    const results = await Promise.all(
+      [0, 1].map(() =>
+        rotateRefreshToken({
+          tokenHash,
+          legacy,
+          next: issued(userId, randomUUID()),
+        }),
+      ),
+    );
+    expect(results.toSorted()).toEqual(["reused", "rotated"]);
+    expect(
+      await rotateRefreshToken({
+        tokenHash,
+        legacy,
+        next: issued(userId, randomUUID()),
+      }),
+    ).toBe("reused");
+  });
+
+  it("記録の時に期限切れの行を消し、利用者の世代を返す", async () => {
+    const userId = await newUser();
+    const expired = {
+      ...issued(userId, randomUUID()),
+      expiresAt: new Date("2000-01-01T00:00:00.000Z"),
+    };
+    await getDb().insert(mcpRefreshTokens).values({
+      token_hash: expired.tokenHash,
+      family_id: expired.familyId,
+      user_id: userId,
+      expires_at: expired.expiresAt,
+    });
+    await recordRefreshToken(issued(userId, randomUUID()));
+    expect(
+      await getDb()
+        .select()
+        .from(mcpRefreshTokens)
+        .where(eq(mcpRefreshTokens.token_hash, expired.tokenHash)),
+    ).toEqual([]);
+
+    await getDb()
+      .update(users)
+      .set({ session_generation: 3 })
+      .where(eq(users.id, userId));
+    expect(await getSessionGeneration(userId)).toBe(3);
+    expect(await getSessionGeneration(-1)).toBeNull();
+  });
+});

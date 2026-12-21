@@ -58,6 +58,23 @@ export const recoveryCodes = mysqlTable("recovery_code", {
   created: timestamp("created").notNull(),
 });
 
+export const mcpRefreshTokens = mysqlTable(
+  "mcp_refresh_token",
+  {
+    token_hash: varchar("token_hash", { length: 64 }).primaryKey(),
+    family_id: varchar("family_id", { length: 36 }).notNull(),
+    user_id: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expires_at: timestamp("expires_at").notNull(),
+    used_at: timestamp("used_at"),
+  },
+  (t) => ({
+    family_idx: index("mcp_refresh_token_family_idx").on(t.family_id),
+    expires_idx: index("mcp_refresh_token_expires_idx").on(t.expires_at),
+  }),
+);
+
 export const authChallenges = mysqlTable(
   "auth_challenge",
   {

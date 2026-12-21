@@ -25,8 +25,13 @@ describe("セッションの用途検証", () => {
 
     const params = { userId: 123, clientId: "session-test", scope: "mcp" };
     for (const token of [
-      await createAccessToken(params),
-      await createRefreshToken(params),
+      await createAccessToken({ ...params, generation: 0 }),
+      await createRefreshToken({
+        ...params,
+        generation: 0,
+        familyId: "session-test-family",
+        expiresAt: Math.floor(Date.now() / 1000) + 3600,
+      }),
       await new SignJWT({ sub: "123" })
         .setProtectedHeader({ alg: "HS256" })
         .setAudience("another-service")

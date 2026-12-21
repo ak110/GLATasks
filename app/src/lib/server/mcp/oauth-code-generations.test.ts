@@ -13,6 +13,13 @@ import {
 } from "vitest";
 import { forgetProcessState } from "../process-state.test-support";
 
+vi.mock(
+  "./refresh-tokens",
+  async () =>
+    (await import("./refresh-tokens.test-support")).createMemoryRefreshTokens()
+      .api,
+);
+
 type Store = typeof import("./store");
 type TokenRoute = typeof import("../../../routes/oauth/token/+server");
 

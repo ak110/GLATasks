@@ -155,6 +155,13 @@
       "when": 1795865278811,
       "tag": "0021_rainy_juggernaut",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "5",
+      "when": 1797864155567,
+      "tag": "0022_lowly_magus",
+      "breakpoints": true
     }
   ]
 }
