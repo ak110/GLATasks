@@ -6,6 +6,9 @@ import {
   sortByTaskOrder,
   filterByList,
   isTempTaskId,
+  rewindServerTime,
+  trackTaskWrite,
+  writingTaskIds,
   type ActiveTasksCache,
 } from "#lib/client/tasks/task-cache.ts";
 
@@ -176,5 +179,54 @@ describe("filterByList", () => {
     ];
     const result = filterByList(tasks, 1, "all");
     expect(result.map((t) => t.id)).toEqual([1, 2]);
+  });
+});
+
+describe("書き込み中のタスクと基準時刻の巻き戻し", () => {
+  it("書き込みが確定するまで差分の値で上書きせず、確定後は差分の値を採用する", async () => {
+    const prev: ActiveTasksCache = {
+      tasks: [makeTask({ id: 1, title: "楽観的" }), makeTask({ id: 2 })],
+      serverTime: "2024-01-01T00:00:00.000Z",
+    };
+    const response = {
+      tasks: [
+        makeTask({ id: 1, title: "確定前" }),
+        makeTask({ id: 2, title: "他の変更" }),
+      ],
+      serverTime: "2024-01-01T00:00:00.000Z",
+      mode: "delta" as const,
+    };
+    const write = Promise.withResolvers<void>();
+    const pending = trackTaskWrite([1], () => write.promise);
+
+    const during = mergeActiveTasks(prev, response, writingTaskIds());
+    expect(during.tasks.map((t) => t.title)).toEqual(["楽観的", "他の変更"]);
+
+    write.resolve();
+    await pending;
+    expect(writingTaskIds().size).toBe(0);
+    const after = mergeActiveTasks(prev, response, writingTaskIds());
+    expect(after.tasks.map((t) => t.title)).toEqual(["確定前", "他の変更"]);
+  });
+
+  it("書き込みが失敗しても書き込み中の印を外す", async () => {
+    await expect(
+      trackTaskWrite([3], () => Promise.reject(new Error("失敗"))),
+    ).rejects.toThrow("失敗");
+    expect(writingTaskIds().has(3)).toBe(false);
+  });
+
+  it("基準時刻は戻す方向にだけ書き換える", () => {
+    const cache: ActiveTasksCache = {
+      tasks: [],
+      serverTime: "2024-01-01T00:00:00.000Z",
+    };
+    expect(
+      rewindServerTime(cache, "2023-12-31T23:59:00.000Z")?.serverTime,
+    ).toBe("2023-12-31T23:59:00.000Z");
+    expect(rewindServerTime(cache, "2024-01-01T00:00:30.000Z")).toBe(cache);
+    expect(rewindServerTime(undefined, "2024-01-01T00:00:30.000Z")).toBe(
+      undefined,
+    );
   });
 });

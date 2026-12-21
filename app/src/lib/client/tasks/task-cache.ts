@@ -13,9 +13,42 @@ export function isTempTaskId(id: number): boolean {
   return id <= 0;
 }
 
+const writing = new Map<number, number>();
+
+export function writingTaskIds(): ReadonlySet<number> {
+  return new Set(writing.keys());
+}
+
+// pyfltr: allow-comment — サーバーへの書き込みが確定するまで、差分取得が返す確定前の値で楽観的な表示を上書きしない。
+// pyfltr: allow-comment — 確定後の取り直し（onSuccess・onSettled）は対象から外れ、最新の値を反映する。
+export async function trackTaskWrite<T>(
+  taskIds: readonly number[],
+  write: () => Promise<T>,
+): Promise<T> {
+  for (const id of taskIds) writing.set(id, (writing.get(id) ?? 0) + 1);
+  try {
+    return await write();
+  } finally {
+    for (const id of taskIds) {
+      const count = (writing.get(id) ?? 1) - 1;
+      if (count > 0) writing.set(id, count);
+      else writing.delete(id);
+    }
+  }
+}
+
+export function rewindServerTime(
+  cache: ActiveTasksCache | undefined,
+  to: string,
+): ActiveTasksCache | undefined {
+  if (!cache || Date.parse(to) >= Date.parse(cache.serverTime)) return cache;
+  return { ...cache, serverTime: to };
+}
+
 export function mergeActiveTasks(
   prev: ActiveTasksCache | undefined,
   response: GetActiveTasksResult,
+  pendingTaskIds: ReadonlySet<number> = new Set(),
 ): ActiveTasksCache {
   if (!prev || response.mode === "full") {
     return {
@@ -29,7 +62,9 @@ export function mergeActiveTasks(
 
   const merged = prev.tasks.map((t) => {
     const updated = responseMap.get(t.id);
-    return updated ? { ...updated, _key: t._key } : t;
+    return updated && !pendingTaskIds.has(t.id)
+      ? { ...updated, _key: t._key }
+      : t;
   });
 
   for (const t of response.tasks) {

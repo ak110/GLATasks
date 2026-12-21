@@ -275,6 +275,7 @@ export function createMcpServer(): McpServer {
         "指定するとその日時以降に更新されたタスクをアーカイブ済みも含めて返す（mode: delta）。" +
         "各タスクは tasks.list と同じ項目に加えて listId・sortOrder・updated を持つ。" +
         "続けて差分を取得するときは、返された serverTime を次の since に渡す。" +
+        "serverTime は確定の遅れた更新を拾うため読み取りの60秒前を指し、前回までに返したタスクを重ねて返すことがあるので、id で併合する。" +
         "1つのリストだけを取得するには tasks.list、本文の語句で探すには tasks.search を使う。",
       inputSchema: GetActiveTasksSchema,
       annotations: READ_ONLY,

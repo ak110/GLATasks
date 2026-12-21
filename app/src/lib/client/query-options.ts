@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/svelte-query";
 import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
 import {
   mergeActiveTasks,
+  writingTaskIds,
   type ActiveTasksCache,
 } from "#lib/client/tasks/task-cache.ts";
 import { collectTagCandidates } from "#lib/tag-sort.ts";
@@ -55,10 +56,10 @@ export const activeTasksOptions = (client: QueryClient) => ({
     const previous = client.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );
-    return mergeActiveTasks(
-      previous,
-      await trpc.tasks.listActive.query({ since: previous?.serverTime }),
-    );
+    const response = await trpc.tasks.listActive.query({
+      since: previous?.serverTime,
+    });
+    return mergeActiveTasks(previous, response, writingTaskIds());
   },
   staleTime: Infinity,
 });

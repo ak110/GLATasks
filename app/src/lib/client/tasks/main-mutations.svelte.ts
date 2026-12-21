@@ -6,6 +6,8 @@ import { createMutation, type QueryClient } from "@tanstack/svelte-query";
 import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
 import {
   createTempTaskId,
+  rewindServerTime,
+  trackTaskWrite,
   type ActiveTasksCache,
 } from "#lib/client/tasks/task-cache.ts";
 import { getHeadSortOrder } from "#lib/task-order.ts";
@@ -119,7 +121,7 @@ export function createMainMutations(
 
   const updateTaskMutation = createMutation(() => ({
     mutationFn: (input: RouterInputs["tasks"]["update"]) =>
-      trpc.tasks.update.mutate(input),
+      trackTaskWrite([input.taskId], () => trpc.tasks.update.mutate(input)),
     onMutate: async (variables: RouterInputs["tasks"]["update"]) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
       const previousUpdated = queryClient
@@ -192,7 +194,7 @@ export function createMainMutations(
       if (previousUpdated !== undefined) {
         queryClient.setQueryData<ActiveTasksCache>(
           queryKeys.activeTasks,
-          (old) => (old ? { ...old, serverTime: previousUpdated } : old),
+          (old) => rewindServerTime(old, previousUpdated),
         );
       }
       void refreshTasks();
@@ -245,7 +247,7 @@ export function createMainMutations(
 
   const reorderTasksMutation = createMutation(() => ({
     mutationFn: (input: RouterInputs["tasks"]["reorder"]) =>
-      trpc.tasks.reorder.mutate(input),
+      trackTaskWrite(input.taskIds, () => trpc.tasks.reorder.mutate(input)),
     onMutate: async (input: RouterInputs["tasks"]["reorder"]) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
       const previousUpdated: string[] = [];
@@ -279,9 +281,8 @@ export function createMainMutations(
         undefined,
       );
       if (oldestUpdated === undefined) return;
-      queryClient.setQueryData<ActiveTasksCache>(
-        queryKeys.activeTasks,
-        (old) => (old ? { ...old, serverTime: oldestUpdated } : old),
+      queryClient.setQueryData<ActiveTasksCache>(queryKeys.activeTasks, (old) =>
+        rewindServerTime(old, oldestUpdated),
       );
     },
     onSettled: async () => {
