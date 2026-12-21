@@ -66,3 +66,21 @@ export function processInterval(
     },
   };
 }
+
+interface ShutdownEntry {
+  handler: () => void;
+}
+
+export function onProcessShutdown(name: string, handler: () => void): void {
+  if (!import.meta.env.PROD) return;
+  let created = false;
+  const entry = processState<ShutdownEntry>(`shutdown.${name}`, () => {
+    created = true;
+    return { handler };
+  });
+  entry.handler = handler;
+  if (!created) return;
+  const run = (): void => entry.handler();
+  process.once("SIGTERM", run);
+  process.once("SIGINT", run);
+}

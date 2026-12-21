@@ -371,3 +371,32 @@ describe("SSEのモジュール再評価をまたぐ接続と通知", () => {
     expect(payloads).toEqual([]);
   });
 });
+
+describe("停止時の接続の切断", () => {
+  afterEach(() => {
+    forgetProcessState("sse");
+  });
+
+  it("開いている全利用者の接続を閉じ、閉じ済みの接続があっても残りを閉じる", async () => {
+    vi.resetModules();
+    const sse: SseModule = await import("./sse");
+    const closed: string[] = [];
+    const make = (name: string, fail = false) =>
+      ({
+        enqueue: vi.fn(),
+        close: () => {
+          if (fail) throw new TypeError("already closed");
+          closed.push(name);
+        },
+      }) as unknown as ReadableStreamDefaultController;
+    sse.addConnection(1, make("a", true));
+    sse.addConnection(1, make("b"));
+    sse.addConnection(2, make("c"));
+
+    sse.closeAllConnections();
+
+    expect(closed.sort()).toEqual(["b", "c"]);
+    const reopened = make("d");
+    expect(sse.addConnection(1, reopened)).toBe(true);
+  });
+});

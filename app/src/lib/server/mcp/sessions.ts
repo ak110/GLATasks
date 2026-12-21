@@ -1,9 +1,15 @@
 import { logFailure } from "#lib/server/service-log.ts";
-import { processInterval, processState } from "../process-state";
+import {
+  onProcessShutdown,
+  processInterval,
+  processState,
+} from "../process-state";
 
 const SESSION_IDLE_MS = 24 * 60 * 60 * 1000;
 
 const EXPIRE_INTERVAL_MS = 60 * 1000;
+
+export const MAX_SESSIONS = 100;
 
 export type McpSessionEntries<T> = Map<
   string,
@@ -17,7 +23,22 @@ export class McpSessions<T extends { close(): Promise<void> }> {
   ) {}
 
   set(id: string, transport: T): void {
+    if (!this.entries.has(id) && this.entries.size >= MAX_SESSIONS) {
+      this.evictLeastRecent();
+    }
     this.entries.set(id, { transport, lastRequestAt: this.now() });
+  }
+
+  private evictLeastRecent(): void {
+    let oldest: [string, { transport: T; lastRequestAt: number }] | undefined;
+    for (const item of this.entries) {
+      if (!oldest || item[1].lastRequestAt < oldest[1].lastRequestAt) {
+        oldest = item;
+      }
+    }
+    if (!oldest) return;
+    this.entries.delete(oldest[0]);
+    void oldest[1].transport.close().catch(() => logFailure("mcp_close"));
   }
 
   get(id: string): T | undefined {
@@ -75,6 +96,7 @@ export function ownMcpSessions<T extends { close(): Promise<void> }>(): {
     { unref: true },
   );
   cleanup.start();
+  onProcessShutdown("mcp.sessions", () => void sessions.closeAll());
   return {
     sessions,
     async stop() {

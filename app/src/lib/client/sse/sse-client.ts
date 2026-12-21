@@ -10,6 +10,9 @@ const RECEIVE_TIMEOUT_MS = 75_000;
 const HEALTH_INITIAL_TIMEOUT_MS = 10_000;
 const HEALTH_RECEIVE_TIMEOUT_MS = 60_000;
 
+export const RECONNECT_BASE_DELAY_MS = 1_000;
+export const RECONNECT_MAX_DELAY_MS = 60_000;
+
 export type HealthState = "initial" | "healthy" | "unhealthy";
 
 let eventSource: EventSource | null = null;
@@ -17,6 +20,8 @@ let queryClientRef: QueryClient | null = null;
 let lastReceivedAt = 0;
 let watchdogTimer: ReturnType<typeof setInterval> | null = null;
 let unhealthyTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectAttempts = 0;
 let lastEventId: string | null = null;
 let healthState: HealthState = "initial";
 const healthListeners = new Set<(state: HealthState) => void>();
@@ -27,9 +32,10 @@ const dispatchers = new Map<string, EventCallback>();
 export function connect(queryClient: QueryClient): void {
   if (eventSource) return;
 
+  clearReconnectTimer();
   queryClientRef = queryClient;
   lastReceivedAt = Date.now();
-  resetHealthForConnect();
+  if (healthState !== "unhealthy") resetHealthForConnect();
 
   const url = buildConnectUrl();
   debugLog("sse", "connect", { url, lastEventId });
@@ -62,13 +68,11 @@ export function connect(queryClient: QueryClient): void {
     touchReceived();
   });
 
-  // EventSource の error イベント発火時、接続状態が CLOSED なら自動再接続が
-  // 機能しない状態のため即時に再接続する。CONNECTING 中はブラウザの自動再接続に委ねる
   es.addEventListener("error", () => {
     const closed = eventSource?.readyState === EventSource.CLOSED;
     debugLog("sse", "error", { readyState: eventSource?.readyState, closed });
     if (closed) {
-      forceReconnect();
+      scheduleReconnect();
     }
   });
 
@@ -82,14 +86,45 @@ export function connect(queryClient: QueryClient): void {
 
 export function disconnect(): void {
   debugLog("sse", "disconnect");
-  stopWatchdog();
+  clearReconnectTimer();
   clearUnhealthyTimer();
+  closeEventSource();
+  queryClientRef = null;
+}
+
+function closeEventSource(): void {
+  stopWatchdog();
   if (eventSource) {
     eventSource.close();
     eventSource = null;
   }
   dispatchers.clear();
-  queryClientRef = null;
+}
+
+function scheduleReconnect(): void {
+  const client = queryClientRef;
+  if (!client) return;
+  const delay = Math.min(
+    RECONNECT_BASE_DELAY_MS * 2 ** reconnectAttempts,
+    RECONNECT_MAX_DELAY_MS,
+  );
+  reconnectAttempts += 1;
+  debugLog("sse", "reconnect-scheduled", { delay });
+  closeEventSource();
+  clearUnhealthyTimer();
+  setHealthState("unhealthy");
+  clearReconnectTimer();
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (queryClientRef === client) connect(client);
+  }, delay);
+}
+
+function clearReconnectTimer(): void {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
 }
 
 export function subscribe(
@@ -168,6 +203,7 @@ function buildConnectUrl(): string {
 }
 
 function touchReceived(): void {
+  reconnectAttempts = 0;
   lastReceivedAt = Date.now();
   scheduleUnhealthyTimer(HEALTH_RECEIVE_TIMEOUT_MS);
   setHealthState("healthy");

@@ -65,6 +65,45 @@ describe("processState", () => {
   });
 });
 
+describe("onProcessShutdown", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    forgetProcessState("shutdown.test.close");
+  });
+
+  it("本番では再評価を重ねても合図ごとに1回だけ、最後に渡した処理を呼ぶ", async () => {
+    vi.stubEnv("PROD", true);
+    const once = vi.spyOn(process, "once");
+    const first = vi.fn();
+    const latest = vi.fn();
+    (await loadProcessState()).onProcessShutdown("test.close", first);
+    (await loadProcessState()).onProcessShutdown("test.close", latest);
+
+    const registered = once.mock.calls.filter(
+      ([, listener]) => typeof listener === "function",
+    );
+    expect(registered.map(([signal]) => signal)).toEqual(["SIGTERM", "SIGINT"]);
+    try {
+      (registered[0][1] as () => void)();
+      expect(first).not.toHaveBeenCalled();
+      expect(latest).toHaveBeenCalledOnce();
+    } finally {
+      for (const [signal, listener] of registered) {
+        process.removeListener(signal, listener as () => void);
+      }
+      once.mockRestore();
+    }
+  });
+
+  it("本番以外では合図の既定の動作を残すため登録しない", async () => {
+    vi.stubEnv("PROD", false);
+    const once = vi.spyOn(process, "once");
+    (await loadProcessState()).onProcessShutdown("test.close", vi.fn());
+    expect(once).not.toHaveBeenCalled();
+    once.mockRestore();
+  });
+});
+
 describe("processInterval", () => {
   it("再評価を重ねてもタイマーは1本で、次の周期は最後に渡した処理を呼ぶ", async () => {
     const calls: string[] = [];

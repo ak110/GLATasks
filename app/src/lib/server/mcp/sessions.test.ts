@@ -38,6 +38,30 @@ describe("MCP sessionの寿命", () => {
   });
 });
 
+describe("MCP sessionの同時数の上限", () => {
+  it("上限に達したら最後の要求が最も古い接続を閉じて新しい接続を受け付け、既存の接続の更新では閉じない", async () => {
+    const { MAX_SESSIONS } = await import("./sessions");
+    let now = 0;
+    const closed: string[] = [];
+    const sessions = new McpSessions(new Map(), () => now);
+    for (let i = 0; i < MAX_SESSIONS; i++) {
+      now = i;
+      sessions.set(`s${i}`, transport(`s${i}`, closed));
+    }
+    now = MAX_SESSIONS;
+    expect(sessions.get("s0")).toBeDefined();
+    sessions.set("s1", transport("s1-renewed", closed));
+    expect(closed).toEqual([]);
+
+    sessions.set("new", transport("new", closed));
+    await Promise.resolve();
+    expect(closed).toEqual(["s2"]);
+    expect(sessions.get("s2")).toBeUndefined();
+    expect(sessions.get("s0")).toBeDefined();
+    expect(sessions.get("new")).toBeDefined();
+  });
+});
+
 describe("MCP sessionの所有と回収周期", () => {
   beforeEach(() => {
     vi.useFakeTimers();

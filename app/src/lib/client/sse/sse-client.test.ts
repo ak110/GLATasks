@@ -140,9 +140,10 @@ describe("sse-client", () => {
       shouldReconnect: true,
     },
   ])(
-    "error イベント: readyState=$label で強制再接続=$shouldReconnect",
+    "error イベント: readyState=$label で待ち時間の後に再接続=$shouldReconnect",
     async ({ readyState, shouldReconnect }) => {
-      const { connect, disconnect } =
+      vi.useFakeTimers();
+      const { connect, disconnect, RECONNECT_BASE_DELAY_MS } =
         await import("#lib/client/sse/sse-client.ts");
       const queryClient = {
         resetQueries: vi.fn().mockResolvedValue(undefined),
@@ -154,13 +155,67 @@ describe("sse-client", () => {
       const es = MockEventSource.instances[0];
       es.readyState = readyState;
       es.dispatch("error");
+      expect(MockEventSource.instances.length).toBe(1);
 
+      vi.advanceTimersByTime(RECONNECT_BASE_DELAY_MS);
       const expectedInstances = shouldReconnect ? 2 : 1;
       expect(MockEventSource.instances.length).toBe(expectedInstances);
 
       disconnect();
     },
   );
+
+  it("CLOSED の再接続は待ち時間を倍にして上限で止め、不調と判定し、受信できたら待ち時間を戻す", async () => {
+    vi.useFakeTimers();
+    const {
+      connect,
+      disconnect,
+      getHealth,
+      RECONNECT_BASE_DELAY_MS,
+      RECONNECT_MAX_DELAY_MS,
+    } = await import("#lib/client/sse/sse-client.ts");
+    const queryClient = {
+      resetQueries: vi.fn().mockResolvedValue(undefined),
+    } as unknown as import("@tanstack/svelte-query").QueryClient;
+
+    const failLatest = (): void => {
+      const es = MockEventSource.instances.at(-1)!;
+      es.readyState = MockEventSource.CLOSED;
+      es.dispatch("error");
+    };
+    const expectReconnectAfter = (delay: number): void => {
+      const before = MockEventSource.instances.length;
+      vi.advanceTimersByTime(delay - 1);
+      expect(MockEventSource.instances.length).toBe(before);
+      vi.advanceTimersByTime(1);
+      expect(MockEventSource.instances.length).toBe(before + 1);
+    };
+
+    connect(queryClient);
+    let delay = RECONNECT_BASE_DELAY_MS;
+    while (delay < RECONNECT_MAX_DELAY_MS) {
+      failLatest();
+      expect(getHealth()).toBe("unhealthy");
+      expectReconnectAfter(delay);
+      expect(getHealth()).toBe("unhealthy");
+      delay *= 2;
+    }
+    failLatest();
+    expectReconnectAfter(RECONNECT_MAX_DELAY_MS);
+    failLatest();
+    expectReconnectAfter(RECONNECT_MAX_DELAY_MS);
+
+    MockEventSource.instances.at(-1)!.dispatch("heartbeat");
+    expect(getHealth()).toBe("healthy");
+    failLatest();
+    expectReconnectAfter(RECONNECT_BASE_DELAY_MS);
+
+    disconnect();
+    const afterDisconnect = MockEventSource.instances.length;
+    failLatest();
+    vi.advanceTimersByTime(RECONNECT_MAX_DELAY_MS);
+    expect(MockEventSource.instances.length).toBe(afterDisconnect);
+  });
 
   it("reset イベント受信時に全クエリーを reset する", async () => {
     const { connect, disconnect } =
@@ -180,6 +235,7 @@ describe("sse-client", () => {
   });
 
   it("reset イベント受信後の再接続URLには lastEventId パラメータを付けない", async () => {
+    vi.useFakeTimers();
     const { connect, disconnect } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
@@ -194,6 +250,7 @@ describe("sse-client", () => {
 
     es1.readyState = MockEventSource.CLOSED;
     es1.dispatch("error");
+    vi.advanceTimersByTime(1_000);
 
     expect(MockEventSource.instances.length).toBe(2);
     expect(MockEventSource.instances[1].url).toBe("/api/events");
@@ -237,6 +294,7 @@ describe("sse-client", () => {
   ])(
     "lastEventId保持: $label → 再接続URL=$expectedUrl",
     async ({ lastEventIds, expectedUrl }) => {
+      vi.useFakeTimers();
       const { connect, disconnect } =
         await import("#lib/client/sse/sse-client.ts");
       const queryClient = {
@@ -251,6 +309,7 @@ describe("sse-client", () => {
 
       es1.readyState = MockEventSource.CLOSED;
       es1.dispatch("error");
+      vi.advanceTimersByTime(1_000);
 
       expect(MockEventSource.instances.length).toBe(2);
       expect(MockEventSource.instances[1].url).toBe(expectedUrl);

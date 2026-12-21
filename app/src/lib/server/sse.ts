@@ -1,6 +1,6 @@
 import type { SseEventName } from "#lib/sse-events.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
-import { processState } from "./process-state";
+import { onProcessShutdown, processState } from "./process-state";
 
 export type { SseEventName };
 
@@ -34,6 +34,7 @@ const state = processState<SseState>("sse", () => ({
   nextEventId: 1,
 }));
 const { connections, buffers } = state;
+onProcessShutdown("sse", closeAllConnections);
 
 export function addConnection(
   userId: number,
@@ -60,6 +61,17 @@ export function removeConnection(
   if (userConnections.size === 0) {
     connections.delete(userId);
   }
+}
+
+export function closeAllConnections(): void {
+  for (const userConnections of connections.values()) {
+    for (const controller of userConnections) {
+      try {
+        controller.close();
+      } catch {}
+    }
+  }
+  connections.clear();
 }
 
 export function sendEvent(
