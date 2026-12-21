@@ -214,6 +214,18 @@ async function inspectGrantResponse(
   return problems;
 }
 
+async function inspectInvalidGrant(response: Response): Promise<string[]> {
+  if (response.status !== 400)
+    return [`invalid_grantのはずがstatus ${response.status}`];
+  const body = await response.json();
+  const problems: string[] = [];
+  if (body.error !== "invalid_grant")
+    problems.push(`errorが${JSON.stringify(body.error)}`);
+  if ("access_token" in body || "refresh_token" in body)
+    problems.push("拒否の応答にトークンがある");
+  return problems;
+}
+
 async function inspectRejection(response: Response): Promise<string[]> {
   if (response.status !== 400 && response.status !== 401)
     return [`拒否のはずがstatus ${response.status}`];
@@ -592,24 +604,33 @@ describe(
           chain.push((await response.json()).refresh_token);
           observe(observed, "取り替えた更新トークンで続けて更新");
         }
-        for (const [index, used] of chain.slice(0, -1).entries()) {
-          const response = await post(identity, {
+        const expectRejected = async (
+          response: Response,
+          label: string,
+          state: string,
+        ) => {
+          const problems = await inspectInvalidGrant(response);
+          if (problems.length > 0)
+            failures.push(`${spec.label}: ${label}: ${problems.join("、")}`);
+          else observe(observed, state);
+        };
+        for (const [index, used] of chain.slice(0, -1).entries())
+          await expectRejected(
+            await post(identity, {
+              grant_type: "refresh_token",
+              refresh_token: used,
+            }),
+            `使用済みの${index + 1}番目`,
+            "使用済みを拒否",
+          );
+        await expectRejected(
+          await post(identity, {
             grant_type: "refresh_token",
-            refresh_token: used,
-          });
-          if (response.status === 200)
-            failures.push(
-              `${spec.label}: 使用済みの${index + 1}番目を受け付けた`,
-            );
-          else observe(observed, "使用済みを拒否");
-        }
-        const latest = await post(identity, {
-          grant_type: "refresh_token",
-          refresh_token: chain[chain.length - 1],
-        });
-        if (latest.status === 200)
-          failures.push(`${spec.label}: 再使用の後も系列の最新を受け付けた`);
-        else observe(observed, "再使用の後に系列の後続を拒否");
+            refresh_token: chain[chain.length - 1],
+          }),
+          "再使用の後の系列の最新",
+          "再使用の後に系列の後続を拒否",
+        );
 
         const legacy = await legacyRefreshToken(spec);
         const legacyResponses = [];
@@ -631,9 +652,11 @@ describe(
             ).map((problem) => `${spec.label}: 旧形式の取り替え: ${problem}`),
           );
         }
-        if (legacySecond.status === 200)
-          failures.push(`${spec.label}: 旧形式の2回目を受け付けた`);
-        else observe(observed, "旧形式の2回目を拒否");
+        await expectRejected(
+          legacySecond,
+          "旧形式の2回目",
+          "旧形式の2回目を拒否",
+        );
       }
       reportReachability("再使用", observed, [
         "取り替えた更新トークンで続けて更新",
@@ -676,9 +699,17 @@ describe(
             }
             if (!valid[0] && !valid[1] && granted === 0)
               observe(observed, "両方を拒否");
-            for (const [i, response] of responses.entries())
-              if (response.status === 200 && !valid[i])
-                problems.push(`${i + 1}番目が条件外で成功した`);
+            for (const [i, response] of responses.entries()) {
+              if (response.status === 200) {
+                if (!valid[i]) problems.push(`${i + 1}番目が条件外で成功した`);
+              } else
+                problems.push(
+                  ...(valid[i]
+                    ? await inspectInvalidGrant(response)
+                    : await inspectRejection(response)
+                  ).map((problem) => `${i + 1}番目: ${problem}`),
+                );
+            }
             if (problems.length > 0)
               failures.push(
                 `${spec.label}: ${first.label} ∥ ${second.label}: ${problems.join("、")}`,
@@ -709,8 +740,11 @@ describe(
             grant_type: "refresh_token",
             refresh_token: before.refresh_token,
           });
-          if (refreshed.status === 200)
-            failures.push(`${spec.label}: 世代を進めた後の更新を受け付けた`);
+          const refreshProblems = await inspectInvalidGrant(refreshed);
+          if (refreshProblems.length > 0)
+            failures.push(
+              `${spec.label}: 世代を進めた後の更新: ${refreshProblems.join("、")}`,
+            );
           else observe(observed, "世代を進めた後の更新を拒否");
           const after = await obtain(spec);
           vi.setSystemTime(T0 + 1_000);

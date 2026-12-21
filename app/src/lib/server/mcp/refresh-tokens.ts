@@ -14,11 +14,14 @@ export type RotationResult = "rotated" | "reused" | "unknown";
 export async function recordRefreshToken(
   issued: IssuedRefreshToken,
 ): Promise<void> {
-  const db = getDb();
-  await db
+  await deleteExpired();
+  await getDb().insert(mcpRefreshTokens).values(toRow(issued));
+}
+
+async function deleteExpired(): Promise<void> {
+  await getDb()
     .delete(mcpRefreshTokens)
     .where(lt(mcpRefreshTokens.expires_at, new Date()));
-  await db.insert(mcpRefreshTokens).values(toRow(issued));
 }
 
 // pyfltr: allow-comment — 未使用の行だけを条件付きで使用済みにし、同時の提示でも1要求だけが次のトークンを受け取る。
@@ -28,6 +31,7 @@ export async function rotateRefreshToken(params: {
   legacy?: { userId: number; expiresAt: Date };
   next: IssuedRefreshToken;
 }): Promise<RotationResult> {
+  await deleteExpired();
   const now = new Date();
   return getDb().transaction(async (tx) => {
     let consumed: boolean;

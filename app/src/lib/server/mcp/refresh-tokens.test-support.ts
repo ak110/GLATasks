@@ -14,11 +14,14 @@ export function createMemoryRefreshTokens() {
   const rows = new Map<string, Row>();
   const generations = new Map<number, number>();
 
+  const deleteExpired = () => {
+    const now = new Date();
+    for (const [hash, row] of rows) if (row.expiresAt < now) rows.delete(hash);
+  };
+
   const api: typeof RefreshTokens = {
     async recordRefreshToken(issued) {
-      const now = new Date();
-      for (const [hash, row] of rows)
-        if (row.expiresAt < now) rows.delete(hash);
+      deleteExpired();
       if (rows.has(issued.tokenHash)) throw new Error("ER_DUP_ENTRY");
       rows.set(issued.tokenHash, {
         familyId: issued.familyId,
@@ -28,6 +31,7 @@ export function createMemoryRefreshTokens() {
       });
     },
     async rotateRefreshToken({ tokenHash, legacy, next }) {
+      deleteExpired();
       const now = new Date();
       const row = rows.get(tokenHash);
       let consumed = false;

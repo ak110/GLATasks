@@ -126,6 +126,54 @@ describeDb("MCPのrefresh tokenの保存", () => {
     ).toBe("reused");
   });
 
+  it("取り替えの時も期限切れの他系列の行を消し、期限内の使用済みの印は残す", async () => {
+    const userId = await newUser();
+    const insertExpired = async () => {
+      const expired = issued(userId, randomUUID());
+      await getDb()
+        .insert(mcpRefreshTokens)
+        .values({
+          token_hash: expired.tokenHash,
+          family_id: expired.familyId,
+          user_id: userId,
+          expires_at: new Date("2000-01-01T00:00:00.000Z"),
+        });
+      return expired.tokenHash;
+    };
+    const exists = async (tokenHash: string) =>
+      (
+        await getDb()
+          .select()
+          .from(mcpRefreshTokens)
+          .where(eq(mcpRefreshTokens.token_hash, tokenHash))
+      ).length === 1;
+
+    const familyId = randomUUID();
+    const current = issued(userId, familyId);
+    await recordRefreshToken(current);
+    const expiredBeforeCurrent = await insertExpired();
+    expect(
+      await rotateRefreshToken({
+        tokenHash: current.tokenHash,
+        next: issued(userId, familyId),
+      }),
+    ).toBe("rotated");
+    expect(await exists(expiredBeforeCurrent)).toBe(false);
+    expect(await exists(current.tokenHash)).toBe(true);
+
+    const legacyHash = randomUUID().replaceAll("-", "").padEnd(64, "2");
+    const expiredBeforeLegacy = await insertExpired();
+    expect(
+      await rotateRefreshToken({
+        tokenHash: legacyHash,
+        legacy: { userId, expiresAt: EXPIRES_AT },
+        next: issued(userId, randomUUID()),
+      }),
+    ).toBe("rotated");
+    expect(await exists(expiredBeforeLegacy)).toBe(false);
+    expect(await exists(legacyHash)).toBe(true);
+  });
+
   it("記録の時に期限切れの行を消し、利用者の世代を返す", async () => {
     const userId = await newUser();
     const expired = {
