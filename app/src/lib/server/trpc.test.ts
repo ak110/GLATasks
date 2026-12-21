@@ -5,13 +5,27 @@ import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
 
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 
-vi.mock("#lib/server/api.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("#lib/server/api.ts")>();
+vi.mock("#lib/server/api/tasks.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#lib/server/api/tasks.ts")>();
+  return { ...actual, restoreTask: vi.fn().mockResolvedValue(undefined) };
+});
+
+vi.mock("#lib/server/api/attachments.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#lib/server/api/attachments.ts")>();
   return {
     ...actual,
-    restoreTask: vi.fn().mockResolvedValue(undefined),
     createAttachment: vi.fn().mockResolvedValue({ attachmentId: 1 }),
     deleteAttachment: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
+vi.mock("#lib/server/api/calories-crud.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#lib/server/api/calories-crud.ts")>();
+  return {
+    ...actual,
     getCalorieItems: vi.fn().mockResolvedValue([]),
     createCalorieItem: vi.fn().mockResolvedValue(undefined),
     getCalorieRecords: vi.fn().mockResolvedValue({
@@ -22,6 +36,16 @@ vi.mock("#lib/server/api.ts", async (importOriginal) => {
         endExclusive: new Date("2026-11-10T15:00:00.000Z"),
       },
     }),
+  };
+});
+
+vi.mock("#lib/server/api/calories-summary.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("#lib/server/api/calories-summary.ts")
+    >();
+  return {
+    ...actual,
     getCalorieSummary: vi.fn().mockResolvedValue({
       goalKcal: 1615,
       periods: [],
@@ -45,10 +69,13 @@ vi.mock("#lib/server/crypto.ts", () => ({
 }));
 
 const { appRouter } = await import("./trpc");
-const { createAttachment, deleteAttachment, restoreTask } =
-  await import("#lib/server/api.ts");
-const { createCalorieItem, getCalorieRecords, getCalorieSummary } =
-  await import("#lib/server/api.ts");
+const { restoreTask } = await import("#lib/server/api/tasks.ts");
+const { createAttachment, deleteAttachment } =
+  await import("#lib/server/api/attachments.ts");
+const { createCalorieItem, getCalorieRecords } =
+  await import("#lib/server/api/calories-crud.ts");
+const { getCalorieSummary } =
+  await import("#lib/server/api/calories-summary.ts");
 const { sendEvent } = await import("#lib/server/sse.ts");
 const { encryptObject } = await import("#lib/server/crypto.ts");
 

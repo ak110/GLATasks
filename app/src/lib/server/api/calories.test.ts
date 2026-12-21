@@ -17,12 +17,12 @@ import {
   getCalorieAutoRecords,
   getCalorieItems,
   getCalorieRecords,
-  getCalorieSummary,
   importCalorieRecords,
   updateCalorieAutoRecord,
   updateCalorieItem,
   updateCalorieRecord,
-} from "./calories";
+} from "./calories-crud";
+import { getCalorieSummary } from "./calories-summary";
 
 import {
   createFixtureUser,

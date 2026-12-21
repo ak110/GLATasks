@@ -54,6 +54,7 @@ export default [
     ignores: [
       "**/*.test.ts",
       "app/src/routes/auth/login/+page.server.ts",
+      "app/src/routes/auth/regist_user/+page.server.ts",
       "app/src/routes/account/security/+page.server.ts",
     ],
     rules: {

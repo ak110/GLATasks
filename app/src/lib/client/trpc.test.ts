@@ -10,14 +10,41 @@ vi.mock("#lib/server/env.ts", async (importOriginal) => {
   return { ...actual, getEncryptKey: () => ENCRYPT_KEY };
 });
 
-vi.mock("#lib/server/api.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("#lib/server/api.ts")>();
+vi.mock("#lib/server/api/tasks.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#lib/server/api/tasks.ts")>();
   return {
     ...actual,
     restoreTask: vi.fn().mockResolvedValue(undefined),
     reorderArchivePage: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
+vi.mock("#lib/server/api/attachments.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#lib/server/api/attachments.ts")>();
+  return {
+    ...actual,
     createAttachment: vi.fn().mockResolvedValue({ attachmentId: 1 }),
+  };
+});
+
+vi.mock("#lib/server/api/calories-crud.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#lib/server/api/calories-crud.ts")>();
+  return {
+    ...actual,
     createCalorieItem: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
+vi.mock("#lib/server/api/calories-summary.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("#lib/server/api/calories-summary.ts")
+    >();
+  return {
+    ...actual,
     getCalorieSummary: vi
       .fn()
       .mockResolvedValue({ goalKcal: 1615, periods: [] }),
@@ -30,7 +57,12 @@ vi.mock("#lib/server/sse.ts", async (importOriginal) => {
 });
 
 const { appRouter } = await import("#lib/server/trpc.ts");
-const api = await import("#lib/server/api.ts");
+const api = {
+  ...(await import("#lib/server/api/tasks.ts")),
+  ...(await import("#lib/server/api/attachments.ts")),
+  ...(await import("#lib/server/api/calories-crud.ts")),
+  ...(await import("#lib/server/api/calories-summary.ts")),
+};
 const { decrypt } = await import("#lib/crypto.ts");
 const { trpc, setEncryptKey, ResponseDecryptionError } =
   await import("#lib/client/trpc.ts");

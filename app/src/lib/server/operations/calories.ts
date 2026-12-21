@@ -1,4 +1,5 @@
-import * as api from "../api";
+import * as api from "../api/calories-crud";
+import { getCalorieSummary } from "../api/calories-summary";
 import { notify, type OperationContext } from "./context";
 import { DAY_MS, formatLocalDate, toLocalDate } from "#lib/calorie-date.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
@@ -125,7 +126,7 @@ export const calories = {
     ctx: OperationContext,
     input: z.infer<typeof GetCalorieSummarySchema>,
   ) {
-    return api.getCalorieSummary(ctx.userId, input.tzOffsetMinutes);
+    return getCalorieSummary(ctx.userId, input.tzOffsetMinutes);
   },
 
   async importItems(

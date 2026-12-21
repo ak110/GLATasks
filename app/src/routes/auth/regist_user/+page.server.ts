@@ -1,5 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
-import * as api from "#lib/server/api.ts";
+import * as api from "#lib/server/api/auth.ts";
 import { createSessionToken, setSessionCookie } from "#lib/server/session.ts";
 import { RegisterUserSchema } from "#lib/schemas.ts";
 import { getErrorStatus, getPublicError } from "#lib/server/api-errors.ts";

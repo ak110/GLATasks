@@ -8,8 +8,8 @@ import { ApiError } from "../api-errors";
 
 let preferences: Record<string, unknown> = {};
 
-vi.mock("../api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../api")>();
+vi.mock("../api/users", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/users")>();
   return {
     ...actual,
     getUserPreferences: vi.fn(async () => preferences),
@@ -18,7 +18,22 @@ vi.mock("../api", async (importOriginal) => {
         preferences = { ...preferences, ...input };
       },
     ),
+  };
+});
+
+vi.mock("../api/calories-summary", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../api/calories-summary")>();
+  return {
+    ...actual,
     getCalorieSummary: vi.fn(async () => ({ goalKcal: 1615 })),
+  };
+});
+
+vi.mock("../api/calories-crud", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/calories-crud")>();
+  return {
+    ...actual,
     getCalorieRecords: vi.fn(async () => ({
       records: [],
       windowOffset: 2,
@@ -27,8 +42,22 @@ vi.mock("../api", async (importOriginal) => {
         endExclusive: new Date("2026-11-10T15:00:00.000Z"),
       },
     })),
+  };
+});
+
+vi.mock("../api/lists", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/lists")>();
+  return {
+    ...actual,
     mergeLists: vi.fn(async () => {}),
     listLists: vi.fn(async () => [{ id: 1, title: "仕事" }]),
+  };
+});
+
+vi.mock("../api/tasks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/tasks")>();
+  return {
+    ...actual,
     createTask: vi.fn(async () => {
       throw new ApiError("not_found_or_forbidden");
     }),
@@ -41,13 +70,11 @@ vi.mock("../sse", async (importOriginal) => {
 });
 
 const { createMcpServer } = await import("./server");
-const {
-  getCalorieRecords,
-  getCalorieSummary,
-  getUserPreferences,
-  listLists,
-  updateUserPreferences,
-} = await import("../api");
+const { getCalorieRecords } = await import("../api/calories-crud");
+const { getCalorieSummary } = await import("../api/calories-summary");
+const { getUserPreferences, updateUserPreferences } =
+  await import("../api/users");
+const { listLists } = await import("../api/lists");
 const { sendEvent } = await import("../sse");
 
 type ToolKind = "readOnly" | "additive" | "destructive";

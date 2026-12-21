@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTask } from "#lib/server/api.ts";
+import { createTask } from "#lib/server/api/tasks.ts";
 import { ApiError } from "../api-errors";
 
-vi.mock("#lib/server/api.ts", () => ({
+vi.mock("#lib/server/api/tasks.ts", () => ({
   createTask: vi.fn(async () => {
     throw new ApiError("not_found_or_forbidden");
   }),

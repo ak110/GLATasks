@@ -1,4 +1,4 @@
-import * as api from "../api";
+import * as api from "../api/attachments";
 import { notify, type OperationContext } from "./context";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 import type { z } from "zod";
