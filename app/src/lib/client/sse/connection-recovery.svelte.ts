@@ -234,14 +234,17 @@ function requireAuth(): void {
     openAuthWindow();
     return;
   }
+  stopAutoOpen();
+  const disarm = (): void => {
+    document.removeEventListener("click", handleClick, { capture: true });
+  };
   const handleClick = (): void => {
-    stopAutoOpen();
+    disarm();
+    if (disarmAutoOpen === disarm) disarmAutoOpen = undefined;
     if (connectivityState.notice === "auth-required") openAuthWindow();
   };
   document.addEventListener("click", handleClick, { capture: true });
-  disarmAutoOpen = () => {
-    document.removeEventListener("click", handleClick, { capture: true });
-  };
+  disarmAutoOpen = disarm;
 }
 
 function triggerReload(): void {

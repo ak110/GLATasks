@@ -592,6 +592,25 @@ describe("connection-recovery", () => {
       expect(recovery.connectivityState.notice).toBe("auth-fallback");
     });
 
+    it("到達不能の後に再び認証が要る状態になっても、次のクリックで開くのは1回だけ", async () => {
+      const recovery = await interceptWhileTyping();
+      const authWindow = stubAuthWindow();
+      const openMock = vi
+        .spyOn(window, "open")
+        .mockReturnValue(authWindow as unknown as Window);
+
+      await recovery.checkConnectivity(makeFetch({ reject: true }));
+      await vi.advanceTimersByTimeAsync(recovery.UNREACHABLE_NOTICE_DELAY_MS);
+      expect(recovery.connectivityState.notice).toBe("unreachable");
+      await recovery.checkConnectivity(makeFetch({ status: 511 }));
+      expect(recovery.connectivityState.notice).toBe("auth-required");
+
+      document.body.click();
+      document.body.click();
+      expect(openMock).toHaveBeenCalledOnce();
+      expect(authWindow.focus).not.toHaveBeenCalled();
+    });
+
     it("回復すると次のクリックで開く待ちを解除する", async () => {
       const recovery = await interceptWhileTyping();
       const openMock = vi.spyOn(window, "open");
