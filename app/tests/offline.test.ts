@@ -275,11 +275,12 @@ test.describe("入力中の応答の横取り", () => {
             throw new DOMException("Storage full", "QuotaExceededError");
           };
         });
-        await expect
-          .poll(() => page.evaluate(() => navigator.userActivation.isActive), {
-            timeout: 15_000,
-          })
-          .toBe(false);
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "userActivation", {
+            configurable: true,
+            value: { isActive: false, hasBeenActive: true },
+          });
+        });
 
         for (const pattern of ["**/healthcheck**", "**/api/trpc/**"]) {
           await context.route(pattern, async (route) => {
