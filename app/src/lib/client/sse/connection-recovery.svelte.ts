@@ -16,7 +16,12 @@ export const UNREACHABLE_RECHECK_INTERVAL_MS = 2_000;
 
 export const UNREACHABLE_NOTICE_DELAY_MS = 6_000;
 
-export type ConnectivityNotice = "none" | "unreachable" | "reload-required";
+export type ConnectivityNotice =
+  "none" | "unreachable" | "auth-required" | "auth-fallback";
+
+function isAuthNotice(notice: ConnectivityNotice): boolean {
+  return notice === "auth-required" || notice === "auth-fallback";
+}
 
 export const connectivityState = $state<{ notice: ConnectivityNotice }>({
   notice: "none",
@@ -38,6 +43,7 @@ let watch:
 let inflight: Promise<Health> | undefined;
 let generation = 0;
 let silentPassFailedAt: number | undefined;
+let disarmAutoOpen: (() => void) | undefined;
 
 function transitionConnection(
   next: ConnectionPhase,
@@ -72,14 +78,15 @@ export function stopConnectivityWatch(): void {
 
 function recoverConnectivity(): void {
   transitionConnection({ phase: "healthy" }, "none");
+  stopAutoOpen();
   stopAuthWatch(true);
 }
 
 function handleVisibilityChange(): void {
   if (document.visibilityState !== "hidden") return;
   if (connection.phase === "unreachable") {
-    if (connectivityState.notice === "reload-required") {
-      transitionConnection({ phase: "intercepted" }, "reload-required");
+    if (isAuthNotice(connectivityState.notice)) {
+      transitionConnection({ phase: "intercepted" }, connectivityState.notice);
     } else {
       transitionConnection({ phase: "healthy" }, "none");
     }
@@ -111,8 +118,8 @@ async function runCheck(
   } else {
     transitionConnection(
       { phase: "intercepted" },
-      connectivityState.notice === "reload-required"
-        ? "reload-required"
+      isAuthNotice(connectivityState.notice)
+        ? connectivityState.notice
         : "none",
     );
     const afterPass = await trySilentPass(fetchFn, current);
@@ -156,8 +163,8 @@ function handleUnreachable(fetchFn: typeof fetch): void {
   const notice =
     now - since >= UNREACHABLE_NOTICE_DELAY_MS
       ? "unreachable"
-      : connectivityState.notice === "reload-required"
-        ? "reload-required"
+      : isAuthNotice(connectivityState.notice)
+        ? connectivityState.notice
         : "none";
   const timer = setTimeout(() => {
     void checkConnectivity(fetchFn);
@@ -174,7 +181,10 @@ export function openAuthWindow(fetchFn: typeof fetch = fetch): void {
   stopAuthWatch(false);
   const authWindow = window.open("/healthcheck", "glatasks-auth");
   debugLog("connectivity", "auth-window", { opened: authWindow !== null });
-  if (!authWindow) return;
+  if (!authWindow) {
+    fallBackToReload();
+    return;
+  }
   authWatch = { phase: "monitoring", window: authWindow };
   scheduleAuthRecheck(authWatch, fetchFn);
 }
@@ -184,12 +194,15 @@ function scheduleAuthRecheck(session: AuthWatch, fetchFn: typeof fetch): void {
     session.timer = undefined;
     if (session.window.closed) {
       stopAuthWatch(false);
+      fallBackToReload();
       return;
     }
     void checkConnectivity(fetchFn).then(() => {
       if (authWatch === session) {
-        if (session.window.closed) stopAuthWatch(false);
-        else scheduleAuthRecheck(session, fetchFn);
+        if (session.window.closed) {
+          stopAuthWatch(false);
+          fallBackToReload();
+        } else scheduleAuthRecheck(session, fetchFn);
       }
     });
   }, UNREACHABLE_RECHECK_INTERVAL_MS);
@@ -203,10 +216,38 @@ function stopAuthWatch(close: boolean): void {
   if (close && !session.window.closed) session.window.close();
 }
 
+function fallBackToReload(): void {
+  if (connectivityState.notice === "auth-required") {
+    connectivityState.notice = "auth-fallback";
+  }
+}
+
+function stopAutoOpen(): void {
+  disarmAutoOpen?.();
+  disarmAutoOpen = undefined;
+}
+
+function requireAuth(): void {
+  if (isAuthNotice(connectivityState.notice)) return;
+  connectivityState.notice = "auth-required";
+  if (navigator.userActivation?.isActive) {
+    openAuthWindow();
+    return;
+  }
+  const handleClick = (): void => {
+    stopAutoOpen();
+    if (connectivityState.notice === "auth-required") openAuthWindow();
+  };
+  document.addEventListener("click", handleClick, { capture: true });
+  disarmAutoOpen = () => {
+    document.removeEventListener("click", handleClick, { capture: true });
+  };
+}
+
 function triggerReload(): void {
   if (!saveRecoveryDrafts()) {
-    debugLog("connectivity", "recover", { mode: "banner" });
-    connectivityState.notice = "reload-required";
+    debugLog("connectivity", "recover", { mode: "auth-window" });
+    requireAuth();
   } else {
     debugLog("connectivity", "recover", { mode: "reload" });
     // eslint-disable-next-line no-restricted-syntax -- 応答の横取りのときだけ再読み込みし、到達不能では呼ばない。再読み込み先でキャプティブポータルの認証画面へ誘導する

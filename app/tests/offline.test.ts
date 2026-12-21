@@ -210,10 +210,12 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
 
     const banner = page.getByTestId("connectivity-recovery-banner");
     if (scenario === "期間切替後・退避不能") {
-      await expect(banner).toContainText(
-        "再読み込みすると認証画面が開きますが、入力中の内容が消える場合があります。",
-        { timeout: 15_000 },
-      );
+      await expect(banner).toContainText("Wi-Fiなどの認証が必要です。", {
+        timeout: 15_000,
+      });
+      await expect(
+        banner.getByRole("button", { name: "再読み込み" }),
+      ).toHaveCount(0);
       await expect(input).toHaveValue(draft);
       return;
     }
@@ -247,65 +249,80 @@ test.describe("入力中の応答の横取り", () => {
     await cleanupTestList(browser, listName);
   });
 
-  test("退避できない入力の横取りでは認証画面を別ウィンドウで開き、回復すると閉じて入力を保つ", async ({
-    page,
-    context,
-  }) => {
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((res) => res.url().includes("/api/trpc")),
-    ]);
-    await page.click(`[data-testid="list-select-btn"]:has-text("${listName}")`);
-    await page
-      .locator('[data-testid="task-add-form"]')
-      .waitFor({ timeout: 15_000 });
-    const input = page.locator('textarea[placeholder*="タスクを追加"]');
-    const typed = `入力中_${uniqueTestName("e2e")}`;
-    await input.fill(typed);
-    await page.evaluate(() => {
-      Storage.prototype.setItem = () => {
-        throw new DOMException("Storage full", "QuotaExceededError");
-      };
-    });
+  for (const operation of ["click", "tap"] as const) {
+    test.describe(`操作が${operation}の場合`, () => {
+      test.use({ hasTouch: operation === "tap" });
 
-    for (const pattern of ["**/healthcheck**", "**/api/trpc/**"]) {
-      await context.route(pattern, async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "text/html",
-          body: "<html><body>login</body></html>",
+      test(`退避できない入力の横取りでは、次の${operation}で認証画面の別ウィンドウを自動で開き、回復すると閉じて入力を保つ`, async ({
+        page,
+        context,
+      }) => {
+        await Promise.all([
+          page.goto("/"),
+          page.waitForResponse((res) => res.url().includes("/api/trpc")),
+        ]);
+        await page.click(
+          `[data-testid="list-select-btn"]:has-text("${listName}")`,
+        );
+        await page
+          .locator('[data-testid="task-add-form"]')
+          .waitFor({ timeout: 15_000 });
+        const input = page.locator('textarea[placeholder*="タスクを追加"]');
+        const typed = `入力中_${uniqueTestName("e2e")}`;
+        await input.fill(typed);
+        await page.evaluate(() => {
+          Storage.prototype.setItem = () => {
+            throw new DOMException("Storage full", "QuotaExceededError");
+          };
         });
+        await expect
+          .poll(() => page.evaluate(() => navigator.userActivation.isActive), {
+            timeout: 15_000,
+          })
+          .toBe(false);
+
+        for (const pattern of ["**/healthcheck**", "**/api/trpc/**"]) {
+          await context.route(pattern, async (route) => {
+            await route.fulfill({
+              status: 200,
+              contentType: "text/html",
+              body: "<html><body>login</body></html>",
+            });
+          });
+        }
+        const failedQuery = page.waitForResponse(
+          (res) =>
+            res.url().includes("/api/trpc") &&
+            (res.headers()["content-type"] ?? "").includes("text/html"),
+        );
+        await page.evaluate(() => {
+          document.dispatchEvent(new Event("visibilitychange"));
+          window.dispatchEvent(new Event("visibilitychange"));
+        });
+        await failedQuery;
+        const banner = page.getByTestId("connectivity-recovery-banner");
+        const message = banner.getByText("Wi-Fiなどの認証が必要です。");
+        await expect(message).toBeVisible({ timeout: 15_000 });
+        await expect(banner).not.toContainText("再読み込み");
+        await expect(page.getByTestId("toast-error")).toHaveCount(0);
+        expect(context.pages()).toHaveLength(1);
+        await context.unroute("**/api/trpc/**");
+
+        const [popup] = await Promise.all([
+          context.waitForEvent("page"),
+          operation === "tap" ? message.tap() : message.click(),
+        ]);
+        await expect(popup).toHaveURL(/\/healthcheck$/);
+
+        await context.unroute("**/healthcheck**");
+        await expect(banner).toHaveCount(0, { timeout: 10_000 });
+        await expect
+          .poll(() => popup.isClosed(), { timeout: 10_000 })
+          .toBe(true);
+        await expect(input).toHaveValue(typed);
       });
-    }
-    const failedQuery = page.waitForResponse(
-      (res) =>
-        res.url().includes("/api/trpc") &&
-        (res.headers()["content-type"] ?? "").includes("text/html"),
-    );
-    await page.evaluate(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-      window.dispatchEvent(new Event("visibilitychange"));
     });
-    await failedQuery;
-    const banner = page.getByTestId("connectivity-recovery-banner");
-    await expect(banner).toContainText(
-      "再読み込みすると認証画面が開きますが、入力中の内容が消える場合があります。",
-      { timeout: 15_000 },
-    );
-    await expect(page.getByTestId("toast-error")).toHaveCount(0);
-    await context.unroute("**/api/trpc/**");
-
-    const [popup] = await Promise.all([
-      context.waitForEvent("page"),
-      banner.getByRole("button", { name: "認証画面を開く" }).click(),
-    ]);
-    await expect(popup).toHaveURL(/\/healthcheck$/);
-
-    await context.unroute("**/healthcheck**");
-    await expect(banner).toHaveCount(0, { timeout: 10_000 });
-    await expect.poll(() => popup.isClosed(), { timeout: 10_000 }).toBe(true);
-    await expect(input).toHaveValue(typed);
-  });
+  }
 
   for (const dirty of [false, true]) {
     test(`認証画面への自動再読み込みと復元（入力${dirty ? "あり" : "なし"}）`, async ({

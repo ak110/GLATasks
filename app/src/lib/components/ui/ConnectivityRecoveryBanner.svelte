@@ -15,9 +15,9 @@
 {#if connectivityState.notice !== "none"}
     <ReloadBanner
         testId="connectivity-recovery-banner"
-        showReloadButton={connectivityState.notice === "reload-required"}
+        showReloadButton={connectivityState.notice === "auth-fallback"}
         actions={authAction}
     >
-        {#if connectivityState.notice === "reload-required"}再読み込みすると認証画面が開きますが、入力中の内容が消える場合があります。{:else}サーバーに接続できていません。接続が回復するまで保存できない場合があります。Wi-Fiなどの認証が必要な場合は認証してください。{/if}
+        {#if connectivityState.notice === "auth-required"}Wi-Fiなどの認証が必要です。{:else if connectivityState.notice === "auth-fallback"}Wi-Fiなどの認証が必要です。別ウィンドウで認証できない場合は再読み込みしてください（入力中の内容が消える場合があります）。{:else}サーバーに接続できていません。接続が回復するまで保存できない場合があります。Wi-Fiなどの認証が必要な場合は認証してください。{/if}
     </ReloadBanner>
 {/if}

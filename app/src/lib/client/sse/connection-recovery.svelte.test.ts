@@ -327,7 +327,7 @@ describe("connection-recovery", () => {
       await import("#lib/client/sse/connection-recovery.svelte.ts");
 
     await recovery.checkConnectivity(makeFetch({ status: 511 }));
-    expect(recovery.connectivityState.notice).toBe("reload-required");
+    expect(recovery.connectivityState.notice).toBe("auth-required");
 
     await recovery.checkConnectivity(makeFetch({}));
     expect(recovery.connectivityState.notice).toBe("none");
@@ -419,7 +419,7 @@ describe("connection-recovery", () => {
       const recovery: Recovery =
         await import("#lib/client/sse/connection-recovery.svelte.ts");
       await recovery.checkConnectivity(makeFetch({ status: 511 }));
-      expect(recovery.connectivityState.notice).toBe("reload-required");
+      expect(recovery.connectivityState.notice).toBe("auth-required");
       return recovery;
     }
 
@@ -441,7 +441,7 @@ describe("connection-recovery", () => {
         recovery.UNREACHABLE_RECHECK_INTERVAL_MS,
       );
       expect(authWindow.close).not.toHaveBeenCalled();
-      expect(recovery.connectivityState.notice).toBe("reload-required");
+      expect(recovery.connectivityState.notice).toBe("auth-required");
 
       await vi.advanceTimersByTimeAsync(
         recovery.UNREACHABLE_RECHECK_INTERVAL_MS,
@@ -485,7 +485,7 @@ describe("connection-recovery", () => {
       );
 
       expect(fetch).not.toHaveBeenCalled();
-      expect(recovery.connectivityState.notice).toBe("reload-required");
+      expect(recovery.connectivityState.notice).toBe("auth-fallback");
     });
 
     it("到達不能追跡と認証監視が共存し、停止後の判定完了では両方とも再開しない", async () => {
@@ -528,7 +528,78 @@ describe("connection-recovery", () => {
       );
 
       expect(fetch).not.toHaveBeenCalled();
-      expect(recovery.connectivityState.notice).toBe("reload-required");
+      expect(recovery.connectivityState.notice).toBe("auth-fallback");
+    });
+
+    it("操作直後に横取りを検出すると、その場で別ウィンドウを開く", async () => {
+      await holdUnrestorableDraft();
+      const recovery: Recovery =
+        await import("#lib/client/sse/connection-recovery.svelte.ts");
+      vi.stubGlobal("navigator", {
+        ...navigator,
+        userActivation: { isActive: true, hasBeenActive: true },
+      });
+      const openMock = vi
+        .spyOn(window, "open")
+        .mockReturnValue(stubAuthWindow() as unknown as Window);
+      try {
+        await recovery.checkConnectivity(makeFetch({ status: 511 }));
+        expect(openMock).toHaveBeenCalledExactlyOnceWith(
+          "/healthcheck",
+          "glatasks-auth",
+        );
+        expect(recovery.connectivityState.notice).toBe("auth-required");
+        expect(reloadMock).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("操作直後でなければ、次のクリックの中で1回だけ別ウィンドウを開き、キー入力では開かない", async () => {
+      await interceptWhileTyping();
+      const openMock = vi
+        .spyOn(window, "open")
+        .mockReturnValue(stubAuthWindow() as unknown as Window);
+      expect(openMock).not.toHaveBeenCalled();
+
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+      expect(openMock).not.toHaveBeenCalled();
+
+      document.body.click();
+      expect(openMock).toHaveBeenCalledOnce();
+      document.body.click();
+      expect(openMock).toHaveBeenCalledOnce();
+    });
+
+    it("回復前に別ウィンドウが閉じられた後は、横取りが続いても自動で開き直さない", async () => {
+      const recovery = await interceptWhileTyping();
+      const authWindow = stubAuthWindow();
+      const openMock = vi
+        .spyOn(window, "open")
+        .mockReturnValue(authWindow as unknown as Window);
+      document.body.click();
+      expect(openMock).toHaveBeenCalledOnce();
+
+      authWindow.closed = true;
+      await vi.advanceTimersByTimeAsync(
+        recovery.UNREACHABLE_RECHECK_INTERVAL_MS,
+      );
+      expect(recovery.connectivityState.notice).toBe("auth-fallback");
+
+      await recovery.checkConnectivity(makeFetch({ status: 511 }));
+      document.body.click();
+      expect(openMock).toHaveBeenCalledOnce();
+      expect(recovery.connectivityState.notice).toBe("auth-fallback");
+    });
+
+    it("回復すると次のクリックで開く待ちを解除する", async () => {
+      const recovery = await interceptWhileTyping();
+      const openMock = vi.spyOn(window, "open");
+
+      await recovery.checkConnectivity(makeFetch({}));
+      expect(recovery.connectivityState.notice).toBe("none");
+      document.body.click();
+      expect(openMock).not.toHaveBeenCalled();
     });
   });
 });
