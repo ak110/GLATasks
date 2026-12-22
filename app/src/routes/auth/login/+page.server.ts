@@ -2,7 +2,7 @@ import { logFailure } from "#lib/server/service-log.ts";
 import { fail, redirect } from "@sveltejs/kit";
 import * as api from "#lib/server/api/auth.ts";
 import { getSessionGeneration } from "#lib/server/api/passkey-common.ts";
-import { safeReturnTo } from "#lib/server/auth-routes.ts";
+import { safeReturnTo } from "#lib/return-to.ts";
 import { issueAutoAddGrant } from "#lib/server/api/security.ts";
 import {
   createSessionToken,

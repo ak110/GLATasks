@@ -12,6 +12,7 @@
         signalRemovedPasskeys,
     } from "#lib/client/passkey.ts";
     import { createPasskeyLogin } from "#lib/client/passkey-login.ts";
+    import { safeReturnTo } from "#lib/return-to.ts";
     import { grayButtonClass, inputClass } from "#lib/components/ui/styles.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import RecoveryCodes from "./RecoveryCodes.svelte";
@@ -38,15 +39,8 @@
         return () => login.dispose();
     });
     async function finish() {
-        const target = page.url.searchParams.get("returnTo");
         await goto(
-            resolve(
-                (target?.startsWith("/") &&
-                !target.startsWith("//") &&
-                !target.includes("\\")
-                    ? target
-                    : "/") as "/",
-            ),
+            resolve(safeReturnTo(page.url.searchParams.get("returnTo")) as "/"),
             { invalidateAll: true },
         );
     }

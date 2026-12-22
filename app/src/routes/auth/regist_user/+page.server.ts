@@ -3,7 +3,7 @@ import * as api from "#lib/server/api/auth.ts";
 import { createSessionToken, setSessionCookie } from "#lib/server/session.ts";
 import { RegisterUserSchema } from "#lib/schemas.ts";
 import { getErrorStatus, getPublicError } from "#lib/server/api-errors.ts";
-import { safeReturnTo } from "#lib/server/auth-routes.ts";
+import { safeReturnTo } from "#lib/return-to.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {

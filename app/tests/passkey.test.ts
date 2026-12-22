@@ -358,6 +358,8 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
     await page.getByTestId("theme-toggle").click();
     await page.setViewportSize({ width: 1280, height: 720 });
     await logout(page);
+    // pyfltr: allow-comment — 間にタブのある「//」は別サイトのURLとして読まれるため、トップ画面へ戻す
+    await page.goto("/auth/login?returnTo=%2F%09%2Fevil.example%2F");
     await page.getByTestId("passkey-submit").click();
     await expect(page).toHaveURL((url) => url.pathname === "/");
     const account = page.getByTestId("account-menu-toggle");

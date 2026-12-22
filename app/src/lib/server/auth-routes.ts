@@ -39,20 +39,6 @@ export const EXTENSION_EMBEDDABLE_PATHS: ReadonlySet<string> = new Set([
   "/auth/recover",
 ]);
 
-export function safeReturnTo(value: string | null): string {
-  if (!value) return "/";
-  if (!value.startsWith("/") || value.startsWith("//")) return "/";
-  if (
-    value.includes("\\") ||
-    Array.from(value).some(
-      (character) =>
-        character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
-    )
-  )
-    return "/";
-  return value;
-}
-
 /**
  * 未ログインで画面を開いた要求の転送先。ログイン・利用者登録の後に元の画面へ戻れるよう`returnTo`を付ける。
  *

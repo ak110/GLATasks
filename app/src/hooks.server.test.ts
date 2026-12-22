@@ -15,7 +15,7 @@ vi.mock("#lib/server/session.ts", async (importOriginal) => {
   };
 });
 const { handle, handleError } = await import("./hooks.server");
-const { COOKIELESS_MUTATION_PATHS, EXTENSION_EMBEDDABLE_PATHS, safeReturnTo } =
+const { COOKIELESS_MUTATION_PATHS, EXTENSION_EMBEDDABLE_PATHS } =
   await import("#lib/server/auth-routes.ts");
 
 type HandleEvent = Parameters<Handle>[0]["event"];
@@ -111,19 +111,6 @@ describe("セッション認証の入口", () => {
       ).rejects.toMatchObject({ status: 302, location });
     },
   );
-});
-
-describe("returnToの検証", () => {
-  it.each([
-    ["/share/ingest?in_popup=1", "/share/ingest?in_popup=1"],
-    [null, "/"],
-    ["https://evil.example/", "/"],
-    ["//evil.example/", "/"],
-    ["/\\evil.example/", "/"],
-    ["/\nevil.example/", "/"],
-  ])("returnTo=%sは%sへ戻す", (value, expected) => {
-    expect(safeReturnTo(value)).toBe(expected);
-  });
 });
 
 describe("他オリジンからの更新要求", () => {
