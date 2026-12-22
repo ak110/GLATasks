@@ -412,6 +412,19 @@ describe("DBのTIMESTAMP列へ保存する日時の範囲", () => {
   });
 });
 
+describe("新しいパスワードの文字数の下限", () => {
+  it.each([
+    ["1234567", false],
+    ["12345678", true],
+    ["絵文字は1つで😀", true],
+    ["😀😀😀😀", false],
+  ])("%sを受け付けるか: %s", (password, accepted) => {
+    expect(
+      RegisterUserSchema.safeParse({ userId: "user1", password }).success,
+    ).toBe(accepted);
+  });
+});
+
 describe("新しいパスワードのバイト長上限", () => {
   const register = (password: string) =>
     RegisterUserSchema.safeParse({ userId: "user1", password });

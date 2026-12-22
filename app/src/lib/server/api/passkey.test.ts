@@ -23,7 +23,7 @@ import {
 } from "../session";
 import { getSessionGeneration } from "./passkey-common";
 import { readRecoveryCookie, setRecoveryCookie } from "../passkey-cookies";
-import { validateCredentials } from "./auth";
+import { loginWithPassword } from "./auth";
 import { security } from "../operations/security";
 import { sendEvent } from "../sse";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
@@ -268,7 +268,9 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       password: "old-pass",
       proof: await proof(f),
     });
-    expect(await validateCredentials(f.name, "old-pass")).not.toBeNull();
+    expect(
+      await loginWithPassword(f.name, "old-pass", "198.51.100.1"),
+    ).toMatchObject({ status: "ok" });
     await manageSecurity(f.user.id, f.jar.cookies, {
       action: "prepareDisable",
       proof: { password: "old-pass" },
@@ -307,7 +309,9 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
     await expect(recover(f.name, disableB.codes[0])).resolves.toMatchObject({
       id: f.user.id,
     });
-    expect(await validateCredentials(f.name, "old-pass")).toBeNull();
+    expect(
+      await loginWithPassword(f.name, "old-pass", "198.51.100.1"),
+    ).toMatchObject({ status: "invalid" });
     await expect(
       manageSecurity(f.user.id, f.jar.cookies, {
         action: "delete",
@@ -551,26 +555,12 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       "recovery_failed",
     );
   });
-  it("復旧の連続失敗10回で15分拒否し、期限後は未使用コードを受け付ける", async () => {
+  it("復旧コードを続けて間違えた直後でも、未使用のコードを受け付ける", async () => {
     const f = await registered();
-    for (let i = 0; i < 10; i++)
+    for (let i = 0; i < 12; i++)
       await expect(recover(f.name, "invalid")).rejects.toThrow(
         "recovery_failed",
       );
-    await expect(recover(f.name, f.codes[0])).rejects.toThrow(
-      "recovery_failed",
-    );
-    const [locked] = await getDb()
-      .select()
-      .from(users)
-      .where(eq(users.id, f.user.id));
-    expect(
-      locked.recovery_locked_until!.getTime() - Date.now(),
-    ).toBeGreaterThan(890_000);
-    await getDb()
-      .update(users)
-      .set({ recovery_locked_until: new Date(Date.now() - 1000) })
-      .where(eq(users.id, f.user.id));
     await expect(recover(f.name, f.codes[0])).resolves.toMatchObject({
       id: f.user.id,
     });

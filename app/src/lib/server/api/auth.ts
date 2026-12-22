@@ -4,32 +4,52 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db";
 import { users } from "../schema";
 import { ApiError } from "../api-errors";
+import {
+  admitLogin,
+  unknownAccount,
+  type createLoginThrottle,
+} from "../login-throttle";
 
 export type UserInfo = {
   id: number;
   user: string;
 };
 
-export async function validateCredentials(
+export type LoginResult =
+  | { status: "ok"; user: UserInfo }
+  | { status: "invalid"; retryAfterMs: number }
+  | { status: "waiting"; retryAfterMs: number };
+
+export async function loginWithPassword(
   user: string,
   password: string,
-): Promise<UserInfo | null> {
+  source: string,
+  admit: ReturnType<typeof createLoginThrottle> = admitLogin,
+): Promise<LoginResult> {
   const db = getDb();
-  const rows = await db
+  const [row] = await db
     .select()
     .from(users)
     .where(eq(users.user, user))
     .limit(1);
-  if (rows.length === 0) return null;
-  const row = rows[0];
-  if (!row.pass_hash) return null;
-  const ok = await bcrypt.compare(password, row.pass_hash);
-  if (!ok) return null;
-  await db
-    .update(users)
-    .set({ last_login: new Date() })
-    .where(eq(users.id, row.id));
-  return { id: row.id, user: row.user };
+  // pyfltr: allow-comment — DBは大文字・小文字などを区別しないため、入力ではなく見つかった利用者で数える。
+  const account = row ? `id:${row.id}` : `name:${unknownAccount(user)}`;
+  const admission = admit(source, account);
+  if (!admission.admitted)
+    return { status: "waiting", retryAfterMs: admission.retryAfterMs };
+  try {
+    if (!row?.pass_hash || !(await bcrypt.compare(password, row.pass_hash)))
+      return { status: "invalid", retryAfterMs: admission.failed() };
+    await db
+      .update(users)
+      .set({ last_login: new Date() })
+      .where(eq(users.id, row.id));
+  } catch (error) {
+    admission.cancelled();
+    throw error;
+  }
+  admission.succeeded();
+  return { status: "ok", user: { id: row.id, user: row.user } };
 }
 
 export async function registerUser(

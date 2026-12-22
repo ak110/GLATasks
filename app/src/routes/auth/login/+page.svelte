@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onMount, untrack } from "svelte";
     import type { ActionData } from "./$types";
     import AuthCard from "#lib/components/layout/AuthCard.svelte";
     import PasskeyAuth from "#lib/components/layout/PasskeyAuth.svelte";
@@ -10,6 +11,27 @@
     }
 
     let { form }: Props = $props();
+
+    const retryAfterSeconds = untrack(() => form?.retryAfterSeconds ?? 0);
+    let remaining = $state(retryAfterSeconds);
+    let announcement = $state("");
+    let counting = $state(false);
+    onMount(() => {
+        if (!retryAfterSeconds) return;
+        const end = performance.now() + retryAfterSeconds * 1000;
+        counting = true;
+        announcement = `あと${retryAfterSeconds}秒で再び試せます。`;
+        const timer = setInterval(() => {
+            remaining = Math.max(
+                0,
+                Math.ceil((end - performance.now()) / 1000),
+            );
+            if (remaining > 0) return;
+            clearInterval(timer);
+            announcement = "もう一度試せます。";
+        }, 250);
+        return () => clearInterval(timer);
+    });
 
     let registerQuery = $derived.by(() => {
         const returnTo = page.url.searchParams.get("returnTo");
@@ -44,6 +66,7 @@
                 name="user"
                 type="text"
                 required
+                defaultValue={form?.user ?? ""}
                 autocomplete="username webauthn"
                 class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
@@ -64,9 +87,22 @@
                 class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
         </div>
+        {#if retryAfterSeconds}
+            <p
+                class="mb-3 text-gray-700 dark:text-gray-200"
+                aria-hidden={counting}
+                data-testid="login-wait"
+            >
+                {remaining > 0
+                    ? `あと${remaining}秒で再び試せます。`
+                    : "もう一度試せます。"}
+            </p>
+        {/if}
+        <p class="sr-only" role="status">{announcement}</p>
         <button
             type="submit"
-            class="w-full cursor-pointer rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+            disabled={counting && remaining > 0}
+            class="w-full cursor-pointer rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-default disabled:opacity-50"
         >
             ログイン
         </button>

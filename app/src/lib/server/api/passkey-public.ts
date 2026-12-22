@@ -141,8 +141,6 @@ export async function publicPasskey(
         webauthn_handle: challenge.handle,
         session_generation: user.session_generation + 1,
         last_login: new Date(),
-        recovery_failures: 0,
-        recovery_locked_until: null,
       })
       .where(eq(users.id, user.id));
     return {
@@ -176,11 +174,7 @@ export async function recover(userName: string, code: string) {
       .from(users)
       .where(eq(users.user, userName))
       .for("update");
-    if (
-      !user ||
-      (user.recovery_locked_until && user.recovery_locked_until > new Date())
-    )
-      return undefined;
+    if (!user) return undefined;
     const [used] = await tx
       .update(recoveryCodes)
       .set({ used: new Date() })
@@ -191,24 +185,7 @@ export async function recover(userName: string, code: string) {
           isNull(recoveryCodes.used),
         ),
       );
-    if (used.affectedRows !== 1) {
-      const failures = user.recovery_locked_until
-        ? 1
-        : user.recovery_failures + 1;
-      await tx
-        .update(users)
-        .set({
-          recovery_failures: failures,
-          recovery_locked_until:
-            failures >= 10 ? new Date(Date.now() + 900_000) : null,
-        })
-        .where(eq(users.id, user.id));
-      return undefined;
-    }
-    await tx
-      .update(users)
-      .set({ recovery_failures: 0, recovery_locked_until: null })
-      .where(eq(users.id, user.id));
+    if (used.affectedRows !== 1) return undefined;
     return user;
   });
   if (!result) throw new ApiError("recovery_failed");

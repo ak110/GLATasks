@@ -25,6 +25,7 @@ export const users = mysqlTable("user", {
   pass_hash: varchar("pass_hash", { length: 255 }),
   session_generation: int("session_generation").notNull().default(0),
   webauthn_handle: varchar("webauthn_handle", { length: 64 }),
+  // pyfltr: allow-comment — 下の2列は使わない。以前の版のイメージは全列を読むため、その版へ戻せるように残す。
   recovery_failures: int("recovery_failures").notNull().default(0),
   recovery_locked_until: timestamp("recovery_locked_until"),
   joined: timestamp("joined").notNull(),

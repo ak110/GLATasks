@@ -3,6 +3,7 @@ import {
   addTask,
   cleanupTestList,
   createListFromPage,
+  makeContextOptions,
   uniqueTestName,
 } from "./helpers/common";
 import { logoutHistoryTest } from "./helpers/logout-history-diagnostics.ts";
@@ -126,6 +127,84 @@ test.describe("未ログイン状態", () => {
     await page.click('button[type="submit"]');
     await expect(page.locator("text=ユーザーIDまたはパスワード")).toBeVisible();
   });
+});
+
+test("パスワードの失敗が続くと残り秒数を示し、待った後に正しいパスワードで入れる", async ({
+  browser,
+}, testInfo) => {
+  const owner = await browser.newContext(
+    makeContextOptions({
+      storageState: { cookies: [], origins: [] },
+      extraHTTPHeaders: {
+        "X-Forwarded-For": `203.0.113.${10 + testInfo.retry}`,
+      },
+    }),
+  );
+  const attacker = await browser.newContext(
+    makeContextOptions({
+      storageState: { cookies: [], origins: [] },
+      extraHTTPHeaders: {
+        "X-Forwarded-For": `203.0.113.${20 + testInfo.retry}`,
+      },
+    }),
+  );
+  const name = uniqueTestName("wait")
+    .replace(/[^A-Za-z0-9]/g, "")
+    .slice(0, 32);
+  const password = "wait-password-1";
+  try {
+    const page = await owner.newPage();
+    await page.goto("/auth/regist_user");
+    await page.fill('[name="user_id"]', name);
+    await page.fill('[name="password"]', password);
+    await page.fill('[name="password_confirm"]', password);
+    await page.click('form button[type="submit"]');
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await page.getByTestId("account-menu-toggle").click();
+    await page.click('button[type="submit"]:has-text("ログアウト")');
+    await expect(page).toHaveURL(/\/auth\/login/);
+
+    async function attempt(user: string) {
+      return (
+        await attacker.request.post("/auth/login", {
+          form: { user, password: "wrong-password" },
+          maxRedirects: 0,
+          headers: { Accept: "text/html" },
+        })
+      ).status();
+    }
+    for (let i = 0; i < 5; i++) expect(await attempt(name)).toBe(401);
+    expect(await attempt(name.toUpperCase())).toBe(429);
+    for (const wait of [1_100, 2_100]) {
+      await page.waitForTimeout(wait);
+      expect(await attempt(name)).toBe(401);
+    }
+
+    await page.fill('[name="user"]', name);
+    await page.fill('[name="password"]', password);
+    await page.click('form button[type="submit"]');
+    const wait = page.getByTestId("login-wait");
+    await expect(wait).toHaveText(/あと\d+秒/);
+    await expect(page.getByRole("status")).toHaveText(/あと\d+秒/);
+    await expect(page.locator('[name="user"]')).toHaveValue(name);
+    const submit = page.locator('form button[type="submit"]');
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(submit).toBeDisabled();
+    const waitingBox = await submit.boundingBox();
+    await page.screenshot({
+      path: testInfo.outputPath("login-wait.png"),
+      fullPage: true,
+    });
+    await expect(submit).toBeEnabled();
+    await expect(page.getByRole("status")).toHaveText("もう一度試せます。");
+    expect(await submit.boundingBox()).toEqual(waitingBox);
+    await page.fill('[name="password"]', password);
+    await submit.click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+  } finally {
+    await owner.close();
+    await attacker.close();
+  }
 });
 
 test.describe("ログイン済み状態", () => {

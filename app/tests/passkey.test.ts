@@ -32,6 +32,13 @@ async function codes(page: Page) {
   await expect(page.getByTestId("recovery-codes")).toHaveCount(0);
   return text.split("\n");
 }
+async function whenReady<T>(page: Page, move: () => Promise<T>): Promise<T> {
+  const [result] = await Promise.all([
+    move(),
+    page.waitForResponse((response) => response.url().includes("/api/trpc")),
+  ]);
+  return result;
+}
 async function confirmDialog(page: Page, title: string, button: string) {
   await page
     .getByRole("dialog", { name: title })
@@ -339,7 +346,7 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
     await page.getByTestId("passkey-user").fill(name);
     await page.getByTestId("passkey-submit").click();
     await expect(page.getByTestId("recovery-codes")).toBeVisible();
-    await codes(page);
+    await whenReady(page, () => codes(page));
     await expect(page).toHaveURL(/\/account\/security/);
     await expect(page.getByTestId("passkey-row")).toHaveCount(1);
     await page.setViewportSize({ width: 320, height: 851 });
@@ -360,14 +367,14 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
     await logout(page);
     // pyfltr: allow-comment — 間にタブのある「//」は別サイトのURLとして読まれるため、トップ画面へ戻す
     await page.goto("/auth/login?returnTo=%2F%09%2Fevil.example%2F");
-    await page.getByTestId("passkey-submit").click();
+    await whenReady(page, () => page.getByTestId("passkey-submit").click());
     await expect(page).toHaveURL((url) => url.pathname === "/");
     await logout(page);
     await page.goto("/no-such-page");
     await expect(page).toHaveURL(/returnTo=%2Fno-such-page/);
     await page.getByTestId("passkey-submit").click();
     await expect(page).toHaveURL((url) => url.pathname === "/no-such-page");
-    await page.goto("/");
+    await whenReady(page, () => page.goto("/"));
     const account = page.getByTestId("account-menu-toggle");
     await account.focus();
     await account.press("Enter");
@@ -481,7 +488,7 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
       await expect(page.getByTestId("recovery-back")).toBeVisible();
       await page.getByTestId("passkey-submit").click();
       await expect(page.getByTestId("recovery-codes")).toBeVisible();
-      await codes(page);
+      await whenReady(page, () => codes(page));
       await expect(page).toHaveURL(/\/account\/security/);
       expect(
         (
@@ -743,7 +750,7 @@ async function registerWithPasskey(page: Page, name: string) {
   await page.getByTestId("passkey-user").fill(name);
   await page.getByTestId("passkey-submit").click();
   await expect(page.getByTestId("recovery-codes")).toBeVisible();
-  const recovery = await codes(page);
+  const recovery = await whenReady(page, () => codes(page));
   await expect(page).toHaveURL(/\/account\/security/);
   return recovery;
 }
@@ -812,6 +819,38 @@ test("パスキー: ユーザーID欄の入力候補から選ぶだけでログ�
   }
 });
 
+test("パスキー: パスワードの失敗が続いて待つ間も、パスキーでログインできる", async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext(
+    makeContextOptions({
+      storageState: { cookies: [], origins: [] },
+      extraHTTPHeaders: {
+        "X-Forwarded-For": `203.0.113.${30 + testInfo.retry}`,
+      },
+    }),
+  );
+  try {
+    const page = await context.newPage();
+    await installProbe(page, { autofill: false });
+    await virtualAuthenticator(page);
+    const name = testUserName("wait");
+    await registerWithPasskey(page, name);
+    await logout(page);
+    for (let i = 0; i < 6; i++)
+      await context.request.post("/auth/login", {
+        form: { user: name, password: "wrong-password" },
+        headers: { Accept: "text/html" },
+      });
+    await loginWithPassword(page, name, "wrong-password");
+    await expect(page.getByTestId("login-wait")).toBeVisible();
+    await page.getByTestId("passkey-submit").click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+  } finally {
+    await context.close();
+  }
+});
+
 test("パスキー: 別タブで待ち受けた後も、元のタブの入力候補からログインできる", async ({
   browser,
 }) => {
@@ -865,7 +904,7 @@ test("パスキー: 待ち受け中もボタンでログインでき、ボタン
     await logout(page);
 
     await waitForCandidates(page, 1);
-    await page.getByTestId("passkey-submit").click();
+    await whenReady(page, () => page.getByTestId("passkey-submit").click());
     await expect(page).toHaveURL((url) => url.pathname === "/");
     await logout(page);
 

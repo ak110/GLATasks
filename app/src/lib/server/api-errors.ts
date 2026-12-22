@@ -26,7 +26,7 @@ export const API_ERRORS = {
     code: "BAD_REQUEST",
     reason: "復旧の本人確認に失敗しました。",
     nextAction:
-      "ユーザーIDと未使用の復旧コードを確認してください。連続して失敗した場合は15分待って再試行してください。",
+      "ユーザーIDと未使用の復旧コードを確認し、入力し直してください。",
   },
   recovery_session_expired: {
     code: "BAD_REQUEST",

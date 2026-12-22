@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import * as api from "#lib/server/api/auth.ts";
 import { createSessionToken, setSessionCookie } from "#lib/server/session.ts";
-import { RegisterUserSchema } from "#lib/schemas.ts";
+import { MIN_PASSWORD_LENGTH, RegisterUserSchema } from "#lib/schemas.ts";
 import { getErrorStatus, getPublicError } from "#lib/server/api-errors.ts";
 import { safeReturnTo } from "#lib/return-to.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -24,7 +24,7 @@ export const actions: Actions = {
       return fail(400, {
         error:
           parsed.error.issues[0]?.message ??
-          "入力内容が不正です。ユーザーIDを4～32文字の英数字で、パスワードを1文字以上で入力してください。",
+          `入力内容が不正です。ユーザーIDを4～32文字の英数字で、パスワードを${MIN_PASSWORD_LENGTH}文字以上で入力してください。`,
       });
     if (parsed.data.password !== data.get("password_confirm")) {
       return fail(400, {

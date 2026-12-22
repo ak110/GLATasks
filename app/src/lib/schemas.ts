@@ -601,9 +601,17 @@ export function isPasswordWithinLimit(password: string): boolean {
   return utf8Encoder.encode(password).length <= MAX_PASSWORD_BYTES;
 }
 
+export const MIN_PASSWORD_LENGTH = 8;
+
+export const PASSWORD_TOO_SHORT_MESSAGE = `パスワードは${MIN_PASSWORD_LENGTH}文字以上にしてください`;
+
+export function isPasswordLongEnough(password: string): boolean {
+  return Array.from(password).length >= MIN_PASSWORD_LENGTH;
+}
+
 export const NewPasswordSchema = z
   .string()
-  .min(1, "パスワードは必須です")
+  .refine(isPasswordLongEnough, PASSWORD_TOO_SHORT_MESSAGE)
   .refine(isPasswordWithinLimit, PASSWORD_TOO_LONG_MESSAGE);
 
 export const RegisterUserSchema = z.object({

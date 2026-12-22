@@ -4,6 +4,7 @@
     import PasskeyAuth from "#lib/components/layout/PasskeyAuth.svelte";
     import { resolve } from "$app/paths";
     import { page } from "$app/state";
+    import { MIN_PASSWORD_LENGTH } from "#lib/schemas.ts";
 
     interface Props {
         form: ActionData;
@@ -54,9 +55,17 @@
                 name="password"
                 type="password"
                 required
+                minlength={MIN_PASSWORD_LENGTH}
+                aria-describedby="password-hint"
                 autocomplete="new-password"
                 class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
+            <p
+                id="password-hint"
+                class="mt-1 text-sm text-gray-600 dark:text-gray-300"
+            >
+                {MIN_PASSWORD_LENGTH}文字以上で入力してください。
+            </p>
         </div>
         <div class="mb-6">
             <label

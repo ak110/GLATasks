@@ -9,7 +9,10 @@
     import { invalidateAll } from "$app/navigation";
     import type { PageData } from "./$types";
     import {
+        isPasswordLongEnough,
         isPasswordWithinLimit,
+        MIN_PASSWORD_LENGTH,
+        PASSWORD_TOO_SHORT_MESSAGE,
         PASSWORD_TOO_LONG_MESSAGE,
     } from "#lib/schemas.ts";
     import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
@@ -191,6 +194,9 @@
     async function submitPassword() {
         if (!newPassword) {
             passwordError = "新しいパスワードを入力してください。";
+            passwordErrorField = "new";
+        } else if (!isPasswordLongEnough(newPassword)) {
+            passwordError = `${PASSWORD_TOO_SHORT_MESSAGE}。`;
             passwordErrorField = "new";
         } else if (!isPasswordWithinLimit(newPassword)) {
             passwordError = `${PASSWORD_TOO_LONG_MESSAGE}。`;
@@ -458,10 +464,16 @@
                             ? "true"
                             : undefined}
                         aria-describedby={passwordErrorField === "new"
-                            ? "new-password-error"
-                            : undefined}
+                            ? "new-password-hint new-password-error"
+                            : "new-password-hint"}
                         data-testid="new-password"
                     />
+                    <p
+                        id="new-password-hint"
+                        class="text-sm text-gray-600 dark:text-gray-300"
+                    >
+                        {MIN_PASSWORD_LENGTH}文字以上で入力してください。
+                    </p>
                 </div>
                 <div class="space-y-1">
                     <label class="block text-base" for="new-password-confirm">
