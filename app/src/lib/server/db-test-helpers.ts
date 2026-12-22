@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { describe } from "vitest";
 
 import { getDb } from "./db";
@@ -16,6 +16,14 @@ import {
 } from "./schema";
 
 export const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
+
+export async function runningQueryCount(where: (query: string) => boolean) {
+  const [rows] = await getDb().execute(sql`SHOW FULL PROCESSLIST`);
+  if (!Array.isArray(rows)) throw new Error("process list must be an array");
+  return rows.filter(
+    ({ Info }: { Info?: unknown }) => typeof Info === "string" && where(Info),
+  ).length;
+}
 
 export async function createFixtureUser(): Promise<number> {
   const [{ id }] = await getDb()

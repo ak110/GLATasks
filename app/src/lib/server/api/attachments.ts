@@ -84,34 +84,42 @@ export async function deleteAttachment(params: {
   userId: number;
   attachmentId: number;
 }): Promise<void> {
-  await getDb().transaction(async (tx) => {
-    const rows = await tx
-      .select({ attachment: attachments, task: tasks, list: lists })
-      .from(attachments)
-      .innerJoin(tasks, eq(attachments.task_id, tasks.id))
-      .innerJoin(lists, eq(tasks.list_id, lists.id))
-      .where(
-        and(
-          eq(attachments.id, params.attachmentId),
-          eq(lists.user_id, params.userId),
-        ),
-      )
-      .limit(1);
-    if (rows.length === 0) return;
-    const { task, list } = rows[0]!;
+  // pyfltr: allow-comment — 移動やリストの削除の確定を待った後も、ロック時点の所属を読み直して反映する。
+  await getDb().transaction(
+    async (tx) => {
+      const [owned] = await tx
+        .select({ taskId: tasks.id })
+        .from(attachments)
+        .innerJoin(tasks, eq(attachments.task_id, tasks.id))
+        .innerJoin(lists, eq(tasks.list_id, lists.id))
+        .where(
+          and(
+            eq(attachments.id, params.attachmentId),
+            eq(lists.user_id, params.userId),
+          ),
+        )
+        .limit(1);
+      if (!owned) return;
 
-    await tx
-      .select()
-      .from(tasks)
-      .where(eq(tasks.id, task.id))
-      .for("update")
-      .limit(1);
+      const [task] = await tx
+        .select({ id: tasks.id, listId: tasks.list_id })
+        .from(tasks)
+        .where(eq(tasks.id, owned.taskId))
+        .for("update")
+        .limit(1);
+      if (!task) return;
 
-    const now = new Date();
-    await tx.delete(attachments).where(eq(attachments.id, params.attachmentId));
-    await tx.update(tasks).set({ updated: now }).where(eq(tasks.id, task.id));
-    await touchListUpdated(list.id, tx);
-  });
+      await tx
+        .delete(attachments)
+        .where(eq(attachments.id, params.attachmentId));
+      await tx
+        .update(tasks)
+        .set({ updated: new Date() })
+        .where(eq(tasks.id, task.id));
+      await touchListUpdated(task.listId, tx);
+    },
+    { isolationLevel: "read committed" },
+  );
 }
 
 export async function downloadAttachment(params: {

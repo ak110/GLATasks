@@ -6,18 +6,22 @@ import {
   MAX_ATTACHMENTS_PER_TASK,
 } from "#lib/schemas.ts";
 import {
+  createFixtureList,
   createFixtureTask,
   cleanupFixtures,
   describeDb,
+  runningQueryCount,
 } from "../db-test-helpers";
 import { getDb } from "../db";
-import { attachments } from "../schema";
+import { attachments, lists } from "../schema";
 import {
   createAttachment,
   deleteAttachment,
   downloadAttachment,
   listAttachmentsForTasks,
 } from "./attachments.js";
+import { deleteList } from "./lists";
+import { listTasks, updateTask } from "./tasks";
 
 async function seedAttachments(taskId: number, count: number): Promise<void> {
   if (count === 0) return;
@@ -34,6 +38,12 @@ async function seedAttachments(taskId: number, count: number): Promise<void> {
         created: now,
       })),
     );
+}
+
+async function waitForQuery(where: (query: string) => boolean): Promise<void> {
+  await expect
+    .poll(() => runningQueryCount(where), { timeout: 10_000 })
+    .toBe(1);
 }
 
 describeDb("createAttachment", () => {
@@ -194,6 +204,101 @@ describeDb("deleteAttachment", () => {
     ).toEqual(before);
     await deleteAttachment({ userId: owner.userId, attachmentId });
     await deleteAttachment({ userId: owner.userId, attachmentId });
+    expect(
+      await getDb()
+        .select()
+        .from(attachments)
+        .where(eq(attachments.id, attachmentId)),
+    ).toEqual([]);
+  });
+
+  it("別のリストへの移動を待った削除も、移動の直後に取得した移動先の一覧へ反映する", async () => {
+    const { userId, listId, taskId } = await createFixtureTask();
+    createdUserIds.push(userId);
+    const target = await createFixtureList(userId);
+    await seedAttachments(taskId, 1);
+    const [{ id: attachmentId }] = await getDb()
+      .select({ id: attachments.id })
+      .from(attachments)
+      .where(eq(attachments.task_id, taskId));
+    const previousMs = (Math.floor(Date.now() / 1000) + 60) * 1000;
+    let move: Promise<void> | undefined;
+    let deletion: Promise<void> | undefined;
+
+    try {
+      await getDb().transaction(async (blocker) => {
+        await blocker
+          .update(lists)
+          .set({ last_updated: new Date(previousMs) })
+          .where(eq(lists.id, target.listId));
+        move = updateTask(userId, listId, taskId, {
+          moveTo: target.listId,
+          keepOrder: true,
+        });
+        void move.catch(() => {});
+        await waitForQuery(
+          (query) =>
+            query.includes(`\`list\`.\`id\` = ${target.listId} and`) &&
+            query.endsWith("for update"),
+        );
+        deletion = deleteAttachment({ userId, attachmentId });
+        void deletion.catch(() => {});
+        await waitForQuery(
+          (query) =>
+            query.includes(`\`task\`.\`id\` = ${taskId} `) &&
+            query.endsWith("for update"),
+        );
+      });
+    } finally {
+      await move;
+      await deletion;
+    }
+
+    const lastModifiedAfterMoveOnly = new Date(previousMs + 1000).toISOString();
+    expect(
+      await listTasks(
+        userId,
+        target.listId,
+        "active",
+        lastModifiedAfterMoveOnly,
+      ),
+    ).toMatchObject({ status: 200, data: [{ id: taskId, attachments: [] }] });
+  });
+
+  it("リストの削除を待った削除は、添付が既に無くても成功する", async () => {
+    const { userId, listId, taskId } = await createFixtureTask();
+    createdUserIds.push(userId);
+    await seedAttachments(taskId, 1);
+    const [{ id: attachmentId }] = await getDb()
+      .select({ id: attachments.id })
+      .from(attachments)
+      .where(eq(attachments.task_id, taskId));
+    let listDeletion: Promise<void> | undefined;
+    let deletion: Promise<void> | undefined;
+
+    try {
+      await getDb().transaction(async (blocker) => {
+        await blocker
+          .select({ id: lists.id })
+          .from(lists)
+          .where(eq(lists.id, listId))
+          .for("update");
+        listDeletion = deleteList(userId, listId);
+        void listDeletion.catch(() => {});
+        await waitForQuery((query) => query.startsWith("delete from `list` "));
+        deletion = deleteAttachment({ userId, attachmentId });
+        void deletion.catch(() => {});
+        await waitForQuery(
+          (query) =>
+            query.includes(`\`task\`.\`id\` = ${taskId} `) &&
+            query.endsWith("for update"),
+        );
+      });
+    } finally {
+      await listDeletion;
+      await deletion;
+    }
+
     expect(
       await getDb()
         .select()

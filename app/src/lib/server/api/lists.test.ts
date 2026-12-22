@@ -8,6 +8,7 @@ import {
   createFixtureTask,
   createFixtureList,
   describeDb,
+  runningQueryCount,
 } from "../db-test-helpers";
 import { getDb } from "../db";
 import { attachments, lists, schedules, tasks } from "../schema";
@@ -17,14 +18,6 @@ import { clearList, deleteList, mergeLists } from "./lists";
 import { createTask, listTasks, reorderArchivePage, updateTask } from "./tasks";
 
 const rrule = "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY";
-
-async function runningQueryCount(where: (query: string) => boolean) {
-  const [rows] = await getDb().execute(sql`SHOW FULL PROCESSLIST`);
-  if (!Array.isArray(rows)) throw new Error("process list must be an array");
-  return rows.filter(
-    ({ Info }: { Info?: unknown }) => typeof Info === "string" && where(Info),
-  ).length;
-}
 
 describeDb("リストの更新・削除・統合", () => {
   const userIds: number[] = [];
