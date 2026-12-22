@@ -1,7 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
-    import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import { page } from "$app/state";
     import {
@@ -39,9 +38,9 @@
         return () => login.dispose();
     });
     async function finish() {
-        await goto(
-            resolve(safeReturnTo(page.url.searchParams.get("returnTo")) as "/"),
-            { invalidateAll: true },
+        // eslint-disable-next-line no-restricted-syntax -- 認証とコードの保存確認が済み、この画面に失う入力はない。`resolve`と`goto`は無い画面やルートIDに見えるパスで止まるため、パスワードの経路と同じく文書ごと移動する。
+        window.location.assign(
+            safeReturnTo(page.url.searchParams.get("returnTo")),
         );
     }
     async function run() {
