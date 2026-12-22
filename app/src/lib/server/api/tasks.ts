@@ -215,82 +215,78 @@ export async function updateTask(
   taskId: number,
   data: UpdateTaskData,
 ): Promise<void> {
-  // pyfltr: allow-comment — 所有権の読み取り後に待機しても、ロック時点の所属を確認する。
-  await getDb().transaction(
-    async (db) => {
-      await getOwnedList(listId, userId, db);
-      const taskRows = await db
-        .select()
-        .from(tasks, { forceIndex: "PRIMARY" })
-        .where(and(eq(tasks.id, taskId), eq(tasks.list_id, listId)))
-        .for("update")
-        .limit(1);
-      if (taskRows.length === 0) throw new ApiError("task_not_found");
-      const task = taskRows[0];
+  await getDb().transaction(async (db) => {
+    await getOwnedList(listId, userId, db);
+    const taskRows = await db
+      .select()
+      .from(tasks, { forceIndex: "PRIMARY" })
+      .where(and(eq(tasks.id, taskId), eq(tasks.list_id, listId)))
+      .for("update")
+      .limit(1);
+    if (taskRows.length === 0) throw new ApiError("task_not_found");
+    const task = taskRows[0];
 
-      const updates: Partial<typeof tasks.$inferInsert> = {};
+    const updates: Partial<typeof tasks.$inferInsert> = {};
 
-      if (data.text !== undefined) {
-        updates.text = data.text.trimEnd();
-        if (!data.keepOrder) {
-          const [{ minOrder }] = await db
-            .select({ minOrder: min(tasks.sort_order) })
-            .from(tasks)
-            .where(eq(tasks.list_id, listId));
-          const currentMin = minOrder ?? task.sort_order;
-          if (task.sort_order > currentMin) {
-            updates.sort_order = getHeadSortOrder([currentMin]);
-          }
-        }
-        updates.updated = new Date();
-      }
-      if (data.status !== undefined) {
-        if (task.status !== "completed" && data.status === "completed") {
-          updates.completed = new Date();
-        }
-        updates.status = data.status;
-        updates.updated = new Date();
-      }
-      if ("completed" in data) {
-        updates.completed =
-          data.completed === null || data.completed === undefined
-            ? null
-            : fromUtcIso(data.completed);
-        updates.updated = new Date();
-      }
-      if (data.tags !== undefined) {
-        updates.tags = serializeTags(data.tags);
-        updates.updated = new Date();
-      }
-      if (data.kind !== undefined) {
-        updates.kind = data.kind;
-        updates.updated = new Date();
-      }
-
-      if (data.moveTo !== undefined) {
-        const moveTo = data.moveTo;
-        if (moveTo !== listId) {
-          await lockOwnedLists(db, userId, [listId, moveTo]);
-          updates.list_id = moveTo;
-          const [{ minOrder }] = await db
-            .select({ minOrder: min(tasks.sort_order) })
-            .from(tasks)
-            .where(eq(tasks.list_id, moveTo));
-          updates.sort_order = getHeadSortOrder(
-            minOrder === null ? [] : [minOrder],
-          );
-          updates.updated = new Date();
-          await touchListUpdated(moveTo, db);
+    if (data.text !== undefined) {
+      updates.text = data.text.trimEnd();
+      if (!data.keepOrder) {
+        const [{ minOrder }] = await db
+          .select({ minOrder: min(tasks.sort_order) })
+          .from(tasks)
+          .where(eq(tasks.list_id, listId));
+        const currentMin = minOrder ?? task.sort_order;
+        if (task.sort_order > currentMin) {
+          updates.sort_order = getHeadSortOrder([currentMin]);
         }
       }
-
-      if (Object.keys(updates).length > 0) {
-        await db.update(tasks).set(updates).where(eq(tasks.id, taskId));
+      updates.updated = new Date();
+    }
+    if (data.status !== undefined) {
+      if (task.status !== "completed" && data.status === "completed") {
+        updates.completed = new Date();
       }
-      await touchListUpdated(listId, db);
-    },
-    { isolationLevel: "read committed" },
-  );
+      updates.status = data.status;
+      updates.updated = new Date();
+    }
+    if ("completed" in data) {
+      updates.completed =
+        data.completed === null || data.completed === undefined
+          ? null
+          : fromUtcIso(data.completed);
+      updates.updated = new Date();
+    }
+    if (data.tags !== undefined) {
+      updates.tags = serializeTags(data.tags);
+      updates.updated = new Date();
+    }
+    if (data.kind !== undefined) {
+      updates.kind = data.kind;
+      updates.updated = new Date();
+    }
+
+    if (data.moveTo !== undefined) {
+      const moveTo = data.moveTo;
+      if (moveTo !== listId) {
+        await lockOwnedLists(db, userId, [listId, moveTo]);
+        updates.list_id = moveTo;
+        const [{ minOrder }] = await db
+          .select({ minOrder: min(tasks.sort_order) })
+          .from(tasks)
+          .where(eq(tasks.list_id, moveTo));
+        updates.sort_order = getHeadSortOrder(
+          minOrder === null ? [] : [minOrder],
+        );
+        updates.updated = new Date();
+        await touchListUpdated(moveTo, db);
+      }
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await db.update(tasks).set(updates).where(eq(tasks.id, taskId));
+    }
+    await touchListUpdated(listId, db);
+  });
 }
 
 const TASK_PAGE_SIZE = 50;
@@ -342,22 +338,28 @@ export async function listTaskPage(
   listId: number,
   page: number,
 ) {
-  return getDb().transaction(async (db) => {
-    await getOwnedList(listId, userId, db);
-    const filter = and(eq(tasks.list_id, listId), taskStatusFilter("archived"));
-    const [{ total }] = await db
-      .select({ total: count() })
-      .from(tasks)
-      .where(filter);
-    const rows = await db
-      .select()
-      .from(tasks)
-      .where(filter)
-      .orderBy(asc(tasks.sort_order), asc(tasks.id))
-      .limit(TASK_PAGE_SIZE)
-      .offset(page * TASK_PAGE_SIZE);
-    return pageResult(await convertTasks(rows, db), page, total);
-  });
+  return getDb().transaction(
+    async (db) => {
+      await getOwnedList(listId, userId, db);
+      const filter = and(
+        eq(tasks.list_id, listId),
+        taskStatusFilter("archived"),
+      );
+      const [{ total }] = await db
+        .select({ total: count() })
+        .from(tasks)
+        .where(filter);
+      const rows = await db
+        .select()
+        .from(tasks)
+        .where(filter)
+        .orderBy(asc(tasks.sort_order), asc(tasks.id))
+        .limit(TASK_PAGE_SIZE)
+        .offset(page * TASK_PAGE_SIZE);
+      return pageResult(await convertTasks(rows, db), page, total);
+    },
+    { isolationLevel: "repeatable read" },
+  );
 }
 
 export async function findArchivePage(
@@ -365,28 +367,34 @@ export async function findArchivePage(
   listId: number,
   taskId: number,
 ) {
-  return getDb().transaction(async (db) => {
-    await getOwnedList(listId, userId, db);
-    const filter = and(eq(tasks.list_id, listId), taskStatusFilter("archived"));
-    const [target] = await db
-      .select({ sortOrder: tasks.sort_order })
-      .from(tasks)
-      .where(and(filter, eq(tasks.id, taskId)));
-    if (!target) return { page: 0 };
-    const [{ before }] = await db
-      .select({ before: count() })
-      .from(tasks)
-      .where(
-        and(
-          filter,
-          or(
-            lt(tasks.sort_order, target.sortOrder),
-            and(eq(tasks.sort_order, target.sortOrder), lt(tasks.id, taskId)),
-          ),
-        ),
+  return getDb().transaction(
+    async (db) => {
+      await getOwnedList(listId, userId, db);
+      const filter = and(
+        eq(tasks.list_id, listId),
+        taskStatusFilter("archived"),
       );
-    return { page: Math.floor(before / TASK_PAGE_SIZE) };
-  });
+      const [target] = await db
+        .select({ sortOrder: tasks.sort_order })
+        .from(tasks)
+        .where(and(filter, eq(tasks.id, taskId)));
+      if (!target) return { page: 0 };
+      const [{ before }] = await db
+        .select({ before: count() })
+        .from(tasks)
+        .where(
+          and(
+            filter,
+            or(
+              lt(tasks.sort_order, target.sortOrder),
+              and(eq(tasks.sort_order, target.sortOrder), lt(tasks.id, taskId)),
+            ),
+          ),
+        );
+      return { page: Math.floor(before / TASK_PAGE_SIZE) };
+    },
+    { isolationLevel: "repeatable read" },
+  );
 }
 
 export async function archiveTagCandidates(userId: number, listId: number) {
@@ -448,59 +456,62 @@ export async function searchTaskPage(
   selectedListId: number | null,
   page: number,
 ) {
-  return getDb().transaction(async (db) => {
-    const filter = searchFilter(userId, query, showType);
-    const [{ total }] = await db
-      .select({ total: count() })
-      .from(tasks)
-      .innerJoin(lists, eq(tasks.list_id, lists.id))
-      .where(filter);
-    const groups = db
-      .select({
-        listId: tasks.list_id,
-        firstOrder: min(tasks.sort_order).as("first_order"),
-      })
-      .from(tasks)
-      .innerJoin(lists, eq(tasks.list_id, lists.id))
-      .where(filter)
-      .groupBy(tasks.list_id)
-      .as("matched_lists");
-    const matches = await db
-      .select({ id: tasks.id })
-      .from(tasks)
-      .innerJoin(groups, eq(tasks.list_id, groups.listId))
-      .where(matchingTaskFilter(query, showType))
-      .orderBy(
-        sql`case when ${tasks.list_id} = ${selectedListId} then 0 else 1 end`,
-        asc(groups.firstOrder),
-        asc(tasks.list_id),
-        asc(tasks.sort_order),
-        asc(tasks.id),
-      )
-      .limit(TASK_PAGE_SIZE)
-      .offset(page * TASK_PAGE_SIZE);
-    if (matches.length === 0) return pageResult([], page, total);
+  return getDb().transaction(
+    async (db) => {
+      const filter = searchFilter(userId, query, showType);
+      const [{ total }] = await db
+        .select({ total: count() })
+        .from(tasks)
+        .innerJoin(lists, eq(tasks.list_id, lists.id))
+        .where(filter);
+      const groups = db
+        .select({
+          listId: tasks.list_id,
+          firstOrder: min(tasks.sort_order).as("first_order"),
+        })
+        .from(tasks)
+        .innerJoin(lists, eq(tasks.list_id, lists.id))
+        .where(filter)
+        .groupBy(tasks.list_id)
+        .as("matched_lists");
+      const matches = await db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .innerJoin(groups, eq(tasks.list_id, groups.listId))
+        .where(matchingTaskFilter(query, showType))
+        .orderBy(
+          sql`case when ${tasks.list_id} = ${selectedListId} then 0 else 1 end`,
+          asc(groups.firstOrder),
+          asc(tasks.list_id),
+          asc(tasks.sort_order),
+          asc(tasks.id),
+        )
+        .limit(TASK_PAGE_SIZE)
+        .offset(page * TASK_PAGE_SIZE);
+      if (matches.length === 0) return pageResult([], page, total);
 
-    const rows = await db
-      .select({ task: tasks, listTitle: lists.title })
-      .from(tasks)
-      .innerJoin(lists, eq(tasks.list_id, lists.id))
-      .where(
-        inArray(
-          tasks.id,
-          matches.map(({ id }) => id),
+      const rows = await db
+        .select({ task: tasks, listTitle: lists.title })
+        .from(tasks)
+        .innerJoin(lists, eq(tasks.list_id, lists.id))
+        .where(
+          inArray(
+            tasks.id,
+            matches.map(({ id }) => id),
+          ),
+        );
+      const byId = new Map(rows.map((row) => [row.task.id, row]));
+      return pageResult(
+        await convertSearchRows(
+          matches.map(({ id }) => byId.get(id)!),
+          db,
         ),
+        page,
+        total,
       );
-    const byId = new Map(rows.map((row) => [row.task.id, row]));
-    return pageResult(
-      await convertSearchRows(
-        matches.map(({ id }) => byId.get(id)!),
-        db,
-      ),
-      page,
-      total,
-    );
-  });
+    },
+    { isolationLevel: "repeatable read" },
+  );
 }
 
 export function planArchivePageReorder(
@@ -577,23 +588,19 @@ export async function reorderArchivePage(
   userId: number,
   { listId, page, change }: z.infer<typeof ReorderArchivePageSchema>,
 ) {
-  // 所有権確認の読み取りビューを次のロック取得へ持ち越さない。
-  await getDb().transaction(
-    async (db) => {
-      await getOwnedList(listId, userId, db);
-      const rows = await lockListTasks(db, listId);
-      rows.sort((a, b) => a.order - b.order || a.id - b.id);
-      const now = new Date();
-      for (const { id, order } of planArchivePageReorder(rows, page, change)) {
-        await db
-          .update(tasks)
-          .set({ sort_order: order, updated: now })
-          .where(eq(tasks.id, id));
-      }
-      await touchListUpdated(listId, db);
-    },
-    { isolationLevel: "read committed" },
-  );
+  await getDb().transaction(async (db) => {
+    await getOwnedList(listId, userId, db);
+    const rows = await lockListTasks(db, listId);
+    rows.sort((a, b) => a.order - b.order || a.id - b.id);
+    const now = new Date();
+    for (const { id, order } of planArchivePageReorder(rows, page, change)) {
+      await db
+        .update(tasks)
+        .set({ sort_order: order, updated: now })
+        .where(eq(tasks.id, id));
+    }
+    await touchListUpdated(listId, db);
+  });
 }
 
 export async function reorderTasks(

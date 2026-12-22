@@ -1,5 +1,5 @@
 ---
-verified-digest: f2903ae330eea322c1a669cc2d1b6cbd10c71ddb9a7e7b9c5671943e3a29d1ed
+verified-digest: 1d06d9e6946ea104c49c735deb3818da81254e9e07115611b7b93d94e9391d4b
 name: oauth-grant-check
 user-invocable: false
 description: >

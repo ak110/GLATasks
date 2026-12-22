@@ -16,10 +16,17 @@ const DEV_POOL_KEY = Symbol.for("glatasks.server.db.pool");
 let _db: MySql2Database<typeof schema> | null = null;
 
 function createPool(): mysql.Pool {
-  return mysql.createPool({
+  const pool = mysql.createPool({
     uri: getDatabaseUrl(),
     connectionLimit: 5,
   });
+  // pyfltr: allow-comment — 既定のREPEATABLE READでは、読み取りの後に別の接続が確定した行の更新がER_CHECKREADで失敗し、単独の削除も範囲ロックで同時の追加とデッドロックする。
+  pool.on("connection", (connection) => {
+    void connection.query(
+      "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED",
+    );
+  });
+  return pool;
 }
 
 function getPool(): mysql.Pool {

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 
 import {
   cleanupFixtures,
   createFixtureUser,
   describeDb,
+  runningQueryCount,
 } from "../db-test-helpers";
 import { getDb } from "../db";
 import { mcpRefreshTokens, users } from "../schema";
@@ -33,6 +34,8 @@ async function familyRows(familyId: string) {
     .from(mcpRefreshTokens)
     .where(eq(mcpRefreshTokens.family_id, familyId));
 }
+
+vi.setConfig({ testTimeout: 30_000 });
 
 describeDb("MCPのrefresh tokenの保存", () => {
   const userIds: number[] = [];
@@ -100,6 +103,68 @@ describeDb("MCPのrefresh tokenの保存", () => {
     expect(results.toSorted()).toEqual(["reused", "rotated"]);
     const rows = await familyRows(familyId);
     expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.used_at !== null)).toBe(true);
+  });
+
+  it("使用済みの再提示は、確定を待った取り替えの後続トークンも使用済みにする", async () => {
+    const userId = await newUser();
+    const familyId = randomUUID();
+    const token = (prefix: string) => {
+      const next = issued(userId, familyId);
+      return { ...next, tokenHash: `${prefix}${next.tokenHash.slice(1)}` };
+    };
+    const [first, second, third] = [token("5"), token("9"), token("1")];
+    // pyfltr: allow-comment — 期限切れの行の削除は範囲の次の行も待つため、確定済みの行を間に置いて系列の失効まで進める。
+    await recordRefreshToken({
+      ...issued(userId, randomUUID()),
+      expiresAt: new Date("2098-01-01T00:00:00.000Z"),
+    });
+    await recordRefreshToken(first);
+    await rotateRefreshToken({ tokenHash: first.tokenHash, next: second });
+
+    const waitForQuery = (start: string, includes: string) =>
+      expect
+        .poll(
+          () =>
+            runningQueryCount(
+              (query) => query.startsWith(start) && query.includes(includes),
+            ),
+          { timeout: 10_000 },
+        )
+        .toBe(1);
+    let rotation: Promise<unknown> | undefined;
+    let replay: Promise<unknown> | undefined;
+    try {
+      await getDb().transaction(async (blocker) => {
+        await blocker.insert(mcpRefreshTokens).values({
+          token_hash: third.tokenHash,
+          family_id: randomUUID(),
+          user_id: userId,
+          expires_at: EXPIRES_AT,
+        });
+        rotation = rotateRefreshToken({
+          tokenHash: second.tokenHash,
+          next: third,
+        });
+        void rotation.catch(() => {});
+        await waitForQuery("insert into `mcp_refresh_token`", third.tokenHash);
+        replay = rotateRefreshToken({
+          tokenHash: first.tokenHash,
+          next: issued(userId, familyId),
+        });
+        void replay.catch(() => {});
+        await waitForQuery("update `mcp_refresh_token`", familyId);
+        await blocker
+          .delete(mcpRefreshTokens)
+          .where(eq(mcpRefreshTokens.token_hash, third.tokenHash));
+      });
+    } finally {
+      await Promise.allSettled([rotation, replay]);
+    }
+    expect(await rotation).toBe("rotated");
+    expect(await replay).toBe("reused");
+    const rows = await familyRows(familyId);
+    expect(rows).toHaveLength(3);
     expect(rows.every((row) => row.used_at !== null)).toBe(true);
   });
 

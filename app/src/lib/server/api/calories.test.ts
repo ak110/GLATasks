@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 
 import { processCalorieAutoRecords } from "../calorie-scheduler";
 import { getDb } from "../db";
-import { calorieRecords } from "../schema";
+import { calorieItems, calorieRecords } from "../schema";
 import {
   bulkCreateCalorieRecords,
   bulkDeleteCalorieRecords,
@@ -16,6 +16,7 @@ import {
   getAllCalorieRecords,
   getCalorieAutoRecords,
   getCalorieItems,
+  importCalorieItems,
   getCalorieRecords,
   importCalorieRecords,
   updateCalorieAutoRecord,
@@ -28,6 +29,7 @@ import {
   createFixtureUser,
   cleanupFixtures,
   describeDb,
+  runningQueryCount,
 } from "../db-test-helpers";
 
 async function createFixtureItem(userId: number, name: string) {
@@ -38,6 +40,8 @@ async function createFixtureItem(userId: number, name: string) {
   if (!item) throw new Error("品目を作成できません");
   return item;
 }
+
+vi.setConfig({ testTimeout: 30_000 });
 
 describeDb("カロリー計算API", () => {
   const userIds: number[] = [];
@@ -636,4 +640,85 @@ describeDb("カロリー計算API", () => {
       autoRecordCount: 0,
     });
   });
+
+  const pendingChanges: {
+    name: string;
+    apply: (
+      tx: Pick<ReturnType<typeof getDb>, "update" | "delete">,
+      itemId: number,
+    ) => Promise<unknown>;
+    result: { added: number; updated: number };
+    others: { name: string; kcal: number }[];
+  }[] = [
+    {
+      name: "値の更新",
+      apply: (tx, itemId) =>
+        tx
+          .update(calorieItems)
+          .set({ kcal: 200 })
+          .where(eq(calorieItems.id, itemId)),
+      result: { added: 0, updated: 1 },
+      others: [],
+    },
+    {
+      name: "削除",
+      apply: (tx, itemId) =>
+        tx.delete(calorieItems).where(eq(calorieItems.id, itemId)),
+      result: { added: 1, updated: 0 },
+      others: [],
+    },
+    {
+      name: "改名",
+      apply: (tx, itemId) =>
+        tx
+          .update(calorieItems)
+          .set({ name: "改名後" })
+          .where(eq(calorieItems.id, itemId)),
+      result: { added: 1, updated: 0 },
+      others: [{ name: "改名後", kcal: 100 }],
+    },
+  ];
+
+  it.each(pendingChanges)(
+    "同じ品目の変更の確定を待った取り込みも、CSVの品目を正しい名前で残す: $name",
+    async ({ apply, result, others }) => {
+      const userId = await createFixtureUser();
+      userIds.push(userId);
+      const item = await createFixtureItem(userId, "取り込む品目");
+      let importing: ReturnType<typeof importCalorieItems> | undefined;
+      try {
+        await getDb().transaction(async (blocker) => {
+          await apply(blocker, item.id);
+          importing = importCalorieItems(userId, [
+            { name: item.name, kcal: 300, note: "取り込み" },
+          ]);
+          void importing.catch(() => {});
+          await expect
+            .poll(
+              () =>
+                runningQueryCount(
+                  (query) =>
+                    query.includes("`calorie_item`") &&
+                    query.includes(`\`user_id\` = ${userId}`) &&
+                    (query.startsWith("update ") ||
+                      query.endsWith("for update")),
+                ),
+              { timeout: 10_000 },
+            )
+            .toBe(1);
+        });
+      } finally {
+        await importing;
+      }
+      expect(await importing).toEqual(result);
+      const saved = (await getCalorieItems(userId)).map(({ name, kcal }) => ({
+        name,
+        kcal,
+      }));
+      expect(saved).toHaveLength(others.length + 1);
+      expect(saved).toEqual(
+        expect.arrayContaining([{ name: item.name, kcal: 300 }, ...others]),
+      );
+    },
+  );
 });

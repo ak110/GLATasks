@@ -169,7 +169,12 @@ tRPC v11の`next()`は下流の例外を再送出せず`{ok: false, error}`で�
 - MariaDB（12.3系）は`innodb_snapshot_isolation=ON`で、既定の分離レベルはREPEATABLE READである。
   transactionの最初の読み取りで作られた読み取りビューの後に、別の接続が同じ行を更新してcommitすると、
   その行の削除・更新は`ER_CHECKREAD`（1020）で失敗する。
-  読み取りビューの一貫性を要しない読み取り後の削除・更新はREAD COMMITTEDにする
+  REPEATABLE READの範囲ロックは、`transaction`の外の単独の削除と同時の追加もデッドロックさせる。
+  このため`db.ts`が作る全接続の既定をREAD COMMITTEDにし、件数と本文を同じ時点で読むページ取得だけREPEATABLE READを指定する。
+  READ COMMITTEDは行の間を守らない。
+  待つ間に増えた行も扱う処理は、親の行をロックした後に対象の行を読むか、書いた後に読み直して残りがなくなるまで繰り返す。
+  読んだ後に別の接続が変えた行も、失敗せずに上書きする。
+  読んだ値を基に書く処理は、対象の行を`FOR UPDATE`で読む（`importCalorieItems`など）
 - 日時カラムはTIMESTAMP型でUTC保存し、APIではISO8601文字列で返す
 - MariaDBは`ON UPDATE CASCADE`の外部キー列をCHECK制約に使えないため、カロリー記録の品目IDと一時項目名のどちらか一方だけを持つ不変条件は書き込み側で守る
 - 親列は`ON DELETE RESTRICT`・`ON UPDATE RESTRICT`の外部キーで関連を保ち、親を削除する処理は子を先に削除する。

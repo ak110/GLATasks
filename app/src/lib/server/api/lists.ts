@@ -113,7 +113,7 @@ export async function renameList(
   title: string,
 ): Promise<void> {
   await getDb().transaction(async (db) => {
-    await getOwnedList(listId, userId, db);
+    await lockOwnedLists(db, userId, [listId]);
     await db.update(lists).set({ title }).where(eq(lists.id, listId));
     await touchListUpdated(listId, db);
   });
@@ -136,6 +136,13 @@ export async function deleteList(
 
     // task行を FOR UPDATE でロックし、createAttachment 側の同一行ロックと
     // 順序を揃えて競合を防ぐ。
+    await lockListTasks(tx, listId);
+    await tx
+      .select({ id: lists.id })
+      .from(lists, { forceIndex: "PRIMARY" })
+      .where(eq(lists.id, listId))
+      .for("update");
+    // pyfltr: allow-comment — リストを確保すると追加と移動が止まるため、確保までに増えたタスクもここで読み直して消す。
     const taskRows = await lockListTasks(tx, listId);
     const taskIds = taskRows.map((t) => t.id);
 
@@ -179,81 +186,77 @@ function tryMergeLists(
   sourceListId: number,
   targetListId: number,
 ): Promise<boolean> {
-  // pyfltr: allow-comment — MariaDBの更新待ち後、読み取り時点より新しい行もロックして読み直す。
-  return getDb().transaction(
-    async (db) => {
-      await getOwnedList(sourceListId, userId, db);
-      await getOwnedList(targetListId, userId, db);
+  return getDb().transaction(async (db) => {
+    await getOwnedList(sourceListId, userId, db);
+    await getOwnedList(targetListId, userId, db);
 
-      const membership = inArray(tasks.list_id, [sourceListId, targetListId]);
-      const candidates = await db
-        .select({ id: tasks.id })
-        .from(tasks)
-        .where(membership)
-        .orderBy(asc(tasks.id));
-      const sourceTasks: (typeof tasks.$inferSelect)[] = [];
-      const targetTasks: (typeof tasks.$inferSelect)[] = [];
-      // pyfltr: allow-comment — 通常のタスク編集や添付と同じく、リストよりタスクを先にロックする。
-      for (const { id } of candidates) {
-        const [task] = await db
-          .select()
-          .from(tasks, { forceIndex: "PRIMARY" })
-          .where(eq(tasks.id, id))
-          .for("update");
-        if (task?.list_id === sourceListId) sourceTasks.push(task);
-        if (task?.list_id === targetListId) targetTasks.push(task);
-      }
-      const lockedLists = await lockOwnedLists(db, userId, [
-        sourceListId,
-        targetListId,
-      ]);
-      const sourceList = lockedLists.get(sourceListId)!;
-      const targetList = lockedLists.get(targetListId)!;
-      if (sourceList.status !== "active" || targetList.status !== "active") {
-        throw new ApiError("list_not_active");
-      }
-      // pyfltr: allow-comment — リストを確保した後で初めて見えたタスクは逆順にロックせず、書き込む前にやり直す。
-      const [{ total }] = await db
-        .select({ total: count() })
-        .from(tasks)
-        .where(membership);
-      if (total !== sourceTasks.length + targetTasks.length) return false;
+    const membership = inArray(tasks.list_id, [sourceListId, targetListId]);
+    const candidates = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(membership)
+      .orderBy(asc(tasks.id));
+    const sourceTasks: (typeof tasks.$inferSelect)[] = [];
+    const targetTasks: (typeof tasks.$inferSelect)[] = [];
+    // pyfltr: allow-comment — 通常のタスク編集や添付と同じく、リストよりタスクを先にロックする。
+    for (const { id } of candidates) {
+      const [task] = await db
+        .select()
+        .from(tasks, { forceIndex: "PRIMARY" })
+        .where(eq(tasks.id, id))
+        .for("update");
+      if (task?.list_id === sourceListId) sourceTasks.push(task);
+      if (task?.list_id === targetListId) targetTasks.push(task);
+    }
+    const lockedLists = await lockOwnedLists(db, userId, [
+      sourceListId,
+      targetListId,
+    ]);
+    const sourceList = lockedLists.get(sourceListId)!;
+    const targetList = lockedLists.get(targetListId)!;
+    if (sourceList.status !== "active" || targetList.status !== "active") {
+      throw new ApiError("list_not_active");
+    }
+    // pyfltr: allow-comment — リストを確保した後で初めて見えたタスクは逆順にロックせず、書き込む前にやり直す。
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(tasks)
+      .where(membership);
+    if (total !== sourceTasks.length + targetTasks.length) return false;
 
-      sourceTasks.sort((a, b) => a.sort_order - b.sort_order);
-      targetTasks.sort((a, b) => a.sort_order - b.sort_order);
+    sourceTasks.sort((a, b) => a.sort_order - b.sort_order);
+    targetTasks.sort((a, b) => a.sort_order - b.sort_order);
 
-      const sourceAdjusted = adjustUpdatedTimestamps(sourceTasks);
-      const targetAdjusted = adjustUpdatedTimestamps(targetTasks);
+    const sourceAdjusted = adjustUpdatedTimestamps(sourceTasks);
+    const targetAdjusted = adjustUpdatedTimestamps(targetTasks);
 
-      const merged = mergeByTimestamp(
-        targetTasks.map((t, i) => ({ task: t, adjusted: targetAdjusted[i]! })),
-        sourceTasks.map((t, i) => ({ task: t, adjusted: sourceAdjusted[i]! })),
-      );
+    const merged = mergeByTimestamp(
+      targetTasks.map((t, i) => ({ task: t, adjusted: targetAdjusted[i]! })),
+      sourceTasks.map((t, i) => ({ task: t, adjusted: sourceAdjusted[i]! })),
+    );
 
-      for (const [i, { task, adjusted }] of merged.entries()) {
-        await db
-          .update(tasks)
-          .set({
-            list_id: targetListId,
-            sort_order: i * 1000,
-            ...(adjusted !== task.updated.getTime() && {
-              updated: new Date(adjusted),
-            }),
-          })
-          .where(eq(tasks.id, task.id));
-      }
-
+    for (const [i, { task, adjusted }] of merged.entries()) {
       await db
-        .update(schedules)
-        .set({ list_id: targetListId })
-        .where(eq(schedules.list_id, sourceListId));
+        .update(tasks)
+        .set({
+          list_id: targetListId,
+          sort_order: i * 1000,
+          ...(adjusted !== task.updated.getTime() && {
+            updated: new Date(adjusted),
+          }),
+        })
+        .where(eq(tasks.id, task.id));
+    }
 
-      await db.delete(lists).where(eq(lists.id, sourceListId));
-      await touchListUpdated(targetListId, db);
-      return true;
-    },
-    { isolationLevel: "read committed" },
-  );
+    await db
+      .update(schedules)
+      .set({ list_id: targetListId })
+      .where(eq(schedules.list_id, sourceListId));
+
+    await db.delete(lists).where(eq(lists.id, sourceListId));
+    await touchListUpdated(targetListId, db);
+    return true;
+  });
 }
 
 export async function unarchiveList(

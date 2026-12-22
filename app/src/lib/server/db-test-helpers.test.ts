@@ -88,3 +88,23 @@ describeDb("fixture回収と同時更新", () => {
     ).toEqual([]);
   });
 });
+
+describeDb("DB接続の分離レベル", () => {
+  it("同時に使う全ての接続で、transactionの外の文もREAD COMMITTEDで動く", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        getDb().execute(
+          sql`SELECT CONNECTION_ID() AS id, @@tx_isolation AS level, SLEEP(0.2)`,
+        ),
+      ),
+    );
+    const rows = results.map(
+      ([connectionRows]) =>
+        (connectionRows as unknown as Array<{ id: number; level: string }>)[0]!,
+    );
+    expect(new Set(rows.map(({ id }) => id)).size).toBe(5);
+    expect(new Set(rows.map(({ level }) => level))).toEqual(
+      new Set(["READ-COMMITTED"]),
+    );
+  });
+});

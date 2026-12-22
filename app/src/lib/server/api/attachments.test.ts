@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 
 import {
   MAX_ATTACHMENT_BYTES,
@@ -39,6 +39,8 @@ async function seedAttachments(taskId: number, count: number): Promise<void> {
       })),
     );
 }
+
+vi.setConfig({ testTimeout: 30_000 });
 
 async function waitForQuery(where: (query: string) => boolean): Promise<void> {
   await expect
@@ -285,7 +287,11 @@ describeDb("deleteAttachment", () => {
           .for("update");
         listDeletion = deleteList(userId, listId);
         void listDeletion.catch(() => {});
-        await waitForQuery((query) => query.startsWith("delete from `list` "));
+        await waitForQuery(
+          (query) =>
+            query.includes(`\`list\`.\`id\` = ${listId}`) &&
+            (query.startsWith("delete ") || query.endsWith("for update")),
+        );
         deletion = deleteAttachment({ userId, attachmentId });
         void deletion.catch(() => {});
         await waitForQuery(

@@ -14,7 +14,9 @@ async function evaluateDbModule() {
 
 beforeEach(() => {
   let created = 0;
-  createPool.mockReset().mockImplementation(() => ({ poolId: ++created }));
+  createPool
+    .mockReset()
+    .mockImplementation(() => ({ poolId: ++created, on: vi.fn() }));
   delete (globalThis as { [DEV_POOL_KEY]?: unknown })[DEV_POOL_KEY];
   vi.stubEnv("DATABASE_URL", "mysql://user:pass@db.invalid/glatasks");
 });

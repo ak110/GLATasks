@@ -63,15 +63,23 @@ export async function rotateRefreshToken(params: {
         .where(eq(mcpRefreshTokens.token_hash, params.tokenHash))
         .limit(1);
       if (!row) return "unknown";
-      await tx
-        .update(mcpRefreshTokens)
-        .set({ used_at: now })
-        .where(
-          and(
-            eq(mcpRefreshTokens.family_id, row.familyId),
-            isNull(mcpRefreshTokens.used_at),
-          ),
-        );
+      const unusedInFamily = and(
+        eq(mcpRefreshTokens.family_id, row.familyId),
+        isNull(mcpRefreshTokens.used_at),
+      );
+      let remaining: unknown[];
+      do {
+        await tx
+          .update(mcpRefreshTokens)
+          .set({ used_at: now })
+          .where(unusedInFamily);
+        // pyfltr: allow-comment — 同時の取り替えの確定を待つ間に増えた後続のトークンも使用済みにする。
+        remaining = await tx
+          .select({ tokenHash: mcpRefreshTokens.token_hash })
+          .from(mcpRefreshTokens)
+          .where(unusedInFamily)
+          .limit(1);
+      } while (remaining.length > 0);
       return "reused";
     }
     await tx.insert(mcpRefreshTokens).values(toRow(params.next));

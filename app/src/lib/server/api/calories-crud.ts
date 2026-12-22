@@ -486,7 +486,8 @@ export async function importCalorieItems(
     const existing = await tx
       .select({ id: calorieItems.id, name: calorieItems.name })
       .from(calorieItems)
-      .where(eq(calorieItems.user_id, userId));
+      .where(eq(calorieItems.user_id, userId))
+      .for("update");
     const existingByName = new Map(existing.map((item) => [item.name, item]));
     const now = new Date();
     for (const row of rows) {

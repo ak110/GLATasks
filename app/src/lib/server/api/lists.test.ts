@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api-errors";
 import {
@@ -14,10 +14,19 @@ import { getDb } from "../db";
 import { attachments, lists, schedules, tasks } from "../schema";
 import { createAttachment, downloadAttachment } from "./attachments";
 import { createSchedule, listSchedules } from "./schedules";
-import { clearList, deleteList, mergeLists } from "./lists";
-import { createTask, listTasks, reorderArchivePage, updateTask } from "./tasks";
+import { clearList, deleteList, mergeLists, renameList } from "./lists";
+import {
+  createTask,
+  listTasks,
+  reorderArchivePage,
+  reorderTasks,
+  restoreTask,
+  updateTask,
+} from "./tasks";
 
 const rrule = "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 describeDb("リストの更新・削除・統合", () => {
   const userIds: number[] = [];
@@ -441,5 +450,140 @@ describeDb("リストの更新・削除・統合", () => {
       { id: source.taskId, listId: target.listId },
       { id: third.taskId, listId: third.listId },
     ]);
+  });
+
+  type Target = Awaited<ReturnType<typeof createFixtureTask>>;
+  const attachmentNames = async ({ userId, listId }: Target) => {
+    const { data } = await listTasks(userId, listId, "all");
+    return data?.flatMap((task) => task.attachments.map((a) => a.filename));
+  };
+  const taskStatus = async ({ taskId }: Target) =>
+    (await getDb().select().from(tasks).where(eq(tasks.id, taskId)))[0]?.status;
+  const listRow = async ({ listId }: Target) =>
+    (await getDb().select().from(lists).where(eq(lists.id, listId)))[0];
+
+  it.each<{
+    name: string;
+    status?: "completed" | "archived";
+    run: (target: Target) => Promise<unknown>;
+    read: (target: Target) => Promise<unknown>;
+    expected: unknown;
+  }>([
+    {
+      name: "添付の追加",
+      run: ({ userId, taskId }) =>
+        createAttachment({
+          userId,
+          taskId,
+          filename: "added.txt",
+          mimeType: "text/plain",
+          data: Buffer.from("added").toString("base64"),
+        }),
+      read: attachmentNames,
+      expected: ["added.txt"],
+    },
+    {
+      name: "リストの改名",
+      run: ({ userId, listId }) => renameList(userId, listId, "改名後"),
+      read: async (target) => (await listRow(target))?.title,
+      expected: "改名後",
+    },
+    {
+      name: "完了済みタスクの非表示",
+      status: "completed",
+      run: ({ userId, listId }) => clearList(userId, listId),
+      read: taskStatus,
+      expected: "archived",
+    },
+    {
+      name: "タスクの復元",
+      status: "archived",
+      run: ({ userId, listId, taskId }) => restoreTask(userId, listId, taskId),
+      read: taskStatus,
+      expected: "completed",
+    },
+    {
+      name: "タスクの並べ替え",
+      run: ({ userId, listId, taskId }) =>
+        reorderTasks(userId, listId, [taskId]),
+      read: taskStatus,
+      expected: "active",
+    },
+    {
+      name: "リストの削除",
+      run: ({ userId, listId }) => deleteList(userId, listId),
+      read: listRow,
+      expected: undefined,
+    },
+  ])(
+    "同じリストへのタスク追加の確定を待った操作も成功する: $name",
+    async ({ status, run, read, expected }) => {
+      const target = await createFixtureTask();
+      const { userId, listId, taskId } = target;
+      userIds.push(userId);
+      if (status) {
+        await getDb().update(tasks).set({ status }).where(eq(tasks.id, taskId));
+      }
+      let operation: Promise<unknown> | undefined;
+      try {
+        await getDb().transaction(async (blocker) => {
+          await createTask(userId, listId, "先に追加", [], "normal", blocker);
+          operation = run(target);
+          void operation.catch(() => {});
+          await expect
+            .poll(
+              () =>
+                runningQueryCount(
+                  (query) =>
+                    (query.startsWith("update ") ||
+                      query.endsWith("for update")) &&
+                    (query.includes(`\`list\`.\`id\` = ${listId}`) ||
+                      query.includes(`\`task\`.\`list_id\` = ${listId}`)),
+                ),
+              { timeout: 10_000 },
+            )
+            .toBe(1);
+        });
+      } finally {
+        await operation;
+      }
+      expect(await read(target)).toEqual(expected);
+    },
+  );
+
+  it("削除がタスクを確保した後に追加されたタスクも、リストと一緒に削除する", async () => {
+    const target = await createFixtureTask();
+    const { userId, listId } = target;
+    userIds.push(userId);
+    let deletion: Promise<void> | undefined;
+    try {
+      await getDb().transaction(async (blocker) => {
+        await blocker
+          .select({ id: lists.id })
+          .from(lists)
+          .where(eq(lists.id, listId))
+          .for("update");
+        deletion = deleteList(userId, listId);
+        void deletion.catch(() => {});
+        await expect
+          .poll(
+            () =>
+              runningQueryCount(
+                (query) =>
+                  query.includes(`\`list\`.\`id\` = ${listId}`) &&
+                  (query.startsWith("delete ") || query.endsWith("for update")),
+              ),
+            { timeout: 10_000 },
+          )
+          .toBe(1);
+        await createTask(userId, listId, "後から追加", [], "normal", blocker);
+      });
+    } finally {
+      await deletion;
+    }
+    expect(await listRow(target)).toBeUndefined();
+    expect(
+      await getDb().select().from(tasks).where(eq(tasks.list_id, listId)),
+    ).toEqual([]);
   });
 });
