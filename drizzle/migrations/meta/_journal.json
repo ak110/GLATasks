@@ -169,6 +169,13 @@
       "when": 1798009395556,
       "tag": "0023_flimsy_ser_duncan",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "5",
+      "when": 1798048490612,
+      "tag": "0024_calorie_auto_record_time_zone",
+      "breakpoints": true
     }
   ]
 }

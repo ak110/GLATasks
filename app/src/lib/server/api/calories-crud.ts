@@ -5,12 +5,15 @@ import {
   calculateWindow,
   countDays,
   localMinuteToUtc,
-  localToUtc,
-  nextRunAt,
   parseLocalDate,
   parseLocalTime,
 } from "#lib/calorie-date.ts";
 import type { z } from "zod";
+import {
+  createZonedClock,
+  nextRunAt,
+  resolveTimeZone,
+} from "../zoned-clock.ts";
 import { recordTotalKcal } from "#lib/calorie-summary.ts";
 import {
   type BulkCreateCalorieRecordsInput,
@@ -368,15 +371,12 @@ export async function bulkCreateCalorieRecords(
   const days = countDays(start, parseLocalDate(input.endDate));
   await assertOwnedItem(userId, input.itemId);
   const time = parseLocalTime(input.timeOfDay);
+  const clock = createZonedClock(resolveTimeZone(input));
   const now = new Date();
   const values = Array.from({ length: Math.max(days, 0) }, (_, index) => ({
     user_id: userId,
     item_id: input.itemId,
-    consumed_at: localToUtc(
-      { ...start, day: start.day + index },
-      time,
-      input.tzOffsetMinutes,
-    ),
+    consumed_at: clock.toUtc({ ...start, day: start.day + index }, time),
     quantity: input.quantity,
     created: now,
     updated: now,
@@ -393,23 +393,17 @@ export async function bulkDeleteCalorieRecords(
   const end = parseLocalDate(input.endDate);
   await assertOwnedItem(userId, input.itemId);
   const midnight = { hour: 0, minute: 0 };
+  const clock = createZonedClock(resolveTimeZone(input));
   const [result] = await getDb()
     .delete(calorieRecords)
     .where(
       and(
         eq(calorieRecords.user_id, userId),
         eq(calorieRecords.item_id, input.itemId),
-        gte(
-          calorieRecords.consumed_at,
-          localToUtc(start, midnight, input.tzOffsetMinutes),
-        ),
+        gte(calorieRecords.consumed_at, clock.toUtc(start, midnight)),
         lt(
           calorieRecords.consumed_at,
-          localToUtc(
-            { ...end, day: end.day + 1 },
-            midnight,
-            input.tzOffsetMinutes,
-          ),
+          clock.toUtc({ ...end, day: end.day + 1 }, midnight),
         ),
       ),
     );
@@ -457,13 +451,15 @@ async function assertOwnedAutoRecord(
 }
 
 function autoRecordValues(input: CalorieAutoRecordInput, now: Date) {
+  const timeZone = resolveTimeZone(input);
   return {
     item_id: input.itemId,
     time_of_day: input.timeOfDay,
     quantity: input.quantity,
     enabled: input.enabled ? 1 : 0,
     tz_offset_minutes: input.tzOffsetMinutes,
-    next_run_at: nextRunAt(input.timeOfDay, input.tzOffsetMinutes, now),
+    time_zone: timeZone,
+    next_run_at: nextRunAt(input.timeOfDay, createZonedClock(timeZone), now),
     updated: now,
   };
 }
@@ -563,19 +559,21 @@ export async function importCalorieItems(
 export async function importCalorieRecords(
   userId: number,
   rows: CalorieRecordCsvRow[],
-  offsetMinutes: number,
+  zone: { timeZone?: string; tzOffsetMinutes: number },
 ): Promise<{ added: number }> {
   const items = await getCalorieItems(userId);
   const itemIds = new Map(items.map((item) => [item.name, item.id]));
+  const clock = createZonedClock(resolveTimeZone(zone));
   const values = rows.map((row) => {
     const itemId = row.temporary ? null : itemIds.get(row.item_name);
     if (itemId === undefined) throw new ApiError("calorie_csv_unknown_item");
+    const [date, time] = row.consumed_at.split(" ");
     const now = new Date();
     return {
       user_id: userId,
       item_id: itemId,
       temporary_name: row.temporary ? row.item_name : null,
-      consumed_at: localMinuteToUtc(row.consumed_at, offsetMinutes),
+      consumed_at: clock.toUtc(parseLocalDate(date), parseLocalTime(time)),
       quantity: row.quantity,
       created: now,
       updated: now,

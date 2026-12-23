@@ -5,7 +5,6 @@ import {
   countDays,
   dayStartOf,
   localMinuteToUtc,
-  nextRunAt,
   parseLocalDate,
 } from "#lib/calorie-date.ts";
 
@@ -40,22 +39,5 @@ describe("現地日時とカロリー記録の期間", () => {
     expect(
       dayStartOf(new Date("2026-08-31T19:00:00.000Z"), 540).toISOString(),
     ).toBe("2026-08-31T19:00:00.000Z");
-  });
-
-  it("指定時刻ちょうどの設定は翌日へ進め、直前なら当日へ置く", () => {
-    expect(
-      nextRunAt(
-        "08:00",
-        540,
-        new Date("2026-08-31T22:59:59.999Z"),
-      ).toISOString(),
-    ).toBe("2026-08-31T23:00:00.000Z");
-    expect(
-      nextRunAt(
-        "08:00",
-        540,
-        new Date("2026-08-31T23:00:00.000Z"),
-      ).toISOString(),
-    ).toBe("2026-09-01T23:00:00.000Z");
   });
 });

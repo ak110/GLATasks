@@ -10,7 +10,7 @@
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { getUtcOffsetMinutes } from "#lib/date-time.ts";
+    import { getDeviceTimeZone } from "#lib/date-time.ts";
 
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
 
@@ -96,7 +96,7 @@
             timeOfDay: createTime,
             itemId: item.id,
             quantity,
-            tzOffsetMinutes: getUtcOffsetMinutes(),
+            ...getDeviceTimeZone(),
         };
         const fields = {
             start: createStart,
@@ -145,7 +145,7 @@
                 startDate: toApiDate(deleteStart),
                 endDate: toApiDate(deleteEnd),
                 itemId: item.id,
-                tzOffsetMinutes: getUtcOffsetMinutes(),
+                ...getDeviceTimeZone(),
             },
         };
     }

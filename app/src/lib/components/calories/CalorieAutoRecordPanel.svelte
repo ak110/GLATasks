@@ -21,7 +21,7 @@
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
-    import { getUtcOffsetMinutes } from "#lib/date-time.ts";
+    import { getDeviceTimeZone } from "#lib/date-time.ts";
 
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
@@ -72,10 +72,6 @@
     const DEFAULT_QUANTITY = "1";
     let quantity = $state(DEFAULT_QUANTITY);
 
-    function tzOffsetMinutes(): number {
-        return getUtcOffsetMinutes();
-    }
-
     function resetForm() {
         session = Symbol();
         editing = undefined;
@@ -107,7 +103,7 @@
                 itemId: autoRecord.itemId,
                 quantity: autoRecord.quantity,
                 enabled: !autoRecord.enabled,
-                tzOffsetMinutes: tzOffsetMinutes(),
+                ...getDeviceTimeZone(),
             }),
         );
     }
@@ -138,7 +134,7 @@
             itemId: item.id,
             quantity: numericQuantity,
             enabled: editing?.enabled ?? true,
-            tzOffsetMinutes: tzOffsetMinutes(),
+            ...getDeviceTimeZone(),
         };
         const before = formVersion();
         const resent =

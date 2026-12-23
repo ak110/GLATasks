@@ -125,6 +125,55 @@ describe("CalorieRecordTable", () => {
     );
   });
 
+  describe("夏時間のある地域", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+
+    it("過去の日時の追加は、入力した日時の時差で送る", async () => {
+      vi.stubEnv("TZ", "America/New_York");
+      vi.useFakeTimers({ now: new Date("2026-07-15T12:00:00Z") });
+      const onCreate = vi.fn();
+      renderTable({ items: [{ id: 1, name: "食品", kcal: 120 }], onCreate });
+      await fireEvent.input(screen.getByLabelText("日時"), {
+        target: { value: "2026/01/15 08:00" },
+      });
+      await fireEvent.input(screen.getByLabelText("品目"), {
+        target: { value: "食品" },
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          consumedAt: "2026/01/15 08:00",
+          tzOffsetMinutes: -300,
+        }),
+      );
+    });
+
+    it("2回ある時刻の2回目の記録は、数量だけを変えても時刻がずれない", async () => {
+      vi.stubEnv("TZ", "America/New_York");
+      vi.useFakeTimers({ now: new Date("2026-07-15T12:00:00Z") });
+      const onUpdate = vi.fn();
+      renderTable({
+        items: [{ id: 2, name: "食品", kcal: 120 }],
+        records: [{ ...record, consumedAt: "2026-11-01T06:30:00.000Z" }],
+        onUpdate,
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "記録の操作" }));
+      await fireEvent.click(screen.getByRole("menuitem", { name: "編集" }));
+      await fireEvent.input(screen.getByLabelText("数量"), {
+        target: { value: "3" },
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "保存" }));
+      expect(onUpdate.mock.calls[0][0]).toMatchObject({
+        consumedAt: "2026/11/01 01:30",
+        quantity: 3,
+        tzOffsetMinutes: -300,
+      });
+    });
+  });
+
   it("編集状態でなくても取消で入力欄を初期状態へ復元できる", async () => {
     renderTable();
     const datetime = screen.getByLabelText("日時") as HTMLInputElement;

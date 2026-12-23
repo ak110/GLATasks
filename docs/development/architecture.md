@@ -229,6 +229,8 @@ tRPC v11の`next()`は下流の例外を再送出せず`{ok: false, error}`で�
   読んだ後に別の接続が変えた行も、失敗せずに上書きする。
   読んだ値を基に書く処理は、対象の行を`FOR UPDATE`で読む（`importCalorieItems`など）
 - 日時カラムはTIMESTAMP型でUTC保存し、APIではISO8601文字列で返す
+- 毎日の繰り返しや複数の日付を変換する操作（カロリーの自動記録、一括操作、CSVの取り込み）は、時差ではなく端末の地域のタイムゾーンで現地の時刻を解釈する（`app/src/lib/server/zoned-clock.ts`）。
+  自動記録は`calorie_auto_record.time_zone`に地域を保存する。この列の追加前に保存した行は`NULL`で、次に保存するまで`tz_offset_minutes`の固定の時差で動く
 - MariaDBは`ON UPDATE CASCADE`の外部キー列をCHECK制約に使えないため、カロリー記録の品目IDと一時項目名のどちらか一方だけを持つ不変条件は書き込み側で守る
 - 親列は`ON DELETE RESTRICT`・`ON UPDATE RESTRICT`の外部キーで関連を保ち、親を削除する処理は子を先に削除する。
   削除対象が無い場合や他のユーザーの行の場合は変更せず成功する

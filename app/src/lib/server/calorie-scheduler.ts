@@ -1,20 +1,26 @@
 import { logFailure } from "#lib/server/service-log.ts";
 import { and, eq, lte } from "drizzle-orm";
-import { DAY_MS } from "#lib/calorie-date.ts";
 import { getDb } from "./db";
 import { calorieAutoRecords, calorieRecords } from "./schema";
+import {
+  createZonedClock,
+  nextRunAt as followingRunAt,
+  offsetTimeZone,
+} from "./zoned-clock.ts";
 
 export function collectDueCalorieAutoRecordRuns(
   nextRunAt: Date,
   now: Date,
+  rule: { timeOfDay: string; timeZone: string },
 ): { consumedAts: Date[]; nextRunAt: Date } {
   const consumedAts: Date[] = [];
-  let next = nextRunAt.getTime();
-  while (next <= now.getTime()) {
-    consumedAts.push(new Date(next));
-    next += DAY_MS;
+  const clock = createZonedClock(rule.timeZone);
+  let next = nextRunAt;
+  while (next.getTime() <= now.getTime()) {
+    consumedAts.push(next);
+    next = followingRunAt(rule.timeOfDay, clock, next);
   }
-  return { consumedAts, nextRunAt: new Date(next) };
+  return { consumedAts, nextRunAt: next };
 }
 
 export async function processCalorieAutoRecords(
@@ -37,6 +43,10 @@ export async function processCalorieAutoRecords(
       const { consumedAts, nextRunAt } = collectDueCalorieAutoRecordRuns(
         rule.next_run_at,
         now,
+        {
+          timeOfDay: rule.time_of_day,
+          timeZone: rule.time_zone ?? offsetTimeZone(rule.tz_offset_minutes),
+        },
       );
       await db.transaction(async (tx) => {
         await tx.insert(calorieRecords).values(

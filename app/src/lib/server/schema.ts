@@ -183,6 +183,8 @@ export const calorieAutoRecords = mysqlTable(
     quantity: int("quantity").notNull(),
     enabled: tinyint("enabled").notNull().default(1),
     tz_offset_minutes: int("tz_offset_minutes").notNull(),
+    // pyfltr: allow-comment — 列の追加前に保存した設定はNULLで、tz_offset_minutesの固定の時差で動く。
+    time_zone: varchar("time_zone", { length: 64 }),
     next_run_at: timestamp("next_run_at").notNull(),
     request_id: varchar("request_id", { length: 36 }),
     created: timestamp("created").notNull(),

@@ -35,7 +35,11 @@ describe("CalorieAutoRecordPanel", () => {
       await fireEvent.click(screen.getByRole("button", { name: "追加" }));
 
       expect(onCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ itemId: 1, quantity: 3 }),
+        expect.objectContaining({
+          itemId: 1,
+          quantity: 3,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
       );
       await waitFor(() => expect(quantity.value).toBe("1"));
       expect(isUserBusy()).toBe(false);

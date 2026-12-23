@@ -151,7 +151,7 @@ export const calories = {
     const result = await api.importCalorieRecords(
       ctx.userId,
       input.rows,
-      input.tzOffsetMinutes,
+      input,
     );
     notify(ctx, [SSE_EVENTS.caloriesUpdated]);
     return result;

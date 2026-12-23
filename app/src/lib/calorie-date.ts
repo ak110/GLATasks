@@ -3,8 +3,8 @@ import { pad2 } from "#lib/date-time.ts";
 export const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_BOUNDARY_HOUR = 4;
 
-type LocalDate = { year: number; month: number; day: number };
-type LocalTime = { hour: number; minute: number };
+export type LocalDate = { year: number; month: number; day: number };
+export type LocalTime = { hour: number; minute: number };
 
 export function parseLocalDate(value: string): LocalDate {
   const [year, month, day] = value.split("/").map(Number);
@@ -52,21 +52,6 @@ export function countDays(start: LocalDate, end: LocalDate): number {
       DAY_MS +
     1
   );
-}
-
-export function nextRunAt(
-  timeOfDay: string,
-  offsetMinutes: number,
-  now: Date,
-): Date {
-  const today = localToUtc(
-    toLocalDate(now, offsetMinutes),
-    parseLocalTime(timeOfDay),
-    offsetMinutes,
-  );
-  return today.getTime() > now.getTime()
-    ? today
-    : new Date(today.getTime() + DAY_MS);
 }
 
 export function calculateWindow(

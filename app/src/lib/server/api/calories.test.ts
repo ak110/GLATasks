@@ -3,7 +3,7 @@ import { afterAll, expect, it, vi } from "vitest";
 
 import { processCalorieAutoRecords } from "../calorie-scheduler";
 import { getDb } from "../db";
-import { calorieItems, calorieRecords } from "../schema";
+import { calorieAutoRecords, calorieItems, calorieRecords } from "../schema";
 import {
   bulkCreateCalorieRecords,
   bulkDeleteCalorieRecords,
@@ -194,7 +194,7 @@ describeDb("カロリー計算API", () => {
           temporary: true,
         },
       ],
-      0,
+      { tzOffsetMinutes: 0 },
     );
     expect(await getAllCalorieRecords(userId)).toMatchObject([
       { itemId: null, totalKcal: 200, temporary: true },
@@ -344,7 +344,7 @@ describeDb("カロリー計算API", () => {
             temporary: false,
           },
         ],
-        0,
+        { tzOffsetMinutes: 0 },
       ),
     ).rejects.toThrow("calorie_csv_unknown_item");
     expect(await getAllCalorieRecords(userId)).toHaveLength(0);
@@ -509,6 +509,95 @@ describeDb("カロリー計算API", () => {
 
     await deleteCalorieAutoRecord(userId, autoRecord.id);
     expect(await getCalorieAutoRecords(userId)).toEqual([]);
+  });
+
+  it("自動記録は保存した地域の現地の時刻に、時差が変わった後も追加する", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const item = await createFixtureItem(userId, "牛乳");
+    const input = {
+      timeOfDay: "08:00",
+      itemId: item.id,
+      quantity: 1,
+      enabled: true,
+      tzOffsetMinutes: -300,
+    };
+    const before = new Date("2026-03-07T12:00:00.000Z");
+    const run = (now: string) => processCalorieAutoRecords(new Date(now));
+    const consumedAts = async () =>
+      (await getAllCalorieRecords(userId)).map((row) => row.consumedAt).sort();
+
+    await createCalorieAutoRecord(userId, input, before);
+    await getDb()
+      .update(calorieAutoRecords)
+      .set({ time_zone: null })
+      .where(eq(calorieAutoRecords.user_id, userId));
+    await run("2026-03-08T13:00:00.000Z");
+    expect(await consumedAts()).toEqual([
+      "2026-03-07T13:00:00.000Z",
+      "2026-03-08T13:00:00.000Z",
+    ]);
+
+    const [rule] = await getCalorieAutoRecords(userId);
+    await updateCalorieAutoRecord(
+      userId,
+      {
+        ...input,
+        autoRecordId: rule.id,
+        tzOffsetMinutes: -240,
+        timeZone: "America/New_York",
+      },
+      new Date("2026-10-31T13:00:00.000Z"),
+    );
+    await run("2026-11-02T13:00:00.000Z");
+    expect((await consumedAts()).slice(2)).toEqual([
+      "2026-11-01T13:00:00.000Z",
+      "2026-11-02T13:00:00.000Z",
+    ]);
+  });
+
+  it("一括操作とCSVの取り込みは、日付ごとの現地の時差で変換する", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const item = await createFixtureItem(userId, "牛乳");
+    const zone = { tzOffsetMinutes: -240, timeZone: "America/New_York" };
+    await bulkCreateCalorieRecords(userId, {
+      startDate: "2026/03/07",
+      endDate: "2026/03/08",
+      timeOfDay: "23:30",
+      itemId: item.id,
+      quantity: 1,
+      ...zone,
+    });
+    await importCalorieRecords(
+      userId,
+      ["2026/03/07 00:00", "2026/03/09 00:00"].map((consumed_at) => ({
+        consumed_at,
+        item_name: "牛乳",
+        quantity: 1,
+        temporary: false,
+      })),
+      zone,
+    );
+    const consumedAts = async () =>
+      (await getAllCalorieRecords(userId)).map((row) => row.consumedAt).sort();
+    expect(await consumedAts()).toEqual([
+      "2026-03-07T05:00:00.000Z",
+      "2026-03-08T04:30:00.000Z",
+      "2026-03-09T03:30:00.000Z",
+      "2026-03-09T04:00:00.000Z",
+    ]);
+    await bulkDeleteCalorieRecords(userId, {
+      startDate: "2026/03/08",
+      endDate: "2026/03/08",
+      itemId: item.id,
+      ...zone,
+    });
+    expect(await consumedAts()).toEqual([
+      "2026-03-07T05:00:00.000Z",
+      "2026-03-08T04:30:00.000Z",
+      "2026-03-09T04:00:00.000Z",
+    ]);
   });
 
   it("記録と自動記録のどちらからも使われていない自分の品目だけを削除できる", async () => {

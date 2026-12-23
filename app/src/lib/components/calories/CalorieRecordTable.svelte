@@ -20,8 +20,11 @@
     import { MAX_CALORIE_WINDOW_OFFSET } from "#lib/schemas.ts";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
-    import { formatLocalMinute, pad2 } from "#lib/date-time.ts";
-    import { getUtcOffsetMinutes } from "#lib/date-time.ts";
+    import {
+        formatLocalMinute,
+        pad2,
+        utcOffsetMinutesAt,
+    } from "#lib/date-time.ts";
     import { onMount } from "svelte";
 
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
@@ -214,6 +217,13 @@
         onDelete(record);
     }
 
+    function consumedAtOffset(): number {
+        return utcOffsetMinutesAt(
+            consumedAt,
+            form.kind === "add" ? new Date() : new Date(form.record.consumedAt),
+        );
+    }
+
     function parseQuantity(): number | undefined {
         const value = Number(quantity);
         return Number.isInteger(value) && value >= 0 ? value : undefined;
@@ -231,7 +241,7 @@
             consumedAt: consumedAt,
             ...target,
             quantity: numericQuantity,
-            tzOffsetMinutes: getUtcOffsetMinutes(),
+            tzOffsetMinutes: consumedAtOffset(),
         };
         await saveRecord(input);
     }
@@ -426,7 +436,7 @@
             consumedAt: consumedAt,
             temporaryName: itemName.trim(),
             quantity: conversion.kcal,
-            tzOffsetMinutes: getUtcOffsetMinutes(),
+            tzOffsetMinutes: consumedAtOffset(),
         });
     }
 
@@ -453,7 +463,7 @@
             consumedAt,
             itemId: regularConversion.item.id,
             quantity: regularConversion.quantity,
-            tzOffsetMinutes: getUtcOffsetMinutes(),
+            tzOffsetMinutes: consumedAtOffset(),
         });
     }
 </script>

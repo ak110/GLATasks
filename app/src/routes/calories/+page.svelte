@@ -21,7 +21,7 @@
         invalidateEventQueries,
         subscribeQueryEvents,
     } from "#lib/client/query-sync.ts";
-    import { getUtcOffsetMinutes } from "#lib/date-time.ts";
+    import { getDeviceTimeZone, getUtcOffsetMinutes } from "#lib/date-time.ts";
 
     import { outbox } from "#lib/client/outbox/index.ts";
     import { recordBase } from "#lib/client/outbox/operations.ts";
@@ -251,7 +251,7 @@
         mutationFn: (rows: RouterInputs["calories"]["importRecords"]["rows"]) =>
             trpc.calories.importRecords.mutate({
                 rows,
-                tzOffsetMinutes: tzOffsetMinutes,
+                ...getDeviceTimeZone(),
             }),
         onSuccess: invalidateCalories,
     }));

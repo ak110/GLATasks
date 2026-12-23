@@ -241,6 +241,10 @@ export const TIMER_MODES = ["countdown", "alarm"] as const;
 export const TimerModeSchema = z.enum(TIMER_MODES);
 
 export const TimezoneOffsetSchema = z.number().int().min(-720).max(840);
+const DeviceTimeZoneFields = {
+  tzOffsetMinutes: TimezoneOffsetSchema,
+  timeZone: z.string().max(64).optional(),
+};
 export const TimerSecondsSchema = z.number().int().min(0).max(359999);
 export const TimerRingSecondsSchema = z.number().int().min(1).max(3600);
 export const TimerAdjustMinutesSchema = z.number().int().min(1).max(999);
@@ -423,7 +427,7 @@ export const ImportCalorieItemsSchema = z.object({
 
 export const ImportCalorieRecordsSchema = z.object({
   rows: z.array(CalorieRecordCsvRowSchema).max(MAX_CALORIE_CSV_ROWS),
-  tzOffsetMinutes: TimezoneOffsetSchema,
+  ...DeviceTimeZoneFields,
 });
 
 export const BulkCreateCalorieRecordsSchema = z.object({
@@ -432,14 +436,14 @@ export const BulkCreateCalorieRecordsSchema = z.object({
   timeOfDay: LocalTimeSchema,
   itemId: z.number().int().positive(),
   quantity: NonNegativeCalorieIntegerSchema,
-  tzOffsetMinutes: TimezoneOffsetSchema,
+  ...DeviceTimeZoneFields,
 });
 
 export const BulkDeleteCalorieRecordsSchema = z.object({
   startDate: LocalDateSchema,
   endDate: LocalDateSchema,
   itemId: z.number().int().positive(),
-  tzOffsetMinutes: TimezoneOffsetSchema,
+  ...DeviceTimeZoneFields,
 });
 
 const CalorieAutoRecordFieldsSchema = z.object({
@@ -447,7 +451,7 @@ const CalorieAutoRecordFieldsSchema = z.object({
   itemId: z.number().int().positive(),
   quantity: NonNegativeCalorieIntegerSchema,
   enabled: z.boolean(),
-  tzOffsetMinutes: TimezoneOffsetSchema,
+  ...DeviceTimeZoneFields,
 });
 
 export const CreateCalorieAutoRecordSchema =
