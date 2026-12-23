@@ -84,11 +84,11 @@ describeDb("processSchedules", () => {
     createdUserIds.push(userId);
 
     const rrule =
-      "DTSTART;TZID=Asia/Tokyo:20000101T090000\nRRULE:FREQ=DAILY;INTERVAL=1";
+      "DTSTART;TZID=Asia/Tokyo:20251101T090000\nRRULE:FREQ=DAILY;INTERVAL=1";
     const scheduleId = await insertSchedule({
       listId,
       rrule,
-      created: new Date("2000-01-01T00:00:00.000Z"),
+      created: new Date("2025-11-01T00:00:00.000Z"),
     });
 
     const now = new Date("2026-01-01T00:00:00.000Z");

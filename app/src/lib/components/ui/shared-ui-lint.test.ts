@@ -1,6 +1,6 @@
 import path from "node:path";
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../../../../..");
 const eslint = new ESLint({ cwd: root });
@@ -16,6 +16,9 @@ async function lint(markup: string, script = "") {
 }
 
 describe("glatasks/shared-ui", () => {
+  // pyfltr: allow-comment — 初回の実行だけに含まれるESLintの設定とプラグインの読み込みを、判定の制限時間から分ける。
+  beforeAll(() => lint(""), 60_000);
+
   it.each([
     [
       "色付きのボタン",
