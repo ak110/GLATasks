@@ -9,6 +9,8 @@ gitleaks = true
 colloquial-check = true
 colloquial-check-exclude = ["app/src/routes/timers/+page.svelte"]
 comment-check = true
+# 既定ではcommit時の`pyfltr fast`から外れ、違反がpush後のCIで初めて見つかるため含める。
+comment-check-fast = true
 # JS/TS 系ツール（eslint / prettier / vitest / oxlint / biome）を一括で有効化する。
 javascript = true
 # JS 系ツールは package.json で管理するため pnpm runner を使う。
