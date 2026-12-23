@@ -29,7 +29,7 @@ import {
   createFixtureUser,
   cleanupFixtures,
   describeDb,
-  runningQueryCount,
+  waitForRunningQuery,
 } from "../db-test-helpers";
 
 async function createFixtureItem(userId: number, name: string) {
@@ -782,19 +782,12 @@ describeDb("カロリー計算API", () => {
             { name: item.name, kcal: 300, note: "取り込み" },
           ]);
           void importing.catch(() => {});
-          await expect
-            .poll(
-              () =>
-                runningQueryCount(
-                  (query) =>
-                    query.includes("`calorie_item`") &&
-                    query.includes(`\`user_id\` = ${userId}`) &&
-                    (query.startsWith("update ") ||
-                      query.endsWith("for update")),
-                ),
-              { timeout: 10_000 },
-            )
-            .toBe(1);
+          await waitForRunningQuery(
+            (query) =>
+              query.includes("`calorie_item`") &&
+              query.includes(`\`user_id\` = ${userId}`) &&
+              (query.startsWith("update ") || query.endsWith("for update")),
+          );
         });
       } finally {
         await importing;

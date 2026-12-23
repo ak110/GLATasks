@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { inArray, sql } from "drizzle-orm";
-import { describe } from "vitest";
+import { describe, expect } from "vitest";
 
 import { getDb } from "./db";
 import {
@@ -17,12 +17,28 @@ import {
 
 export const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
 
-export async function runningQueryCount(where: (query: string) => boolean) {
-  const [rows] = await getDb().execute(sql`SHOW FULL PROCESSLIST`);
-  if (!Array.isArray(rows)) throw new Error("process list must be an array");
-  return rows.filter(
-    ({ Info }: { Info?: unknown }) => typeof Info === "string" && where(Info),
-  ).length;
+// pyfltr: allow-comment — SHOW FULL PROCESSLISTは、並行する試験が追加する10 MiBの添付のINSERTも全文を返し、1回で1秒を超えることがあるため、本文が切り詰められるinformation_schemaから読む。
+export async function waitForRunningQuery(
+  where: (query: string) => boolean,
+  count = 1,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const [rows] = await getDb().execute(
+          sql`SELECT INFO AS query FROM information_schema.PROCESSLIST WHERE INFO IS NOT NULL`,
+        );
+        if (!Array.isArray(rows)) {
+          throw new Error("process list must be an array");
+        }
+        return rows.filter(
+          (row) =>
+            "query" in row && typeof row.query === "string" && where(row.query),
+        ).length;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(count);
 }
 
 export async function createFixtureUser(): Promise<number> {

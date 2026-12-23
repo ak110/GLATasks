@@ -8,7 +8,7 @@ import {
   createFixtureTask,
   createFixtureList,
   describeDb,
-  runningQueryCount,
+  waitForRunningQuery,
 } from "../db-test-helpers";
 import { getDb } from "../db";
 import { attachments, lists, schedules, tasks } from "../schema";
@@ -56,15 +56,11 @@ describeDb("リストの更新・削除・統合", () => {
           change: { kind: "reorder", taskIds: [first, second] },
         });
         void reorder.catch(() => {});
-        await expect
-          .poll(() =>
-            runningQueryCount(
-              (query) =>
-                query.startsWith("update `list` set `last_updated`") &&
-                query.endsWith(`where \`list\`.\`id\` = ${listId}`),
-            ),
-          )
-          .toBe(1);
+        await waitForRunningQuery(
+          (query) =>
+            query.startsWith("update `list` set `last_updated`") &&
+            query.endsWith(`where \`list\`.\`id\` = ${listId}`),
+        );
       });
     } finally {
       await reorder;
@@ -335,11 +331,7 @@ describeDb("リストの更新・削除・統合", () => {
           void merge.catch(() => {});
 
           const blockedQuery = `where \`task\`.\`id\` = ${source.taskId} for update`;
-          await expect
-            .poll(() =>
-              runningQueryCount((query) => query.includes(blockedQuery)),
-            )
-            .toBe(1);
+          await waitForRunningQuery((query) => query.includes(blockedQuery));
 
           if (operation === "追加") {
             insertedId = await createTask(source.userId, source.listId, "追加");
@@ -395,17 +387,11 @@ describeDb("リストの更新・削除・統合", () => {
         merge = mergeLists(source.userId, source.listId, target.listId);
         void merge.catch(() => {});
 
-        await expect
-          .poll(() =>
-            runningQueryCount(
-              (query) =>
-                query.startsWith("update `schedule` ") &&
-                query.includes(
-                  `where \`schedule\`.\`list_id\` = ${source.listId}`,
-                ),
-            ),
-          )
-          .toBe(1);
+        await waitForRunningQuery(
+          (query) =>
+            query.startsWith("update `schedule` ") &&
+            query.includes(`where \`schedule\`.\`list_id\` = ${source.listId}`),
+        );
         actions = Promise.allSettled([
           createTask(source.userId, source.listId, "統合に重なる追加"),
           updateTask(source.userId, third.listId, third.taskId, {
@@ -413,15 +399,12 @@ describeDb("リストの更新・削除・統合", () => {
             keepOrder: true,
           }),
         ]);
-        await expect
-          .poll(() =>
-            runningQueryCount(
-              (query) =>
-                query.includes(`\`list\`.\`id\` = ${source.listId} and`) &&
-                query.endsWith("for update"),
-            ),
-          )
-          .toBe(2);
+        await waitForRunningQuery(
+          (query) =>
+            query.includes(`\`list\`.\`id\` = ${source.listId} and`) &&
+            query.endsWith("for update"),
+          2,
+        );
       });
     } finally {
       await merge;
@@ -530,19 +513,12 @@ describeDb("リストの更新・削除・統合", () => {
           await createTask(userId, listId, "先に追加", [], "normal", blocker);
           operation = run(target);
           void operation.catch(() => {});
-          await expect
-            .poll(
-              () =>
-                runningQueryCount(
-                  (query) =>
-                    (query.startsWith("update ") ||
-                      query.endsWith("for update")) &&
-                    (query.includes(`\`list\`.\`id\` = ${listId}`) ||
-                      query.includes(`\`task\`.\`list_id\` = ${listId}`)),
-                ),
-              { timeout: 10_000 },
-            )
-            .toBe(1);
+          await waitForRunningQuery(
+            (query) =>
+              (query.startsWith("update ") || query.endsWith("for update")) &&
+              (query.includes(`\`list\`.\`id\` = ${listId}`) ||
+                query.includes(`\`task\`.\`list_id\` = ${listId}`)),
+          );
         });
       } finally {
         await operation;
@@ -565,17 +541,11 @@ describeDb("リストの更新・削除・統合", () => {
           .for("update");
         deletion = deleteList(userId, listId);
         void deletion.catch(() => {});
-        await expect
-          .poll(
-            () =>
-              runningQueryCount(
-                (query) =>
-                  query.includes(`\`list\`.\`id\` = ${listId}`) &&
-                  (query.startsWith("delete ") || query.endsWith("for update")),
-              ),
-            { timeout: 10_000 },
-          )
-          .toBe(1);
+        await waitForRunningQuery(
+          (query) =>
+            query.includes(`\`list\`.\`id\` = ${listId}`) &&
+            (query.startsWith("delete ") || query.endsWith("for update")),
+        );
         await createTask(userId, listId, "後から追加", [], "normal", blocker);
       });
     } finally {

@@ -10,7 +10,7 @@ import {
   createFixtureTask,
   cleanupFixtures,
   describeDb,
-  runningQueryCount,
+  waitForRunningQuery,
 } from "../db-test-helpers";
 import { getDb } from "../db";
 import { attachments, lists } from "../schema";
@@ -41,12 +41,6 @@ async function seedAttachments(taskId: number, count: number): Promise<void> {
 }
 
 vi.setConfig({ testTimeout: 30_000 });
-
-async function waitForQuery(where: (query: string) => boolean): Promise<void> {
-  await expect
-    .poll(() => runningQueryCount(where), { timeout: 10_000 })
-    .toBe(1);
-}
 
 describeDb("createAttachment", () => {
   const createdUserIds: number[] = [];
@@ -238,14 +232,14 @@ describeDb("deleteAttachment", () => {
           keepOrder: true,
         });
         void move.catch(() => {});
-        await waitForQuery(
+        await waitForRunningQuery(
           (query) =>
             query.includes(`\`list\`.\`id\` = ${target.listId} and`) &&
             query.endsWith("for update"),
         );
         deletion = deleteAttachment({ userId, attachmentId });
         void deletion.catch(() => {});
-        await waitForQuery(
+        await waitForRunningQuery(
           (query) =>
             query.includes(`\`task\`.\`id\` = ${taskId} `) &&
             query.endsWith("for update"),
@@ -287,14 +281,14 @@ describeDb("deleteAttachment", () => {
           .for("update");
         listDeletion = deleteList(userId, listId);
         void listDeletion.catch(() => {});
-        await waitForQuery(
+        await waitForRunningQuery(
           (query) =>
             query.includes(`\`list\`.\`id\` = ${listId}`) &&
             (query.startsWith("delete ") || query.endsWith("for update")),
         );
         deletion = deleteAttachment({ userId, attachmentId });
         void deletion.catch(() => {});
-        await waitForQuery(
+        await waitForRunningQuery(
           (query) =>
             query.includes(`\`task\`.\`id\` = ${taskId} `) &&
             query.endsWith("for update"),

@@ -6,7 +6,7 @@ import {
   cleanupFixtures,
   createFixtureUser,
   describeDb,
-  runningQueryCount,
+  waitForRunningQuery,
 } from "../db-test-helpers";
 import { getDb } from "../db";
 import { mcpRefreshTokens, users } from "../schema";
@@ -123,15 +123,9 @@ describeDb("MCPのrefresh tokenの保存", () => {
     await rotateRefreshToken({ tokenHash: first.tokenHash, next: second });
 
     const waitForQuery = (start: string, includes: string) =>
-      expect
-        .poll(
-          () =>
-            runningQueryCount(
-              (query) => query.startsWith(start) && query.includes(includes),
-            ),
-          { timeout: 10_000 },
-        )
-        .toBe(1);
+      waitForRunningQuery(
+        (query) => query.startsWith(start) && query.includes(includes),
+      );
     let rotation: Promise<unknown> | undefined;
     let replay: Promise<unknown> | undefined;
     try {
