@@ -65,6 +65,7 @@ export default defineConfig({
       {
         text: '開発',
         items: [
+          { text: '目的と、できなくてよいこと', link: '/development/purpose' },
           { text: 'アーキテクチャ', link: '/development/architecture' },
           { text: '開発手順', link: '/development/development' },
         ],
