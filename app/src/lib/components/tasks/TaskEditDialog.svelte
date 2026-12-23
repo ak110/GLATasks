@@ -36,7 +36,6 @@
     import ImageLightbox from "#lib/components/dialogs/ImageLightbox.svelte";
     import TagEditor from "./TagEditor.svelte";
     import AttachmentPicker from "./AttachmentPicker.svelte";
-    import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
 
     interface Props {
         open: boolean;
@@ -81,7 +80,6 @@
     let localTags = $state<TagInfo[]>([]);
     let localKind = $state<TaskEditSubmission["kind"]>("normal");
     let textareaEl = $state<HTMLTextAreaElement | null>(null);
-    let confirmCloseOpen = $state(false);
     let saving = $state<{
         sessionId: number;
         taskId: number;
@@ -124,7 +122,6 @@
             localCompleted = completed;
             localTags = [...tags];
             localKind = kind;
-            confirmCloseOpen = false;
             saving = undefined;
             attachmentOperations = 0;
             thumbnails.close();
@@ -278,14 +275,6 @@
         }
     }
 
-    function requestClose() {
-        if (isDirty) {
-            confirmCloseOpen = true;
-            return;
-        }
-        onClose();
-    }
-
     const thumbnails = createTaskThumbnails(() =>
         localAttachments.map((attachment) => attachment.id),
     );
@@ -301,23 +290,12 @@
     }
 </script>
 
-<ConfirmDialog
-    open={confirmCloseOpen}
-    title="変更の破棄"
-    message="保存していない変更があります。破棄して閉じますか？"
-    confirmLabel="破棄して閉じる"
-    variant="danger"
-    onConfirm={() => {
-        confirmCloseOpen = false;
-        onClose();
-    }}
-    onCancel={() => (confirmCloseOpen = false)}
-/>
 <Dialog
     {open}
     title="タスクの編集"
     widthClass="max-w-4xl"
-    onClose={requestClose}
+    {onClose}
+    dirty={isDirty}
     initialFocus={() => textareaEl}
     onkeydown={handleDialogKeydown}
 >

@@ -43,4 +43,37 @@ describe("CalorieAutoRecordPanel", () => {
       stopTracking();
     }
   });
+
+  it("品目の誤りは欄へフォーカスを移して示し、別の行の編集へ持ち越さない", async () => {
+    render(CalorieAutoRecordPanel, {
+      items: [{ id: 1, name: "食品" }],
+      autoRecords: [
+        {
+          id: 1,
+          itemId: 1,
+          itemName: "食品",
+          timeOfDay: "08:00",
+          quantity: 1,
+          enabled: true,
+        },
+      ],
+      onCreate: vi.fn(),
+      onUpdate: vi.fn(),
+      onDelete: vi.fn(),
+    });
+    const item = screen.getByLabelText("品目");
+    await fireEvent.input(screen.getByLabelText("時刻"), {
+      target: { value: "08:00" },
+    });
+    await fireEvent.input(item, { target: { value: "表にない" } });
+    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(item).toHaveFocus();
+
+    await fireEvent.click(
+      screen.getByRole("button", { name: "自動記録の操作" }),
+    );
+    await fireEvent.click(screen.getByRole("menuitem", { name: "編集" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

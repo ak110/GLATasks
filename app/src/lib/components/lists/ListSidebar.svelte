@@ -95,7 +95,9 @@
     </div>
     <div class="border-t border-gray-200 p-3 dark:border-gray-700">
         <form onsubmit={handleAddList} class="flex gap-2">
+            <label class="sr-only" for="add-list-title">新しいリスト</label>
             <input
+                id="add-list-title"
                 type="text"
                 bind:value={addListTitle}
                 bind:this={addInputEl}

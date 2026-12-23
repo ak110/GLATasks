@@ -82,6 +82,7 @@
         timeOfDay = "";
         itemName = "";
         quantity = DEFAULT_QUANTITY;
+        itemError = "";
     }
 
     function edit(autoRecord: AutoRecord) {
@@ -91,6 +92,7 @@
         timeOfDay = autoRecord.timeOfDay;
         itemName = autoRecord.itemName;
         quantity = String(autoRecord.quantity);
+        itemError = "";
     }
 
     async function toggle(autoRecord: AutoRecord) {
@@ -172,7 +174,7 @@
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
     let itemError = $state("");
     let itemInputEl = $state<HTMLInputElement>();
-    let restored: { version: FormVersion; job: Job } | undefined;
+    let restored = $state.raw<{ version: FormVersion; job: Job }>();
 
     async function send(job: Job, clear?: () => FormVersion | undefined) {
         const autoRecordId = job.submitted.editing?.id;
@@ -215,6 +217,7 @@
     function restoreForm(job: Job) {
         session = Symbol();
         ({ editing, timeOfDay, itemName, quantity } = job.submitted);
+        itemError = "";
         restored = { version: formVersion(), job };
     }
 
@@ -360,6 +363,7 @@
             title="自動記録の編集"
             onClose={resetForm}
             draft={formSnapshot()}
+            dirty={restored?.version.session === session}
         >
             {@render autoRecordForm()}
         </Dialog>

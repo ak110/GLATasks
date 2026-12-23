@@ -161,7 +161,7 @@
         restored = { version: formVersion(), submitted };
     }
 
-    let restored: { version: FormVersion; submitted: Submitted } | undefined;
+    let restored = $state.raw<{ version: FormVersion; submitted: Submitted }>();
 
     let dispatching = false;
 
@@ -312,7 +312,12 @@
             </div>
         </form>
     {:else}
-        <Dialog title="品目の編集" onClose={clearForm} draft={formSnapshot()}>
+        <Dialog
+            title="品目の編集"
+            onClose={clearForm}
+            draft={formSnapshot()}
+            dirty={restored?.version.session === session}
+        >
             <form onsubmit={submit}>
                 <div class="grid gap-3">
                     <div class="grid">

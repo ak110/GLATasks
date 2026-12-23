@@ -7,6 +7,7 @@
         inputClass,
         subsectionTitleClass,
     } from "#lib/components/ui/styles.ts";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
@@ -120,6 +121,7 @@
         {/if}
         {#if error}<p role="alert" class={errorTextClass}>{error}</p>{/if}
         <DialogActions>
+            <BusyIndicator {busy} label="確認中" />
             <CancelButton />
             <Button
                 type="submit"

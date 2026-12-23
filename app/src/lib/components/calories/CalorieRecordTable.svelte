@@ -284,7 +284,7 @@
         restored = { version: formVersion(), job };
     }
 
-    let restored: { version: FormVersion; job: Job } | undefined;
+    let restored = $state.raw<{ version: FormVersion; job: Job }>();
 
     let dispatching = false;
 
@@ -574,7 +574,12 @@
             {/if}
         </form>
     {:else}
-        <Dialog title="記録の編集" onClose={resetForm} draft={snapshot()}>
+        <Dialog
+            title="記録の編集"
+            onClose={resetForm}
+            draft={snapshot()}
+            dirty={restored?.version.session === form.session}
+        >
             <form bind:this={editForm} onsubmit={submit}>
                 <div class="grid gap-3">
                     <div class="grid">

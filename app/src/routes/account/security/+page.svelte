@@ -2,6 +2,7 @@
     import {
         actionAreaClass,
         cardClass,
+        emptyTextClass,
         errorTextClass,
         fieldLabelClass,
         hintTextClass,
@@ -312,7 +313,9 @@
                     </p>
                 </QueryError>
             {/if}
-            {#if !passkeys.length}<p>登録済みのパスキーはありません。</p>{/if}
+            {#if !passkeys.length}<p class={emptyTextClass}>
+                    登録済みのパスキーはありません
+                </p>{/if}
             {#each passkeys as key (key.id)}
                 <div class="space-y-2 {rowCardClass}" data-testid="passkey-row">
                     <div class="flex items-start gap-2">

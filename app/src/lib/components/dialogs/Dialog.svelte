@@ -26,6 +26,7 @@
         widthClass?: string;
         onClose: () => void;
         draft?: string;
+        dirty?: boolean;
         onkeydown?: (event: KeyboardEvent) => void;
         initialFocus?: () => HTMLElement | null | undefined;
         children: Snippet;
@@ -41,6 +42,7 @@
         widthClass = "max-w-lg",
         onClose,
         draft,
+        dirty = false,
         onkeydown,
         initialFocus,
         children,
@@ -49,11 +51,13 @@
 
     let cleanDraft: string | undefined;
     let confirmingDiscard = $state(false);
-    const hasDraft = $derived(open && draft !== undefined);
+    const isOpen = $derived(open);
+    const hasDraft = $derived(isOpen && draft !== undefined);
 
     $effect(() => {
         confirmingDiscard = false;
         cleanDraft = undefined;
+        void isOpen;
         if (!hasDraft) return;
         // pyfltr: allow-comment — 呼び出し元のeffectが欄へ初期値を入れた後の値を、変更前とする。
         void tick().then(() => {
@@ -62,7 +66,7 @@
     });
 
     function requestClose() {
-        if (cleanDraft !== undefined && draft !== cleanDraft)
+        if (dirty || (cleanDraft !== undefined && draft !== cleanDraft))
             confirmingDiscard = true;
         else onClose();
     }

@@ -372,6 +372,53 @@ describe("カロリーの非同期フォーム", () => {
     },
   );
 
+  it.each(["記録", "品目", "自動記録"])(
+    "%sの変更の保存に失敗して戻した入力は、閉じる前に破棄してよいかを尋ねる",
+    async (kind) => {
+      const onUpdate = vi.fn(() => Promise.reject(new Error("失敗")));
+      const common = { items, onCreate: vi.fn(), onUpdate, onDelete: vi.fn() };
+      const filter = { filterKeywords: [], onClearFilter: vi.fn() };
+      if (kind === "記録")
+        render(CalorieRecordTable, {
+          ...common,
+          ...filter,
+          records,
+          windowOffset: 0,
+          period,
+          onWindowChange: vi.fn(),
+        });
+      else if (kind === "品目")
+        render(CalorieItemTable, { ...common, ...filter });
+      else render(CalorieAutoRecordPanel, { ...common, autoRecords });
+      const field = kind === "品目" ? "kcal" : "数量";
+      await editRow(`${kind}の操作`, 0);
+      await fireEvent.input(screen.getByLabelText(field), {
+        target: { value: "3" },
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "保存" }));
+      const restored = await screen.findByRole("dialog", {
+        name: `${kind}の編集`,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(screen.getByLabelText(field)).toHaveValue(3);
+      await fireEvent.click(
+        within(restored).getByRole("button", { name: "閉じる" }),
+      );
+      await fireEvent.click(
+        within(screen.getByRole("dialog", { name: "変更の破棄" })).getByRole(
+          "button",
+          { name: "破棄して閉じる" },
+        ),
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      await editRow(`${kind}の操作`, 1);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+  );
+
   it("送信後に書き換えた追加入力を残し、同じ送信を重複しない", async () => {
     const save = deferred<void>();
     const onCreate = vi.fn(() => save.promise);

@@ -6,8 +6,10 @@
 
 画面を移っても、同じ役割のものが同じ見た目で同じように動き、同じ位置にあるように、画面を足す時も直す時も次の表から選ぶ。
 部品は`app/src/lib/components/`、`〜Class`の定義は`app/src/lib/components/ui/styles.ts`にある。
+`showErrorToast()`は`app/src/lib/client/ui/toast-store.svelte.ts`、`isSubmitKey()`は`app/src/lib/client/ui/submit-key.ts`にある。
 合うものがなければ、画面に直接書かず、役割の名前で部品か定義を足して、この表にも載せる。
-直接書いた見た目はESLintの`glatasks/shared-ui`が見つける。
+ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄・見出し・枠・表などの見た目を見つける。
+文字の色、タグの印、`ui/`と`layout/`の中、位置と動きは調べないので、検査に通っても表と見比べる。
 理由があって直接書く所だけ、抑止コメントに理由を書く。
 
 ### 画面の骨格
@@ -37,7 +39,7 @@
 - 大きさは標準の`md`を使う。`size="lg"`は、ダイアログや`CardPage`の用件を終える確定と取り消しだけに使い、押しやすくする
 - `IconButton`の`size="touch"`は、スマートフォンで押す一覧の行の操作に使い、44px以上を確保する
 - `class`には、余白・幅・表示条件など置く場所の指定だけを書く
-- メニューの項目は`menuItemClass`・`menuBlueItemClass`・`menuDangerItemClass`を使う
+- メニューは、`⋯`のボタンと一覧を囲む要素に`actions/menu.ts`の`menuBehavior`を付け、一覧に`menuFrameClass`と`data-menu-frame`を付ける。`data-menu-frame`がないと、矢印キーとフォーカスの復帰が働かない。項目は`menuItemClass`・`menuBlueItemClass`・`menuDangerItemClass`を使う
 
 ### 入力と文字
 
@@ -119,7 +121,7 @@
 
 テーマを切り替えても表示の階層を保つため、Tailwind CSS v4の `@custom-variant dark` を使用。`<html>` に `.dark` クラスを付与して切り替え。
 
-- 背景色: ライト/ダーク双方で4段階の階層（ヘッダー→ページ→カード→ボタン）を保つ
+- 背景色: ライト/ダーク双方で3段階の階層（ヘッダー→ページ→カード）を保つ
 - テキスト・ボーダー: grayスケールを反転しつつWCAG AA基準4.5:1のコントラスト比を維持する
 - アクセントカラー（blue/red系）: ダークモードでは900に透明度を掛けて強調度を段階制御する
 
@@ -163,10 +165,10 @@
 
 操作対象と削除などの効果を示す。
 
-| ライトモード        | ダークモード                | 用途                   |
-| ------------------- | --------------------------- | ---------------------- |
-| `hover:bg-gray-50`  | `dark:hover:bg-gray-700`    | タスク行のホバー       |
-| `hover:bg-gray-100` | `dark:hover:bg-gray-700`    | メニュー項目のホバー   |
-| `hover:bg-gray-200` | `dark:hover:bg-gray-600`    | アイコンボタンのホバー |
-| `hover:bg-blue-100` | `dark:hover:bg-blue-900/50` | 青系ボタンのホバー     |
-| `hover:bg-red-50`   | `dark:hover:bg-red-900/30`  | 削除ボタンのホバー     |
+| ライトモード        | ダークモード                | 用途                     |
+| ------------------- | --------------------------- | ------------------------ |
+| `hover:bg-gray-50`  | `dark:hover:bg-gray-700`    | タスク行のホバー         |
+| `hover:bg-gray-100` | `dark:hover:bg-gray-700`    | メニュー項目のホバー     |
+| `hover:bg-gray-200` | `dark:hover:bg-gray-600`    | アイコンボタンのホバー   |
+| `hover:bg-blue-100` | `dark:hover:bg-blue-900/50` | 時間の増減ボタンのホバー |
+| `hover:bg-red-50`   | `dark:hover:bg-red-900/30`  | 削除ボタンのホバー       |
