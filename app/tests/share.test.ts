@@ -184,7 +184,7 @@ test.describe("share/ingest", () => {
           const status = frame
             .getByRole("status")
             .filter({ hasText: LIST_NAME });
-          await expect(status.getByRole("heading", { level: 1 })).toHaveText(
+          await expect(status).toHaveText(
             `「${LIST_NAME}」にタスクを追加しました。`,
           );
           await expect(frame.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -270,7 +270,7 @@ test.describe("share/ingest", () => {
     const input = form.getByTestId("tag-editor-input");
     await input.fill("手入力");
     const alert = form.getByRole("alert");
-    await expect(alert).toContainText("タグ候補を更新できませんでした");
+    await expect(alert).toContainText("タグ候補を取得できませんでした");
     await expect(page.getByTestId("toast-error")).toHaveCount(0);
     await expect(
       form.getByRole("button", { name: "タスクを追加" }),

@@ -22,7 +22,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   bannerSecondary: `border-white text-white hover:bg-blue-700 dark:hover:bg-blue-800 ${bannerFocusRing}`,
   timerStart: `border-transparent bg-green-100 text-green-700 hover:bg-green-200 ${focusRing}`,
   timerPause: `border-transparent bg-yellow-100 text-yellow-700 hover:bg-yellow-200 ${focusRing}`,
-  timerAdjust: `border-transparent bg-blue-50 text-blue-600 hover:bg-blue-100 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 ${focusRing}`,
+  timerAdjust: `border-transparent bg-blue-50 text-blue-600 hover:bg-blue-100 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 dark:hover:text-blue-400 ${focusRing}`,
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

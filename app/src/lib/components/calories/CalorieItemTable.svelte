@@ -431,7 +431,7 @@
                 <tr>
                     <td colspan="4" class={emptyTextClass}>
                         {items.length === 0
-                            ? "品目がありません"
+                            ? "品目はありません"
                             : "該当する品目はありません"}
                     </td>
                 </tr>

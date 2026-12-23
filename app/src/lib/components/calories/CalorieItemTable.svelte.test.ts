@@ -118,12 +118,12 @@ describe("CalorieItemTable", () => {
 
     expect(screen.queryAllByTestId("calorie-item-row")).toHaveLength(0);
     expect(screen.getByText("該当する品目はありません")).toBeInTheDocument();
-    expect(screen.queryByText("品目がありません")).not.toBeInTheDocument();
+    expect(screen.queryByText("品目はありません")).not.toBeInTheDocument();
   });
 
   it("品目が0件のときは既存の空状態の文面を表示する", () => {
     renderTable({ items: [] });
 
-    expect(screen.getByText("品目がありません")).toBeInTheDocument();
+    expect(screen.getByText("品目はありません")).toBeInTheDocument();
   });
 });

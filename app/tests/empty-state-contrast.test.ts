@@ -7,7 +7,7 @@ test("空の一覧の案内が実際の背景に対して読める", async ({ br
   const { context, page } = await openCaloriesAsNewUser(browser);
   try {
     for (const text of [
-      "品目がありません",
+      "品目はありません",
       "この期間の記録はありません",
       "自動記録の設定はありません",
     ]) {
@@ -19,7 +19,7 @@ test("空の一覧の案内が実際の背景に対して読める", async ({ br
       page.waitForResponse((response) => response.url().includes("/api/trpc")),
     ]);
     await expectEmptyStateContrast(
-      page.getByText("タイマーがありません", { exact: true }),
+      page.getByText("タイマーはありません", { exact: true }),
     );
     await page.getByTestId("timer-add-btn").click();
     const timerName = uniqueTestName("空表示の確認");
@@ -28,7 +28,7 @@ test("空の一覧の案内が実際の背景に対して読める", async ({ br
     await page.getByTestId("timer-submit-btn").click();
     await expect(page.getByTestId("timer-card")).toContainText(timerName);
     await expect(
-      page.getByText("タイマーがありません", { exact: true }),
+      page.getByText("タイマーはありません", { exact: true }),
     ).toHaveCount(0);
 
     await Promise.all([

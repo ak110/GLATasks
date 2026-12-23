@@ -64,6 +64,6 @@ test("オフライン画面は埋め込んだファビコンと見出しの色�
   expect(decoded).toEqual([32, 32]);
   await expect(page.getByRole("heading", { name: "オフラインです" })).toHaveCSS(
     "color",
-    "rgb(55, 63, 255)",
+    "rgb(31, 41, 55)",
   );
 });

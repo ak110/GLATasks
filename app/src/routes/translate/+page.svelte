@@ -136,7 +136,7 @@
                 aria-busy={!translation.initialized ||
                     !translation.availabilityReady}
                 placeholder="翻訳する文章を入力"
-                class="min-h-64 flex-1 resize-none {inputClass}"
+                class="min-h-64 flex-1 resize-none sm:min-h-0 {inputClass}"
                 data-testid="translate-source-input"></textarea>
         </div>
 

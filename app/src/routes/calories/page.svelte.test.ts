@@ -114,7 +114,7 @@ describe("カロリー画面の取得状態", () => {
           screen.queryByText("この期間の記録はありません"),
         ).not.toBeInTheDocument();
       if (name === "items")
-        expect(screen.queryByText("品目がありません")).not.toBeInTheDocument();
+        expect(screen.queryByText("品目はありません")).not.toBeInTheDocument();
       if (name === "autoRecords")
         expect(
           screen.queryByText("自動記録の設定はありません"),

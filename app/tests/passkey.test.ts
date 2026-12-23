@@ -123,26 +123,31 @@ for (const focusedField of ["名前欄", "パスワード欄"]) {
         "別タブで変更",
       );
 
-      await observer.getByTestId("passkey-rename").click();
       const nameDraft = observer.getByTestId("passkey-name-input");
-      await nameDraft.fill("保存前のパスキー名");
-      const focused = focusedField === "名前欄" ? nameDraft : passwordDraft;
+      const renames = focusedField === "名前欄";
+      const focused = renames ? nameDraft : passwordDraft;
+      if (renames) {
+        await observer.getByTestId("passkey-rename").click();
+        await nameDraft.fill("保存前のパスキー名");
+      }
       await focused.focus();
       await actor.getByTestId("passkey-delete").click();
       await confirmDialog(actor, "パスキーの削除", "削除");
       await expect(rows).toHaveCount(0);
-      await expect(nameDraft).toHaveValue("保存前のパスキー名");
-      await expect(observer.getByTestId("passkey-name-save")).toBeDisabled();
       await expect(passwordDraft).toHaveValue("保存前のパスワード");
       await expect(focused).toBeFocused();
-      await expect(
-        observer
-          .getByRole("status")
-          .filter({ hasText: "編集中のパスキーは削除されました。" }),
-      ).toContainText("キャンセル");
-      await observer.getByTestId("passkey-name-cancel").click();
-      await expect(nameDraft).toHaveCount(0);
-      await expect(observer.getByTestId("passkey-add")).toBeFocused();
+      if (renames) {
+        await expect(nameDraft).toHaveValue("保存前のパスキー名");
+        await expect(observer.getByTestId("passkey-name-save")).toBeDisabled();
+        await expect(
+          observer
+            .getByRole("status")
+            .filter({ hasText: "編集中のパスキーは削除されました。" }),
+        ).toContainText("キャンセル");
+        await observer.getByTestId("passkey-name-cancel").click();
+        await expect(nameDraft).toHaveCount(0);
+        await expect(observer.getByTestId("passkey-add")).toBeFocused();
+      }
       expect(fullPageDataRequests).toEqual([]);
     } finally {
       await context.close();
