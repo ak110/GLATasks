@@ -20,6 +20,12 @@
     } from "#lib/client/query-sync.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
 
+    import { outbox } from "#lib/client/outbox/index.ts";
+    import { recordBase } from "#lib/client/outbox/operations.ts";
+    import { createRecordRebaser } from "#lib/client/outbox/record-rebase.ts";
+    import { overlayRecords } from "#lib/client/outbox/overlay.ts";
+    import { createTempTaskId } from "#lib/client/tasks/task-cache.ts";
+    import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import { onMount, tick } from "svelte";
     import type { Attachment } from "svelte/attachments";
     import {
@@ -168,15 +174,59 @@
         ) => trpc.calories.deleteItem.mutate({ itemId }),
         onSuccess: invalidateCalories,
     }));
+    function recordView(input: { itemId?: number; temporaryName?: string }) {
+        const item = items.find(({ id }) => id === input.itemId);
+        return {
+            itemName: input.temporaryName ?? item?.name ?? "",
+            itemKcal: item?.kcal ?? null,
+        };
+    }
+    const recordRebaser = createRecordRebaser();
+    const refreshUnlessQueued = ({ queued }: { queued: boolean }) =>
+        queued ? undefined : invalidateCalories();
     const createRecordMutation = createMutation(() => ({
-        mutationFn: (input: RouterInputs["calories"]["createRecord"]) =>
-            trpc.calories.createRecord.mutate(input),
-        onSuccess: invalidateCalories,
+        networkMode: "always" as const,
+        mutationFn: ({
+            requestId,
+            ...input
+        }: RouterInputs["calories"]["createRecord"]) =>
+            outbox.submit({
+                kind: "record.create",
+                localId: createTempTaskId(),
+                requestId: requestId ?? crypto.randomUUID(),
+                input,
+                view: recordView(input),
+            }),
+        onSuccess: refreshUnlessQueued,
     }));
     const updateRecordMutation = createMutation(() => ({
-        mutationFn: (input: RouterInputs["calories"]["updateRecord"]) =>
-            trpc.calories.updateRecord.mutate(input),
-        onSuccess: invalidateCalories,
+        networkMode: "always" as const,
+        mutationFn: ({
+            input: { recordId, ...input },
+            previous,
+        }: {
+            input: RouterInputs["calories"]["updateRecord"];
+            previous: { record: RecordRow; openedAt: number };
+        }) =>
+            outbox.submit({
+                kind: "record.update",
+                target: recordId,
+                input,
+                base: recordRebaser.rebase(
+                    outbox.resolveId(recordId),
+                    recordBase(previous.record),
+                    previous.openedAt,
+                ),
+                view: recordView(input),
+            }),
+        onSuccess: async (result, { input, previous }) => {
+            await refreshUnlessQueued(result);
+            recordRebaser.accept(
+                outbox.resolveId(input.recordId),
+                recordBase(previous.record),
+                input,
+            );
+        },
     }));
     const deleteRecordMutation = createMutation(() => ({
         mutationFn: (
@@ -260,7 +310,13 @@
         const { startDate, endDate } = recordsView.period;
         return `取得できなかった期間: ${failed}。表示中の記録は、前回取得した${startDate}〜${endDate}のものです。`;
     });
-    const records = $derived(recordsView?.records ?? []);
+    const recordOverlay = $derived(
+        overlayRecords(recordsView?.records ?? [], outbox.entries, {
+            offset: windowOffset,
+            tzOffsetMinutes,
+            now: new Date(),
+        }),
+    );
     const isLoading = $derived(
         itemsQuery.isLoading ||
             recordsQuery.isLoading ||
@@ -418,6 +474,15 @@
             queryKeys.calorieSummaryAt(tzOffsetMinutes),
         )}
         {#if summaryQuery.data}
+            {#if recordOverlay.unsentIds.size > 0}
+                <p
+                    class="mb-2 flex items-center gap-1 text-base text-gray-600 dark:text-gray-300"
+                    data-testid="calorie-unsent-notice"
+                >
+                    <UnsentIcon />
+                    送信していない記録は、送信が終わると集計に入ります。
+                </p>
+            {/if}
             <CalorieSummary
                 periods={summaryQuery.data.periods}
                 goalKcal={summaryQuery.data.goalKcal}
@@ -437,15 +502,19 @@
                 {#if recordsView && itemsQuery.data}
                     <CalorieRecordTable
                         {items}
-                        {records}
+                        records={recordOverlay.rows}
+                        unsentIds={recordOverlay.unsentIds}
                         {windowOffset}
                         period={recordsView.period}
                         loadingPeriod={recordsQuery.isPlaceholderData}
                         onWindowChange={changeWindow}
                         onCreate={(input) =>
                             createRecordMutation.mutateAsync(input)}
-                        onUpdate={(input) =>
-                            updateRecordMutation.mutateAsync(input)}
+                        onUpdate={(input, previous) =>
+                            updateRecordMutation.mutateAsync({
+                                input,
+                                previous,
+                            })}
                         onDelete={(record) => (deleteTarget = { ...record })}
                         bind:addItemName={recordAddItemName}
                         {filterKeywords}

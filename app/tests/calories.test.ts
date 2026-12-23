@@ -438,7 +438,7 @@ test.describe("calories", () => {
       ).toContainText(quantity);
   });
 
-  test("保存されたのに応答を受け取れなかった記録の追加と、後の変更より先に送った変更の失敗で、記録を重複・後戻りさせない", async ({
+  test("応答を受け取れなかった記録の追加と変更を自動で送り直し、記録を重複・後戻りさせない", async ({
     page,
   }) => {
     const itemName = `応答消失_${uniqueTestName("e2e")}`;
@@ -462,13 +462,7 @@ test.describe("calories", () => {
       .locator("..")
       .getByRole("button", { name: "追加", exact: true })
       .click();
-    await expect.poll(() => created).toBe(1);
-    await expect(recordItem).toHaveValue(itemName);
-    await recordItem
-      .locator("..")
-      .getByRole("button", { name: "追加", exact: true })
-      .click();
-    await expect.poll(() => created).toBe(2);
+    await expect.poll(() => created, { timeout: 15_000 }).toBe(2);
     await expect(recordItem).toHaveValue("");
     const rows = page
       .getByTestId("calorie-record-row")
@@ -502,8 +496,10 @@ test.describe("calories", () => {
       await expect(dialog).toHaveCount(0);
     }
     release();
-    await expect.poll(() => updated).toBe(2);
+    await expect.poll(() => updated, { timeout: 15_000 }).toBe(3);
     await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
+    await expect(rows.getByTestId("unsent-icon")).toHaveCount(0);
+    await expect(page.getByTestId("unsent-failures")).toHaveCount(0);
     await expect(page.getByTestId("calorie-unsaved")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
 

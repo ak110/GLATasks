@@ -1,0 +1,203 @@
+import { calculateWindow, localMinuteToUtc } from "#lib/calorie-date.ts";
+import { recordTotalKcal } from "#lib/calorie-summary.ts";
+import {
+  applyTaskCreate,
+  applyTaskUpdate,
+} from "#lib/client/tasks/task-cache.ts";
+import type { RouterOutputs } from "#lib/client/trpc.ts";
+import { formatLocalMinute } from "#lib/date-time.ts";
+import type { TaskListItem } from "#lib/types.ts";
+import {
+  taskText,
+  type CalorieRecordRow,
+  type Operation,
+} from "./operations.ts";
+import type { OutboxEntry } from "./outbox.svelte.ts";
+
+type Overlay<T> = { rows: T[]; unsentIds: Set<number> };
+
+function visibleEntries(entries: readonly OutboxEntry[]): OutboxEntry[] {
+  return entries.filter(({ operation }) => operation.state !== "failed");
+}
+
+// pyfltr: allow-comment — サーバーから得た一覧に、まだ反映されていない操作を順に重ねる。
+export function overlayTasks(
+  tasks: readonly TaskListItem[],
+  entries: readonly OutboxEntry[],
+): Overlay<TaskListItem> {
+  const unsentIds = new Set<number>();
+  let rows = [...tasks];
+  for (const { operation, sentId } of visibleEntries(entries)) {
+    let id: number;
+    if (operation.kind === "task.create") {
+      const { localId } = operation;
+      id = sentId ?? localId;
+      if (!rows.some((task) => task.id === id || task._key === localId))
+        rows = applyTaskCreate(rows, operation.input, id, localId);
+    } else if (operation.kind === "task.update") {
+      id = operation.target;
+      rows = applyTaskUpdate(rows, { ...operation.input, taskId: id });
+    } else continue;
+    if (sentId === undefined) unsentIds.add(id);
+  }
+  return { rows, unsentIds };
+}
+
+type RecordOperation = Extract<
+  Operation,
+  { kind: "record.create" | "record.update" }
+>;
+
+function toRecordRow(
+  { input, view }: RecordOperation,
+  id: number,
+): CalorieRecordRow {
+  const temporaryName = input.temporaryName ?? null;
+  return {
+    id,
+    itemId: input.itemId ?? null,
+    itemName: view.itemName,
+    itemKcal: view.itemKcal,
+    consumedAt: localMinuteToUtc(
+      input.consumedAt,
+      input.tzOffsetMinutes,
+    ).toISOString(),
+    quantity: input.quantity,
+    totalKcal: recordTotalKcal({
+      temporaryName,
+      itemKcal: view.itemKcal,
+      quantity: input.quantity,
+    }),
+    temporary: temporaryName !== null,
+  };
+}
+
+export function overlayRecords(
+  records: readonly CalorieRecordRow[],
+  entries: readonly OutboxEntry[],
+  window: { offset: number; tzOffsetMinutes: number; now: Date },
+): Overlay<CalorieRecordRow> {
+  const unsentIds = new Set<number>();
+  const { start, endExclusive } = calculateWindow(
+    window.offset,
+    window.tzOffsetMinutes,
+    window.now,
+  );
+  let rows = [...records];
+  for (const { operation, sentId } of visibleEntries(entries)) {
+    let id: number;
+    if (operation.kind === "record.create") {
+      id = sentId ?? operation.localId;
+      if (rows.some((record) => record.id === id)) continue;
+    } else if (operation.kind === "record.update") {
+      id = operation.target;
+      rows = rows.filter((record) => record.id !== id);
+    } else continue;
+    const row = toRecordRow(operation, id);
+    const consumedAt = new Date(row.consumedAt);
+    if (consumedAt >= start && consumedAt < endExclusive) rows.push(row);
+    if (sentId === undefined) unsentIds.add(id);
+  }
+  if (rows.length !== records.length || unsentIds.size > 0)
+    rows.sort(
+      (a, b) =>
+        Date.parse(b.consumedAt) - Date.parse(a.consumedAt) || b.id - a.id,
+    );
+  return { rows, unsentIds };
+}
+
+const CURRENT_STATUS_LABELS = {
+  active: "未着手",
+  running: "実行中",
+  completed: "完了",
+  archived: "アーカイブ済み",
+} as const;
+
+export function describeTask(
+  task: Omit<RouterOutputs["tasks"]["get"], "id" | "attachments">,
+): string {
+  const details = [
+    `リスト: ${task.listTitle}`,
+    CURRENT_STATUS_LABELS[task.status],
+    ...(task.kind === "todo" ? ["TODO"] : []),
+    ...(task.tags.length > 0
+      ? [`タグ: ${task.tags.map(({ name }) => name).join("、")}`]
+      : []),
+  ];
+  return `${taskText(task)}\n（${details.join("、")}）`;
+}
+
+function recordLine(
+  consumedAt: string,
+  name: string,
+  quantity: number,
+  temporary: boolean,
+): string {
+  return `${consumedAt} ${name} ${quantity}${temporary ? " kcal" : "個"}`;
+}
+
+export function describeRecord(record: CalorieRecordRow): string {
+  return recordLine(
+    formatLocalMinute(record.consumedAt),
+    record.itemName,
+    record.quantity,
+    record.temporary,
+  );
+}
+
+const STATUS_LABELS = {
+  active: "未着手に戻す",
+  running: "実行中にする",
+  completed: "完了にする",
+  archived: "アーカイブする",
+} as const;
+
+// pyfltr: allow-comment — 送れなかった操作の内容を、利用者が見分けて書き写せる文にする。
+export function describeOperation(
+  operation: Operation,
+  dependents: readonly Operation[] = [],
+): string {
+  if (
+    operation.kind === "record.create" ||
+    operation.kind === "record.update"
+  ) {
+    const last = dependents.at(-1) ?? operation;
+    if (last.kind !== "record.create" && last.kind !== "record.update")
+      return "";
+    return recordLine(
+      last.input.consumedAt,
+      last.view.itemName,
+      last.input.quantity,
+      last.input.temporaryName !== undefined,
+    );
+  }
+  const steps = [operation, ...dependents];
+  const text = steps.reduce<string>(
+    (current, step) =>
+      step.kind === "task.create" || step.kind === "task.update"
+        ? (step.input.text ?? current)
+        : current,
+    operation.kind === "task.update" ? operation.base.text : "",
+  );
+  const changes = steps.flatMap((step) => {
+    if (step.kind !== "task.update") return [];
+    const { status, moveTo, tags, kind, listId } = step.input;
+    const { base } = step;
+    return [
+      ...(status !== undefined && status !== base.status
+        ? [STATUS_LABELS[status]]
+        : []),
+      ...(moveTo !== undefined && moveTo !== listId
+        ? ["別のリストへ移す"]
+        : []),
+      ...(tags !== undefined &&
+      JSON.stringify(tags) !== JSON.stringify(base.tags)
+        ? [`タグ: ${tags.map(({ name }) => name).join("、") || "なし"}`]
+        : []),
+      ...(kind !== undefined && kind !== base.kind
+        ? [kind === "todo" ? "TODOにする" : "TODOを外す"]
+        : []),
+    ];
+  });
+  return changes.length > 0 ? `${text}\n（${changes.join("、")}）` : text;
+}

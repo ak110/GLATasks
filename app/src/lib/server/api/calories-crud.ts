@@ -10,6 +10,7 @@ import {
   parseLocalDate,
   parseLocalTime,
 } from "#lib/calorie-date.ts";
+import type { z } from "zod";
 import { recordTotalKcal } from "#lib/calorie-summary.ts";
 import {
   type BulkCreateCalorieRecordsInput,
@@ -22,10 +23,16 @@ import {
   type ListCalorieRecordsInput,
   type UpdateCalorieAutoRecordInput,
   type UpdateCalorieItemInput,
-  type UpdateCalorieRecordInput,
+  type UpdateCalorieRecordSchema,
 } from "#lib/schemas.ts";
 import { getDb } from "../db";
 import { calorieAutoRecords, calorieItems, calorieRecords } from "../schema";
+import {
+  hasDbErrorCode,
+  isDuplicateEntry,
+  resolveEdit,
+  type DbConnection,
+} from "./common";
 
 export type CalorieItem = Awaited<ReturnType<typeof getCalorieItems>>[number];
 export type CalorieRecord = Awaited<ReturnType<typeof selectRecords>>[number];
@@ -33,33 +40,16 @@ export type CalorieAutoRecord = Awaited<
   ReturnType<typeof getCalorieAutoRecords>
 >[number];
 
-/**
- * MariaDBのエラーコードが一致するかを返す
- *
- * drizzle-ormはドライバーのエラーをDrizzleQueryErrorで包み、元のエラーを`cause`へ置くため、
- * 包まれたエラーと元のエラーの両方を調べる。
- */
-function hasDbErrorCode(error: unknown, code: string): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  return [error, "cause" in error ? error.cause : undefined].some(
-    (candidate) =>
-      typeof candidate === "object" &&
-      candidate !== null &&
-      "code" in candidate &&
-      candidate.code === code,
-  );
-}
-
-function isDuplicateEntry(error: unknown): boolean {
-  return hasDbErrorCode(error, "ER_DUP_ENTRY");
-}
-
 function isReferencedRow(error: unknown): boolean {
   return hasDbErrorCode(error, "ER_ROW_IS_REFERENCED_2");
 }
 
-async function assertOwnedItem(userId: number, itemId: number): Promise<void> {
-  const rows = await getDb()
+async function assertOwnedItem(
+  userId: number,
+  itemId: number,
+  db: DbConnection = getDb(),
+): Promise<void> {
+  const rows = await db
     .select({ id: calorieItems.id })
     .from(calorieItems)
     .where(and(eq(calorieItems.id, itemId), eq(calorieItems.user_id, userId)))
@@ -244,22 +234,41 @@ export async function getAllCalorieRecords(
 async function recordTargetValues(
   userId: number,
   input: { itemId?: number; temporaryName?: string },
+  db: DbConnection,
 ): Promise<{ item_id: number | null; temporary_name: string | null }> {
   if (input.temporaryName !== undefined) {
     return { item_id: null, temporary_name: input.temporaryName };
   }
   if (input.itemId === undefined) throw new ApiError("calorie_item_not_found");
-  await assertOwnedItem(userId, input.itemId);
+  await assertOwnedItem(userId, input.itemId, db);
   return { item_id: input.itemId, temporary_name: null };
+}
+
+function toMinute(date: Date): number {
+  return Math.floor(date.getTime() / 60_000);
+}
+
+// pyfltr: allow-comment — 数量の単位は一時項目（kcal）と品目（個数）で違うため、対象と数量を1つの項目として比べる。
+function recordContent(record: {
+  itemId?: number | null;
+  temporaryName?: string | null;
+  quantity: number;
+}): string {
+  return JSON.stringify([
+    record.itemId ?? null,
+    record.temporaryName ?? null,
+    record.quantity,
+  ]);
 }
 
 export async function createCalorieRecord(
   userId: number,
   input: CalorieRecordInput,
-): Promise<void> {
-  const target = await recordTargetValues(userId, input);
+  db: DbConnection = getDb(),
+): Promise<number> {
+  const target = await recordTargetValues(userId, input, db);
   const now = new Date();
-  await getDb()
+  const [{ insertId }] = await db
     .insert(calorieRecords)
     .values({
       user_id: userId,
@@ -270,16 +279,22 @@ export async function createCalorieRecord(
       created: now,
       updated: now,
     })
-    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
+    .onDuplicateKeyUpdate({ set: { id: sql`LAST_INSERT_ID(id)` } });
+  return insertId;
 }
 
 export async function updateCalorieRecord(
   userId: number,
-  input: UpdateCalorieRecordInput,
+  input: z.input<typeof UpdateCalorieRecordSchema>,
+  connection?: DbConnection,
 ): Promise<void> {
-  const target = await recordTargetValues(userId, input);
-  const existing = await getDb()
-    .select({ id: calorieRecords.id })
+  if (!connection) {
+    await getDb().transaction((tx) => updateCalorieRecord(userId, input, tx));
+    return;
+  }
+  const db = connection;
+  const [existing] = await db
+    .select()
     .from(calorieRecords)
     .where(
       and(
@@ -287,14 +302,43 @@ export async function updateCalorieRecord(
         eq(calorieRecords.user_id, userId),
       ),
     )
-    .limit(1);
-  if (existing.length === 0) throw new ApiError("calorie_record_not_found");
-  await getDb()
+    .limit(1)
+    .for("update");
+  if (!existing) throw new ApiError("calorie_record_not_found");
+  const consumedAt = localMinuteToUtc(input.consumedAt, input.tzOffsetMinutes);
+  const { base, overwrite = false } = input;
+  const writesTime =
+    !base ||
+    resolveEdit(
+      {
+        base: toMinute(new Date(base.consumedAt)),
+        current: toMinute(existing.consumed_at),
+        next: toMinute(consumedAt),
+      },
+      overwrite,
+    );
+  const writesContent =
+    !base ||
+    resolveEdit(
+      {
+        base: recordContent(base),
+        current: recordContent({
+          itemId: existing.item_id,
+          temporaryName: existing.temporary_name,
+          quantity: existing.quantity,
+        }),
+        next: recordContent(input),
+      },
+      overwrite,
+    );
+  await db
     .update(calorieRecords)
     .set({
-      ...target,
-      consumed_at: localMinuteToUtc(input.consumedAt, input.tzOffsetMinutes),
-      quantity: input.quantity,
+      ...(writesContent && {
+        ...(await recordTargetValues(userId, input, db)),
+        quantity: input.quantity,
+      }),
+      ...(writesTime && { consumed_at: consumedAt }),
       updated: new Date(),
     })
     .where(

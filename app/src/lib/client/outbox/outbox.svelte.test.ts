@@ -1,0 +1,411 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  SendTimeoutError,
+  type Operation,
+  type OperationDraft,
+  type SendFailure,
+  type StoredOperation,
+} from "./operations.ts";
+import {
+  createOutbox,
+  type OutboxDependencies,
+  type SubmitResult,
+} from "./outbox.svelte.ts";
+import { retarget, type ResolvedId } from "./store.ts";
+
+const base = {
+  text: "元",
+  status: "active" as const,
+  tags: [],
+  kind: "normal" as const,
+};
+const create = (localId: number, text: string): OperationDraft => ({
+  kind: "task.create",
+  localId,
+  input: { listId: 1, text },
+});
+const update = (
+  target: number,
+  text: string,
+  from = base.text,
+): OperationDraft => ({
+  kind: "task.update",
+  target,
+  input: { listId: 1, text },
+  base: { ...base, text: from },
+});
+
+class Rejection extends Error {
+  constructor(readonly kind: SendFailure) {
+    super(kind);
+  }
+}
+
+type Outcome =
+  | "ok"
+  | "lostRequest"
+  | "lostResponse"
+  | "crashBefore"
+  | "crashAfter"
+  | SendFailure;
+
+// pyfltr: allow-comment — 端末（保存先とロック）とサーバーを模した環境。画面の異常終了では、その画面の処理を以後進めない。
+function createWorld() {
+  const rows = new Map<number, StoredOperation>();
+  const locks = new Map<string, symbol>();
+  const resolvedIds: ResolvedId[] = [];
+  const prepare = <T extends Operation>(operation: T) =>
+    resolvedIds.reduce(retarget, operation) as T;
+  const server = {
+    texts: new Map<number, string>([[7, base.text]]),
+    applied: new Map<string, number>(),
+    order: [] as string[],
+    late: [] as boolean[],
+  };
+  let nextSeq = 1;
+  let nextId = 100;
+  const outcomes: Outcome[] = [];
+
+  function apply(operation: Operation, target: number): number {
+    const done = server.applied.get(operation.requestId);
+    if (done !== undefined) return done;
+    if (operation.kind !== "task.create" && operation.kind !== "task.update")
+      throw new Error("対象外の操作");
+    const id = operation.kind === "task.create" ? nextId++ : target;
+    if (!server.texts.has(id) && operation.kind === "task.update")
+      throw new Rejection("rejected");
+    server.applied.set(operation.requestId, id);
+    server.texts.set(id, operation.input.text ?? "");
+    server.order.push(operation.input.text ?? "");
+    return id;
+  }
+
+  function openPage(userId = 1, overrides: Partial<OutboxDependencies> = {}) {
+    const page = Symbol("page");
+    let alive = true;
+    const live = <T>(run: () => T): Promise<T> =>
+      new Promise((resolve, reject) => {
+        if (!alive) return;
+        try {
+          resolve(structuredClone(run()));
+        } catch (error) {
+          reject(error as Error);
+        }
+      });
+    const crash = () => {
+      alive = false;
+      for (const [name, owner] of locks) if (owner === page) locks.delete(name);
+      return new Promise<never>(() => undefined);
+    };
+    const hold = async <T>(name: string, run: () => Promise<T>) => {
+      await Promise.resolve();
+      if (!alive) return crash();
+      locks.set(name, page);
+      try {
+        return await run();
+      } finally {
+        if (locks.get(name) === page) locks.delete(name);
+      }
+    };
+    const outbox = createOutbox({
+      store: {
+        add: (operation) =>
+          live(() => {
+            const row = { ...prepare(operation), seq: nextSeq++ };
+            rows.set(row.seq, row);
+            return row;
+          }),
+        list: (user) =>
+          live(() =>
+            [...rows.values()]
+              .filter((row) => row.userId === user)
+              .sort((a, b) => a.seq - b.seq),
+          ),
+        put: (operations) =>
+          live(() =>
+            operations.forEach((row) => rows.set(row.seq, prepare(row))),
+          ),
+        remove: (seqs) => live(() => seqs.forEach((seq) => rows.delete(seq))),
+        complete: (operation, resolved) =>
+          live(() => {
+            rows.delete(operation.seq);
+            if (!resolved) return;
+            resolvedIds.push(resolved);
+            for (const row of rows.values()) rows.set(row.seq, prepare(row));
+          }),
+      },
+      locks: {
+        hold,
+        tryHold: async (name, run) => {
+          if (!locks.has(name)) await hold(name, run);
+        },
+        isHeld: (name) => live(() => locks.has(name)),
+      },
+      isAvailable: () => true,
+      send: async (operation, target, late) => {
+        if (!alive) return new Promise<never>(() => undefined);
+        server.late.push(late);
+        const outcome = outcomes.shift() ?? "ok";
+        switch (outcome) {
+          case "ok":
+            return apply(operation, target);
+          case "lostRequest":
+            throw new Rejection("retry");
+          case "lostResponse":
+            apply(operation, target);
+            throw new Rejection("retry");
+          case "crashBefore":
+            return crash();
+          case "crashAfter":
+            apply(operation, target);
+            return crash();
+          default:
+            throw new Rejection(outcome);
+        }
+      },
+      classify: (error) =>
+        error instanceof Rejection
+          ? error.kind
+          : error instanceof SendTimeoutError
+            ? "retry"
+            : "rejected",
+      describeError: (error) => String(error),
+      refresh: async () => true,
+      ...overrides,
+    });
+    const stop = outbox.start(userId);
+    return { outbox, stop, isAlive: () => alive };
+  }
+  return { rows, server, outcomes, openPage };
+}
+
+const settle = () => vi.advanceTimersByTimeAsync(300_000);
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe("送り直しの順序と重複", () => {
+  const cases: Outcome[] = [
+    "ok",
+    "lostRequest",
+    "lostResponse",
+    "crashBefore",
+    "crashAfter",
+  ];
+
+  it("要求・応答の消失と異常終了がどう並んでも、操作した順に1回ずつ反映する", async () => {
+    const depth = 4;
+    for (let code = 0; code < cases.length ** depth; code++) {
+      const outcomes = Array.from(
+        { length: depth },
+        (_, i) => cases[Math.floor(code / cases.length ** i) % cases.length],
+      );
+      const world = createWorld();
+      const first = world.openPage();
+      await vi.advanceTimersByTimeAsync(0);
+      world.outcomes.push("lostRequest", ...outcomes);
+      const drafts = [
+        create(-1, "追加"),
+        update(-1, "追加の変更", "追加"),
+        update(7, "別の変更"),
+      ];
+      const results: SubmitResult[] = [];
+      for (const draft of drafts) {
+        void first.outbox.submit(draft).then((result) => results.push(result));
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      let page = first;
+      const stored = world.rows.size + world.server.applied.size;
+      for (let i = 0; i <= depth; i++) {
+        await settle();
+        if (!page.isAlive()) page = world.openPage();
+      }
+      await settle();
+
+      const label = outcomes.join(",");
+      expect(stored, label).toBeGreaterThan(0);
+      expect([...world.rows.values()], label).toEqual([]);
+      expect(page.outbox.entries, label).toEqual([]);
+      expect(world.server.order, label).toEqual(
+        ["追加", "追加の変更", "別の変更"].slice(0, world.server.order.length),
+      );
+      expect(world.server.applied.size, label).toBe(world.server.order.length);
+      if (results.length === drafts.length)
+        expect(world.server.order, label).toHaveLength(drafts.length);
+      page.stop();
+      first.stop();
+    }
+  }, 60_000);
+});
+
+describe("送信の開始と停止", () => {
+  it("通信できる時は直接送り、操作を残さない", async () => {
+    const { rows, server, openPage } = createWorld();
+    const { outbox } = openPage();
+    await expect(outbox.submit(create(-1, "追加"))).resolves.toEqual({
+      queued: false,
+      id: 100,
+    });
+    expect(rows.size).toBe(0);
+    expect(server.late).toEqual([false]);
+    expect(outbox.entries).toEqual([]);
+  });
+
+  it("応答が無いまま時間が過ぎたら未送信として受け付け、後から送り直す", async () => {
+    const { server, openPage } = createWorld();
+    let hang = true;
+    const { outbox } = openPage(1, {
+      send: () => (hang ? new Promise(() => undefined) : Promise.resolve(100)),
+    });
+    const result = outbox.submit(create(-1, "追加"));
+    await vi.advanceTimersByTimeAsync(11_000);
+    await expect(result).resolves.toEqual({ queued: true, id: -1 });
+    expect(outbox.entries).toHaveLength(1);
+    hang = false;
+    await settle();
+    expect(outbox.entries).toEqual([]);
+    expect(outbox.resolveId(-1)).toBe(100);
+    expect(server.order).toEqual([]);
+  });
+
+  it("同じ対象への先の操作が応答待ちの間は後の操作を送らず、最後の操作の値を残す", async () => {
+    const world = createWorld();
+    const sent: string[] = [];
+    const { outbox } = world.openPage(1, {
+      send: async (operation) => {
+        if (operation.kind !== "task.update") throw new Error("対象外の操作");
+        if (sent.length === 0) {
+          sent.push("無応答");
+          return new Promise<never>(() => undefined);
+        }
+        sent.push(operation.input.text ?? "");
+        return operation.target;
+      },
+    });
+    void outbox.submit(update(7, "先"));
+    void outbox.submit(update(7, "後", "先"));
+    await expect(outbox.submit(update(8, "別の対象"))).resolves.toMatchObject({
+      queued: false,
+    });
+    await settle();
+    expect(sent).toEqual(["無応答", "別の対象", "先", "後"]);
+    expect(world.rows.size).toBe(0);
+  });
+
+  it("別の利用者の操作は見せず、送らない", async () => {
+    const world = createWorld();
+    const first = world.openPage(1);
+    world.outcomes.push("lostRequest", "lostRequest");
+    await first.outbox.submit(create(-1, "前の利用者"));
+    first.stop();
+    expect(first.outbox.entries).toEqual([]);
+    await settle();
+    const second = world.openPage(2);
+    await settle();
+    expect(second.outbox.entries).toEqual([]);
+    expect(world.server.order).toEqual([]);
+    second.stop();
+    world.openPage(1);
+    await settle();
+    expect(world.server.order).toEqual(["前の利用者"]);
+  });
+
+  it("一覧を取り直せるまで、送信済みの操作を表示に残す", async () => {
+    let fresh = false;
+    const { outcomes, openPage } = createWorld();
+    const { outbox } = openPage(1, { refresh: async () => fresh });
+    outcomes.push("lostRequest");
+    await outbox.submit(create(-1, "追加"));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(outbox.entries).toMatchObject([{ sentId: 100 }]);
+    fresh = true;
+    await settle();
+    expect(outbox.entries).toEqual([]);
+  });
+});
+
+describe("送れなかった操作", () => {
+  it("すぐに拒否された操作は端末に残さず、呼び出し元へエラーを返す", async () => {
+    const { rows, outcomes, openPage } = createWorld();
+    const { outbox } = openPage();
+    outcomes.push("server");
+    await expect(outbox.submit(create(-1, "追加"))).rejects.toThrow("server");
+    expect(rows.size).toBe(0);
+  });
+
+  it("衝突した操作は内容を残して後続を送り、上書きを選ぶと送る", async () => {
+    const world = createWorld();
+    const { outbox } = world.openPage();
+    world.outcomes.push("lostRequest", "conflict");
+    await outbox.submit(update(7, "自分の変更"));
+    await outbox.submit(create(-1, "後続"));
+    await settle();
+    expect(world.server.order).toEqual(["後続"]);
+    expect(outbox.failures).toMatchObject([
+      {
+        operation: {
+          input: { text: "自分の変更" },
+          failure: { conflict: true },
+        },
+        dependents: [],
+      },
+    ]);
+    await outbox.retry(outbox.failures[0].operation, true);
+    expect([...world.rows.values()]).toMatchObject([{ overwrite: true }]);
+    await settle();
+    expect(world.server.texts.get(7)).toBe("自分の変更");
+    expect(outbox.failures).toEqual([]);
+  });
+
+  it("追加が拒否されたら、その後の変更と1件にまとめて残し、送り直しと破棄も一緒に行う", async () => {
+    for (const action of ["retry", "discard"] as const) {
+      const world = createWorld();
+      const { outbox, stop } = world.openPage();
+      world.outcomes.push("lostRequest", "rejected");
+      await outbox.submit(create(-1, "追加"));
+      await outbox.submit(update(-1, "追加の変更", "追加"));
+      await settle();
+      expect(outbox.failures).toHaveLength(1);
+      expect(outbox.failures[0].dependents).toHaveLength(1);
+      await outbox[action](outbox.failures[0].operation);
+      await settle();
+      expect(outbox.failures).toEqual([]);
+      expect(world.rows.size).toBe(0);
+      expect(world.server.order).toEqual(
+        action === "retry" ? ["追加", "追加の変更"] : [],
+      );
+      stop();
+    }
+  });
+
+  it("サーバーの内部エラーは5回まで送り直し、それでも失敗したら画面に示し、開いている全タブの一覧を取り直す", async () => {
+    const world = createWorld();
+    const refreshed: (string | undefined)[][] = [];
+    const tabs: { reload: () => Promise<void> }[] = [];
+    const openTab = () => {
+      const { outbox } = world.openPage(1, {
+        refresh: async (operations) => {
+          refreshed.push(
+            operations.map(({ input }) =>
+              "text" in input ? input.text : undefined,
+            ),
+          );
+          return true;
+        },
+        announce: () => tabs.forEach((tab) => void tab.reload()),
+      });
+      tabs.push(outbox);
+      return outbox;
+    };
+    const outbox = openTab();
+    openTab();
+    world.outcomes.push("lostRequest", ...Array<Outcome>(5).fill("server"));
+    await outbox.submit(update(7, "変更"));
+    await settle();
+    expect(refreshed).toEqual([["変更"], ["変更"]]);
+    expect(world.outcomes).toEqual([]);
+    expect(outbox.failures).toMatchObject([
+      { operation: { failure: { conflict: false } } },
+    ]);
+  });
+});

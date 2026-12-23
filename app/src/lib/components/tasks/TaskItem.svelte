@@ -6,6 +6,7 @@
     } from "#lib/components/ui/styles.ts";
     import { clampDetector } from "#lib/actions/clamp.ts";
     import { taskTextColor } from "#lib/task-colors.ts";
+    import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import NotesExpandButton from "./NotesExpandButton.svelte";
 
     import type { TaskStatus } from "#lib/schemas.ts";
@@ -27,6 +28,7 @@
         isDragging?: boolean;
         isRemoteUpdated?: boolean;
         isTempTask?: boolean;
+        isUnsent?: boolean;
         hasActionsBelow?: boolean;
         dropIndicator?: "before" | "after" | null;
         onDragStart?: (taskId: number, e: PointerEvent) => void;
@@ -39,11 +41,13 @@
         isDragging = false,
         isRemoteUpdated = false,
         isTempTask = false,
+        isUnsent = false,
         hasActionsBelow = false,
         dropIndicator = null,
         onDragStart,
     }: Props = $props();
 
+    const isLocked = $derived(isTempTask && !isUnsent);
     let copyMessage = $state("");
     let copyMenuOpen = $state(false);
     let notesExpanded = $state(false);
@@ -119,10 +123,10 @@
         aria-label={checkboxName}
         checked={isCompleted}
         indeterminate={isRunning}
-        onclick={isTempTask ? (event) => event.preventDefault() : undefined}
-        onchange={isTempTask ? undefined : handleToggle}
+        onclick={isLocked ? (event) => event.preventDefault() : undefined}
+        onchange={isLocked ? undefined : handleToggle}
         class="mt-1 size-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-        disabled={isTempTask}
+        disabled={isLocked}
     />
     <div
         class="min-h-12 min-w-0 flex-1 wrap-break-word break-all"
@@ -216,13 +220,16 @@
         {/if}
     </div>
     <div class="flex shrink-0 flex-col items-end gap-1">
-        <div class="flex gap-1">
+        <div class="flex items-center gap-1">
+            {#if isUnsent}
+                <UnsentIcon />
+            {/if}
             <button
-                onclick={isTempTask ? undefined : () => onEdit(task)}
+                onclick={isLocked ? undefined : () => onEdit(task)}
                 class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
                 data-testid="task-edit-btn"
                 aria-label="タスクを編集"
-                disabled={isTempTask}
+                disabled={isLocked}
                 title="編集"
             >
                 ✏️

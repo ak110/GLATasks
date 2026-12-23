@@ -30,6 +30,7 @@
             move: (taskId: number, direction: "previous" | "next") => void;
         };
         updatedTaskIds?: Set<number>;
+        unsentTaskIds?: ReadonlySet<number>;
     }
 
     let {
@@ -45,6 +46,7 @@
         onTaskDrop,
         archivePageActions,
         updatedTaskIds,
+        unsentTaskIds,
     }: Props = $props();
 
     let scrollElement: HTMLDivElement | undefined;
@@ -99,6 +101,7 @@
                     {onEdit}
                     hasActionsBelow={!!archivePageActions}
                     isTempTask={isTempTaskId(task.id)}
+                    isUnsent={unsentTaskIds?.has(task.id) ?? false}
                     isDragging={dnd.isActive && dnd.draggedId === task.id}
                     isRemoteUpdated={updatedTaskIds?.has(task.id) ?? false}
                     dropIndicator={dnd.isActive && dnd.dropTargetId === task.id

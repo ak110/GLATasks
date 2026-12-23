@@ -1,15 +1,17 @@
 import * as api from "../api/tasks";
+import { runOnce } from "../api/client-operations";
 import { notify, type OperationContext } from "./context";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 import type { z } from "zod";
 import type {
   GetListTasksSchema,
   GetActiveTasksSchema,
-  CreateTaskSchema,
-  UpdateTaskSchema,
+  SendTaskCreateSchema,
+  SendTaskUpdateSchema,
   ListTaskPageSchema,
   FindArchivePageSchema,
   RestoreTaskSchema,
+  TaskIdSchema,
   SearchTaskPageSchema,
   ReorderArchivePageSchema,
   SearchTasksSchema,
@@ -17,6 +19,10 @@ import type {
 } from "#lib/schemas.ts";
 
 export const tasks = {
+  async get(ctx: OperationContext, input: z.infer<typeof TaskIdSchema>) {
+    return api.getTask(ctx.userId, input.taskId);
+  },
+
   async archiveTagCandidates(
     ctx: OperationContext,
     input: Pick<z.infer<typeof GetListTasksSchema>, "listId">,
@@ -86,21 +92,54 @@ export const tasks = {
     return api.listActiveTasks(ctx.userId, since);
   },
 
-  async create(ctx: OperationContext, input: z.infer<typeof CreateTaskSchema>) {
-    const taskId = await api.createTask(
-      ctx.userId,
-      input.listId,
-      input.text,
-      input.tags,
-      input.kind,
+  async create(
+    ctx: OperationContext,
+    input: z.input<typeof SendTaskCreateSchema>,
+  ) {
+    const taskId = await runOnce(ctx.userId, input.requestId, (db) =>
+      api.createTask(
+        ctx.userId,
+        input.listId,
+        input.text,
+        input.tags,
+        input.kind,
+        db,
+      ),
     );
     notify(ctx, [SSE_EVENTS.tasksUpdated]);
     return { success: true as const, taskId };
   },
 
-  async update(ctx: OperationContext, input: z.infer<typeof UpdateTaskSchema>) {
-    const { listId, taskId, ...data } = input;
-    await api.updateTask(ctx.userId, listId, taskId, data);
+  async update(
+    ctx: OperationContext,
+    input: z.input<typeof SendTaskUpdateSchema>,
+  ) {
+    const {
+      listId,
+      taskId,
+      requestId,
+      base,
+      overwrite = false,
+      keepOrder = false,
+      ...rest
+    } = input;
+    const data = { ...rest, keepOrder };
+    await runOnce(ctx.userId, requestId, async (db) => {
+      if (base) {
+        await api.updateTaskFromBase(
+          ctx.userId,
+          listId,
+          taskId,
+          data,
+          base,
+          overwrite,
+          db,
+        );
+      } else {
+        await api.updateTask(ctx.userId, listId, taskId, data, db);
+      }
+      return taskId;
+    });
 
     notify(ctx, [SSE_EVENTS.tasksUpdated]);
     return { success: true as const };

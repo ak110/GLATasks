@@ -1,12 +1,18 @@
 import type { GetActiveTasksResult, TaskListItem } from "#lib/types.ts";
 import { matchesShowType } from "#lib/show-type.ts";
+import { getHeadSortOrder } from "#lib/task-order.ts";
+import { splitNotes, splitTitle } from "#lib/text-split.ts";
+import type { RouterInputs } from "#lib/client/trpc.ts";
 
 export type ActiveTasksCache = Pick<GetActiveTasksResult, "serverTime"> & {
   tasks: TaskListItem[];
 };
 
+let lastTempId = 0;
+
 export function createTempTaskId(): number {
-  return -Date.now();
+  lastTempId = Math.min(lastTempId - 1, -Date.now());
+  return lastTempId;
 }
 
 export function isTempTaskId(id: number): boolean {
@@ -92,4 +98,80 @@ export function filterByList(
     if (t.listId !== listId) return false;
     return matchesShowType(t.status, showType);
   });
+}
+
+function headOfList(tasks: readonly TaskListItem[], listId: number): number {
+  return getHeadSortOrder(
+    tasks
+      .filter((task) => task.listId === listId)
+      .map((task) => task.sortOrder),
+  );
+}
+
+export function applyTaskCreate(
+  tasks: readonly TaskListItem[],
+  { listId, text, tags, kind }: RouterInputs["tasks"]["create"],
+  id: number,
+  key = id,
+): TaskListItem[] {
+  return [
+    ...tasks,
+    {
+      _key: key,
+      id,
+      listId,
+      title: splitTitle(text),
+      notes: splitNotes(text),
+      status: "active",
+      kind: kind ?? "normal",
+      tags: tags ?? [],
+      sortOrder: headOfList(tasks, listId),
+      updated: new Date().toISOString(),
+      attachments: [],
+    },
+  ];
+}
+
+// pyfltr: allow-comment — 追加の応答より先に、別の取り直しが同じタスクを届けることがある。仮の行と届いた行を1行にまとめる。
+export function confirmTaskCreate(
+  tasks: readonly TaskListItem[],
+  localId: number,
+  id: number,
+): TaskListItem[] {
+  const local = tasks.find((task) => task.id === localId);
+  if (!local) return [...tasks];
+  const fetched = tasks.find((task) => task.id === id);
+  const confirmed = { ...(fetched ?? local), id, _key: local._key };
+  return tasks.flatMap((task) =>
+    task === local ? [confirmed] : task === fetched ? [] : [task],
+  );
+}
+
+export function applyTaskUpdate(
+  tasks: readonly TaskListItem[],
+  input: RouterInputs["tasks"]["update"],
+): TaskListItem[] {
+  const { text, status, tags, kind, moveTo, keepOrder } = input;
+  const toHead =
+    text !== undefined && keepOrder !== true ? true : moveTo !== undefined;
+  const sortOrder = toHead
+    ? headOfList(tasks, moveTo ?? input.listId)
+    : undefined;
+  return tasks.map((task) =>
+    task.id !== input.taskId
+      ? task
+      : {
+          ...task,
+          ...(text !== undefined && {
+            title: splitTitle(text),
+            notes: splitNotes(text),
+          }),
+          ...(status !== undefined && { status }),
+          ...(tags !== undefined && { tags }),
+          ...(kind !== undefined && { kind }),
+          ...(moveTo !== undefined && { listId: moveTo }),
+          ...(sortOrder !== undefined && { sortOrder }),
+          updated: new Date().toISOString(),
+        },
+  );
 }

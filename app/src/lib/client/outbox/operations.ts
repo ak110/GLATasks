@@ -1,0 +1,151 @@
+import { TRPCClientError } from "@trpc/client";
+import {
+  HttpFailureError,
+  trpc,
+  type RouterInputs,
+  type RouterOutputs,
+} from "#lib/client/trpc.ts";
+import type { CalorieRecordBase, TaskBase } from "#lib/schemas.ts";
+import type { TaskListItem } from "#lib/types.ts";
+
+export type CalorieRecordRow =
+  RouterOutputs["calories"]["records"]["records"][number];
+type SendFields = "requestId" | "base" | "overwrite";
+type RecordView = Pick<CalorieRecordRow, "itemName" | "itemKcal">;
+
+export type OperationDraft =
+  | {
+      kind: "task.create";
+      localId: number;
+      input: Omit<RouterInputs["tasks"]["create"], SendFields>;
+    }
+  | {
+      kind: "task.update";
+      target: number;
+      input: Omit<RouterInputs["tasks"]["update"], SendFields | "taskId">;
+      base: TaskBase;
+    }
+  | {
+      kind: "record.create";
+      localId: number;
+      input: Omit<RouterInputs["calories"]["createRecord"], SendFields>;
+      requestId?: string;
+      view: RecordView;
+    }
+  | {
+      kind: "record.update";
+      target: number;
+      input: Omit<
+        RouterInputs["calories"]["updateRecord"],
+        SendFields | "recordId"
+      >;
+      base: CalorieRecordBase;
+      view: RecordView;
+    };
+
+export type Operation = OperationDraft & {
+  seq?: number;
+  requestId: string;
+  userId: number;
+  createdAt: string;
+  state: "sending" | "queued" | "failed";
+  attempts: number;
+  overwrite?: boolean;
+  failure?: { conflict: boolean; message: string };
+};
+export type StoredOperation = Operation & { seq: number };
+
+// pyfltr: allow-comment — 操作をサーバーへ送り、対象のIDを返す
+// pyfltr: allow-comment — `late`は、すぐに送れず後から送る場合。その間の別の端末の変更を見分けるため、編集前の値を付ける。
+export async function sendOperation(
+  operation: Operation,
+  target: number,
+  late: boolean,
+): Promise<number> {
+  const { requestId, overwrite } = operation;
+  switch (operation.kind) {
+    case "task.create":
+      return (await trpc.tasks.create.mutate({ ...operation.input, requestId }))
+        .taskId;
+    case "record.create":
+      return (
+        await trpc.calories.createRecord.mutate({
+          ...operation.input,
+          requestId,
+        })
+      ).recordId;
+    case "task.update": {
+      const { input, base, createdAt } = operation;
+      await trpc.tasks.update.mutate({
+        ...input,
+        taskId: target,
+        requestId,
+        ...(late && {
+          base,
+          overwrite,
+          ...(input.status === "completed" && { completed: createdAt }),
+        }),
+      });
+      return target;
+    }
+    case "record.update":
+      await trpc.calories.updateRecord.mutate({
+        ...operation.input,
+        recordId: target,
+        requestId,
+        ...(late && { base: operation.base, overwrite }),
+      });
+      return target;
+  }
+}
+
+export class SendTimeoutError extends Error {}
+
+export type SendFailure = "retry" | "server" | "conflict" | "rejected";
+
+// pyfltr: allow-comment — 送信の失敗を、後で送り直すか、利用者へ知らせるかに分ける
+// pyfltr: allow-comment — サーバーのtRPCが返した拒否だけを確定した失敗とする。
+// pyfltr: allow-comment — 通信エラー、中継の502など、応答の横取り、ログインの期限切れは`retry`とし、操作を残す。
+export function classifySendError(error: unknown): SendFailure {
+  if (error instanceof SendTimeoutError) return "retry";
+  if (!(error instanceof TRPCClientError)) return "rejected";
+  if (error.cause instanceof HttpFailureError)
+    return error.cause.status === 500 ? "server" : "rejected";
+  const data: unknown = error.data;
+  if (typeof data !== "object" || data === null || !("code" in data))
+    return "retry";
+  switch (data.code) {
+    case "UNAUTHORIZED":
+    case "TIMEOUT":
+    case "TOO_MANY_REQUESTS":
+      return "retry";
+    case "INTERNAL_SERVER_ERROR":
+      return "server";
+    case "CONFLICT":
+      return "conflict";
+    default:
+      return "rejected";
+  }
+}
+
+export function taskText(task: Pick<TaskListItem, "title" | "notes">): string {
+  return task.notes ? `${task.title}\n\n${task.notes}` : task.title;
+}
+
+export function taskBase(task: TaskListItem): TaskBase {
+  return {
+    text: taskText(task),
+    status: task.status,
+    tags: task.tags,
+    kind: task.kind,
+  };
+}
+
+export function recordBase(record: CalorieRecordRow): CalorieRecordBase {
+  return {
+    consumedAt: record.consumedAt,
+    itemId: record.itemId,
+    temporaryName: record.temporary ? record.itemName : null,
+    quantity: record.quantity,
+  };
+}

@@ -12,6 +12,35 @@ type Database = ReturnType<typeof getDb>;
 export type DbConnection =
   Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
+// pyfltr: allow-comment — drizzle-ormはドライバーのエラーをDrizzleQueryErrorで包み、元のエラーを`cause`へ置くため、両方を調べる。
+export function hasDbErrorCode(error: unknown, code: string): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  return [error, "cause" in error ? error.cause : undefined].some(
+    (candidate) =>
+      typeof candidate === "object" &&
+      candidate !== null &&
+      "code" in candidate &&
+      candidate.code === code,
+  );
+}
+
+export function isDuplicateEntry(error: unknown): boolean {
+  return hasDbErrorCode(error, "ER_DUP_ENTRY");
+}
+
+// pyfltr: allow-comment — 後から届いた編集の1項目を、編集前の値・今の値と比べて書き込むかを返す
+// pyfltr: allow-comment — 利用者が変えていない項目は、別の端末の変更を残すため書き込まない。
+// pyfltr: allow-comment — 双方が別の値へ変えた項目は、上書きの指定がなければ`edit_conflict`で断る。
+export function resolveEdit<T>(
+  { base, current, next }: { base: T; current: T; next: T },
+  overwrite: boolean,
+): boolean {
+  if (current === base || current === next) return true;
+  if (next === base) return false;
+  if (!overwrite) throw new ApiError("edit_conflict");
+  return true;
+}
+
 export function toUtcIso(dt: Date): string {
   return dt.toISOString();
 }

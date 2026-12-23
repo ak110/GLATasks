@@ -1,4 +1,4 @@
-import type { TaskKind } from "#lib/schemas.ts";
+import type { TaskBase, TaskKind } from "#lib/schemas.ts";
 import type { TagInfo } from "#lib/types.ts";
 
 export function createMainDialogs() {
@@ -7,6 +7,7 @@ export function createMainDialogs() {
     open: boolean;
     listId: number;
     taskId: number;
+    base: TaskBase;
     text: string;
     moveTo: string;
     completed: boolean;
@@ -19,6 +20,7 @@ export function createMainDialogs() {
     open: false,
     listId: 0,
     taskId: 0,
+    base: { text: "", status: "active", tags: [], kind: "normal" },
     text: "",
     moveTo: "",
     completed: false,

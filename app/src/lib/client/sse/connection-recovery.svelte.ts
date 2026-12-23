@@ -54,6 +54,10 @@ function transitionConnection(
   connectivityState.notice = notice;
 }
 
+export function isDisconnected(): boolean {
+  return connection.phase !== "healthy" || !navigator.onLine;
+}
+
 export function startConnectivityWatch(): void {
   if (watch.phase === "watching") return;
   watch = {

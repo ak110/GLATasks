@@ -64,7 +64,7 @@ test.describe("task-scroll", () => {
 
     await page.route("**/api/trpc/**", async (route) => {
       if (isTrpcUrl(route.request().url(), "tasks.create")) {
-        await route.abort();
+        await route.fulfill({ status: 500 });
       } else {
         await route.continue();
       }

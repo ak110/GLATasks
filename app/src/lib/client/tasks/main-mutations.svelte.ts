@@ -5,15 +5,25 @@ import { queryKeys } from "#lib/client/query-options.ts";
 import { createMutation, type QueryClient } from "@tanstack/svelte-query";
 import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
 import {
-  createTempTaskId,
+  applyTaskCreate,
+  applyTaskUpdate,
+  confirmTaskCreate,
   rewindServerTime,
   trackTaskWrite,
   type ActiveTasksCache,
 } from "#lib/client/tasks/task-cache.ts";
-import { getHeadSortOrder } from "#lib/task-order.ts";
-import { splitTitle, splitNotes } from "#lib/text-split.ts";
-import type { TaskListItem } from "#lib/types.ts";
+import { outbox } from "#lib/client/outbox/index.ts";
+import type { OperationDraft } from "#lib/client/outbox/operations.ts";
 import type { MainState } from "./main-state.svelte.ts";
+
+type TaskCreateRequest = Pick<
+  Extract<OperationDraft, { kind: "task.create" }>,
+  "localId" | "input"
+> & { queueable: boolean };
+type TaskUpdateRequest = Pick<
+  Extract<OperationDraft, { kind: "task.update" }>,
+  "input" | "base"
+> & { taskId: number };
 
 export function createMainMutations(
   queryClient: QueryClient,
@@ -43,163 +53,81 @@ export function createMainMutations(
   }));
 
   const createTaskMutation = createMutation(() => ({
-    mutationFn: ({
-      listId,
-      text,
-      tags,
-      kind,
-    }: RouterInputs["tasks"]["create"]) =>
-      trpc.tasks.create.mutate({ listId, text, tags, kind }),
-    onMutate: async ({
-      listId,
-      text,
-      tags,
-      kind,
-    }: RouterInputs["tasks"]["create"]) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
-      const tempId = createTempTaskId();
-      queryClient.setQueryData<ActiveTasksCache>(
-        queryKeys.activeTasks,
-        (old) => {
-          if (!old) return undefined;
-          const optimisticTask: TaskListItem = {
-            _key: tempId,
-            id: tempId,
-            listId,
-            title: splitTitle(text),
-            notes: splitNotes(text),
-            status: "active",
-            kind: kind ?? "normal",
-            tags: tags ?? [],
-            sortOrder: getHeadSortOrder(
-              old.tasks
-                .filter((task) => task.listId === listId)
-                .map((task) => task.sortOrder),
-            ),
-            updated: new SvelteDate().toISOString(),
-            attachments: [],
-          };
-          return { ...old, tasks: [...old.tasks, optimisticTask] };
-        },
-      );
-      return { tempId };
+    networkMode: "always" as const,
+    mutationFn: async ({ localId, input, queueable }: TaskCreateRequest) => {
+      if (queueable)
+        return outbox.submit({ kind: "task.create", localId, input });
+      const { taskId } = await trpc.tasks.create.mutate(input);
+      return { queued: false, id: taskId };
     },
-    onError: (_err, _vars, context) => {
-      const tempId = context?.tempId;
-      if (tempId === undefined) return;
+    onMutate: async ({ localId, input }: TaskCreateRequest) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
       queryClient.setQueryData<ActiveTasksCache>(
         queryKeys.activeTasks,
         (old) =>
-          old
-            ? {
-                ...old,
-                tasks: old.tasks.filter((t) => t.id !== tempId),
-              }
-            : old,
+          old && { ...old, tasks: applyTaskCreate(old.tasks, input, localId) },
       );
     },
-    onSuccess: (data, _vars, context) => {
-      const tempId = context?.tempId;
-      if (tempId !== undefined) {
-        queryClient.setQueryData<ActiveTasksCache>(
-          queryKeys.activeTasks,
-          (old) =>
-            old
-              ? {
-                  ...old,
-                  tasks: old.tasks.map((t) =>
-                    t.id === tempId ? { ...t, id: data.taskId } : t,
-                  ),
-                }
-              : old,
-        );
-      }
-      void refreshTasks();
+    onError: (_error, { localId }) => removeTask(localId),
+    onSuccess: ({ queued, id }, { localId }) => {
       state.addTaskText = "";
-    },
-  }));
-
-  const updateTaskMutation = createMutation(() => ({
-    mutationFn: (input: RouterInputs["tasks"]["update"]) =>
-      trackTaskWrite([input.taskId], () => trpc.tasks.update.mutate(input)),
-    onMutate: async (variables: RouterInputs["tasks"]["update"]) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
-      const previousUpdated = queryClient
-        .getQueryData<ActiveTasksCache>(queryKeys.activeTasks)
-        ?.tasks.find((t) => t.id === variables.taskId)?.updated;
-      let optimisticSortOrder: number | undefined;
-      if (variables.text !== undefined && variables.keepOrder !== true) {
-        const prev2 = queryClient.getQueryData<ActiveTasksCache>(
-          queryKeys.activeTasks,
-        );
-        const targetListId = variables.moveTo ?? variables.listId;
-        const sameListTasks = (prev2?.tasks ?? []).filter(
-          (t) => t.listId === targetListId,
-        );
-        optimisticSortOrder = getHeadSortOrder(
-          sameListTasks.map((task) => task.sortOrder),
-        );
-      } else if (variables.moveTo !== undefined) {
-        const prev2 = queryClient.getQueryData<ActiveTasksCache>(
-          queryKeys.activeTasks,
-        );
-        const sameListTasks = (prev2?.tasks ?? []).filter(
-          (t) => t.listId === variables.moveTo,
-        );
-        optimisticSortOrder = getHeadSortOrder(
-          sameListTasks.map((task) => task.sortOrder),
-        );
+      if (queued) {
+        removeTask(localId);
+        return;
       }
       queryClient.setQueryData<ActiveTasksCache>(
         queryKeys.activeTasks,
-        (old) => {
-          if (!old) return old;
-          return {
+        (old) =>
+          old && { ...old, tasks: confirmTaskCreate(old.tasks, localId, id) },
+      );
+      void refreshTasks();
+    },
+  }));
+
+  function removeTask(id: number) {
+    queryClient.setQueryData<ActiveTasksCache>(
+      queryKeys.activeTasks,
+      (old) =>
+        old && { ...old, tasks: old.tasks.filter((task) => task.id !== id) },
+    );
+  }
+
+  function refetchFrom(previousUpdated: string | undefined) {
+    if (previousUpdated === undefined) return;
+    queryClient.setQueryData<ActiveTasksCache>(queryKeys.activeTasks, (old) =>
+      rewindServerTime(old, previousUpdated),
+    );
+  }
+
+  const updateTaskMutation = createMutation(() => ({
+    networkMode: "always" as const,
+    mutationFn: ({ taskId, input, base }: TaskUpdateRequest) =>
+      trackTaskWrite([taskId], () =>
+        outbox.submit({ kind: "task.update", target: taskId, input, base }),
+      ),
+    onMutate: async ({ taskId, input }: TaskUpdateRequest) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
+      const previousUpdated = queryClient
+        .getQueryData<ActiveTasksCache>(queryKeys.activeTasks)
+        ?.tasks.find((t) => t.id === taskId)?.updated;
+      queryClient.setQueryData<ActiveTasksCache>(
+        queryKeys.activeTasks,
+        (old) =>
+          old && {
             ...old,
-            tasks: old.tasks.map((t) => {
-              if (t.id !== variables.taskId) return t;
-              return {
-                ...t,
-                ...(variables.text !== undefined
-                  ? {
-                      title: splitTitle(variables.text),
-                      notes: splitNotes(variables.text),
-                    }
-                  : {}),
-                ...(variables.status !== undefined
-                  ? { status: variables.status }
-                  : {}),
-                ...(variables.tags !== undefined
-                  ? { tags: variables.tags }
-                  : {}),
-                ...(variables.kind !== undefined
-                  ? { kind: variables.kind }
-                  : {}),
-                ...(variables.moveTo !== undefined
-                  ? { listId: variables.moveTo }
-                  : {}),
-                ...(optimisticSortOrder !== undefined
-                  ? { sortOrder: optimisticSortOrder }
-                  : {}),
-                updated: new SvelteDate().toISOString(),
-              };
-            }),
-          };
-        },
+            tasks: applyTaskUpdate(old.tasks, { ...input, taskId }),
+          },
       );
       return { previousUpdated };
     },
     onError: (_error, _variables, context) => {
-      const previousUpdated = context?.previousUpdated;
-      if (previousUpdated !== undefined) {
-        queryClient.setQueryData<ActiveTasksCache>(
-          queryKeys.activeTasks,
-          (old) => rewindServerTime(old, previousUpdated),
-        );
-      }
+      refetchFrom(context?.previousUpdated);
       void refreshTasks();
     },
-    onSuccess: refreshTasks,
+    onSuccess: ({ queued }, _variables, context) => {
+      if (queued) refetchFrom(context?.previousUpdated);
+      else void refreshTasks();
+    },
   }));
 
   const deleteListMutation = createMutation(() => ({

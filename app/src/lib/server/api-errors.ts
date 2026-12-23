@@ -5,7 +5,7 @@ import {
 } from "#lib/schemas.ts";
 
 interface ApiErrorDefinition {
-  code: "NOT_FOUND" | "BAD_REQUEST" | "INTERNAL_SERVER_ERROR";
+  code: "NOT_FOUND" | "BAD_REQUEST" | "CONFLICT" | "INTERNAL_SERVER_ERROR";
   reason: string;
   nextAction: string;
 }
@@ -64,6 +64,11 @@ export const API_ERRORS = {
     code: "NOT_FOUND",
     reason: "タスクが見つかりません。",
     nextAction: reselect("タスク"),
+  },
+  edit_conflict: {
+    code: "CONFLICT",
+    reason: "送るまでの間に、同じ項目が別の端末で変更されました。",
+    nextAction: "今の内容を確かめ、上書きするか破棄するかを選んでください。",
   },
   attachment_not_found: {
     code: "NOT_FOUND",

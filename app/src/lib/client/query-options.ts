@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/svelte-query";
+import { TRPCClientError } from "@trpc/client";
 import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
 import {
   mergeActiveTasks,
@@ -98,6 +99,27 @@ export const searchOptions = (
   meta: { dismissToastOnDeactivate: true },
   queryFn: () =>
     trpc.tasks.searchPage.query({ query, showType, selectedListId, page }),
+});
+export const currentTaskOptions = (taskId: number) => ({
+  queryKey: [...queryKeys.tasks, "current", taskId] as const,
+  queryFn: async () => {
+    try {
+      return await trpc.tasks.get.query({ taskId });
+    } catch (error) {
+      if (error instanceof TRPCClientError && error.data?.code === "NOT_FOUND")
+        return null;
+      throw error;
+    }
+  },
+  staleTime: 0,
+});
+export const currentRecordOptions = (recordId: number) => ({
+  queryKey: [...queryKeys.calories, "current-record", recordId] as const,
+  queryFn: async () =>
+    (await trpc.calories.allRecords.query()).find(
+      ({ id }) => id === recordId,
+    ) ?? null,
+  staleTime: 0,
 });
 export const schedulesOptions = (
   listId: RouterInputs["schedules"]["list"]["listId"] | null,

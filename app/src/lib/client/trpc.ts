@@ -10,12 +10,24 @@ export type RouterInputs = inferRouterInputs<AppRouter>;
 
 export class ResponseDecryptionError extends Error {}
 
+export class HttpFailureError extends Error {
+  constructor(readonly status: number) {
+    super("処理に失敗しました。時間をおいて操作をやり直してください");
+  }
+}
+
 export const tabId = crypto.randomUUID();
 
 let encryptKey: string | null = null;
 
 export function setEncryptKey(key: string) {
   encryptKey = key;
+}
+
+let pageUserId: number | null = null;
+
+export function setPageUser(userId: number | null) {
+  pageUserId = userId;
 }
 
 const encryptionLink: TRPCLink<AppRouter> = () => {
@@ -93,6 +105,7 @@ async function encryptedFetch(
 ): Promise<Response> {
   const headers = new Headers(init?.headers);
   headers.set("X-Tab-Id", tabId);
+  if (pageUserId !== null) headers.set("X-Page-User-Id", String(pageUserId));
   init = { ...init, headers };
 
   if (init.body && encryptKey) {
@@ -117,8 +130,15 @@ async function encryptedFetch(
       );
     }
   }
-  const response = fetch(url, init);
+  const pending = fetch(url, init);
   notifyRequestStarted(url instanceof Request ? url.url : String(url));
+  const response = await pending;
+  // pyfltr: allow-comment — tRPCは本文を解析できない応答のステータスを捨てる。送り直しても成功しない失敗を通信断と区別する。
+  if (
+    (response.status === 500 || response.status === 413) &&
+    !response.headers.get("Content-Type")?.includes("json")
+  )
+    throw new HttpFailureError(response.status);
   return response;
 }
 

@@ -1,4 +1,5 @@
 import * as api from "../api/calories-crud";
+import { runOnce } from "../api/client-operations";
 import { getCalorieSummary } from "../api/calories-summary";
 import { notify, type OperationContext } from "./context";
 import { DAY_MS, formatLocalDate, toLocalDate } from "#lib/calorie-date.ts";
@@ -96,17 +97,22 @@ export const calories = {
     ctx: OperationContext,
     input: z.infer<typeof CreateCalorieRecordSchema>,
   ) {
-    await api.createCalorieRecord(ctx.userId, input);
+    const recordId = await runOnce(ctx.userId, input.requestId, (db) =>
+      api.createCalorieRecord(ctx.userId, input, db),
+    );
 
     notify(ctx, [SSE_EVENTS.caloriesUpdated]);
-    return { success: true as const };
+    return { success: true as const, recordId };
   },
 
   async updateRecord(
     ctx: OperationContext,
     input: z.infer<typeof UpdateCalorieRecordSchema>,
   ) {
-    await api.updateCalorieRecord(ctx.userId, input);
+    await runOnce(ctx.userId, input.requestId, async (db) => {
+      await api.updateCalorieRecord(ctx.userId, input, db);
+      return input.recordId;
+    });
 
     notify(ctx, [SSE_EVENTS.caloriesUpdated]);
     return { success: true as const };

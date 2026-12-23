@@ -19,12 +19,14 @@ import type { z } from "zod";
 import type {
   ShowType,
   TagInfo,
+  TaskBase,
   TaskKind,
   TaskStatus,
   UpdateTaskSchema,
   ReorderArchivePageSchema,
 } from "#lib/schemas.ts";
 import { getHeadSortOrder } from "#lib/task-order.ts";
+import { compareTagName } from "#lib/tag-sort.ts";
 import { getDb } from "../db";
 import { lists, tasks } from "../schema";
 import { listAttachmentsForTasks } from "./attachments";
@@ -38,6 +40,7 @@ import {
   touchListUpdated,
   getOwnedList,
   lockOwnedLists,
+  resolveEdit,
   type DbConnection,
 } from "./common";
 
@@ -150,6 +153,18 @@ export async function listTasks(
   return { status: 200 as const, data, lastModified };
 }
 
+export async function getTask(userId: number, taskId: number) {
+  const [row] = await getDb()
+    .select({ task: tasks, listTitle: lists.title })
+    .from(tasks)
+    .innerJoin(lists, eq(lists.id, tasks.list_id))
+    .where(and(eq(tasks.id, taskId), eq(lists.user_id, userId)))
+    .limit(1);
+  if (!row) throw new ApiError("task_not_found");
+  const [task] = await convertTasks([row.task]);
+  return { ...task, listTitle: row.listTitle };
+}
+
 export async function createTask(
   userId: number,
   listId: number,
@@ -214,79 +229,162 @@ export async function updateTask(
   listId: number,
   taskId: number,
   data: UpdateTaskData,
+  connection?: DbConnection,
 ): Promise<void> {
-  await getDb().transaction(async (db) => {
-    await getOwnedList(listId, userId, db);
-    const taskRows = await db
-      .select()
-      .from(tasks, { forceIndex: "PRIMARY" })
-      .where(and(eq(tasks.id, taskId), eq(tasks.list_id, listId)))
-      .for("update")
-      .limit(1);
-    if (taskRows.length === 0) throw new ApiError("task_not_found");
-    const task = taskRows[0];
+  if (!connection) {
+    await getDb().transaction((tx) =>
+      updateTask(userId, listId, taskId, data, tx),
+    );
+    return;
+  }
+  const db = connection;
+  await getOwnedList(listId, userId, db);
+  const taskRows = await db
+    .select()
+    .from(tasks, { forceIndex: "PRIMARY" })
+    .where(and(eq(tasks.id, taskId), eq(tasks.list_id, listId)))
+    .for("update")
+    .limit(1);
+  if (taskRows.length === 0) throw new ApiError("task_not_found");
+  const task = taskRows[0];
 
-    const updates: Partial<typeof tasks.$inferInsert> = {};
+  const updates: Partial<typeof tasks.$inferInsert> = {};
 
-    if (data.text !== undefined) {
-      updates.text = data.text.trimEnd();
-      if (!data.keepOrder) {
-        const [{ minOrder }] = await db
-          .select({ minOrder: min(tasks.sort_order) })
-          .from(tasks)
-          .where(eq(tasks.list_id, listId));
-        const currentMin = minOrder ?? task.sort_order;
-        if (task.sort_order > currentMin) {
-          updates.sort_order = getHeadSortOrder([currentMin]);
-        }
-      }
-      updates.updated = new Date();
-    }
-    if (data.status !== undefined) {
-      if (task.status !== "completed" && data.status === "completed") {
-        updates.completed = new Date();
-      }
-      updates.status = data.status;
-      updates.updated = new Date();
-    }
-    if ("completed" in data) {
-      updates.completed =
-        data.completed === null || data.completed === undefined
-          ? null
-          : fromUtcIso(data.completed);
-      updates.updated = new Date();
-    }
-    if (data.tags !== undefined) {
-      updates.tags = serializeTags(data.tags);
-      updates.updated = new Date();
-    }
-    if (data.kind !== undefined) {
-      updates.kind = data.kind;
-      updates.updated = new Date();
-    }
-
-    if (data.moveTo !== undefined) {
-      const moveTo = data.moveTo;
-      if (moveTo !== listId) {
-        await lockOwnedLists(db, userId, [listId, moveTo]);
-        updates.list_id = moveTo;
-        const [{ minOrder }] = await db
-          .select({ minOrder: min(tasks.sort_order) })
-          .from(tasks)
-          .where(eq(tasks.list_id, moveTo));
-        updates.sort_order = getHeadSortOrder(
-          minOrder === null ? [] : [minOrder],
-        );
-        updates.updated = new Date();
-        await touchListUpdated(moveTo, db);
+  if (data.text !== undefined) {
+    updates.text = data.text.trimEnd();
+    if (!data.keepOrder) {
+      const [{ minOrder }] = await db
+        .select({ minOrder: min(tasks.sort_order) })
+        .from(tasks)
+        .where(eq(tasks.list_id, listId));
+      const currentMin = minOrder ?? task.sort_order;
+      if (task.sort_order > currentMin) {
+        updates.sort_order = getHeadSortOrder([currentMin]);
       }
     }
-
-    if (Object.keys(updates).length > 0) {
-      await db.update(tasks).set(updates).where(eq(tasks.id, taskId));
+    updates.updated = new Date();
+  }
+  if (data.status !== undefined) {
+    if (task.status !== "completed" && data.status === "completed") {
+      updates.completed = new Date();
     }
-    await touchListUpdated(listId, db);
-  });
+    updates.status = data.status;
+    updates.updated = new Date();
+  }
+  if ("completed" in data) {
+    updates.completed =
+      data.completed === null || data.completed === undefined
+        ? null
+        : fromUtcIso(data.completed);
+    updates.updated = new Date();
+  }
+  if (data.tags !== undefined) {
+    updates.tags = serializeTags(data.tags);
+    updates.updated = new Date();
+  }
+  if (data.kind !== undefined) {
+    updates.kind = data.kind;
+    updates.updated = new Date();
+  }
+
+  if (data.moveTo !== undefined) {
+    const moveTo = data.moveTo;
+    if (moveTo !== listId) {
+      await lockOwnedLists(db, userId, [listId, moveTo]);
+      updates.list_id = moveTo;
+      const [{ minOrder }] = await db
+        .select({ minOrder: min(tasks.sort_order) })
+        .from(tasks)
+        .where(eq(tasks.list_id, moveTo));
+      updates.sort_order = getHeadSortOrder(
+        minOrder === null ? [] : [minOrder],
+      );
+      updates.updated = new Date();
+      await touchListUpdated(moveTo, db);
+    }
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await db.update(tasks).set(updates).where(eq(tasks.id, taskId));
+  }
+  await touchListUpdated(listId, db);
+}
+
+// pyfltr: allow-comment — 編集前の値を付けて後から届いた更新を、今の内容と項目ごとに比べて反映する。
+export async function updateTaskFromBase(
+  userId: number,
+  baseListId: number,
+  taskId: number,
+  data: UpdateTaskData,
+  base: TaskBase,
+  overwrite: boolean,
+  connection?: DbConnection,
+): Promise<void> {
+  if (!connection) {
+    await getDb().transaction((tx) =>
+      updateTaskFromBase(userId, baseListId, taskId, data, base, overwrite, tx),
+    );
+    return;
+  }
+  const db = connection;
+  const [task] = await db
+    .select()
+    .from(tasks, { forceIndex: "PRIMARY" })
+    .where(eq(tasks.id, taskId))
+    .for("update");
+  if (!task) throw new ApiError("task_not_found");
+  await getOwnedList(task.list_id, userId, db);
+
+  const { text, status, completed, tags, kind, moveTo, keepOrder } = data;
+  const writes = <T>(values: { base: T; current: T; next: T }) =>
+    resolveEdit(values, overwrite);
+  const merged: UpdateTaskData = { keepOrder };
+  if (
+    text !== undefined &&
+    writes({
+      base: textKey(base.text),
+      current: textKey(task.text),
+      next: textKey(text),
+    })
+  )
+    merged.text = text;
+  if (
+    status !== undefined &&
+    writes({ base: base.status, current: task.status, next: status })
+  ) {
+    merged.status = status;
+    if (completed !== undefined) merged.completed = completed;
+  }
+  if (
+    tags !== undefined &&
+    writes({
+      base: tagsKey(base.tags),
+      current: tagsKey(parseTags(task.tags)),
+      next: tagsKey(tags),
+    })
+  )
+    merged.tags = tags;
+  if (
+    kind !== undefined &&
+    writes({ base: base.kind, current: task.kind, next: kind })
+  )
+    merged.kind = kind;
+  if (
+    moveTo !== undefined &&
+    writes({ base: baseListId, current: task.list_id, next: moveTo })
+  )
+    merged.moveTo = moveTo;
+  await updateTask(userId, task.list_id, taskId, merged, db);
+}
+
+function textKey(text: string): string {
+  return JSON.stringify([splitTitle(text), splitNotes(text)]);
+}
+
+function tagsKey(tagList: TagInfo[]): string {
+  return JSON.stringify(
+    [...tagList].sort(compareTagName).map(({ name, color }) => [name, color]),
+  );
 }
 
 const TASK_PAGE_SIZE = 50;

@@ -10,6 +10,8 @@
         type RouterInputs,
         type RouterOutputs,
     } from "#lib/client/trpc.ts";
+    import { outbox } from "#lib/client/outbox/index.ts";
+    import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
     import { trackPendingWrite } from "#lib/client/ui/pending-writes.ts";
@@ -194,7 +196,14 @@
     }
 
     async function uploadFiles(files: FileList | File[]) {
-        const targetTaskId = taskId;
+        const targetTaskId = outbox.resolveId(taskId);
+        if (isTempTaskId(targetTaskId)) {
+            showErrorToast(
+                "まだ送信していないタスクには添付できません。通信が戻って送信が終わってから添付してください",
+            );
+            return;
+        }
+        const openTaskId = taskId;
         const targetSessionId = sessionId;
         const attachmentChange = onAttachmentChange;
         attachmentOperations += 1;
@@ -205,20 +214,20 @@
                     if (
                         open &&
                         sessionId === targetSessionId &&
-                        taskId === targetTaskId
+                        taskId === openTaskId
                     )
                         attachmentChange();
                 } catch (error) {
                     if (
                         open &&
                         sessionId === targetSessionId &&
-                        taskId === targetTaskId
+                        taskId === openTaskId
                     )
                         showErrorToast(extractErrorMessage(error));
                 }
             }
         } finally {
-            if (sessionId === targetSessionId && taskId === targetTaskId)
+            if (sessionId === targetSessionId && taskId === openTaskId)
                 attachmentOperations -= 1;
         }
     }

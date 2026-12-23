@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { TaskListItem } from "#lib/types.ts";
 import {
+  confirmTaskCreate,
   createTempTaskId,
   mergeActiveTasks,
   sortByTaskOrder,
@@ -43,6 +44,24 @@ describe("仮ID", () => {
     [1, false],
   ])("ID %s の仮ID判定は %s になる", (id, expected) => {
     expect(isTempTaskId(id)).toBe(expected);
+  });
+});
+
+describe("confirmTaskCreate", () => {
+  const other = makeTask({ id: 1 });
+  const local = makeTask({ id: -5, title: "追加" });
+  const fetched = makeTask({ id: 7, title: "追加", sortOrder: -1 });
+
+  it.each([
+    ["応答だけが届いた", [other, local], [other, { ...local, id: 7 }]],
+    [
+      "同じタスクが先に届いていた",
+      [other, local, fetched],
+      [other, { ...fetched, _key: -5 }],
+    ],
+    ["仮の行がもう無い", [other, fetched], [other, fetched]],
+  ])("%s時も1行だけを残す", (_name, tasks, expected) => {
+    expect(confirmTaskCreate(tasks, -5, 7)).toEqual(expected);
   });
 });
 

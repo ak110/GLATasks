@@ -1,0 +1,74 @@
+import { queryClient } from "#lib/client/query-client.ts";
+import { queryKeys } from "#lib/client/query-options.ts";
+import { invalidateEventQueries } from "#lib/client/query-sync.ts";
+import {
+  checkConnectivity,
+  CONNECTIVITY_RECOVERED_EVENT,
+} from "#lib/client/sse/connection-recovery.svelte.ts";
+import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+import { SSE_EVENTS } from "#lib/sse-events.ts";
+import { classifySendError, sendOperation } from "./operations.ts";
+import { createOutbox } from "./outbox.svelte.ts";
+import { createIndexedDbStore, webLocks } from "./store.ts";
+
+const CHANNEL_NAME = "glatasks-outbox";
+let channel: BroadcastChannel | undefined;
+
+const targets = [
+  {
+    prefix: "task.",
+    event: SSE_EVENTS.tasksUpdated,
+    key: queryKeys.activeTasks,
+  },
+  {
+    prefix: "record.",
+    event: SSE_EVENTS.caloriesUpdated,
+    key: ["calories", "records"],
+  },
+] as const;
+
+export const outbox = createOutbox({
+  store: createIndexedDbStore(),
+  locks: webLocks,
+  isAvailable: () => "indexedDB" in globalThis && "locks" in navigator,
+  send: sendOperation,
+  classify: classifySendError,
+  describeError: extractErrorMessage,
+  refresh: async (operations) => {
+    const since = Date.now();
+    const results = await Promise.all(
+      targets
+        .filter(({ prefix }) =>
+          operations.some(({ kind }) => kind.startsWith(prefix)),
+        )
+        .map(async ({ event, key }) => {
+          await invalidateEventQueries(queryClient, event);
+          return queryClient
+            .getQueryCache()
+            .findAll({ queryKey: key, type: "active" })
+            .every(({ state }) => state.dataUpdatedAt >= since);
+        }),
+    );
+    return results.every(Boolean);
+  },
+  onQueued: () => void checkConnectivity(),
+  announce: () => channel?.postMessage(null),
+});
+
+export function startOutbox(userId: number): () => void {
+  if ("BroadcastChannel" in globalThis) {
+    channel = new BroadcastChannel(CHANNEL_NAME);
+    channel.onmessage = () => void outbox.reload();
+  }
+  const kick = () => outbox.kick();
+  window.addEventListener("online", kick);
+  window.addEventListener(CONNECTIVITY_RECOVERED_EVENT, kick);
+  const stop = outbox.start(userId);
+  return () => {
+    stop();
+    window.removeEventListener("online", kick);
+    window.removeEventListener(CONNECTIVITY_RECOVERED_EVENT, kick);
+    channel?.close();
+    channel = undefined;
+  };
+}

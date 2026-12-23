@@ -462,12 +462,13 @@ test.describe("task-optimistic", () => {
         isTrpcUrl(response.url(), "tasks.listActive"),
       );
       await checkbox.dispatchEvent("click");
-      expect((await successfulUpdateResponse).ok()).toBe(true);
-      expect((await successfulUpdateRefetch).ok()).toBe(true);
       await expect(checkbox).toBeChecked();
+      expect(updateRequestCount).toBe(1);
 
       releaseFirstUpdate();
       expect((await failedUpdateResponse).status()).toBe(500);
+      expect((await successfulUpdateResponse).ok()).toBe(true);
+      expect((await successfulUpdateRefetch).ok()).toBe(true);
       await expect(page.getByTestId("toast-error")).toBeVisible();
       await expect(checkbox).toBeChecked();
     } finally {

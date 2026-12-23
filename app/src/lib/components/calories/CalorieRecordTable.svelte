@@ -30,6 +30,7 @@
         startRequest,
         type FormVersion,
     } from "./send-first.ts";
+    import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
     const periodButtonClass =
@@ -44,6 +45,7 @@
     interface Props {
         items: Item[];
         records: RecordRow[];
+        unsentIds?: ReadonlySet<number>;
         windowOffset: number;
         period: RouterOutputs["calories"]["records"]["period"];
         loadingPeriod?: boolean;
@@ -53,7 +55,10 @@
             >,
         ) => void;
         onCreate: (input: RecordInput) => unknown;
-        onUpdate: (input: RouterInputs["calories"]["updateRecord"]) => unknown;
+        onUpdate: (
+            input: RouterInputs["calories"]["updateRecord"],
+            previous: { record: RecordRow; openedAt: number },
+        ) => unknown;
         onDelete: (record: RecordRow) => void;
         addItemName?: string;
         filterKeywords: string[];
@@ -63,6 +68,7 @@
     let {
         items,
         records,
+        unsentIds,
         windowOffset,
         period,
         loadingPeriod = false,
@@ -76,7 +82,8 @@
     }: Props = $props();
     type Editing = {
         session: symbol;
-        recordId: number;
+        record: RecordRow;
+        openedAt: number;
         keepTemporary: boolean;
     };
     type FormState =
@@ -99,7 +106,9 @@
         session: Symbol(),
         keepTemporary: false,
     });
-    const editingId = $derived(form.kind === "add" ? undefined : form.recordId);
+    const editingId = $derived(
+        form.kind === "add" ? undefined : form.record.id,
+    );
     const keepTemporary = $derived(form.keepTemporary);
     const conversion = $derived(
         form.kind === "temporary" ? form.conversion : undefined,
@@ -169,7 +178,8 @@
         form = {
             kind: "edit",
             session: Symbol(),
-            recordId: record.id,
+            record,
+            openedAt: Date.now(),
             keepTemporary: record.temporary,
         };
         consumedAt = formatLocalMinute(new Date(record.consumedAt));
@@ -231,7 +241,8 @@
     }
 
     type Submitted = {
-        recordId: number | undefined;
+        record: RecordRow | undefined;
+        openedAt: number;
         keepTemporary: boolean;
         consumedAt: string;
         consumedAtEdited: boolean;
@@ -243,7 +254,7 @@
         const { submitted } = job;
         const session = Symbol();
         form =
-            submitted.recordId === undefined
+            submitted.record === undefined
                 ? {
                       kind: "add",
                       session,
@@ -252,12 +263,13 @@
                 : {
                       kind: "edit",
                       session,
-                      recordId: submitted.recordId,
+                      record: submitted.record,
+                      openedAt: submitted.openedAt,
                       keepTemporary: submitted.keepTemporary,
                   };
         consumedAt = submitted.consumedAt;
         consumedAtEdited = submitted.consumedAtEdited;
-        if (submitted.recordId === undefined) addItemName = submitted.itemName;
+        if (submitted.record === undefined) addItemName = submitted.itemName;
         else editItemName = submitted.itemName;
         quantity = submitted.quantity;
         restored = { version: formVersion(), job };
@@ -277,7 +289,8 @@
         restored = undefined;
         const job = resent ?? {
             submitted: {
-                recordId: editingId,
+                record: form.kind === "add" ? undefined : form.record,
+                openedAt: form.kind === "add" ? Date.now() : form.openedAt,
                 keepTemporary: form.keepTemporary,
                 consumedAt,
                 consumedAtEdited,
@@ -307,19 +320,25 @@
     const markLatest = createLatestTracker();
 
     async function send(job: Job, clear?: () => FormVersion | undefined) {
-        const recordId = job.submitted.recordId;
+        const { record } = job.submitted;
+        const recordId = record?.id;
         let isLatest = () => true;
         if (recordId !== undefined) {
             isLatest = markLatest(recordId);
             unsaved = unsaved.filter(
-                (entry) => entry.value.submitted.recordId !== recordId,
+                (entry) => entry.value.submitted.record?.id !== recordId,
             );
         }
         pending++;
         const saved = startRequest(() =>
-            recordId === undefined
+            record === undefined
                 ? onCreate(job.input)
-                : updates(recordId, () => onUpdate({ recordId, ...job.input })),
+                : updates(record.id, () =>
+                      onUpdate(
+                          { recordId: record.id, ...job.input },
+                          { record, openedAt: job.submitted.openedAt },
+                      ),
+                  ),
         );
         const cleared =
             clear &&
@@ -365,7 +384,8 @@
             form = {
                 kind: "edit",
                 session: form.session,
-                recordId: form.recordId,
+                record: form.record,
+                openedAt: form.openedAt,
                 keepTemporary: form.keepTemporary,
             };
         }
@@ -739,8 +759,13 @@
                             {formatLocalMinute(new Date(record.consumedAt))}
                         </span>
                     </td>
-                    <td class="truncate p-2" title={record.itemName}>
-                        {record.itemName}
+                    <td class="p-2" title={record.itemName}>
+                        <span class="flex items-center gap-1">
+                            <span class="truncate">{record.itemName}</span>
+                            {#if unsentIds?.has(record.id)}
+                                <UnsentIcon />
+                            {/if}
+                        </span>
                     </td>
                     <td
                         class="p-2 text-right"
@@ -801,6 +826,10 @@
                                     <button
                                         type="button"
                                         onclick={() => remove(record)}
+                                        disabled={record.id <= 0}
+                                        title={record.id <= 0
+                                            ? "送信が終わると削除できます"
+                                            : undefined}
                                         class={menuDangerItemClass}
                                         role="menuitem"
                                     >

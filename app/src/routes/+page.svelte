@@ -23,11 +23,15 @@
     } from "#lib/client/tasks/task-form-types.ts";
     import type { TaskListItem } from "#lib/types.ts";
     import {
+        createTempTaskId,
         isTempTaskId,
         sortByTaskOrder,
         filterByList,
         type ActiveTasksCache,
     } from "#lib/client/tasks/task-cache.ts";
+    import { outbox } from "#lib/client/outbox/index.ts";
+    import { taskBase } from "#lib/client/outbox/operations.ts";
+    import { overlayTasks } from "#lib/client/outbox/overlay.ts";
     import { groupSearchResultsByList } from "#lib/client/search/search-grouping.ts";
     import { collectTagCandidates, compareTagName } from "#lib/tag-sort.ts";
     import Header from "#lib/components/layout/Header.svelte";
@@ -100,11 +104,14 @@
     } = createMainMutations(queryClient, state, resetActiveTasks);
 
     const lists = $derived(listsQuery.data ?? []);
+    const taskOverlay = $derived(
+        overlayTasks(tasksQuery.data?.tasks ?? [], outbox.entries),
+    );
     const tasks = $derived.by((): TaskListItem[] => {
         if (state.showType === "archived") {
             const data = archivedTasksQuery.data;
             if (!data) return [];
-            return data.tasks.map((t) => ({
+            const archived = data.tasks.map((t) => ({
                 _key: t.id,
                 id: t.id,
                 listId: state.selectedListId!,
@@ -117,11 +124,20 @@
                 updated: "",
                 attachments: t.attachments,
             }));
+            return overlayTasks(
+                archived,
+                outbox.entries.filter(
+                    ({ operation }) => operation.kind === "task.update",
+                ),
+            ).rows;
         }
-        const cache = tasksQuery.data;
-        if (!cache || state.selectedListId === null) return [];
+        if (!tasksQuery.data || state.selectedListId === null) return [];
         return sortByTaskOrder(
-            filterByList(cache.tasks, state.selectedListId, state.showType),
+            filterByList(
+                taskOverlay.rows,
+                state.selectedListId,
+                state.showType,
+            ),
         );
     });
     const editDialogAttachments = $derived(
@@ -204,12 +220,11 @@
         const listId = state.selectedListId;
         try {
             const result = await createTaskMutation.mutateAsync({
-                listId,
-                text,
-                tags: data.tags,
-                kind: data.kind,
+                localId: createTempTaskId(),
+                input: { listId, text, tags: data.tags, kind: data.kind },
+                queueable: data.attachments.length === 0,
             });
-            await uploadTaskAttachments(result.taskId, data.attachments);
+            await uploadTaskAttachments(result.id, data.attachments);
             if (
                 state.selectedListId === listId &&
                 state.showType !== "archived"
@@ -234,16 +249,17 @@
     }
 
     async function toggleTask(taskId: number, nextStatus: TaskStatus) {
-        if (!state.selectedListId) return;
+        const task = tasks.find(({ id }) => id === taskId);
+        if (!state.selectedListId || !task) return;
         const taskData =
             nextStatus === "completed"
                 ? { status: "completed" as const }
                 : { status: nextStatus, completed: null };
         try {
             await updateTaskMutation.mutateAsync({
-                listId: state.selectedListId,
                 taskId,
-                ...taskData,
+                input: { listId: state.selectedListId, ...taskData },
+                base: taskBase(task),
             });
         } catch {}
     }
@@ -253,13 +269,14 @@
     }
 
     function openEditDialog(task: TaskListItem) {
-        const text = task.notes ? `${task.title}\n\n${task.notes}` : task.title;
+        const base = taskBase(task);
         state.dialogs.editDialog = {
             sessionId: state.dialogs.editDialog.sessionId + 1,
             open: true,
             listId: state.selectedListId!,
             taskId: task.id,
-            text,
+            base,
+            text: base.text,
             moveTo: String(state.selectedListId!),
             completed: task.status === "completed",
             savedCompleted: task.status === "completed",
@@ -273,30 +290,39 @@
         isCurrent: () => boolean,
     ) {
         const session = state.dialogs.editDialog;
-        const { listId, taskId, savedCompleted: wasCompleted } = session;
+        const { listId, taskId, savedCompleted: wasCompleted, base } = session;
 
-        const statusChange =
+        const statusChange: { status?: TaskStatus; completed?: null } =
             data.completed !== wasCompleted
                 ? data.completed
-                    ? { status: "completed" as const }
-                    : { status: "active" as const, completed: null }
+                    ? { status: "completed" }
+                    : { status: "active", completed: null }
                 : {};
 
         try {
             await updateTaskMutation.mutateAsync({
-                listId,
                 taskId,
-                text: data.text,
-                moveTo: Number(data.moveTo),
-                keepOrder: !data.closeAfter,
-                tags: data.tags,
-                kind: data.kind,
-                ...statusChange,
+                input: {
+                    listId,
+                    text: data.text,
+                    moveTo: Number(data.moveTo),
+                    keepOrder: !data.closeAfter,
+                    tags: data.tags,
+                    kind: data.kind,
+                    ...statusChange,
+                },
+                base,
             });
 
             if (state.dialogs.editDialog === session && session.open) {
                 session.listId = Number(data.moveTo);
                 session.savedCompleted = data.completed;
+                session.base = {
+                    text: data.text,
+                    status: statusChange.status ?? base.status,
+                    tags: data.tags,
+                    kind: data.kind,
+                };
             }
             if (
                 state.dialogs.editDialog === session &&
@@ -436,16 +462,24 @@
     }
 
     async function handleTaskDropToList(taskId: number, targetListId: number) {
-        if (!state.selectedListId || targetListId === state.selectedListId)
+        const task = tasks.find(({ id }) => id === taskId);
+        if (
+            !state.selectedListId ||
+            targetListId === state.selectedListId ||
+            !task
+        )
             return;
         state.dragOverListId = null;
 
         try {
             await updateTaskMutation.mutateAsync({
-                listId: state.selectedListId,
                 taskId,
-                moveTo: targetListId,
-                keepOrder: false,
+                input: {
+                    listId: state.selectedListId,
+                    moveTo: targetListId,
+                    keepOrder: false,
+                },
+                base: taskBase(task),
             });
         } catch {}
     }
@@ -625,6 +659,7 @@
                 onTaskDragOver={(listId) => (state.dragOverListId = listId)}
                 onTaskDrop={handleTaskDropToList}
                 updatedTaskIds={state.updatedTaskIds}
+                unsentTaskIds={taskOverlay.unsentIds}
             />
             {#if state.showType === "archived" && archivedTasksQuery.data}
                 <TaskPaging

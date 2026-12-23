@@ -266,7 +266,7 @@ describe("カロリーの非同期フォーム", () => {
           period,
           onWindowChange: vi.fn(),
           onCreate: vi.fn(),
-          onUpdate: onUpdate,
+          onUpdate: (input) => onUpdate(input),
           onDelete: vi.fn(),
           filterKeywords: [],
           onClearFilter: vi.fn(),
@@ -763,6 +763,9 @@ describe("保存対象と確認対象の寿命", () => {
             ? { recordId: 1, itemId: 1, quantity: 1 }
             : { recordId: 1, temporaryName: "食品", quantity: 240 },
         ),
+        expect.objectContaining({
+          record: expect.objectContaining({ id: 1, temporary }),
+        }),
       );
       await editRow("記録の操作", 1);
       save.resolve();

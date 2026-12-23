@@ -1,0 +1,372 @@
+import { SvelteDate, SvelteMap, SvelteSet } from "svelte/reactivity";
+import {
+  SendTimeoutError,
+  type Operation,
+  type OperationDraft,
+  type SendFailure,
+  type StoredOperation,
+} from "./operations.ts";
+import type { OutboxLocks, OutboxStore } from "./store.ts";
+
+// pyfltr: allow-comment — 画面へ重ねる操作。`sentId`があれば送信済みで、一覧の取り直しを待っている。
+export type OutboxEntry = { operation: Operation; sentId?: number };
+export type SubmitResult = { queued: boolean; id: number };
+
+export interface OutboxDependencies {
+  store: OutboxStore;
+  locks: OutboxLocks;
+  isAvailable: () => boolean;
+  send: (
+    operation: Operation,
+    target: number,
+    late: boolean,
+  ) => Promise<number>;
+  classify: (error: unknown) => SendFailure;
+  describeError: (error: unknown) => string;
+  // pyfltr: allow-comment — 送った操作の一覧を取り直し、最新の値を得られたかを返す。
+  refresh: (operations: readonly Operation[]) => Promise<boolean>;
+  onQueued?: () => void;
+  // pyfltr: allow-comment — 保存した操作が変わったことを他のタブへ伝える。
+  announce?: () => void;
+}
+
+const DIRECT_TIMEOUT_MS = 10_000;
+const LATE_TIMEOUT_MS = 60_000;
+const MIN_BYTES_PER_MS = 20;
+const RETRY_BASE_MS = 2_000;
+const RETRY_MAX_MS = 30_000;
+const MAX_SERVER_FAILURES = 5;
+const DRAIN_LOCK = "glatasks-outbox";
+
+function operationLock(operation: Operation): string {
+  return `${DRAIN_LOCK}:${operation.requestId}`;
+}
+
+function withTimeout<T>(
+  operation: Operation,
+  baseMs: number,
+  promise: Promise<T>,
+): Promise<T> {
+  const limit =
+    baseMs + JSON.stringify(operation.input).length / MIN_BYTES_PER_MS;
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    promise,
+    new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new SendTimeoutError()), limit);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+// pyfltr: allow-comment — 端末に操作を保存し、順に1件ずつ送る
+// pyfltr: allow-comment — 操作は送る前に保存し、成功か確定した拒否で消す。
+// pyfltr: allow-comment — 送信中にアプリが閉じても、操作ごとのロックが外れるため、次に開いた画面が未送信として送り直す。
+// pyfltr: allow-comment — サーバーは`requestId`で送り直しを見分ける。
+export function createOutbox(dependencies: OutboxDependencies) {
+  const { store, locks } = dependencies;
+  let stored = $state.raw<StoredOperation[]>([]);
+  let settling = $state.raw<OutboxEntry[]>([]);
+  const entries = $derived<OutboxEntry[]>([
+    ...settling,
+    ...stored
+      .filter(
+        ({ seq }) => !settling.some(({ operation }) => operation.seq === seq),
+      )
+      .map((operation) => ({ operation })),
+  ]);
+
+  let currentUser: number | undefined;
+  let directSends = 0;
+  let draining = false;
+  let drainAgain = false;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryDelay = RETRY_BASE_MS;
+  const resolvedIds = new SvelteMap<number, number>();
+  const directByTarget = new SvelteMap<number, Promise<unknown>>();
+
+  const resolveId = (id: number) => resolvedIds.get(id) ?? id;
+  const targetOf = (operation: Operation) =>
+    "target" in operation ? operation.target : operation.localId;
+
+  async function reload(): Promise<void> {
+    const userId = currentUser;
+    if (userId === undefined) return;
+    const operations = await store.list(userId);
+    if (currentUser !== userId) return;
+    const waiting = new SvelteSet(
+      stored.filter(({ state }) => state === "queued").map(({ seq }) => seq),
+    );
+    stored = operations.filter(({ state }) => state !== "sending");
+    // pyfltr: allow-comment — 送れないと決まった操作は一覧に重ねなくなる。送る前に一覧へ書いた仮の内容も、サーバーの値へ戻す。
+    const rejected = stored.filter(
+      ({ seq, state }) => state === "failed" && waiting.has(seq),
+    );
+    if (rejected.length > 0)
+      void dependencies.refresh(rejected).catch(() => undefined);
+  }
+
+  async function changed(): Promise<void> {
+    dependencies.announce?.();
+    await reload();
+  }
+
+  function schedule(): void {
+    clearTimeout(retryTimer);
+    if (currentUser === undefined) return;
+    if (!stored.some(({ state }) => state === "queued") && !settling.length)
+      return;
+    retryTimer = setTimeout(() => void drain(), retryDelay);
+    retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
+  }
+
+  async function nextOperation(
+    userId: number,
+  ): Promise<StoredOperation | undefined> {
+    for (const operation of await store.list(userId)) {
+      if (operation.state === "queued") return operation;
+      if (
+        operation.state === "sending" &&
+        !(await locks.isHeld(operationLock(operation)))
+      ) {
+        const orphan = { ...operation, state: "queued" as const };
+        await store.put([orphan]);
+        await changed();
+        return orphan;
+      }
+    }
+  }
+
+  async function markFailed(
+    operation: StoredOperation,
+    failure: NonNullable<Operation["failure"]>,
+  ): Promise<void> {
+    await store.put([{ ...operation, state: "failed", failure }]);
+    await changed();
+  }
+
+  // pyfltr: allow-comment — 先頭の1件を送る。続けて次を送ってよければtrueを返す。
+  async function sendNext(): Promise<boolean> {
+    const userId = currentUser;
+    if (userId === undefined || directSends > 0) return false;
+    const operation = await nextOperation(userId);
+    if (!operation || currentUser !== userId) return false;
+    const target = targetOf(operation);
+    if ("target" in operation && target <= 0) {
+      await markFailed(operation, {
+        conflict: false,
+        message: "追加を送れなかったため、その後の変更も送っていません。",
+      });
+      return true;
+    }
+    let id: number;
+    try {
+      id = await withTimeout(
+        operation,
+        LATE_TIMEOUT_MS,
+        dependencies.send(operation, target, true),
+      );
+    } catch (error) {
+      const failure = dependencies.classify(error);
+      if (failure === "retry") return false;
+      const attempts = operation.attempts + 1;
+      if (failure === "server" && attempts < MAX_SERVER_FAILURES) {
+        await store.put([{ ...operation, attempts }]);
+        return false;
+      }
+      await markFailed(operation, {
+        conflict: failure === "conflict",
+        message: dependencies.describeError(error),
+      });
+      return true;
+    }
+    const resolved =
+      "localId" in operation ? { localId: operation.localId, id } : undefined;
+    if (resolved) resolvedIds.set(resolved.localId, id);
+    if (currentUser === userId)
+      settling = [...settling, { operation, sentId: id }];
+    await store.complete(operation, resolved);
+    await changed();
+    retryDelay = RETRY_BASE_MS;
+    return true;
+  }
+
+  async function settle(): Promise<void> {
+    const sent = settling;
+    if (sent.length === 0) return;
+    if (await dependencies.refresh(sent.map(({ operation }) => operation)))
+      settling = settling.filter((entry) => !sent.includes(entry));
+  }
+
+  async function drain(): Promise<void> {
+    if (draining) {
+      drainAgain = true;
+      return;
+    }
+    draining = true;
+    clearTimeout(retryTimer);
+    try {
+      do {
+        drainAgain = false;
+        await locks.tryHold(DRAIN_LOCK, async () => {
+          while (await sendNext());
+        });
+        await reload();
+        await settle();
+      } while (drainAgain);
+    } catch {
+      console.warn(
+        "未送信の操作を送れませんでした。操作は端末に残り、自動で送り直します。",
+      );
+    } finally {
+      draining = false;
+      schedule();
+    }
+  }
+
+  function kick(): void {
+    retryDelay = RETRY_BASE_MS;
+    void drain();
+  }
+
+  async function submitStored(
+    operation: Operation,
+    previous: Promise<unknown> | undefined,
+  ): Promise<SubmitResult> {
+    let added: StoredOperation;
+    let waiting: boolean;
+    try {
+      added = await store.add(operation);
+      // pyfltr: allow-comment — 同じ対象への先の操作が応答待ちの間に後の操作を送ると、時間切れで送り直した先の操作が後の操作を巻き戻す。
+      await previous;
+      waiting = (await store.list(operation.userId)).some(
+        ({ state }) => state === "queued",
+      );
+    } catch {
+      const target = targetOf(operation);
+      return {
+        queued: false,
+        id: await dependencies.send(operation, target, false),
+      };
+    }
+    const target = targetOf(added);
+    const queue = async (): Promise<SubmitResult> => {
+      await store.put([{ ...added, state: "queued" }]);
+      await changed();
+      return { queued: true, id: target };
+    };
+    if (waiting || ("target" in added && target <= 0)) return queue();
+    let id: number;
+    try {
+      id = await withTimeout(
+        added,
+        DIRECT_TIMEOUT_MS,
+        dependencies.send(added, target, false),
+      );
+    } catch (error) {
+      if (dependencies.classify(error) === "retry") {
+        const result = await queue();
+        dependencies.onQueued?.();
+        return result;
+      }
+      await store.remove([added.seq]);
+      throw error;
+    }
+    await store.remove([added.seq]).catch(() => undefined);
+    return { queued: false, id };
+  }
+
+  async function submit(draft: OperationDraft): Promise<SubmitResult> {
+    const operation: Operation = {
+      requestId: crypto.randomUUID(),
+      ...draft,
+      userId: currentUser ?? 0,
+      createdAt: new SvelteDate().toISOString(),
+      state: "sending",
+      attempts: 0,
+    };
+    if (currentUser === undefined || !dependencies.isAvailable())
+      return {
+        queued: false,
+        id: await dependencies.send(operation, targetOf(operation), false),
+      };
+    directSends++;
+    let result: SubmitResult | undefined;
+    let settled: Promise<unknown> | undefined;
+    const key = resolveId(targetOf(operation));
+    try {
+      const previous = directByTarget.get(key);
+      const sending = locks.hold(operationLock(operation), () =>
+        submitStored(operation, previous),
+      );
+      settled = sending.catch(() => undefined);
+      directByTarget.set(key, settled);
+      result = await sending;
+      return result;
+    } finally {
+      directSends--;
+      if (directByTarget.get(key) === settled) directByTarget.delete(key);
+      if (result?.queued) kick();
+      else if (stored.length > 0) void drain();
+    }
+  }
+
+  const dependentsOf = (operation: Operation) =>
+    "localId" in operation
+      ? stored.filter(
+          (other) => "target" in other && other.target === operation.localId,
+        )
+      : [];
+
+  return {
+    get entries() {
+      return entries;
+    },
+    get failures() {
+      const failed = stored.filter(({ state }) => state === "failed");
+      const grouped = failed.flatMap(dependentsOf);
+      return failed
+        .filter((operation) => !grouped.includes(operation))
+        .map((operation) => ({
+          operation,
+          dependents: dependentsOf(operation),
+        }));
+    },
+    submit,
+    kick,
+    resolveId,
+    async retry(operation: StoredOperation, overwrite = false) {
+      await store.put(
+        [operation, ...dependentsOf(operation)].map((target) => ({
+          ...target,
+          state: "queued" as const,
+          attempts: 0,
+          failure: undefined,
+          overwrite: overwrite || target.overwrite,
+        })),
+      );
+      await changed();
+      kick();
+    },
+    async discard(operation: StoredOperation) {
+      await store.remove(
+        [operation, ...dependentsOf(operation)].map(({ seq }) => seq),
+      );
+      await changed();
+    },
+    reload,
+    // pyfltr: allow-comment — この利用者の操作だけを読み込み、送信を始める。戻り値は停止関数。
+    start(userId: number): () => void {
+      currentUser = userId;
+      if (dependencies.isAvailable()) {
+        reload().then(kick, () => undefined);
+      }
+      return () => {
+        currentUser = undefined;
+        clearTimeout(retryTimer);
+        stored = [];
+        settling = [];
+      };
+    },
+  };
+}
+export type Outbox = ReturnType<typeof createOutbox>;

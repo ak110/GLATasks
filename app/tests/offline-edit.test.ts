@@ -1,0 +1,483 @@
+import {
+  test,
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
+import {
+  addTask,
+  cleanupTestList,
+  createListFromPage,
+  isTrpcUrl,
+  makeContextOptions,
+  setupTestList,
+  toggleTaskAndWaitForUpdate,
+  uniqueTestName,
+} from "./helpers/common";
+import {
+  addItem,
+  openCalories,
+  openCaloriesAsNewUser,
+  openRecordMenu,
+} from "./helpers/calorie-page";
+
+const SENT_TIMEOUT = { timeout: 30_000 };
+
+const taskRow = (page: Page, text: string) =>
+  page.getByTestId("task-item").filter({ hasText: text });
+
+async function openList(page: Page, listName: string): Promise<void> {
+  await Promise.all([
+    page.goto("/"),
+    page.waitForResponse((response) => response.url().includes("/api/trpc")),
+  ]);
+  await page
+    .getByTestId("list-select-btn")
+    .filter({ hasText: listName })
+    .click();
+  await expect(page.getByTestId("task-add-form")).toBeVisible();
+}
+
+async function submitTask(page: Page, text: string): Promise<void> {
+  const form = page.getByTestId("task-add-form");
+  await form.locator("textarea").fill(text);
+  await form.locator('button[type="submit"]').click();
+  await expect(form.locator("textarea")).toHaveValue("");
+}
+
+async function editTask(page: Page, from: string, to: string): Promise<void> {
+  await taskRow(page, from).getByTestId("task-edit-btn").click();
+  const dialog = page.getByRole("dialog", { name: "タスクの編集" });
+  await dialog.getByLabel("内容").fill(to);
+  await dialog.getByTestId("task-edit-save-close-btn").click();
+  await expect(dialog).toHaveCount(0);
+}
+
+async function openOtherDevice(
+  browser: Browser,
+  source?: BrowserContext,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext(
+    makeContextOptions(
+      source ? { storageState: await source.storageState() } : {},
+    ),
+  );
+  return { context, page: await context.newPage() };
+}
+
+test.describe("通信できない間のタスク", () => {
+  const listName = `通信断編集_${uniqueTestName("e2e")}`;
+
+  test.beforeAll(async ({ browser }) => {
+    await setupTestList(browser, listName);
+  });
+  test.afterAll(async ({ browser }) => {
+    await cleanupTestList(browser, listName);
+  });
+
+  test("追加・編集・完了を受け付け、通信が戻ると別の端末に1件ずつ表示する", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const stamp = uniqueTestName("e2e");
+    await openList(page, listName);
+    await addTask(page, `既存_${stamp}`);
+
+    await context.setOffline(true);
+    await submitTask(page, `新規_${stamp}`);
+    const added = taskRow(page, `新規_${stamp}`);
+    await expect(added.getByTestId("unsent-icon")).toBeVisible();
+    await editTask(page, `新規_${stamp}`, `新規の変更_${stamp}`);
+    const edited = taskRow(page, `新規の変更_${stamp}`);
+    await edited.getByRole("checkbox").click();
+    await edited.getByRole("checkbox").click();
+    await expect(edited.getByRole("checkbox")).toBeChecked();
+    await editTask(page, `既存_${stamp}`, `既存の変更_${stamp}`);
+    await expect(
+      taskRow(page, `既存の変更_${stamp}`).getByTestId("unsent-icon"),
+    ).toBeVisible();
+    await expect(page.getByTestId("toast-error")).toHaveCount(0);
+
+    await context.setOffline(false);
+    await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+    await expect(page.getByTestId("unsent-failures")).toHaveCount(0);
+
+    const other = await openOtherDevice(browser);
+    try {
+      await openList(other.page, listName);
+      for (const target of [page, other.page]) {
+        await expect(taskRow(target, stamp)).toHaveCount(2);
+        await expect(
+          taskRow(target, `新規の変更_${stamp}`).getByRole("checkbox"),
+        ).toBeChecked();
+        await expect(taskRow(target, `既存の変更_${stamp}`)).toHaveCount(1);
+      }
+    } finally {
+      await other.context.close();
+    }
+  });
+
+  test("応答だけが失われた追加と、送る前に閉じた変更を、開き直した画面が1回だけ反映する", async ({
+    page,
+    context,
+  }) => {
+    const stamp = uniqueTestName("e2e");
+    await openList(page, listName);
+    let creates = 0;
+    await context.route("**/api/trpc/**", async (route) => {
+      if (isTrpcUrl(route.request().url(), "tasks.create")) {
+        creates++;
+        if (creates === 1) await route.fetch();
+      }
+      if (creates > 0) await route.abort();
+      else await route.continue();
+    });
+    await submitTask(page, `応答消失_${stamp}`);
+    await editTask(page, `応答消失_${stamp}`, `閉じる前の変更_${stamp}`);
+    await expect.poll(() => creates, SENT_TIMEOUT).toBeGreaterThan(1);
+    await page.close();
+    await context.unrouteAll();
+
+    const reopened = await context.newPage();
+    await openList(reopened, listName);
+    await expect(reopened.getByTestId("unsent-icon")).toHaveCount(
+      0,
+      SENT_TIMEOUT,
+    );
+    await expect(taskRow(reopened, stamp)).toHaveCount(1);
+    await reopened.reload();
+    await expect(taskRow(reopened, `閉じる前の変更_${stamp}`)).toHaveCount(1);
+    await expect(taskRow(reopened, stamp)).toHaveCount(1);
+  });
+
+  test("別の端末も同じ本文を変えていたら両方を残して知らせ、上書きか破棄を選べる", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const stamp = uniqueTestName("e2e");
+    await openList(page, listName);
+    const other = await openOtherDevice(browser);
+    try {
+      for (const name of ["上書き", "破棄"])
+        await addTask(page, `${name}_${stamp}`);
+      await openList(other.page, listName);
+      await context.setOffline(true);
+      for (const name of ["上書き", "破棄"]) {
+        await editTask(
+          page,
+          `${name}_${stamp}`,
+          `${name}自分_${stamp}${"\n長い内容".repeat(30)}`,
+        );
+        const saved = other.page.waitForResponse((response) =>
+          isTrpcUrl(response.url(), "tasks.update"),
+        );
+        await editTask(
+          other.page,
+          `${name}_${stamp}`,
+          `${name}別端末_${stamp}`,
+        );
+        expect((await saved).ok()).toBe(true);
+      }
+      await context.setOffline(false);
+
+      const banner = page.getByTestId("unsent-failures");
+      await expect(banner).toContainText("2件", SENT_TIMEOUT);
+      await banner.getByRole("button", { name: "確認する" }).click();
+      const failures = page.getByTestId("unsent-failures-dialog");
+      const failure = (name: string) =>
+        failures.getByRole("listitem").filter({ hasText: `${name}自分` });
+      const confirmAction = (name: string) =>
+        page
+          .getByRole("dialog", { name: "確認ダイアログ" })
+          .getByRole("button", { name, exact: true });
+      for (const name of ["上書き", "破棄"]) {
+        await expect(taskRow(page, `${name}別端末_${stamp}`)).toHaveCount(1);
+        await expect(failure(name)).toContainText(`${name}自分_${stamp}`);
+        await expect(failure(name)).toContainText(`${name}別端末_${stamp}`);
+        await expect(failure(name)).toContainText(`リスト: ${listName}`);
+      }
+      await expect(
+        failures.getByRole("button", {
+          name: /^この内容で上書き/,
+          disabled: false,
+        }),
+      ).toHaveCount(2);
+      await failures.getByRole("button", { name: "閉じる" }).focus();
+      for (const name of [
+        /^この内容で上書き/,
+        /^コピー/,
+        /^破棄/,
+        /^この内容で上書き/,
+      ]) {
+        await page.keyboard.press("Tab");
+        await expect(page.locator(":focus")).toHaveAccessibleName(name);
+      }
+      await failure("破棄").getByRole("button", { name: /^破棄/ }).dblclick();
+      await expect(failures.getByRole("listitem")).toHaveCount(2);
+      await confirmAction("破棄").click();
+      await expect(failures.getByRole("listitem")).toHaveCount(1);
+      await expect(failures.getByRole("list")).toBeFocused();
+      await failure("上書き")
+        .getByRole("button", { name: /^この内容で上書き/ })
+        .click();
+      await confirmAction("上書き").click();
+      await expect(banner).toHaveCount(0, SENT_TIMEOUT);
+      await expect(failures).toHaveCount(0);
+      for (const target of [page, other.page]) {
+        await expect(taskRow(target, `上書き自分_${stamp}`)).toHaveCount(1);
+        await expect(taskRow(target, `破棄別端末_${stamp}`)).toHaveCount(1);
+        await expect(taskRow(target, stamp)).toHaveCount(2);
+      }
+    } finally {
+      await other.context.close();
+    }
+  });
+
+  test("衝突したタスクがその後に削除されていたら、削除されたことを示し、上書きさせない", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const stamp = uniqueTestName("e2e");
+    const doomed = `削除予定_${stamp}`;
+    await setupTestList(browser, doomed);
+    await openList(page, doomed);
+    await addTask(page, `元_${stamp}`);
+    const other = await openOtherDevice(browser);
+    try {
+      await openList(other.page, doomed);
+      await context.setOffline(true);
+      await editTask(page, `元_${stamp}`, `自分_${stamp}`);
+      const saved = other.page.waitForResponse((response) =>
+        isTrpcUrl(response.url(), "tasks.update"),
+      );
+      await editTask(other.page, `元_${stamp}`, `別端末_${stamp}`);
+      expect((await saved).ok()).toBe(true);
+      await context.setOffline(false);
+      await expect(page.getByTestId("unsent-failures")).toBeVisible(
+        SENT_TIMEOUT,
+      );
+    } finally {
+      await other.context.close();
+    }
+    await cleanupTestList(browser, doomed);
+    await page
+      .getByTestId("unsent-failures")
+      .getByRole("button", { name: "確認する" })
+      .click();
+    const failures = page.getByTestId("unsent-failures-dialog");
+    await expect(failures).toContainText("削除されています");
+    await expect(
+      failures.getByRole("button", { name: /^この内容で上書き/ }),
+    ).toBeDisabled();
+  });
+
+  test("後から送った変更をサーバーが受け付けなければ、一覧を元の内容へ戻し、件数を示す", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(90_000);
+    const stamp = uniqueTestName("e2e");
+    await openList(page, listName);
+    await addTask(page, `元_${stamp}`);
+    let updates = 0;
+    await context.route(
+      (url) => isTrpcUrl(url.href, "tasks.update"),
+      async (route) => {
+        updates++;
+        if (updates === 1) await route.abort();
+        else await route.fulfill({ status: 500, body: "" });
+      },
+    );
+    await editTask(page, `元_${stamp}`, `変更_${stamp}`);
+    await expect(page.getByTestId("unsent-failures")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(taskRow(page, `元_${stamp}`)).toHaveCount(1);
+    await expect(taskRow(page, `変更_${stamp}`)).toHaveCount(0);
+  });
+
+  test("通信できない間は別の画面へ移らず、追加を続けられる", async ({
+    page,
+    context,
+  }) => {
+    const stamp = uniqueTestName("e2e");
+    await openList(page, listName);
+    await context.setOffline(true);
+    await page.getByTestId("header-nav-calories").click();
+    await expect(page.getByTestId("toast-error")).toContainText(
+      "別の画面へ移れません",
+    );
+    await submitTask(page, `移動後_${stamp}`);
+    await expect(
+      taskRow(page, `移動後_${stamp}`).getByTestId("unsent-icon"),
+    ).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+    await page.getByTestId("header-nav-calories").click();
+    await expect(page).toHaveURL(/\/calories/);
+    await expect(page.locator("#calorie-record-item")).toBeVisible();
+    await context.setOffline(true);
+    await page.getByTestId("header-nav-tasks").click();
+    await expect(
+      page.getByTestId("toast-error").filter({ hasText: "移れません" }),
+    ).not.toHaveCount(0);
+    await expect(page.locator("#calorie-record-item")).toBeVisible();
+    await context.setOffline(false);
+  });
+
+  test("添付ファイル付きの追加は未送信として受け付けず、入力を残す", async ({
+    page,
+    context,
+  }) => {
+    await openList(page, listName);
+    const text = `添付_${uniqueTestName("e2e")}`;
+    const form = page.getByTestId("task-add-form");
+    await form.locator("textarea").fill(text);
+    await form.locator('input[type="file"]').setInputFiles({
+      name: "memo.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("memo"),
+    });
+    await context.setOffline(true);
+    await form.locator('button[type="submit"]').click();
+    await expect(page.getByTestId("toast-error")).toBeVisible();
+    await expect(form.locator("textarea")).toHaveValue(text);
+    await expect(form).toContainText("memo.txt");
+    await context.setOffline(false);
+  });
+});
+
+test("通信できない間のカロリーの記録を、通信が戻ると別の端末に1件ずつ表示する", async ({
+  browser,
+}) => {
+  const { context, page } = await openCaloriesAsNewUser(browser);
+  const other = await openOtherDevice(browser, context);
+  try {
+    await addItem(page, "米", "200");
+    const add = async (name: string, quantity: string) => {
+      await page.locator("#calorie-record-item").fill(name);
+      await page.locator("#calorie-record-quantity").fill(quantity);
+      await page
+        .locator("#calorie-record-item")
+        .locator("..")
+        .getByRole("button", { name: "追加", exact: true })
+        .click();
+      await expect(page.locator("#calorie-record-item")).toHaveValue("");
+    };
+    const row = (target: Page, name: string) =>
+      target.getByTestId("calorie-record-row").filter({ hasText: name });
+    const change = async (name: string, quantity: string) => {
+      await openRecordMenu(row(page, name));
+      await row(page, name).getByRole("menuitem", { name: "編集" }).click();
+      const dialog = page.getByRole("dialog", { name: "記録の編集" });
+      await dialog.locator("#calorie-record-quantity").fill(quantity);
+      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    };
+    await add("米", "1");
+    await expect(row(page, "米")).toContainText("200");
+
+    await context.setOffline(true);
+    await add("間食", "150");
+    await expect(row(page, "間食").getByTestId("unsent-icon")).toBeVisible();
+    await change("間食", "180");
+    await expect(row(page, "間食")).toContainText("180");
+    await change("米", "2");
+    await change("米", "3");
+    await expect(row(page, "米")).toContainText("600");
+    await expect(page.getByTestId("calorie-unsent-notice")).toBeVisible();
+
+    await context.setOffline(false);
+    await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+    await expect(page.getByTestId("unsent-failures")).toHaveCount(0);
+    await openCalories(other.page);
+    for (const target of [page, other.page]) {
+      await expect(target.getByTestId("calorie-record-row")).toHaveCount(2);
+      await expect(row(target, "間食")).toContainText("180");
+      await expect(row(target, "米")).toContainText("600");
+    }
+  } finally {
+    await other.context.close();
+    await context.close();
+  }
+});
+
+test("ログアウトして別の利用者でログインすると、前の利用者の未送信の操作を見せず、送らない", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const { context, page } = await openCaloriesAsNewUser(browser);
+  const firstUser = await context.storageState();
+  const listName = `前の利用者_${uniqueTestName("e2e")}`;
+  const text = `未送信_${uniqueTestName("e2e")}`;
+  const isCreate = (url: URL) => isTrpcUrl(url.href, "tasks.create");
+  try {
+    await Promise.all([
+      page.goto("/"),
+      page.waitForResponse((response) => response.url().includes("/api/trpc")),
+    ]);
+    await createListFromPage(page, listName);
+    await context.route(isCreate, (route) => route.abort());
+    await submitTask(page, text);
+    await expect(taskRow(page, text).getByTestId("unsent-icon")).toBeVisible();
+    const stale = await context.newPage();
+    await openList(stale, listName);
+
+    await page.getByTestId("account-menu-toggle").click();
+    await page.getByTestId("account-logout").click();
+    await page.waitForURL(/\/auth\/login/);
+    await page.goto("/auth/regist_user");
+    const secondUser = `off${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
+    await page.fill('[name="user_id"]', secondUser);
+    await page.fill('[name="password"]', "e2etestpass123");
+    await page.fill('[name="password_confirm"]', "e2etestpass123");
+    await Promise.all([
+      page.waitForURL((url) => !url.pathname.startsWith("/auth/")),
+      page.waitForResponse((response) =>
+        isTrpcUrl(response.url(), "tasks.listActive"),
+      ),
+      page.click('button[type="submit"]'),
+    ]);
+
+    // pyfltr: allow-comment — 前の利用者の画面が残っていても、今の利用者としては受け付けない
+    const refused = stale.waitForResponse(
+      (response) => isCreate(new URL(response.url())),
+      SENT_TIMEOUT,
+    );
+    await context.unrouteAll();
+    await stale.bringToFront();
+    await stale.evaluate(() => window.dispatchEvent(new Event("online")));
+    expect((await refused).status()).toBe(401);
+    await stale.close();
+    await page.bringToFront();
+    await createListFromPage(page, `今の利用者_${uniqueTestName("e2e")}`);
+    await addTask(page, `今の利用者のタスク_${uniqueTestName("e2e")}`);
+    await expect(page.getByText(text)).toHaveCount(0);
+    await expect(page.getByTestId("unsent-icon")).toHaveCount(0);
+    await expect(page.getByTestId("unsent-failures")).toHaveCount(0);
+
+    await context.clearCookies();
+    await context.addCookies(firstUser.cookies);
+    // pyfltr: allow-comment — 開発サーバーは多数のモジュールを個別に返す。接続が途中で閉じて画面の読み込みに失敗した時だけ開き直す。
+    const listButton = page
+      .getByTestId("list-select-btn")
+      .filter({ hasText: listName });
+    await expect(async () => {
+      await page.goto("/");
+      await expect(listButton).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 40_000 });
+    await listButton.click();
+    await expect(taskRow(page, text)).toHaveCount(1);
+    await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+    await toggleTaskAndWaitForUpdate(
+      page,
+      taskRow(page, text).getByRole("checkbox"),
+    );
+  } finally {
+    await context.close();
+  }
+});

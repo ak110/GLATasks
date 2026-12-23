@@ -12,6 +12,7 @@ export const GET: RequestHandler = async (event) => {
       cookies: event.cookies,
       userId: event.locals.user_id ?? null,
       tabId: event.request.headers.get("x-tab-id"),
+      pageUserId: event.request.headers.get("x-page-user-id"),
     }),
     onError: ({ error }) => {
       if (error.code !== "INTERNAL_SERVER_ERROR") return;

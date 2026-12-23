@@ -4,7 +4,7 @@
     import { QueryClientProvider } from "@tanstack/svelte-query";
     import { queryClient } from "#lib/client/query-client.ts";
     import { onMount } from "svelte";
-    import { setEncryptKey } from "#lib/client/trpc.ts";
+    import { setEncryptKey, setPageUser } from "#lib/client/trpc.ts";
     import { setContext } from "svelte";
     import {
         getStoredTheme,
@@ -20,7 +20,9 @@
         forceReconnect,
     } from "#lib/client/sse/sse-client.ts";
     import {
+        checkConnectivity,
         CONNECTIVITY_RECOVERED_EVENT,
+        isDisconnected,
         startConnectivityWatch,
         stopConnectivityWatch,
     } from "#lib/client/sse/connection-recovery.svelte.ts";
@@ -32,9 +34,12 @@
         startDraftRecovery,
         startEditedFieldTracking,
     } from "#lib/client/ui/user-busy.ts";
+    import { startOutbox } from "#lib/client/outbox/index.ts";
+    import UnsentFailures from "#lib/components/ui/UnsentFailures.svelte";
     import ConnectivityRecoveryBanner from "#lib/components/ui/ConnectivityRecoveryBanner.svelte";
     import { UI_LAYERS } from "#lib/components/ui/styles.ts";
-    import { beforeNavigate } from "$app/navigation";
+    import { beforeNavigate, goto } from "$app/navigation";
+    import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { updated } from "$app/state";
     import type { LayoutData } from "./$types";
 
@@ -48,7 +53,38 @@
     let draftRestored = $state(false);
     let theme = $state<Theme>("system");
 
+    let checkedUrl: string | undefined;
+
+    async function leaveIfConnected(url: string) {
+        if ((await checkConnectivity()) !== "healthy") {
+            showErrorToast(
+                "接続できないため、別の画面へ移れません。接続が回復してから開いてください",
+            );
+            return;
+        }
+        checkedUrl = url;
+        try {
+            // eslint-disable-next-line svelte/no-navigation-without-resolve -- 取り消した遷移の解決済みのURLへ進む
+            await goto(url);
+        } finally {
+            checkedUrl = undefined;
+        }
+    }
+
     beforeNavigate((nav) => {
+        // pyfltr: allow-comment — 画面の移動にはサーバーの応答が要る。つながらない間に進むと、記録を受け付けている今の画面を失う。
+        if (
+            data.logged_in &&
+            nav.to?.url &&
+            !nav.willUnload &&
+            nav.from?.url.pathname !== nav.to.url.pathname &&
+            nav.to.url.href !== checkedUrl &&
+            isDisconnected()
+        ) {
+            nav.cancel();
+            void leaveIfConnected(nav.to.url.href);
+            return;
+        }
         if (
             updated.current &&
             nav.to?.url &&
@@ -69,6 +105,12 @@
         if (data.encrypt_key) {
             setEncryptKey(data.encrypt_key);
         }
+    });
+
+    $effect(() => {
+        const userId = data.recovery_user_id;
+        setPageUser(userId ?? null);
+        if (userId !== undefined) return startOutbox(userId);
     });
 
     onMount(() => {
@@ -183,6 +225,7 @@
         <div class="relative shrink-0 {UI_LAYERS.banner}">
             <UpdateBanner />
             <ConnectivityRecoveryBanner />
+            <UnsentFailures />
             {#if draftRestored}
                 <p role="status">入力中の内容を復元しました。</p>
             {/if}

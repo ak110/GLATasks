@@ -7,7 +7,7 @@ import { ApiError, getPublicError } from "./api-errors";
 import {
   CreateAttachmentSchema,
   CreateListSchema,
-  CreateTaskSchema,
+  SendTaskCreateSchema,
   CreateTimerSchema,
   DeleteAttachmentSchema,
   DownloadAttachmentSchema,
@@ -16,7 +16,7 @@ import {
   MergeListSchema,
   ShowTypeSchema,
   UpdateListSchema,
-  UpdateTaskSchema,
+  SendTaskUpdateSchema,
   UpdateTimerSchema,
   TimerIdSchema,
   TimerStopSchema,
@@ -27,6 +27,7 @@ import {
   ListTaskPageSchema,
   FindArchivePageSchema,
   RestoreTaskSchema,
+  TaskIdSchema,
   SearchTaskPageSchema,
   ReorderArchivePageSchema,
   SearchTasksSchema,
@@ -62,6 +63,7 @@ interface Context {
   cookies?: Cookies;
   userId: number | null;
   tabId: string | null;
+  pageUserId?: string | null;
 }
 
 const t = initTRPC.context<Context>().create({
@@ -84,6 +86,13 @@ const isAuthed = t.middleware(({ ctx, next }) => {
       code: "UNAUTHORIZED",
       message:
         "ログインが必要です。/auth/loginでログインしてから操作をやり直してください",
+    });
+  }
+  if (ctx.pageUserId && ctx.pageUserId !== String(ctx.userId)) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message:
+        "この画面を開いた後に、別の利用者でログインしています。ページを再読み込みしてください",
     });
   }
   return next({
@@ -316,6 +325,10 @@ export const appRouter = t.router({
       .input(GetListTasksSchema)
       .query(({ ctx, input }) => operations.tasks.list(ctx, input)),
 
+    get: encryptedProcedure
+      .input(TaskIdSchema)
+      .query(({ ctx, input }) => operations.tasks.get(ctx, input)),
+
     archiveTagCandidates: encryptedProcedure
       .input(GetListTasksSchema.pick({ listId: true }))
       .query(({ ctx, input }) =>
@@ -348,11 +361,11 @@ export const appRouter = t.router({
       .query(({ ctx, input }) => operations.tasks.listActive(ctx, input)),
 
     create: encryptedProcedure
-      .input(CreateTaskSchema)
+      .input(SendTaskCreateSchema)
       .mutation(({ ctx, input }) => operations.tasks.create(ctx, input)),
 
     update: encryptedProcedure
-      .input(UpdateTaskSchema)
+      .input(SendTaskUpdateSchema)
       .mutation(({ ctx, input }) => operations.tasks.update(ctx, input)),
 
     search: encryptedProcedure

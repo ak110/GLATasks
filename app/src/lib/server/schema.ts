@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   customType,
   bigint,
+  primaryKey,
 } from "drizzle-orm/mysql-core";
 import {
   TIMER_DEFAULT_ADJUST_MINUTES,
@@ -74,6 +75,19 @@ export const mcpRefreshTokens = mysqlTable(
     family_idx: index("mcp_refresh_token_family_idx").on(t.family_id),
     expires_idx: index("mcp_refresh_token_expires_idx").on(t.expires_at),
   }),
+);
+
+export const clientOperations = mysqlTable(
+  "client_operation",
+  {
+    user_id: int("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    request_id: varchar("request_id", { length: 36 }).notNull(),
+    target_id: int("target_id"),
+    created: timestamp("created").notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.user_id, t.request_id] }) }),
 );
 
 export const authChallenges = mysqlTable(

@@ -148,6 +148,26 @@ export const UpdateTaskSchema = z
     },
   );
 
+const RequestIdSchema = z.uuid().optional();
+
+export const SendTaskCreateSchema = CreateTaskSchema.extend({
+  requestId: RequestIdSchema,
+});
+
+export const TaskBaseSchema = z.object({
+  text: z.string(),
+  status: TaskStatusSchema,
+  tags: TagsSchema,
+  kind: TaskKindSchema,
+});
+export type TaskBase = z.infer<typeof TaskBaseSchema>;
+
+export const SendTaskUpdateSchema = UpdateTaskSchema.safeExtend({
+  requestId: RequestIdSchema,
+  base: TaskBaseSchema.optional(),
+  overwrite: z.boolean().default(false),
+});
+
 export const CreateListSchema = z.object({
   title: z
     .string()
@@ -193,6 +213,7 @@ const ArchivedTaskSchema = GetListTasksSchema.pick({
 });
 export const FindArchivePageSchema = ArchivedTaskSchema;
 export const RestoreTaskSchema = ArchivedTaskSchema;
+export const TaskIdSchema = ArchivedTaskSchema.pick({ taskId: true });
 export const SearchTaskPageSchema = SearchTasksSchema.extend({
   page: TaskPageIndexSchema,
   selectedListId: GetListTasksSchema.shape.listId.nullable(),
@@ -301,8 +322,6 @@ const LocalTimeSchema = z
     return hour < 24 && minute < 60;
   }, "実在する時刻を入力してください");
 
-const CreateRequestIdSchema = z.uuid().optional();
-
 const CalorieItemFieldsSchema = z.object({
   name: z.string().trim().min(1, "品目名は必須です").max(255),
   kcal: PositiveCalorieIntegerSchema,
@@ -310,7 +329,7 @@ const CalorieItemFieldsSchema = z.object({
 });
 
 export const CreateCalorieItemSchema = CalorieItemFieldsSchema.extend({
-  requestId: CreateRequestIdSchema,
+  requestId: RequestIdSchema,
 });
 
 export const UpdateCalorieItemSchema = CalorieItemFieldsSchema.extend({
@@ -341,11 +360,22 @@ const itemOrTemporaryNameMessage = {
 };
 
 export const CreateCalorieRecordSchema = CalorieRecordFieldsSchema.extend({
-  requestId: CreateRequestIdSchema,
+  requestId: RequestIdSchema,
 }).refine(hasItemOrTemporaryName, itemOrTemporaryNameMessage);
+
+const CalorieRecordBaseSchema = z.object({
+  consumedAt: z.string().datetime(),
+  itemId: z.number().int().positive().nullable(),
+  temporaryName: z.string().nullable(),
+  quantity: z.number().int(),
+});
+export type CalorieRecordBase = z.infer<typeof CalorieRecordBaseSchema>;
 
 export const UpdateCalorieRecordSchema = CalorieRecordFieldsSchema.extend({
   recordId: z.number().int().positive(),
+  requestId: RequestIdSchema,
+  base: CalorieRecordBaseSchema.optional(),
+  overwrite: z.boolean().default(false),
 }).refine(hasItemOrTemporaryName, itemOrTemporaryNameMessage);
 
 export const CalorieRecordIdSchema = z.object({
@@ -422,7 +452,7 @@ const CalorieAutoRecordFieldsSchema = z.object({
 
 export const CreateCalorieAutoRecordSchema =
   CalorieAutoRecordFieldsSchema.extend({
-    requestId: CreateRequestIdSchema,
+    requestId: RequestIdSchema,
   });
 
 export const UpdateCalorieAutoRecordSchema =
@@ -695,9 +725,6 @@ export type TagInfo = z.infer<typeof TagInfoSchema>;
 export type CalorieItemInput = z.infer<typeof CreateCalorieItemSchema>;
 export type UpdateCalorieItemInput = z.infer<typeof UpdateCalorieItemSchema>;
 export type CalorieRecordInput = z.infer<typeof CreateCalorieRecordSchema>;
-export type UpdateCalorieRecordInput = z.infer<
-  typeof UpdateCalorieRecordSchema
->;
 export type ListCalorieRecordsInput = z.infer<typeof ListCalorieRecordsSchema>;
 export type CalorieItemCsvRow = z.infer<typeof CalorieItemCsvRowSchema>;
 export type CalorieRecordCsvRow = z.infer<typeof CalorieRecordCsvRowSchema>;
