@@ -396,7 +396,7 @@ export const ListCalorieRecordsSchema = z.object({
     .max(MAX_CALORIE_WINDOW_OFFSET)
     .default(0)
     .describe(
-      "取得する30日単位の期間。0 は今日までの30日、1 はその前の30日（0～120）。日の境界は現地時刻の4時。省略時は 0",
+      "取得する30日単位の期間。0 は今日までの30日、1 はその前の30日（0～120）。期間は現地時刻の0時で区切る。省略時は 0",
     ),
   tzOffsetMinutes: TimezoneOffsetSchema.describe(
     "期間の日境界を決めるUTCからの時差（分）。日本時間は540",
