@@ -6,7 +6,10 @@
     import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import TaskItem from "./TaskItem.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
+    import {
+        grayButtonClass,
+        surfaceButtonClass,
+    } from "#lib/components/ui/styles.ts";
 
     interface Props {
         tasks: TaskListItem[];
@@ -66,7 +69,7 @@
 
 <div
     bind:this={scrollElement}
-    class="min-h-0 flex-1 overflow-y-auto"
+    class="min-h-0 flex-1 overflow-y-auto sm:[scrollbar-gutter:stable]"
     data-testid="task-list-scroll"
 >
     <div class="relative flex" class:p-4={isLoading}>
@@ -79,68 +82,75 @@
             class="p-4 text-red-600 dark:text-red-400"
         >
             <p>{error}</p>
-            <button type="button" onclick={onRetry} class={grayButtonClass}>
+            <button type="button" onclick={onRetry} class={surfaceButtonClass}>
                 再試行
             </button>
         </div>
     {:else if !isLoading && tasks.length === 0}
         <p class="p-4 text-gray-600 dark:text-gray-400">タスクなし</p>
     {:else if !isLoading}
-        {#each tasks as task (task._key)}
-            <TaskItem
-                {task}
-                {onToggle}
-                {onEdit}
-                hasActionsBelow={!!archivePageActions}
-                isTempTask={isTempTaskId(task.id)}
-                isDragging={dnd.isActive && dnd.draggedId === task.id}
-                isRemoteUpdated={updatedTaskIds?.has(task.id) ?? false}
-                dropIndicator={dnd.isActive && dnd.dropTargetId === task.id
-                    ? dnd.dropPosition
-                    : null}
-                onDragStart={onReorder || onTaskDrop
-                    ? dnd.handleDragStart
-                    : undefined}
-            />
-            {#if archivePageActions}
-                <div
-                    class="flex flex-wrap gap-2 border-b border-gray-200 px-3 pt-1 pb-4 sm:px-5 dark:border-gray-700"
-                >
-                    <button
-                        type="button"
-                        class={grayButtonClass}
-                        aria-label={`完了済みのまま戻す: ${task.title || task.notes.slice(0, 40)}`}
-                        disabled={archivePageActions.disabled}
-                        onclick={() => archivePageActions?.restore(task.id)}
+        <div
+            class="border-y border-gray-200 bg-white sm:mx-4 sm:mb-4 sm:rounded-md sm:border-x dark:border-gray-700 dark:bg-gray-800"
+        >
+            {#each tasks as task (task._key)}
+                <TaskItem
+                    {task}
+                    {onToggle}
+                    {onEdit}
+                    hasActionsBelow={!!archivePageActions}
+                    isTempTask={isTempTaskId(task.id)}
+                    isDragging={dnd.isActive && dnd.draggedId === task.id}
+                    isRemoteUpdated={updatedTaskIds?.has(task.id) ?? false}
+                    dropIndicator={dnd.isActive && dnd.dropTargetId === task.id
+                        ? dnd.dropPosition
+                        : null}
+                    onDragStart={onReorder || onTaskDrop
+                        ? dnd.handleDragStart
+                        : undefined}
+                />
+                {#if archivePageActions}
+                    <div
+                        class="flex flex-wrap gap-2 border-b border-gray-200 px-3 pt-1 pb-4 last:border-b-0 sm:px-4 dark:border-gray-700"
                     >
-                        完了済みのまま戻す
-                    </button>
-                    {#if archivePageActions.previous}
                         <button
                             type="button"
                             class={grayButtonClass}
-                            aria-label={`前のページの末尾へ移す: ${task.title}`}
+                            aria-label={`完了済みのまま戻す: ${task.title || task.notes.slice(0, 40)}`}
                             disabled={archivePageActions.disabled}
-                            onclick={() =>
-                                archivePageActions?.move(task.id, "previous")}
+                            onclick={() => archivePageActions?.restore(task.id)}
                         >
-                            前のページの末尾へ移す
+                            完了済みのまま戻す
                         </button>
-                    {/if}
-                    {#if archivePageActions.next}
-                        <button
-                            type="button"
-                            class={grayButtonClass}
-                            aria-label={`次のページの先頭へ移す: ${task.title}`}
-                            disabled={archivePageActions.disabled}
-                            onclick={() =>
-                                archivePageActions?.move(task.id, "next")}
-                        >
-                            次のページの先頭へ移す
-                        </button>
-                    {/if}
-                </div>
-            {/if}
-        {/each}
+                        {#if archivePageActions.previous}
+                            <button
+                                type="button"
+                                class={grayButtonClass}
+                                aria-label={`前のページの末尾へ移す: ${task.title}`}
+                                disabled={archivePageActions.disabled}
+                                onclick={() =>
+                                    archivePageActions?.move(
+                                        task.id,
+                                        "previous",
+                                    )}
+                            >
+                                前のページの末尾へ移す
+                            </button>
+                        {/if}
+                        {#if archivePageActions.next}
+                            <button
+                                type="button"
+                                class={grayButtonClass}
+                                aria-label={`次のページの先頭へ移す: ${task.title}`}
+                                disabled={archivePageActions.disabled}
+                                onclick={() =>
+                                    archivePageActions?.move(task.id, "next")}
+                            >
+                                次のページの先頭へ移す
+                            </button>
+                        {/if}
+                    </div>
+                {/if}
+            {/each}
+        </div>
     {/if}
 </div>

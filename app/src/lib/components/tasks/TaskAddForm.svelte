@@ -115,9 +115,9 @@
 </script>
 
 <div
-    class="max-h-[calc(100%-16rem)] shrink-0 overflow-y-auto border-b border-gray-200 px-3 py-2 sm:px-4 dark:border-gray-700 {attachmentInput.isDragOver
+    class="max-h-[calc(100%-16rem)] shrink-0 overflow-y-auto px-3 pb-3 sm:[scrollbar-gutter:stable] sm:px-4 sm:pb-4 {attachmentInput.isDragOver
         ? FILE_DROP_HIGHLIGHT_CLASSES
-        : 'bg-white dark:bg-gray-800'}"
+        : ''}"
     data-testid="task-add-form"
     role="group"
     aria-label="タスク追加フォーム（ファイルドロップ対応）"
@@ -125,8 +125,16 @@
     ondragleave={attachmentInput.ondragleave}
     ondrop={attachmentInput.ondrop}
 >
-    <form onsubmit={handleSubmit} class="flex flex-col gap-2">
-        <div class="flex items-start gap-2">
+    <form
+        onsubmit={handleSubmit}
+        class="flex flex-col gap-2 rounded-md border border-gray-300 bg-white focus-within:border-blue-500 dark:border-gray-600 dark:bg-gray-800"
+        class:pb-3={expanded}
+    >
+        <div
+            class="flex items-start gap-2"
+            class:pr-2={expanded}
+            class:pt-2={expanded}
+        >
             <textarea
                 bind:value
                 data-recovery-key={`task-add:${listId}`}
@@ -136,7 +144,7 @@
                 onblur={handleBlur}
                 onkeydown={handleKeydown}
                 onpaste={attachmentInput.onpaste}
-                class="flex-1 resize-none rounded border border-gray-200 px-3 py-1.5 text-base focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="min-w-0 flex-1 resize-none rounded-md bg-transparent px-3 py-2.5 text-base focus:outline-none sm:px-4 dark:text-gray-100"
             ></textarea>
             {#if expanded}
                 <button
@@ -151,7 +159,7 @@
         </div>
         {#if expanded}
             <label
-                class="flex w-fit cursor-pointer items-center gap-1.5 text-base text-gray-600 dark:text-gray-300"
+                class="mx-3 flex w-fit cursor-pointer items-center gap-1.5 text-base text-gray-600 sm:mx-4 dark:text-gray-300"
                 onfocusin={() => (formFocused = true)}
                 onfocusout={handleBlur}
             >
@@ -164,6 +172,7 @@
                 TODO
             </label>
             <div
+                class="px-3 sm:px-4"
                 onfocusin={() => (formFocused = true)}
                 onfocusout={handleBlur}
                 role="group"
@@ -171,7 +180,11 @@
             >
                 <TagEditor bind:tags candidates={listTagCandidates} />
             </div>
-            <div onfocusin={() => (formFocused = true)} onfocusout={handleBlur}>
+            <div
+                class="px-3 sm:px-4"
+                onfocusin={() => (formFocused = true)}
+                onfocusout={handleBlur}
+            >
                 <AttachmentPicker
                     attachments={selectedAttachments}
                     onAdd={addAttachments}

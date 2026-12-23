@@ -97,19 +97,23 @@
 </script>
 
 <div
-    class="relative flex items-start gap-3 border-gray-200 px-3 pt-3 hover:bg-gray-50 sm:px-5 dark:border-gray-700 dark:hover:bg-gray-700"
-    class:border-b={!hasActionsBelow}
-    class:pb-3={!hasActionsBelow}
+    class="relative flex items-start gap-3 border-gray-200 px-3 pt-3 first:rounded-t-md hover:bg-gray-50 sm:px-4 dark:border-gray-700 dark:hover:bg-gray-700 {hasActionsBelow
+        ? ''
+        : 'border-b pb-3 last:rounded-b-md last:border-b-0'}"
     class:opacity-50={isDragging}
     data-status={task.status}
-    class:border-t-2={dropIndicator === "before"}
-    class:border-t-blue-500={dropIndicator === "before"}
-    class:border-b-2={dropIndicator === "after"}
-    class:border-b-blue-500={dropIndicator === "after"}
     data-testid="task-item"
     data-reorder-id={isTempTask ? undefined : task.id}
     role="listitem"
 >
+    {#if dropIndicator}
+        <div
+            class="pointer-events-none absolute inset-x-0 h-0.5 bg-blue-500 {dropIndicator ===
+            'before'
+                ? '-top-px'
+                : '-bottom-px'}"
+        ></div>
+    {/if}
     <input
         type="checkbox"
         aria-label={checkboxName}
@@ -121,7 +125,7 @@
         disabled={isTempTask}
     />
     <div
-        class="min-w-0 flex-1 wrap-break-word break-all"
+        class="min-h-12 min-w-0 flex-1 wrap-break-word break-all"
         class:line-through={isCompleted}
         data-testid="task-text"
     >
@@ -211,69 +215,71 @@
             </div>
         {/if}
     </div>
-    <div class="flex shrink-0 flex-col gap-1">
-        <button
-            onclick={isTempTask ? undefined : () => onEdit(task)}
-            class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
-            data-testid="task-edit-btn"
-            aria-label="タスクを編集"
-            disabled={isTempTask}
-            title="編集"
-        >
-            ✏️
-        </button>
-        <div
-            class="relative"
-            use:menuBehavior={{
-                open: copyMenuOpen,
-                onClose: () => (copyMenuOpen = false),
-            }}
-        >
+    <div class="flex shrink-0 flex-col items-end gap-1">
+        <div class="flex gap-1">
             <button
-                onclick={() => (copyMenuOpen = !copyMenuOpen)}
-                class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
-                data-testid="task-copy-btn"
-                aria-label="タスクをコピー"
-                title="コピー"
+                onclick={isTempTask ? undefined : () => onEdit(task)}
+                class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+                data-testid="task-edit-btn"
+                aria-label="タスクを編集"
+                disabled={isTempTask}
+                title="編集"
             >
-                📋
+                ✏️
             </button>
-            {#if copyMenuOpen}
-                <div
-                    class={menuFrameClass}
-                    data-menu-frame
-                    role="menu"
-                    data-testid="task-copy-menu"
+            <div
+                class="relative"
+                use:menuBehavior={{
+                    open: copyMenuOpen,
+                    onClose: () => (copyMenuOpen = false),
+                }}
+            >
+                <button
+                    onclick={() => (copyMenuOpen = !copyMenuOpen)}
+                    class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+                    data-testid="task-copy-btn"
+                    aria-label="タスクをコピー"
+                    title="コピー"
                 >
-                    <button
-                        class={menuItemClass}
-                        onclick={copyAll}
-                        disabled={!task.title && !task.notes}
-                        data-testid="task-copy-all"
-                        role="menuitem"
+                    📋
+                </button>
+                {#if copyMenuOpen}
+                    <div
+                        class={menuFrameClass}
+                        data-menu-frame
+                        role="menu"
+                        data-testid="task-copy-menu"
                     >
-                        全体をコピー
-                    </button>
-                    <button
-                        class={menuItemClass}
-                        onclick={copyTitle}
-                        disabled={!task.title}
-                        data-testid="task-copy-title"
-                        role="menuitem"
-                    >
-                        タイトルのみ
-                    </button>
-                    <button
-                        class={menuItemClass}
-                        onclick={copyNotes}
-                        disabled={!task.notes}
-                        data-testid="task-copy-notes"
-                        role="menuitem"
-                    >
-                        内容のみ
-                    </button>
-                </div>
-            {/if}
+                        <button
+                            class={menuItemClass}
+                            onclick={copyAll}
+                            disabled={!task.title && !task.notes}
+                            data-testid="task-copy-all"
+                            role="menuitem"
+                        >
+                            全体をコピー
+                        </button>
+                        <button
+                            class={menuItemClass}
+                            onclick={copyTitle}
+                            disabled={!task.title}
+                            data-testid="task-copy-title"
+                            role="menuitem"
+                        >
+                            タイトルのみ
+                        </button>
+                        <button
+                            class={menuItemClass}
+                            onclick={copyNotes}
+                            disabled={!task.notes}
+                            data-testid="task-copy-notes"
+                            role="menuitem"
+                        >
+                            内容のみ
+                        </button>
+                    </div>
+                {/if}
+            </div>
         </div>
         {#if notesClamped || notesExpanded}
             <NotesExpandButton
@@ -286,7 +292,7 @@
         <div class="flex flex-col items-center gap-1">
             {#if onDragStart}
                 <span
-                    class="mt-0.5 touch-none text-gray-400 select-none dark:text-gray-500"
+                    class="mt-1 touch-none text-gray-400 select-none dark:text-gray-500"
                     class:cursor-grab={!isTempTask}
                     class:cursor-grabbing={!isTempTask && isDragging}
                     class:cursor-not-allowed={isTempTask}

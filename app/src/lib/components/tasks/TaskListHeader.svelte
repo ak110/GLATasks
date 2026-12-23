@@ -1,8 +1,8 @@
 <script lang="ts">
     import {
         actionAreaClass,
-        grayButtonClass,
         nameAreaClass,
+        surfaceButtonClass,
     } from "#lib/components/ui/styles.ts";
 
     interface Props {
@@ -15,7 +15,7 @@
 </script>
 
 <div
-    class="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-blue-50 px-4 py-3 dark:border-gray-700 dark:bg-blue-900/30"
+    class="flex shrink-0 items-center justify-between gap-2 px-3 pt-4 pb-3 sm:[scrollbar-gutter:stable] sm:overflow-y-hidden sm:px-4"
 >
     <div class="flex min-w-0 flex-1 items-center gap-1">
         <button
@@ -46,7 +46,7 @@
     </div>
     <button
         onclick={onClear}
-        class="{grayButtonClass} {actionAreaClass}"
+        class="{surfaceButtonClass} {actionAreaClass}"
         title="完了済みタスクを非表示にする"
     >
         <span class="sm:hidden">非表示</span><span class="hidden sm:inline">

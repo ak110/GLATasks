@@ -542,7 +542,9 @@
     />
 
     <main
-        class="flex-1 flex-col bg-white sm:flex dark:bg-gray-800"
+        class="flex-1 flex-col sm:flex {isSearching
+            ? 'bg-white dark:bg-gray-800'
+            : 'bg-gray-100 dark:bg-gray-900'}"
         class:flex={mobileView === "tasks"}
         class:hidden={mobileView !== "tasks"}
         class:min-h-0={!isSearching}
@@ -635,7 +637,7 @@
             {/if}
         {:else}
             <div class="flex flex-1 items-center justify-center">
-                <p class="text-gray-400 dark:text-gray-500">
+                <p class="text-gray-600 dark:text-gray-400">
                     サイドバーからリストを選択してください
                 </p>
             </div>

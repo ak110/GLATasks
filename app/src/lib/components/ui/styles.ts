@@ -21,6 +21,8 @@ export const actionAreaClass = "shrink-0";
 
 export const grayButtonClass =
   "cursor-pointer rounded bg-gray-100 px-3 py-1.5 text-base text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600";
+export const surfaceButtonClass =
+  "cursor-pointer rounded border border-gray-300 bg-white px-3 py-1.5 text-base text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700";
 export const primaryButtonClass =
   "cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50";
 export const dangerButtonClass =

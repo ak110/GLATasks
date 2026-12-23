@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
+    import { surfaceButtonClass } from "#lib/components/ui/styles.ts";
 
     let {
         data,
@@ -29,11 +29,11 @@
 {#if pageCount > 1}
     <nav
         aria-label="ページ切り替え"
-        class="flex shrink-0 flex-wrap items-center justify-center gap-3 p-2"
+        class="flex shrink-0 flex-wrap items-center justify-center gap-3 p-2 text-gray-800 dark:text-gray-100"
     >
         <button
             type="button"
-            class={grayButtonClass}
+            class={surfaceButtonClass}
             disabled={data.page === 0}
             onclick={() => onPage(data.page - 1)}
         >
@@ -42,7 +42,7 @@
         <span role="status">{data.page + 1} / {pageCount}</span>
         <button
             type="button"
-            class={grayButtonClass}
+            class={surfaceButtonClass}
             disabled={data.page + 1 >= pageCount}
             onclick={() => onPage(data.page + 1)}
         >
@@ -53,13 +53,13 @@
                 type="number"
                 name="page"
                 aria-label="ページ番号"
-                class="w-20 rounded border px-2 py-1"
+                class="w-20 rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800"
                 min="1"
                 max={pageCount}
                 value={data.page + 1}
                 required
             />
-            <button type="submit" class={grayButtonClass}>移動</button>
+            <button type="submit" class={surfaceButtonClass}>移動</button>
         </form>
     </nav>
 {/if}
