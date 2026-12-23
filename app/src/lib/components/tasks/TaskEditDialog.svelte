@@ -13,6 +13,10 @@
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
+    import { createDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
+    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
     import type { AttachmentMeta, TagInfo } from "#lib/types.ts";
@@ -22,6 +26,8 @@
         type RouterInputs,
         type RouterOutputs,
     } from "#lib/client/trpc.ts";
+    import { taskText } from "#lib/client/outbox/operations.ts";
+    import { splitNotes, splitTitle } from "#lib/text-split.ts";
     import { outbox } from "#lib/client/outbox/index.ts";
     import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
@@ -78,6 +84,7 @@
     let localMoveTo = $state("");
     let localCompleted = $state(false);
     let localTags = $state<TagInfo[]>([]);
+    let localTagInput = $state("");
     let localKind = $state<TaskEditSubmission["kind"]>("normal");
     let textareaEl = $state<HTMLTextAreaElement | null>(null);
     let saving = $state<{
@@ -89,25 +96,57 @@
     let attachmentOperations = $state(0);
     const attachmentInput = createAttachmentInput(handleAddAttachments);
 
-    let baselineText = $state("");
-    let baselineMoveTo = $state("");
-    let baselineCompleted = $state(false);
-    let baselineTagsKey = $state("[]");
-    let baselineKind = $state<TaskEditSubmission["kind"]>("normal");
+    const draft = createDraft({
+        key: () => draftKeys.taskEdit(taskId),
+        read: () => ({
+            text: localText,
+            tags: localTags.map(({ name, color }) => ({ name, color })),
+            tagInput: localTagInput,
+            kind: localKind,
+            completed: localCompleted,
+            moveTo: localMoveTo,
+        }),
+        apply: (value) => {
+            localText = value.text;
+            localTags = value.tags;
+            localTagInput = value.tagInput;
+            localKind = value.kind;
+            localCompleted = value.completed;
+            localMoveTo = lists.some(({ id }) => String(id) === value.moveTo)
+                ? value.moveTo
+                : moveTo;
+        },
+        normalize: (value) => ({
+            ...value,
+            text: taskText({
+                title: splitTitle(value.text),
+                notes: splitNotes(value.text),
+            }),
+            tagInput: "",
+        }),
+    });
+    type EditValue = Parameters<typeof draft.open>[0];
+
+    function describeEdit(value: EditValue): string {
+        const list = lists.find(({ id }) => String(id) === value.moveTo);
+        const marks = [
+            value.completed ? "完了" : "未完了",
+            ...(value.kind === "todo" ? ["TODO"] : []),
+        ];
+        return [
+            value.text,
+            "",
+            `状態: ${marks.join("、")}`,
+            `タグ: ${value.tags.map((tag) => tag.name).join("、") || "なし"}`,
+            `リスト: ${list?.title ?? "なし"}`,
+        ].join("\n");
+    }
 
     let localAttachments = $state<AttachmentMeta[]>([]);
     $effect(() => {
         if (!open) return;
         localAttachments = attachments;
     });
-
-    const isDirty = $derived(
-        localText !== baselineText ||
-            localMoveTo !== baselineMoveTo ||
-            localCompleted !== baselineCompleted ||
-            JSON.stringify(localTags) !== baselineTagsKey ||
-            localKind !== baselineKind,
-    );
 
     let prevOpen = false;
     let prevSessionId: number | undefined;
@@ -117,46 +156,34 @@
             open &&
             (!prevOpen || prevSessionId !== sessionId || prevTaskId !== taskId)
         ) {
-            localText = text;
-            localMoveTo = moveTo;
-            localCompleted = completed;
-            localTags = [...tags];
-            localKind = kind;
+            draft.open(
+                {
+                    text,
+                    tags: [...tags],
+                    tagInput: "",
+                    kind,
+                    completed,
+                    moveTo,
+                },
+                "edit",
+            );
             saving = undefined;
             attachmentOperations = 0;
             thumbnails.close();
             queueMicrotask(() => textareaEl?.focus());
-        }
+        } else if (!open) draft.close();
         prevOpen = open;
         prevSessionId = sessionId;
         prevTaskId = taskId;
     });
 
-    $effect(() => {
-        if (!open) return;
-        baselineText = text;
-        baselineMoveTo = moveTo;
-        baselineCompleted = completed;
-        baselineTagsKey = JSON.stringify(tags);
-        baselineKind = kind;
-    });
-
-    function inputSnapshot() {
-        return JSON.stringify([
-            localText,
-            localMoveTo,
-            localCompleted,
-            localTags,
-            localKind,
-        ]);
-    }
-
     async function handleSubmit(closeAfter: boolean) {
-        if (saving || !open) return;
+        if (saving || !open || draft.conflict) return;
+        const submission = draft.submission();
         const request = {
             sessionId,
             taskId,
-            snapshot: inputSnapshot(),
+            snapshot: submission.value,
             closeAfter,
         };
         saving = request;
@@ -175,15 +202,17 @@
                     open &&
                     sessionId === request.sessionId &&
                     taskId === request.taskId &&
-                    inputSnapshot() === request.snapshot,
+                    draft.submission().value === request.snapshot,
             );
+            const unchanged = draft.submission().value === request.snapshot;
+            if (success) settleDraft(submission);
             if (
                 success &&
                 closeAfter &&
                 open &&
                 sessionId === request.sessionId &&
                 taskId === request.taskId &&
-                inputSnapshot() === request.snapshot
+                unchanged
             ) {
                 onClose();
             }
@@ -295,11 +324,13 @@
     title="タスクの編集"
     widthClass="max-w-4xl"
     {onClose}
-    dirty={isDirty}
     initialFocus={() => textareaEl}
     onkeydown={handleDialogKeydown}
 >
+    <DraftChoice {draft} describe={describeEdit} focus={() => textareaEl} />
     <div
+        hidden={draft.conflict !== undefined}
+        data-draft
         role="group"
         aria-label="タスク編集フォーム（ファイルドロップ対応）"
         class={attachmentInput.isDragOver
@@ -309,6 +340,7 @@
         ondragleave={attachmentInput.ondragleave}
         ondrop={attachmentInput.ondrop}
     >
+        <DraftNotice {draft} focus={() => textareaEl} class="mb-4" />
         <div class="mb-4 flex items-center gap-4">
             <label class={choiceLabelClass}>
                 <input
@@ -345,7 +377,11 @@
         </div>
         <div class="mb-4" role="group" aria-labelledby="edit-tags-label">
             <p id="edit-tags-label" class={fieldLabelClass}>タグ</p>
-            <TagEditor bind:tags={localTags} candidates={listTagCandidates} />
+            <TagEditor
+                bind:tags={localTags}
+                bind:input={localTagInput}
+                candidates={listTagCandidates}
+            />
         </div>
         <div class="mb-4" role="group" aria-label="添付ファイル">
             <BusyIndicator

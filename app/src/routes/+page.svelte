@@ -16,7 +16,6 @@
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
-    import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
     import { uploadAttachment } from "#lib/client/attachments/attachment-utils.ts";
     import type { TaskStatus } from "#lib/schemas.ts";
     import type {
@@ -59,17 +58,6 @@
     $effect(() => {
         void shownView;
         void reconcileVisibleQueryErrorToasts();
-    });
-
-    const hasAddTaskDraft = $derived(state.addTaskText.trim() !== "");
-
-    $effect(() => {
-        const listId = state.selectedListId;
-        if (listId === null || !hasAddTaskDraft) return;
-        return holdUnsavedDraft({
-            key: `task-add-text:${listId}`,
-            serialize: () => state.addTaskText,
-        });
     });
 
     $effect(() => {
@@ -229,7 +217,7 @@
                 input: { listId, text, tags: data.tags, kind: data.kind },
                 queueable: data.attachments.length === 0,
             });
-            await uploadTaskAttachments(result.id, data.attachments);
+            void uploadTaskAttachments(result.id, data.attachments);
             if (
                 state.selectedListId === listId &&
                 state.showType !== "archived"
@@ -355,12 +343,19 @@
     }
 
     async function submitRenameList(newTitle: string) {
-        const { listId, currentTitle } = state.dialogs.renameListDialog;
-        state.dialogs.renameListDialog.open = false;
-        if (!newTitle || newTitle === currentTitle) return;
-        try {
-            await renameListMutation.mutateAsync({ listId, title: newTitle });
-        } catch {}
+        const session = state.dialogs.renameListDialog;
+        const { listId, currentTitle } = session;
+        if (newTitle !== currentTitle) {
+            try {
+                await renameListMutation.mutateAsync({
+                    listId,
+                    title: newTitle,
+                });
+            } catch {
+                return;
+            }
+        }
+        if (state.dialogs.renameListDialog === session) session.open = false;
     }
 
     function deleteList(listId: number) {
@@ -629,12 +624,14 @@
                 />
             {/if}
 
-            <TaskAddForm
-                listId={state.selectedListId}
-                bind:value={state.addTaskText}
-                {listTagCandidates}
-                onSubmit={addTask}
-            />
+            {#key state.selectedListId}
+                <TaskAddForm
+                    listId={state.selectedListId}
+                    bind:hasText={state.hasAddTaskText}
+                    {listTagCandidates}
+                    onSubmit={addTask}
+                />
+            {/key}
 
             <TaskList
                 bind:this={state.taskList}

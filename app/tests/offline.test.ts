@@ -171,6 +171,13 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
     await openCalories(page);
     const input = page.locator("#calorie-record-item");
     const draft = `認証前の品目名_${uniqueTestName("e2e")}`;
+    if (scenario === "期間切替後・退避不能") {
+      await page.evaluate(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        };
+      });
+    }
     await input.fill(draft);
     await input.blur();
     if (scenario !== "期間切替なし") {
@@ -178,13 +185,6 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
       await page.getByRole("button", { name: "前の30日" }).click();
       await expectCalorieRecordPeriod(page, 1, switchedAt);
       await expect(input).toHaveValue(draft);
-    }
-    if (scenario === "期間切替後・退避不能") {
-      await page.evaluate(() => {
-        Storage.prototype.setItem = () => {
-          throw new DOMException("Storage full", "QuotaExceededError");
-        };
-      });
     }
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.tagName))
@@ -228,7 +228,7 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
     await expect(page).toHaveURL(original);
     await expect(input).toHaveValue(draft);
     await expect(banner).toHaveCount(0);
-    await expect(page.getByText("入力中の内容を復元しました。")).toBeVisible();
+    await expect(page.getByText("書きかけを戻しました。")).toBeVisible();
     if (scenario === "期間切替後") {
       await expect(
         page.getByRole("button", { name: "次の30日" }),
@@ -270,11 +270,14 @@ test.describe("入力中の応答の横取り", () => {
         const input = page.locator('textarea[placeholder*="タスクを追加"]');
         const typed = `入力中_${uniqueTestName("e2e")}`;
         await input.fill(typed);
-        await page.evaluate(() => {
-          Storage.prototype.setItem = () => {
-            throw new DOMException("Storage full", "QuotaExceededError");
-          };
-        });
+        await page
+          .getByTestId("task-add-form")
+          .locator('input[type="file"]')
+          .setInputFiles({
+            name: "memo.txt",
+            mimeType: "text/plain",
+            buffer: Buffer.from("a"),
+          });
         await page.evaluate(() => {
           Object.defineProperty(navigator, "userActivation", {
             configurable: true,
@@ -365,7 +368,7 @@ test.describe("入力中の応答の横取り", () => {
       await expect(
         page.getByTestId("connectivity-recovery-banner"),
       ).toHaveCount(0);
-      await expect(page.getByText("入力中の内容を復元しました。")).toHaveCount(
+      await expect(page.getByText("書きかけを戻しました。")).toHaveCount(
         dirty ? 1 : 0,
       );
     });
@@ -419,9 +422,7 @@ test.describe("入力中の応答の横取り", () => {
         await search.fill("");
       }
       await expect(input).toHaveValue(typed);
-      await expect(page.getByText("入力中の内容を復元しました。")).toHaveCount(
-        1,
-      );
+      await expect(page.getByText("書きかけを戻しました。")).toHaveCount(1);
     });
   }
 

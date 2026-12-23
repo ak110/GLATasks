@@ -17,10 +17,7 @@ type EditableField = HTMLInputElement | HTMLTextAreaElement;
 
 const editedFields = new Set<EditableField>();
 
-const unsavedDrafts = new Map<
-  symbol,
-  { key: string; serialize: () => string | undefined } | undefined
->();
+const unsavedDrafts = new Map<symbol, () => boolean>();
 
 function isEditableField(target: EventTarget | null): target is EditableField {
   return (
@@ -30,7 +27,9 @@ function isEditableField(target: EventTarget | null): target is EditableField {
 }
 
 function handleInput(event: Event): void {
-  if (isEditableField(event.target)) editedFields.add(event.target);
+  // pyfltr: allow-comment — 書きかけを残す欄は`drafts.svelte.ts`が扱う。
+  if (isEditableField(event.target) && !event.target.closest("[data-draft]"))
+    editedFields.add(event.target);
 }
 
 export function startEditedFieldTracking(): () => void {
@@ -41,12 +40,12 @@ export function startEditedFieldTracking(): () => void {
   };
 }
 
-export function holdUnsavedDraft(draft?: {
-  key: string;
-  serialize: () => string | undefined;
-}): () => void {
+// pyfltr: allow-comment — 未保存の入力があると申告する。`persisted`は、再読み込みしても戻せるかを返す。
+export function holdUnsavedDraft(
+  persisted: () => boolean = () => false,
+): () => void {
   const token = Symbol("unsaved-draft");
-  unsavedDrafts.set(token, draft);
+  unsavedDrafts.set(token, persisted);
   return () => {
     unsavedDrafts.delete(token);
   };
@@ -85,7 +84,7 @@ export function isUserBusy(): boolean {
 const STORAGE_KEY = "glatasks:auth-recovery-drafts";
 const DRAFT_TTL_MS = 15 * 60_000;
 
-type Entry = { kind: "field" | "draft"; key: string; value: string };
+type Entry = { key: string; value: string };
 type Snapshot = {
   expires: number;
   url: string;
@@ -115,16 +114,10 @@ export function saveRecoveryDrafts(): boolean {
     for (const field of editedFieldsWithValue()) {
       const key = fieldKey(field);
       if (!key || findFields(key).length !== 1) return false;
-      entries.push({ kind: "field", key, value: field.value });
+      entries.push({ key, value: field.value });
     }
-    const keys = new Set<string>();
-    for (const draft of unsavedDrafts.values()) {
-      if (!draft || keys.has(draft.key)) return false;
-      const value = draft.serialize();
-      if (value === undefined) return false;
-      keys.add(draft.key);
-      entries.push({ kind: "draft", key: draft.key, value });
-    }
+    for (const persisted of unsavedDrafts.values())
+      if (!persisted()) return false;
     if (entries.length === 0) return true;
 
     const userId = recoveryUserId?.();
@@ -136,10 +129,7 @@ export function saveRecoveryDrafts(): boolean {
       expires: previous?.expires ?? Date.now() + DRAFT_TTL_MS,
       entries: [
         ...(previous?.entries.filter(
-          (old) =>
-            !entries.some(
-              (entry) => entry.key === old.key && entry.kind === old.kind,
-            ),
+          (old) => !entries.some((entry) => entry.key === old.key),
         ) ?? []),
         ...entries,
       ],
@@ -184,16 +174,6 @@ function restoreEntries(apply: (entry: Entry) => boolean): void {
   } catch {}
 }
 
-export function restoreRecoveryDraft(
-  key: string,
-  apply: (value: string) => boolean,
-): void {
-  restoreEntries(
-    (entry) =>
-      entry.kind === "draft" && entry.key === key && apply(entry.value),
-  );
-}
-
 export function startDraftRecovery(
   userId: () => number | undefined,
   onRestored: () => void,
@@ -202,7 +182,6 @@ export function startDraftRecovery(
   notifyRestored = onRestored;
   const restoreFields = () => {
     restoreEntries((entry) => {
-      if (entry.kind !== "field") return false;
       const fields = findFields(entry.key);
       if (fields.length !== 1) return false;
       const field = fields[0];

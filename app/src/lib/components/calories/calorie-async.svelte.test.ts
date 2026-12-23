@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
 import CalorieRecordTable from "./CalorieRecordTable.svelte";
 import CalorieItemTable from "./CalorieItemTable.svelte";
 import CalorieAutoRecordPanel from "./CalorieAutoRecordPanel.svelte";
@@ -70,6 +71,64 @@ async function editRow(menu: string, index: number) {
 }
 
 describe("カロリーの非同期フォーム", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setDraftUser(1);
+  });
+  afterEach(() => {
+    setDraftUser(undefined);
+    localStorage.clear();
+  });
+
+  it.each(["記録", "品目", "自動記録"])(
+    "%sの編集を開いて閉じても、保存しても、追加欄の書きかけを残す",
+    async (kind) => {
+      const common = {
+        items,
+        onCreate: vi.fn(),
+        onUpdate: vi.fn(() => Promise.resolve()),
+        onDelete: vi.fn(),
+      };
+      const filter = { filterKeywords: [], onClearFilter: vi.fn() };
+      const view =
+        kind === "記録"
+          ? render(CalorieRecordTable, {
+              ...common,
+              ...filter,
+              records,
+              windowOffset: 0,
+              period,
+              onWindowChange: vi.fn(),
+            })
+          : kind === "品目"
+            ? render(CalorieItemTable, { ...common, ...filter })
+            : render(CalorieAutoRecordPanel, { ...common, autoRecords });
+      const added = kind === "記録" ? "飲料" : "追加中の名前";
+      const name = () =>
+        screen.getByLabelText(kind === "品目" ? "品目名" : "品目");
+      const amount = () =>
+        screen.getByLabelText(kind === "品目" ? "kcal" : "数量");
+      await fireEvent.input(name(), { target: { value: added } });
+      await fireEvent.input(amount(), { target: { value: "7" } });
+
+      await editRow(`${kind}の操作`, 0);
+      expect(name()).toHaveValue("食品");
+      await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+      expect(name()).toHaveValue(added);
+      await editRow(`${kind}の操作`, 0);
+      await fireEvent.input(amount(), { target: { value: "5" } });
+      await fireEvent.click(screen.getByRole("button", { name: "保存" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+      expect(name()).toHaveValue(added);
+      expect(amount()).toHaveValue(7);
+      await waitFor(() => expect(localStorage).toHaveLength(1));
+
+      view.unmount();
+    },
+  );
+
   it.each(["記録", "品目", "自動記録"])(
     "%sの追加は送信を始めてから入力欄を空ける",
     async (kind) => {
@@ -373,7 +432,7 @@ describe("カロリーの非同期フォーム", () => {
   );
 
   it.each(["記録", "品目", "自動記録"])(
-    "%sの変更の保存に失敗して戻した入力は、閉じる前に破棄してよいかを尋ねる",
+    "%sの変更の保存に失敗したら入力を戻し、閉じて開き直しても続きから書ける",
     async (kind) => {
       const onUpdate = vi.fn(() => Promise.reject(new Error("失敗")));
       const common = { items, onCreate: vi.fn(), onUpdate, onDelete: vi.fn() };
@@ -404,13 +463,11 @@ describe("カロリーの非同期フォーム", () => {
       await fireEvent.click(
         within(restored).getByRole("button", { name: "閉じる" }),
       );
-      await fireEvent.click(
-        within(screen.getByRole("dialog", { name: "変更の破棄" })).getByRole(
-          "button",
-          { name: "破棄して閉じる" },
-        ),
-      );
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await editRow(`${kind}の操作`, 0);
+      expect(screen.getByLabelText(field)).toHaveValue(3);
+      expect(screen.getByText("書きかけを戻しました。")).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
 
       await editRow(`${kind}の操作`, 1);
       await new Promise((resolve) => setTimeout(resolve, 0));

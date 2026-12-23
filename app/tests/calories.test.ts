@@ -692,14 +692,14 @@ test.describe("calories", () => {
       await expect(recordDialog.getByLabel("数量")).toHaveValue("2");
       await recordDialog.getByLabel("数量").fill("9");
       await recordDialog.getByRole("button", { name: "閉じる" }).click();
-      await page
-        .getByRole("dialog", { name: "変更の破棄" })
-        .getByRole("button", { name: "破棄して閉じる" })
-        .click();
       await expect(recordDialog).toHaveCount(0);
       await expect(recordRow).toContainText("240");
       await openRecordMenu(recordRow);
       await recordRow.getByRole("menuitem", { name: "編集" }).click();
+      await expect(recordDialog.getByLabel("数量")).toHaveValue("9");
+      await recordDialog
+        .getByRole("button", { name: "元の内容に戻す" })
+        .click();
       await expect(recordDialog.getByLabel("数量")).toHaveValue("2");
       await recordDialog.getByLabel("数量").fill("3");
       const updateRecordResponse = waitForSuccessfulMutationResponse(
@@ -729,24 +729,15 @@ test.describe("calories", () => {
       );
       await itemDialog.getByLabel("品目名").fill("");
       await itemDialog.getByLabel("品目名").pressSequentially("保存しない品目");
-      const discardDialog = page.getByRole("dialog", { name: "変更の破棄" });
-      for (let count = 0; count < 2; count++) {
-        await page.keyboard.press("Escape");
-        await expect(discardDialog).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(discardDialog).toHaveCount(0);
-        await expect(itemDialog.getByLabel("品目名")).toHaveValue(
-          "保存しない品目",
-        );
-      }
       await page.keyboard.press("Escape");
-      await discardDialog
-        .getByRole("button", { name: "破棄して閉じる" })
-        .click();
       await expect(itemDialog).toHaveCount(0);
       await expect(itemRow).toContainText(itemName);
       await openItemMenu(itemRow);
       await itemRow.getByRole("menuitem", { name: "編集" }).click();
+      await expect(itemDialog.getByLabel("品目名")).toHaveValue(
+        "保存しない品目",
+      );
+      await itemDialog.getByRole("button", { name: "元の内容に戻す" }).click();
       await expect(itemDialog.getByLabel("品目名")).toHaveValue(itemName);
       await itemDialog.getByLabel("品目名").fill(renamed);
       const updateItemResponse = waitForSuccessfulMutationResponse(

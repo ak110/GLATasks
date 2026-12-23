@@ -6,7 +6,7 @@ import {
   type SendFailure,
   type StoredOperation,
 } from "./operations.ts";
-import type { OutboxLocks, OutboxStore } from "./store.ts";
+import type { OutboxLocks, OutboxStore, ResolvedId } from "./store.ts";
 
 // pyfltr: allow-comment — 画面へ重ねる操作。`sentId`があれば送信済みで、一覧の取り直しを待っている。
 export type OutboxEntry = { operation: Operation; sentId?: number };
@@ -26,6 +26,8 @@ export interface OutboxDependencies {
   // pyfltr: allow-comment — 送った操作の一覧を取り直し、最新の値を得られたかを返す。
   refresh: (operations: readonly Operation[]) => Promise<boolean>;
   onQueued?: () => void;
+  // pyfltr: allow-comment — 仮のIDが実際のIDに替わったことを伝える。
+  onResolved?: (operation: Operation, resolved: ResolvedId) => void;
   // pyfltr: allow-comment — 保存した操作が変わったことを他のタブへ伝える。
   announce?: () => void;
 }
@@ -181,7 +183,11 @@ export function createOutbox(dependencies: OutboxDependencies) {
     }
     const resolved =
       "localId" in operation ? { localId: operation.localId, id } : undefined;
-    if (resolved) resolvedIds.set(resolved.localId, id);
+    if (resolved) {
+      resolvedIds.set(resolved.localId, id);
+      if (currentUser === userId)
+        dependencies.onResolved?.(operation, resolved);
+    }
     if (currentUser === userId)
       settling = [...settling, { operation, sentId: id }];
     await store.complete(operation, resolved);

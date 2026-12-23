@@ -24,6 +24,18 @@
     import TagEditor from "#lib/components/tasks/TagEditor.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import RecurrenceEditor from "./RecurrenceEditor.svelte";
+    import {
+        buildRrule,
+        defaultRecurrence,
+        loadRecurrence,
+        startDateOf,
+        type RecurrenceFields,
+    } from "./recurrence-form.ts";
+    import { describeSchedule } from "#lib/schedule-utils.ts";
+    import { createDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
+    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import ScheduleList from "./ScheduleList.svelte";
 
     interface Props {
@@ -48,15 +60,66 @@
     let formTitle = $state("");
     let titleError = $state("");
     let titleInputEl = $state<HTMLInputElement>();
-    let recurrenceDraft = $state("");
+    let recurrence = $state<RecurrenceFields>(defaultRecurrence());
     let formTags = $state<TagInfo[]>([]);
+    let formTagInput = $state("");
+    let startDate = $state.raw(startDateOf(undefined));
     let formSession = 0;
     let pending = $state(false);
+
+    const draft = createDraft({
+        key: () => {
+            if (formTarget === null || listId === null) return;
+            return formTarget === "new"
+                ? draftKeys.scheduleAdd(listId)
+                : draftKeys.scheduleEdit(formTarget.id);
+        },
+        read: () => ({
+            title: formTitle,
+            tags: formTags.map(({ name, color }) => ({ name, color })),
+            tagInput: formTagInput,
+            recurrence,
+        }),
+        apply: (value) => {
+            formTitle = value.title;
+            formTags = value.tags;
+            formTagInput = value.tagInput;
+            recurrence = { ...value.recurrence };
+        },
+        normalize: (value) => ({
+            ...value,
+            title: value.title.trim(),
+            tagInput: "",
+        }),
+    });
+    type FormValue = Parameters<typeof draft.open>[0];
+
+    function describeForm(value: FormValue): string {
+        const { timeStr, endCondition, count, untilDateStr } = value.recurrence;
+        let rule = "未入力の繰り返し";
+        // pyfltr: allow-comment — 時刻などを空にした書きかけでは、繰り返しを組み立てられない。
+        try {
+            rule = describeSchedule(buildRrule(value.recurrence, startDate));
+        } catch {}
+        const end =
+            endCondition === "count"
+                ? `${count}回`
+                : endCondition === "until"
+                  ? `${untilDateStr}まで`
+                  : "無期限";
+        return [
+            value.title,
+            `タグ: ${value.tags.map((tag) => tag.name).join("、") || "なし"}`,
+            `${rule} ${timeStr}`,
+            `終了条件: ${end}`,
+        ].join("\n");
+    }
 
     $effect(() => {
         void listId;
         void open;
         formSession++;
+        draft.close();
         formTarget = null;
         confirmDeleteTarget = null;
     });
@@ -91,28 +154,42 @@
     function openNewForm() {
         formSession++;
         formTarget = "new";
-        formTitle = "";
         titleError = "";
-        formTags = [];
+        startDate = startDateOf(undefined);
+        draft.open(
+            {
+                title: "",
+                tags: [],
+                tagInput: "",
+                recurrence: defaultRecurrence(),
+            },
+            "add",
+        );
     }
 
     function openEditForm(schedule: ScheduleInfo) {
         formSession++;
         formTarget = schedule;
-        formTitle = schedule.title;
         titleError = "";
-        formTags = schedule.tags;
+        startDate = startDateOf(schedule.rrule);
+        draft.open(
+            {
+                title: schedule.title,
+                tags: schedule.tags,
+                tagInput: "",
+                recurrence: loadRecurrence(schedule.rrule),
+            },
+            "edit",
+        );
     }
 
     function closeForm() {
         formSession++;
+        draft.close();
         formTarget = null;
     }
 
-    async function handleRecurrenceSubmit(
-        input: Pick<RouterInputs["schedules"]["create"], "rrule">,
-        isCurrent: () => boolean,
-    ) {
+    async function handleRecurrenceSubmit(rrule: string) {
         const title = formTitle.trim();
         if (!title) {
             titleError = "タイトルを入力してください。";
@@ -121,7 +198,7 @@
         }
         if (listId === null || formTarget === null || pending) return;
         const session = formSession;
-        const snapshot = JSON.stringify([formTitle, formTags, formTarget]);
+        const submission = draft.submission();
         const target = formTarget;
         const targetListId = listId;
         const tags = formTags.map((tag) => ({ ...tag }));
@@ -132,22 +209,23 @@
                     listId: targetListId,
                     title,
                     tags,
-                    rrule: input.rrule,
+                    rrule,
                 });
             } else {
                 await updateMut.mutateAsync({
                     scheduleId: target.id,
                     title,
                     tags,
-                    rrule: input.rrule,
+                    rrule,
                 });
             }
+            const unchanged = submission.value === draft.submission().value;
+            settleDraft(submission);
             if (
                 session === formSession &&
                 open &&
                 targetListId === listId &&
-                isCurrent() &&
-                snapshot === JSON.stringify([formTitle, formTags, formTarget])
+                unchanged
             )
                 closeForm();
         } catch (error) {
@@ -203,47 +281,59 @@
           : "定期TODOの編集"}
     widthClass="max-w-lg"
     onClose={formTarget === null ? onClose : closeForm}
-    draft={formTarget === null
-        ? undefined
-        : JSON.stringify([formTitle, formTags, recurrenceDraft])}
+    initialFocus={() => titleInputEl}
     testId="schedule-dialog"
 >
-    {#if formTarget !== null}
-        <div class="mb-4">
-            <label class={fieldLabelClass} for="schedule-title">
-                タイトル
-            </label>
-            <input
-                id="schedule-title"
-                bind:this={titleInputEl}
-                oninput={() => (titleError = "")}
-                aria-invalid={titleError ? "true" : undefined}
-                aria-describedby={titleError
-                    ? "schedule-title-error"
-                    : undefined}
-                type="text"
-                bind:value={formTitle}
-                class="w-full {inputClass}"
-                data-testid="schedule-title-input"
-            />
-            {#if titleError}<p
-                    id="schedule-title-error"
-                    role="alert"
-                    class="mt-1 {errorTextClass}"
-                >
-                    {titleError}
-                </p>{/if}
-        </div>
-        <div class="mb-4">
-            <span class={fieldLabelClass}> タグ </span>
-            <TagEditor bind:tags={formTags} candidates={[]} />
-        </div>
-        <RecurrenceEditor
-            {pending}
-            value={formTarget === "new" ? null : formTarget}
-            onSubmit={handleRecurrenceSubmit}
-            bind:draft={recurrenceDraft}
+    {#if draft.conflict}
+        <DraftChoice
+            {draft}
+            describe={describeForm}
+            focus={() => titleInputEl}
         />
+    {:else if formTarget !== null}
+        <div data-draft>
+            <DraftNotice {draft} focus={() => titleInputEl} class="mb-4" />
+            <div class="mb-4">
+                <label class={fieldLabelClass} for="schedule-title">
+                    タイトル
+                </label>
+                <input
+                    id="schedule-title"
+                    bind:this={titleInputEl}
+                    oninput={() => (titleError = "")}
+                    aria-invalid={titleError ? "true" : undefined}
+                    aria-describedby={titleError
+                        ? "schedule-title-error"
+                        : undefined}
+                    type="text"
+                    bind:value={formTitle}
+                    class="w-full {inputClass}"
+                    data-testid="schedule-title-input"
+                />
+                {#if titleError}<p
+                        id="schedule-title-error"
+                        role="alert"
+                        class="mt-1 {errorTextClass}"
+                    >
+                        {titleError}
+                    </p>{/if}
+            </div>
+            <div class="mb-4">
+                <span class={fieldLabelClass}> タグ </span>
+                <TagEditor
+                    bind:tags={formTags}
+                    bind:input={formTagInput}
+                    candidates={[]}
+                />
+            </div>
+            <RecurrenceEditor
+                {pending}
+                {startDate}
+                submitLabel={formTarget === "new" ? "追加" : "保存"}
+                onSubmit={handleRecurrenceSubmit}
+                bind:fields={recurrence}
+            />
+        </div>
     {:else}
         <div class="relative flex">
             <BusyIndicator busy={schedulesQuery.isPending} label="読み込み中" />

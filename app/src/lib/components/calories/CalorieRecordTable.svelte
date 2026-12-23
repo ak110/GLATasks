@@ -27,6 +27,16 @@
     } from "#lib/date-time.ts";
     import { onMount } from "svelte";
 
+    import {
+        createDraft,
+        dropDraft,
+        settleDraft,
+        type DraftSubmission,
+    } from "#lib/client/ui/drafts.svelte.ts";
+    import { numberText } from "./number-text.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
+    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import { startMinuteTicker } from "#lib/client/minute-ticker.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
@@ -92,52 +102,55 @@
         filterKeywords,
         onClearFilter,
     }: Props = $props();
-    type Editing = {
+    type Conversion =
+        | {
+              kind: "temporary";
+              itemKcal: number;
+              quantity: number;
+              kcal: number;
+          }
+        | {
+              kind: "regular";
+              item: Item;
+              previousKcal: number;
+              quantity: number;
+          };
+    type Fields = {
+        consumedAt: string;
+        quantity: string;
+        keepTemporary: boolean;
+    };
+    type EditState = Fields & {
         session: symbol;
         record: RecordRow;
         openedAt: number;
-        keepTemporary: boolean;
+        itemName: string;
+        conversion?: Conversion;
     };
-    type FormState =
-        | { kind: "add"; session: symbol; keepTemporary: boolean }
-        | (Editing & { kind: "edit" })
-        | (Editing & {
-              kind: "temporary";
-              conversion: { itemKcal: number; quantity: number; kcal: number };
-          })
-        | (Editing & {
-              kind: "regular";
-              conversion: {
-                  item: Item;
-                  previousKcal: number;
-                  quantity: number;
-              };
-          });
-    let form = $state<FormState>({
-        kind: "add",
-        session: Symbol(),
+    const DEFAULT_QUANTITY = "1";
+    let addSession = Symbol();
+    let add = $state<Fields>({
+        consumedAt: formatLocalMinute(new Date()),
+        quantity: DEFAULT_QUANTITY,
         keepTemporary: false,
     });
-    const editingId = $derived(
-        form.kind === "add" ? undefined : form.record.id,
-    );
-    const keepTemporary = $derived(form.keepTemporary);
+    let consumedAtEdited = $state(false);
+    let editing = $state<EditState>();
+    const fields = $derived(editing ?? add);
     const conversion = $derived(
-        form.kind === "temporary" ? form.conversion : undefined,
+        editing?.conversion?.kind === "temporary"
+            ? editing.conversion
+            : undefined,
     );
     const regularConversion = $derived(
-        form.kind === "regular" ? form.conversion : undefined,
+        editing?.conversion?.kind === "regular"
+            ? editing.conversion
+            : undefined,
     );
     let pending = $state(0);
     let openMenuId = $state<number | undefined>();
-    const DEFAULT_QUANTITY = "1";
-    let consumedAt = $state(formatLocalMinute(new Date()));
-    let consumedAtEdited = $state(false);
-    let editItemName = $state("");
-    const itemName = $derived(
-        editingId === undefined ? addItemName : editItemName,
-    );
-    let quantity = $state(DEFAULT_QUANTITY);
+    const itemName = $derived(editing?.itemName ?? addItemName);
+    let addForm = $state<HTMLFormElement | undefined>();
     let editForm = $state<HTMLFormElement | undefined>();
     const visibleRecords = $derived(
         records.filter((record) => {
@@ -151,15 +164,18 @@
         items.find((item) => item.name === itemName.trim()),
     );
     const temporary = $derived(
-        itemName.trim() !== "" && (keepTemporary || matchedItem === undefined),
+        itemName.trim() !== "" &&
+            (fields.keepTemporary || matchedItem === undefined),
     );
-    const convertible = $derived(!keepTemporary && matchedItem !== undefined);
+    const convertible = $derived(
+        !fields.keepTemporary && matchedItem !== undefined,
+    );
     const quantityLabel = $derived(temporary ? "kcal" : "数量");
 
     onMount(() =>
         startMinuteTicker(() => {
-            if (editingId === undefined && !consumedAtEdited)
-                consumedAt = formatLocalMinute(new Date());
+            if (!consumedAtEdited)
+                add.consumedAt = formatLocalMinute(new Date());
         }),
     );
 
@@ -171,45 +187,94 @@
         return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
     }
 
-    function resetForm() {
-        form = { kind: "add", session: Symbol(), keepTemporary: false };
-        consumedAt = formatLocalMinute(new Date());
-        consumedAtEdited = false;
-        addItemName = "";
-        editItemName = "";
-        quantity = DEFAULT_QUANTITY;
+    type FormValue = Fields & { itemName: string };
+
+    // pyfltr: allow-comment — 直していない日時は今の時刻に合わせて変わるため、空として残す。
+    const addDraft = createDraft<FormValue>({
+        key: () => draftKeys.recordAdd,
+        read: () => ({
+            itemName: addItemName,
+            quantity: numberText(add.quantity),
+            keepTemporary: add.keepTemporary,
+            consumedAt: consumedAtEdited ? add.consumedAt : "",
+        }),
+        apply: (value) => {
+            addSession = Symbol();
+            addItemName = value.itemName;
+            consumedAtEdited = value.consumedAt !== "";
+            add = {
+                consumedAt: value.consumedAt || formatLocalMinute(new Date()),
+                quantity: value.quantity,
+                keepTemporary: value.keepTemporary,
+            };
+        },
+    });
+    addDraft.open(
+        {
+            itemName: "",
+            quantity: DEFAULT_QUANTITY,
+            keepTemporary: false,
+            consumedAt: "",
+        },
+        "add",
+    );
+
+    const editDraft = createDraft<FormValue>({
+        key: () => editing && draftKeys.recordEdit(editing.record.id),
+        read: () => ({
+            itemName: editing?.itemName ?? "",
+            quantity: numberText(editing?.quantity),
+            keepTemporary: editing?.keepTemporary ?? false,
+            consumedAt: editing?.consumedAt ?? "",
+        }),
+        apply: (value) => {
+            if (editing) Object.assign(editing, value);
+        },
+    });
+
+    function describeForm(value: FormValue): string {
+        const isItem =
+            !value.keepTemporary &&
+            items.some(({ name }) => name === value.itemName.trim());
+        return [
+            value.consumedAt,
+            value.itemName,
+            isItem ? `数量: ${value.quantity}` : `${value.quantity} kcal`,
+        ].join("\n");
+    }
+
+    function closeEdit() {
+        editDraft.close();
+        editing = undefined;
     }
 
     function setItemName(value: string) {
-        if (editingId === undefined) addItemName = value;
-        else editItemName = value;
+        if (editing) editing.itemName = value;
+        else addItemName = value;
     }
 
-    function edit(record: RecordRow) {
+    function edit(record: RecordRow, openedAt = Date.now()) {
         openMenuId = undefined;
-        form = {
-            kind: "edit",
-            session: Symbol(),
-            record,
-            openedAt: Date.now(),
+        const value = {
+            itemName: record.itemName,
+            quantity: String(record.quantity),
             keepTemporary: record.temporary,
+            consumedAt: formatLocalMinute(new Date(record.consumedAt)),
         };
-        consumedAt = formatLocalMinute(new Date(record.consumedAt));
-        addItemName = "";
-        editItemName = record.itemName;
-        quantity = String(record.quantity);
+        editing = { ...value, session: Symbol(), record, openedAt };
+        editDraft.open(value, "edit");
     }
 
     function copy(record: RecordRow) {
         openMenuId = undefined;
-        form = {
-            kind: "add",
-            session: Symbol(),
+        addSession = Symbol();
+        add = {
+            consumedAt: formatLocalMinute(new Date()),
+            quantity: String(record.quantity),
             keepTemporary: record.temporary,
         };
-        consumedAt = formatLocalMinute(new Date());
+        consumedAtEdited = false;
         addItemName = record.itemName;
-        quantity = String(record.quantity);
     }
 
     function remove(record: RecordRow) {
@@ -219,13 +284,13 @@
 
     function consumedAtOffset(): number {
         return utcOffsetMinutesAt(
-            consumedAt,
-            form.kind === "add" ? new Date() : new Date(form.record.consumedAt),
+            fields.consumedAt,
+            editing ? new Date(editing.record.consumedAt) : new Date(),
         );
     }
 
     function parseQuantity(): number | undefined {
-        const value = Number(quantity);
+        const value = Number(fields.quantity);
         return Number.isInteger(value) && value >= 0 ? value : undefined;
     }
 
@@ -238,7 +303,7 @@
             : matchedItem && { itemId: matchedItem.id };
         if (name === "" || !target || numericQuantity === undefined) return;
         const input = {
-            consumedAt: consumedAt,
+            consumedAt: fields.consumedAt,
             ...target,
             quantity: numericQuantity,
             tzOffsetMinutes: consumedAtOffset(),
@@ -247,50 +312,27 @@
     }
 
     function formVersion(): FormVersion {
-        return { session: form.session, snapshot: snapshot() };
+        return {
+            session: editing?.session ?? addSession,
+            snapshot: JSON.stringify([editing, addDraft.submission().value]),
+        };
     }
-
-    function snapshot() {
-        return JSON.stringify([
-            form,
-            consumedAtEdited ? consumedAt : "",
-            itemName,
-            quantity,
-        ]);
-    }
-
-    type Submitted = {
-        record: RecordRow | undefined;
-        openedAt: number;
-        keepTemporary: boolean;
-        consumedAt: string;
-        consumedAtEdited: boolean;
-        itemName: string;
-        quantity: string;
-    };
 
     function restore(job: Job) {
-        const { submitted } = job;
-        const session = Symbol();
-        form =
-            submitted.record === undefined
-                ? {
-                      kind: "add",
-                      session,
-                      keepTemporary: submitted.keepTemporary,
-                  }
-                : {
-                      kind: "edit",
-                      session,
-                      record: submitted.record,
-                      openedAt: submitted.openedAt,
-                      keepTemporary: submitted.keepTemporary,
-                  };
-        consumedAt = submitted.consumedAt;
-        consumedAtEdited = submitted.consumedAtEdited;
-        if (submitted.record === undefined) addItemName = submitted.itemName;
-        else editItemName = submitted.itemName;
-        quantity = submitted.quantity;
+        const { value, record, openedAt } = job;
+        if (record) {
+            edit(record, openedAt);
+            if (editing && !editDraft.conflict) Object.assign(editing, value);
+        } else {
+            addSession = Symbol();
+            add = {
+                consumedAt: value.consumedAt,
+                quantity: value.quantity,
+                keepTemporary: value.keepTemporary,
+            };
+            consumedAtEdited = job.consumedAtEdited;
+            addItemName = value.itemName;
+        }
         restored = { version: formVersion(), job };
     }
 
@@ -306,32 +348,38 @@
                 ? restored.job
                 : undefined;
         restored = undefined;
-        const job = resent ?? {
-            submitted: {
-                record: form.kind === "add" ? undefined : form.record,
-                openedAt: form.kind === "add" ? Date.now() : form.openedAt,
-                keepTemporary: form.keepTemporary,
-                consumedAt,
-                consumedAtEdited,
+        const job: Job = resent ?? {
+            record: editing?.record,
+            openedAt: editing?.openedAt ?? Date.now(),
+            value: {
                 itemName,
-                quantity,
+                quantity: fields.quantity,
+                keepTemporary: fields.keepTemporary,
+                consumedAt: fields.consumedAt,
             },
-            input:
-                editingId === undefined
-                    ? { ...input, requestId: crypto.randomUUID() }
-                    : input,
+            consumedAtEdited,
+            draft: editing && editDraft.submission(),
+            input: editing
+                ? input
+                : { ...input, requestId: crypto.randomUUID() },
         };
         dispatching = true;
         await send(job, () => {
             dispatching = false;
             if (!sameForm(before, formVersion())) return undefined;
-            resetForm();
+            if (editing) closeEdit();
+            else addDraft.discard();
             return formVersion();
         });
     }
 
     type Job = {
-        submitted: Submitted;
+        record: RecordRow | undefined;
+        openedAt: number;
+        value: FormValue;
+        consumedAtEdited: boolean;
+        // pyfltr: allow-comment — 編集の書きかけは、保存に成功した時に消す。
+        draft: DraftSubmission | undefined;
         input: RecordInput;
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
@@ -339,13 +387,13 @@
     const markLatest = createLatestTracker();
 
     async function send(job: Job, clear?: () => FormVersion | undefined) {
-        const { record } = job.submitted;
+        const { record } = job;
         const recordId = record?.id;
         let isLatest = () => true;
         if (recordId !== undefined) {
             isLatest = markLatest(recordId);
             unsaved = unsaved.filter(
-                (entry) => entry.value.submitted.record?.id !== recordId,
+                (entry) => entry.value.record?.id !== recordId,
             );
         }
         pending++;
@@ -355,7 +403,7 @@
                 : updates(record.id, () =>
                       onUpdate(
                           { recordId: record.id, ...job.input },
-                          { record, openedAt: job.submitted.openedAt },
+                          { record, openedAt: job.openedAt },
                       ),
                   ),
         );
@@ -368,14 +416,11 @@
                 saved,
                 clear,
             ));
-        if (!(await saved) && isLatest()) {
+        const succeeded = await saved;
+        if (succeeded && job.draft) settleDraft(job.draft);
+        if (!succeeded && isLatest()) {
             if (cleared && sameForm(cleared, formVersion())) restore(job);
-            else
-                unsaved = addUnsaved(
-                    unsaved,
-                    job.submitted.itemName.trim(),
-                    job,
-                );
+            else unsaved = addUnsaved(unsaved, job.value.itemName.trim(), job);
         }
         pending--;
     }
@@ -390,24 +435,15 @@
         restore(entry.value);
     }
 
-    const formBlank = $derived(
-        form.kind === "add" &&
-            !form.keepTemporary &&
-            !consumedAtEdited &&
-            !addItemName &&
-            quantity === DEFAULT_QUANTITY,
-    );
+    function dismiss(entry: UnsavedEntry<Job>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        if (entry.value.draft) dropDraft(entry.value.draft);
+    }
+
+    const formBlank = $derived(!editing && !addDraft.dirty);
 
     function cancelConversion() {
-        if (form.kind === "temporary" || form.kind === "regular") {
-            form = {
-                kind: "edit",
-                session: form.session,
-                record: form.record,
-                openedAt: form.openedAt,
-                keepTemporary: form.keepTemporary,
-            };
-        }
+        if (editing) editing.conversion = undefined;
     }
 
     function requestConversion() {
@@ -418,22 +454,19 @@
             numericQuantity === undefined
         )
             return;
-        if (form.kind === "add") return;
-        form = {
-            ...form,
+        if (!editing) return;
+        editing.conversion = {
             kind: "temporary",
-            conversion: {
-                itemKcal: matchedItem.kcal,
-                quantity: numericQuantity,
-                kcal: matchedItem.kcal * numericQuantity,
-            },
+            itemKcal: matchedItem.kcal,
+            quantity: numericQuantity,
+            kcal: matchedItem.kcal * numericQuantity,
         };
     }
 
     async function confirmConversion() {
-        if (!conversion || editingId === undefined) return;
+        if (!conversion) return;
         await saveRecord({
-            consumedAt: consumedAt,
+            consumedAt: fields.consumedAt,
             temporaryName: itemName.trim(),
             quantity: conversion.kcal,
             tzOffsetMinutes: consumedAtOffset(),
@@ -444,23 +477,20 @@
         const kcal = parseQuantity();
         if (!editForm?.reportValidity() || !matchedItem || kcal === undefined)
             return;
-        if (form.kind === "add") return;
-        form = {
-            ...form,
+        if (!editing) return;
+        editing.conversion = {
             kind: "regular",
-            conversion: {
-                item: matchedItem,
-                previousKcal: kcal,
-                quantity: 1,
-            },
+            item: matchedItem,
+            previousKcal: kcal,
+            quantity: 1,
         };
     }
 
     async function confirmRegularConversion(event: SubmitEvent) {
         event.preventDefault();
-        if (!regularConversion || editingId === undefined) return;
+        if (!regularConversion) return;
         await saveRecord({
-            consumedAt,
+            consumedAt: fields.consumedAt,
             itemId: regularConversion.item.id,
             quantity: regularConversion.quantity,
             tzOffsetMinutes: consumedAtOffset(),
@@ -507,15 +537,19 @@
         canRestore={formBlank}
         onRetry={retry}
         onRestore={restoreUnsaved}
-        onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
+        onDismiss={dismiss}
     />
 
     {#snippet datetimeInput()}
         <input
             id="calorie-record-datetime"
-            bind:value={consumedAt}
-            oninput={() => (consumedAtEdited = true)}
-            data-clean-value={consumedAtEdited ? undefined : consumedAt}
+            bind:value={
+                () => fields.consumedAt,
+                (value) => {
+                    fields.consumedAt = value;
+                    if (!editing) consumedAtEdited = true;
+                }
+            }
             required
             pattern={"[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}"}
             placeholder="yyyy/MM/dd HH:mm"
@@ -526,7 +560,6 @@
         <input
             id="calorie-record-item"
             bind:value={() => itemName, setItemName}
-            data-clean-value={editingId === undefined ? addItemName : undefined}
             list="calorie-item-options"
             required
             maxlength="255"
@@ -542,8 +575,7 @@
     {#snippet quantityInput()}
         <input
             id="calorie-record-quantity"
-            bind:value={quantity}
-            data-clean-value={DEFAULT_QUANTITY}
+            bind:value={fields.quantity}
             required
             type="number"
             min="0"
@@ -560,8 +592,15 @@
         </p>
     {/snippet}
 
-    {#if editingId === undefined}
+    {#if !editing}
+        <DraftNotice
+            draft={addDraft}
+            focus={() => addForm?.querySelector("input")}
+            class="mb-3"
+        />
         <form
+            bind:this={addForm}
+            data-draft
             class="mb-4 grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
             onsubmit={submit}
         >
@@ -575,7 +614,9 @@
             {@render quantityInput()}
             <div class="flex gap-1">
                 <Button type="submit" variant="primary">追加</Button>
-                <Button onclick={resetForm} variant="secondary">取消</Button>
+                <Button onclick={addDraft.discard} variant="secondary">
+                    取消
+                </Button>
             </div>
             {#if temporary}
                 <div class="sm:col-span-4">
@@ -584,13 +625,23 @@
             {/if}
         </form>
     {:else}
-        <Dialog
-            title="記録の編集"
-            onClose={resetForm}
-            draft={snapshot()}
-            dirty={restored?.version.session === form.session}
-        >
-            <form bind:this={editForm} onsubmit={submit}>
+        <Dialog title="記録の編集" onClose={closeEdit}>
+            <DraftChoice
+                draft={editDraft}
+                describe={describeForm}
+                focus={() => editForm?.querySelector("input")}
+            />
+            <form
+                bind:this={editForm}
+                data-draft
+                hidden={editDraft.conflict !== undefined}
+                onsubmit={submit}
+            >
+                <DraftNotice
+                    draft={editDraft}
+                    focus={() => editForm?.querySelector("input")}
+                    class="mb-3"
+                />
                 <div class="grid gap-3">
                     <div class="grid">
                         <label
@@ -622,7 +673,7 @@
                 </div>
                 {#if temporary}
                     <div class="mt-3">{@render temporaryNotice(true)}</div>
-                    {#if keepTemporary && !matchedItem}
+                    {#if fields.keepTemporary && !matchedItem}
                         <p
                             class="mt-2 text-base text-gray-600 dark:text-gray-300"
                         >
@@ -638,7 +689,7 @@
                             >
                                 一時項目に変換
                             </Button>
-                        {:else if keepTemporary && matchedItem}
+                        {:else if fields.keepTemporary && matchedItem}
                             <Button
                                 onclick={requestRegularConversion}
                                 variant="secondary"

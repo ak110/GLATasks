@@ -10,6 +10,9 @@
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
+    import { createDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
+    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
     import {
@@ -27,6 +30,7 @@
 
     interface Props {
         session?: number;
+        draftKey: string;
         open: boolean;
         mode: "create" | "edit";
         ephemeral: boolean;
@@ -36,7 +40,7 @@
         targetMinutes: number | null;
         adjustMinutes: number;
         ringSeconds: number;
-        onSubmit: (data: TimerFormSubmission) => void;
+        onSubmit: (data: TimerFormSubmission) => Promise<boolean>;
         submitting?: boolean;
         onInputChange?: (data: TimerFormSubmission | undefined) => void;
         onClose: () => void;
@@ -47,6 +51,7 @@
 
     let {
         session = 0,
+        draftKey,
         open,
         mode,
         ephemeral,
@@ -79,31 +84,38 @@
     let localRingSeconds = $state(TIMER_DEFAULT_RING_SECONDS);
     let timeError = $state("");
     let timeInputEl = $state<HTMLInputElement | null>(null);
-    let savedDefaults = $state("");
-    const settings = $derived(
-        JSON.stringify([
-            localTimerMode,
-            localBaseTime,
-            localAdjustMinutes,
-            localRingSeconds,
-        ]),
-    );
-    const initialSettings = $derived(
-        JSON.stringify([
-            initialTimerMode,
-            formatTime(initialBaseSeconds),
-            initialAdjustMinutes,
-            initialRingSeconds,
-        ]),
-    );
-    // pyfltr: allow-comment — 既定値として保存した設定は、閉じても失われないので変更に数えない。
-    const draft = $derived(
-        JSON.stringify([
-            localName,
-            localTargetTime,
-            settings === savedDefaults ? initialSettings : settings,
-        ]),
-    );
+    const draft = createDraft({
+        key: () => draftKey,
+        read: () => ({
+            name: localName,
+            timerMode: localTimerMode,
+            baseTime: localBaseTime,
+            targetTime: localTargetTime,
+            adjustMinutes: localAdjustMinutes,
+            ringSeconds: localRingSeconds,
+        }),
+        apply: (value) => {
+            localName = value.name;
+            localTimerMode = value.timerMode;
+            localBaseTime = value.baseTime;
+            localTargetTime = value.targetTime;
+            localAdjustMinutes = value.adjustMinutes;
+            localRingSeconds = value.ringSeconds;
+        },
+    });
+    type FormValue = Parameters<typeof draft.open>[0];
+
+    function describeForm(value: FormValue): string {
+        return [
+            value.name || "名前なし",
+            value.timerMode === "alarm"
+                ? `アラーム ${value.targetTime}`
+                : `カウントダウン ${value.baseTime}`,
+            `延長/削減の単位: ${value.adjustMinutes}分`,
+            `鳴らす時間: ${value.ringSeconds}秒`,
+        ].join("\n");
+    }
+
     let nameInputEl = $state<HTMLInputElement | null>(null);
     let formEl = $state<HTMLFormElement | null>(null);
 
@@ -111,18 +123,22 @@
         void session;
         if (open) {
             timeError = "";
-            savedDefaults = "";
-            localName = initialName;
-            localTimerMode = initialTimerMode;
-            localBaseTime = formatTime(initialBaseSeconds);
-            localTargetTime =
-                initialTargetMinutes !== null
-                    ? formatTargetTime(initialTargetMinutes)
-                    : "";
-            localAdjustMinutes = initialAdjustMinutes;
-            localRingSeconds = initialRingSeconds;
+            draft.open(
+                {
+                    name: initialName,
+                    timerMode: initialTimerMode,
+                    baseTime: formatTime(initialBaseSeconds),
+                    targetTime:
+                        initialTargetMinutes !== null
+                            ? formatTargetTime(initialTargetMinutes)
+                            : "",
+                    adjustMinutes: initialAdjustMinutes,
+                    ringSeconds: initialRingSeconds,
+                },
+                mode === "create" ? "add" : "edit",
+            );
             queueMicrotask(() => nameInputEl?.focus());
-        }
+        } else draft.close();
     });
 
     function getSubmission(): TimerFormSubmission | undefined {
@@ -153,11 +169,12 @@
         }
     }
 
-    function handleSubmit() {
+    async function handleSubmit() {
         if (submitting) return;
         const data = getSubmission();
         if (data) {
-            onSubmit(data);
+            const submission = draft.submission();
+            if (await onSubmit(data)) settleDraft(submission);
             return;
         }
         timeError =
@@ -175,7 +192,6 @@
             localTimerMode === "countdown"
                 ? (parseTimeInput(localBaseTime) ?? undefined)
                 : undefined;
-        if (mode === "create") savedDefaults = settings;
         onSaveAsDefault({
             ringSeconds: localRingSeconds,
             baseSeconds: baseSeconds,
@@ -190,20 +206,23 @@
     title={dialogTitle}
     widthClass="max-w-md"
     {onClose}
-    {draft}
     initialFocus={() => nameInputEl}
     titleTestId="timer-dialog-title"
 >
+    <DraftChoice {draft} describe={describeForm} focus={() => nameInputEl} />
     <form
         bind:this={formEl}
+        data-draft
+        hidden={draft.conflict !== undefined}
         oninput={() => onInputChange?.(getSubmission())}
         onchange={() => onInputChange?.(getSubmission())}
         onsubmit={(e) => {
             e.preventDefault();
-            handleSubmit();
+            void handleSubmit();
         }}
         class="flex flex-col gap-4"
     >
+        <DraftNotice {draft} focus={() => nameInputEl} />
         <div>
             <label for="timer-name" class={fieldLabelClass}> 名前 </label>
             <input

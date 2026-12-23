@@ -6,7 +6,7 @@ export function createMainState() {
   let showType = $state<"active" | "archived" | "all">("active");
   let updatedTaskIds = new SvelteSet<number>();
   let addListTitle = $state("");
-  let addTaskText = $state("");
+  let hasAddTaskText = $state(false);
   let openMenuId = $state<number | null>(null);
   let dragOverListId = $state<number | null>(null);
   let hasHash = $state(false);
@@ -52,11 +52,11 @@ export function createMainState() {
     set addListTitle(value: typeof addListTitle) {
       addListTitle = value;
     },
-    get addTaskText() {
-      return addTaskText;
+    get hasAddTaskText() {
+      return hasAddTaskText;
     },
-    set addTaskText(value: typeof addTaskText) {
-      addTaskText = value;
+    set hasAddTaskText(value: typeof hasAddTaskText) {
+      hasAddTaskText = value;
     },
     get openMenuId() {
       return openMenuId;

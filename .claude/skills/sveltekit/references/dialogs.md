@@ -11,7 +11,11 @@ Dialogがフォーカスの移動、Tabの循環、背景の操作抑止、閉�
 - `globalThis.confirm`、`globalThis.prompt`、`globalThis.alert`の代わりに`ConfirmDialog`と`PromptDialog`を使う
 - 確認・入力ダイアログは`onCancel`、`onConfirm`、`onSubmit`を使い、汎用ダイアログの`onClose`とは区別する
 - ダイアログはタイトルと✕ボタンを持つ。確定の操作があるダイアログは、押しやすい大きさのキャンセルも確定の隣に置く（`CancelButton.svelte`）
-- 入力を変えた後に閉じようとしたら、破棄してよいかを尋ねる。入力の値をまとめた文字列を`Dialog`の`draft`に渡すと、`Dialog`が変更の有無を調べて尋ねる。保存に失敗して戻した入力のように、開いた時から未保存なら`dirty`を渡す。名前1つだけの入力では尋ねない
+- 入力は確かめずに閉じ、次に開いた時に戻す。`app/src/lib/client/ui/drafts.svelte.ts`の`createDraft`を使い、キーは`draft-keys.ts`に足す
+  - 開く時に`open()`、閉じる時に`close()`を呼ぶ。送る時に`submission()`を控え、成功したら`settleDraft()`へ渡す
+  - 戻したことと元へ戻す操作は`ui/DraftNotice.svelte`、別の端末の変更との選択は`ui/DraftChoice.svelte`で示す。選ぶまでは入力欄を隠す
+  - 入力欄を囲む要素に`data-draft`を付ける。付けないと、`user-busy.ts`が同じ入力を二重に扱う
+  - パスワードなどの秘密の値には使わない。名前1つだけの入力は残さなくてよい
 - 本文の余白とスクロールはDialogが担当する。中身に外側の余白や高さの上限を付けない
 - 確定と取り消しは`DialogActions.svelte`で右下に並べ、待ちの表示、キャンセル、確定の順に置く。それ以外の補助の操作は`aside`で左下に置く。スマートフォンで開いた時に確定の操作が画面に収まるよう、高い入力欄は画面の高さに合わせて低くする
 - タイトルの見出しを`aria-labelledby`で参照し、タイトルが無い場合は`aria-label`を指定する

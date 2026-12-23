@@ -70,7 +70,6 @@ export function createMainMutations(
     },
     onError: (_error, { localId }) => removeTask(localId),
     onSuccess: ({ queued, id }, { localId }) => {
-      state.addTaskText = "";
       if (queued) {
         removeTask(localId);
         return;

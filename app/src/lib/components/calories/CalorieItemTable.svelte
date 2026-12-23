@@ -18,6 +18,16 @@
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
+    import {
+        createDraft,
+        dropDraft,
+        settleDraft,
+        type DraftSubmission,
+    } from "#lib/client/ui/drafts.svelte.ts";
+    import { numberText } from "./number-text.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
+    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -60,27 +70,29 @@
         filterKeywords,
         onClearFilter,
     }: Props = $props();
-    let editingId = $state<number | undefined>();
+    type FormValue = { name: string; kcal: string; note: string };
+    let editing = $state<FormValue & { session: symbol; item: Item }>();
+    let addSession = Symbol();
+    let add = $state({ kcal: "", note: "" });
+    const fields = $derived(editing ?? add);
+    const name = $derived(editing?.name ?? addName);
+    let addForm = $state<HTMLFormElement>();
+    let editForm = $state<HTMLFormElement>();
     let openMenuId = $state<number | undefined>();
-    let session = $state(Symbol());
     let pending = $state(0);
     let deleting = $state<symbol | undefined>();
     type Submitted = {
-        itemId: number | undefined;
-        name: string;
-        kcal: string;
-        note: string;
+        item: Item | undefined;
+        value: FormValue;
         requestId: string | undefined;
+        // pyfltr: allow-comment — 編集の書きかけは、保存に成功した時に消す。
+        draft: DraftSubmission | undefined;
     };
     let unsaved = $state<UnsavedEntry<Submitted>[]>([]);
     const updates = createKeyedQueue();
     const markLatest = createLatestTracker();
 
     let deleteTarget = $state<Item | undefined>();
-    let editName = $state("");
-    const name = $derived(editingId === undefined ? addName : editName);
-    let kcal = $state("");
-    let note = $state("");
     const visibleItems = $derived(
         items.filter((item) => {
             const itemName = item.name.toLowerCase();
@@ -119,45 +131,75 @@
         }
     }
 
-    function clearForm() {
-        session = Symbol();
-        editingId = undefined;
-        addName = "";
-        editName = "";
-        kcal = "";
-        note = "";
+    const addDraft = createDraft<FormValue>({
+        key: () => draftKeys.itemAdd,
+        read: () => ({
+            name: addName,
+            kcal: numberText(add.kcal),
+            note: add.note,
+        }),
+        apply: ({ name, kcal, note }) => {
+            addSession = Symbol();
+            addName = name;
+            add = { kcal, note };
+        },
+    });
+    addDraft.open({ name: "", kcal: "", note: "" }, "add");
+
+    const editDraft = createDraft<FormValue>({
+        key: () => editing && draftKeys.itemEdit(editing.item.id),
+        read: () => ({
+            name: editing?.name ?? "",
+            kcal: numberText(editing?.kcal),
+            note: editing?.note ?? "",
+        }),
+        apply: (value) => {
+            if (editing) Object.assign(editing, value);
+        },
+    });
+
+    function describeForm({ name, kcal, note }: FormValue): string {
+        return [name, `${kcal} kcal`, `備考: ${note || "なし"}`].join("\n");
+    }
+
+    function closeEdit() {
+        editDraft.close();
+        editing = undefined;
     }
 
     function setName(value: string) {
-        if (editingId === undefined) addName = value;
-        else editName = value;
+        if (editing) editing.name = value;
+        else addName = value;
     }
 
     function edit(item: Item) {
-        session = Symbol();
         openMenuId = undefined;
-        editingId = item.id;
-        addName = "";
-        editName = item.name;
-        kcal = String(item.kcal);
-        note = item.note;
-    }
-
-    function formSnapshot() {
-        return JSON.stringify([editingId, name, kcal, note]);
+        const value = {
+            name: item.name,
+            kcal: String(item.kcal),
+            note: item.note,
+        };
+        editing = { ...value, session: Symbol(), item };
+        editDraft.open(value, "edit");
     }
 
     function formVersion(): FormVersion {
-        return { session, snapshot: formSnapshot() };
+        return {
+            session: editing?.session ?? addSession,
+            snapshot: JSON.stringify([editing, addDraft.submission().value]),
+        };
     }
 
     function restore(submitted: Submitted) {
-        session = Symbol();
-        editingId = submitted.itemId;
-        if (submitted.itemId === undefined) addName = submitted.name;
-        else editName = submitted.name;
-        kcal = submitted.kcal;
-        note = submitted.note;
+        const { item, value } = submitted;
+        if (item) {
+            edit(item);
+            if (editing && !editDraft.conflict) Object.assign(editing, value);
+        } else {
+            addSession = Symbol();
+            addName = value.name;
+            add = { kcal: value.kcal, note: value.note };
+        }
         restored = { version: formVersion(), submitted };
     }
 
@@ -170,8 +212,8 @@
         if (
             dispatching ||
             !name.trim() ||
-            !Number.isInteger(Number(kcal)) ||
-            Number(kcal) <= 0
+            !Number.isInteger(Number(fields.kcal)) ||
+            Number(fields.kcal) <= 0
         )
             return;
         const before = formVersion();
@@ -180,19 +222,18 @@
                 ? restored.submitted
                 : undefined;
         restored = undefined;
-        const submitted = resent ?? {
-            itemId: editingId,
-            name,
-            kcal,
-            note,
-            requestId:
-                editingId === undefined ? crypto.randomUUID() : undefined,
+        const submitted: Submitted = resent ?? {
+            item: editing?.item,
+            value: { name, kcal: fields.kcal, note: fields.note },
+            requestId: editing ? undefined : crypto.randomUUID(),
+            draft: editing && editDraft.submission(),
         };
         dispatching = true;
         await send(submitted, () => {
             dispatching = false;
             if (!sameForm(before, formVersion())) return undefined;
-            clearForm();
+            if (editing) closeEdit();
+            else addDraft.discard();
             return formVersion();
         });
     }
@@ -202,16 +243,18 @@
         clear?: () => FormVersion | undefined,
     ) {
         const input = {
-            name: submitted.name,
-            kcal: Number(submitted.kcal),
-            note: submitted.note,
+            name: submitted.value.name,
+            kcal: Number(submitted.value.kcal),
+            note: submitted.value.note,
         };
-        const itemId = submitted.itemId;
+        const itemId = submitted.item?.id;
         const requestId = submitted.requestId;
         let isLatest = () => true;
         if (itemId !== undefined) {
             isLatest = markLatest(itemId);
-            unsaved = unsaved.filter((entry) => entry.value.itemId !== itemId);
+            unsaved = unsaved.filter(
+                (entry) => entry.value.item?.id !== itemId,
+            );
         }
         pending++;
         const saved = startRequest(() =>
@@ -228,9 +271,11 @@
                 saved,
                 clear,
             ));
-        if (!(await saved) && isLatest()) {
+        const succeeded = await saved;
+        if (succeeded && submitted.draft) settleDraft(submitted.draft);
+        if (!succeeded && isLatest()) {
             if (cleared && sameForm(cleared, formVersion())) restore(submitted);
-            else unsaved = addUnsaved(unsaved, submitted.name, submitted);
+            else unsaved = addUnsaved(unsaved, submitted.value.name, submitted);
         }
         pending--;
     }
@@ -245,9 +290,12 @@
         restore(entry.value);
     }
 
-    const formBlank = $derived(
-        editingId === undefined && !name && !kcal && !note,
-    );
+    function dismiss(entry: UnsavedEntry<Submitted>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        if (entry.value.draft) dropDraft(entry.value.draft);
+    }
+
+    const formBlank = $derived(!editing && !addDraft.dirty);
 </script>
 
 <section class={cardClass} aria-labelledby="calorie-items-title">
@@ -260,7 +308,7 @@
         canRestore={formBlank}
         onRetry={retry}
         onRestore={restoreUnsaved}
-        onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
+        onDismiss={dismiss}
     />
     {#snippet nameInput()}
         <input
@@ -277,7 +325,7 @@
     {#snippet kcalInput()}
         <input
             id="calorie-item-kcal"
-            bind:value={kcal}
+            bind:value={fields.kcal}
             required
             type="number"
             min="1"
@@ -289,15 +337,22 @@
     {#snippet noteInput()}
         <input
             id="calorie-item-note"
-            bind:value={note}
+            bind:value={fields.note}
             maxlength="10000"
             placeholder="備考"
             class={inputClass}
         />
     {/snippet}
 
-    {#if editingId === undefined}
+    {#if !editing}
+        <DraftNotice
+            draft={addDraft}
+            focus={() => addForm?.querySelector("input")}
+            class="mb-3"
+        />
         <form
+            bind:this={addForm}
+            data-draft
             class="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_4rem_5rem_auto]"
             onsubmit={submit}
         >
@@ -312,13 +367,23 @@
             </div>
         </form>
     {:else}
-        <Dialog
-            title="品目の編集"
-            onClose={clearForm}
-            draft={formSnapshot()}
-            dirty={restored?.version.session === session}
-        >
-            <form onsubmit={submit}>
+        <Dialog title="品目の編集" onClose={closeEdit}>
+            <DraftChoice
+                draft={editDraft}
+                describe={describeForm}
+                focus={() => editForm?.querySelector("input")}
+            />
+            <form
+                bind:this={editForm}
+                data-draft
+                hidden={editDraft.conflict !== undefined}
+                onsubmit={submit}
+            >
+                <DraftNotice
+                    draft={editDraft}
+                    focus={() => editForm?.querySelector("input")}
+                    class="mb-3"
+                />
                 <div class="grid gap-3">
                     <div class="grid">
                         <label for="calorie-item-name" class={fieldLabelClass}>

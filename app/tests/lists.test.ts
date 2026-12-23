@@ -34,7 +34,7 @@ test.describe("lists", () => {
       .click();
   }
 
-  test("編集と最前面の破棄確認でTabが循環し、Escape後にフォーカスが戻る", async ({
+  test("編集でTabが循環し、書きかけのままEscapeで閉じてフォーカスが戻る", async ({
     page,
     browser,
   }) => {
@@ -79,22 +79,6 @@ test.describe("lists", () => {
 
       await cycleFocus(editor);
       await editor.getByLabel("内容").fill(`${taskTitle}変更`);
-      await page.keyboard.press("Escape");
-      const confirmation = page.getByRole("dialog", { name: "変更の破棄" });
-      await expect(confirmation).toBeVisible();
-      await cycleFocus(confirmation);
-      await page.keyboard.press("Escape");
-      await expect(confirmation).not.toBeVisible();
-      await expect(editor).toBeVisible();
-      await expect
-        .poll(() =>
-          editor.evaluate((element) =>
-            element.contains(document.activeElement),
-          ),
-        )
-        .toBe(true);
-
-      await editor.getByLabel("内容").fill(taskTitle);
       await page.keyboard.press("Escape");
       await expect(editor).not.toBeVisible();
       await expect(opener).toBeFocused();

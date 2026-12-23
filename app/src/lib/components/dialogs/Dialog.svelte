@@ -9,7 +9,6 @@
 
 <script lang="ts">
     import { UI_LAYERS, sectionTitleClass } from "#lib/components/ui/styles.ts";
-    import ConfirmDialog from "./ConfirmDialog.svelte";
     import { provideDialogClose } from "./dialog-context.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import { tick, type Snippet } from "svelte";
@@ -25,8 +24,6 @@
         lightbox?: boolean;
         widthClass?: string;
         onClose: () => void;
-        draft?: string;
-        dirty?: boolean;
         onkeydown?: (event: KeyboardEvent) => void;
         initialFocus?: () => HTMLElement | null | undefined;
         children: Snippet;
@@ -41,36 +38,13 @@
         lightbox = false,
         widthClass = "max-w-lg",
         onClose,
-        draft,
-        dirty = false,
         onkeydown,
         initialFocus,
         children,
     }: Props = $props();
     const titleId = $props.id();
 
-    let cleanDraft: string | undefined;
-    let confirmingDiscard = $state(false);
-    const isOpen = $derived(open);
-    const hasDraft = $derived(isOpen && draft !== undefined);
-
-    $effect(() => {
-        confirmingDiscard = false;
-        cleanDraft = undefined;
-        void isOpen;
-        if (!hasDraft) return;
-        // pyfltr: allow-comment — 呼び出し元のeffectが欄へ初期値を入れた後の値を、変更前とする。
-        void tick().then(() => {
-            cleanDraft = draft;
-        });
-    });
-
-    function requestClose() {
-        if (dirty || (cleanDraft !== undefined && draft !== cleanDraft))
-            confirmingDiscard = true;
-        else onClose();
-    }
-    provideDialogClose(requestClose);
+    provideDialogClose(() => onClose());
 
     function showDialog(dialog: HTMLDialogElement) {
         const entry: OpenDialog = {
@@ -131,7 +105,7 @@
         ) {
             event.preventDefault();
             event.stopPropagation();
-            requestClose();
+            onClose();
             return;
         }
         if (
@@ -181,7 +155,7 @@
     function cancel(event: Event) {
         event.preventDefault();
         event.stopPropagation();
-        requestClose();
+        onClose();
     }
 
     function closedByBrowser(event: Event) {
@@ -202,8 +176,7 @@
         oncancel={cancel}
         onclose={closedByBrowser}
         onclick={(event) => {
-            if (lightbox && event.target === event.currentTarget)
-                requestClose();
+            if (lightbox && event.target === event.currentTarget) onClose();
         }}
         onkeydown={handleKeydown}
         class={lightbox
@@ -222,7 +195,7 @@
                     {title}
                 </h2>
                 <IconButton
-                    onclick={requestClose}
+                    onclick={onClose}
                     aria-label="閉じる"
                     title="閉じる"
                     data-testid={closeTestId}
@@ -232,7 +205,7 @@
             </div>
         {:else if lightbox}
             <IconButton
-                onclick={requestClose}
+                onclick={onClose}
                 aria-label="閉じる"
                 title="閉じる"
                 data-testid={closeTestId}
@@ -255,19 +228,4 @@
             </div>
         {/if}
     </dialog>
-{/if}
-
-{#if confirmingDiscard}
-    <ConfirmDialog
-        open
-        title="変更の破棄"
-        message="保存していない変更があります。破棄して閉じますか？"
-        confirmLabel="破棄して閉じる"
-        variant="danger"
-        onConfirm={() => {
-            confirmingDiscard = false;
-            onClose();
-        }}
-        onCancel={() => (confirmingDiscard = false)}
-    />
 {/if}

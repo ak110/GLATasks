@@ -35,6 +35,7 @@
         startDraftRecovery,
         startEditedFieldTracking,
     } from "#lib/client/ui/user-busy.ts";
+    import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
     import { startOutbox } from "#lib/client/outbox/index.ts";
     import UnsentFailures from "#lib/components/ui/UnsentFailures.svelte";
     import ConnectivityRecoveryBanner from "#lib/components/ui/ConnectivityRecoveryBanner.svelte";
@@ -112,6 +113,9 @@
         setPageUser(userId ?? null);
         if (userId !== undefined) return startOutbox(userId);
     });
+
+    // pyfltr: allow-comment — 子の画面が書きかけを読む前に、利用者を決める。
+    $effect.pre(() => setDraftUser(data.recovery_user_id));
 
     onMount(() => {
         function hideBeforeHistoryCache(event: PageTransitionEvent) {

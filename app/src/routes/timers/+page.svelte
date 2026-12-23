@@ -28,6 +28,7 @@
     import { playStartBeep } from "#lib/client/timers/beep.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import type { TimerInfo, TimersResult } from "#lib/types.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import Header from "#lib/components/layout/Header.svelte";
     import TimerCard from "#lib/components/timers/TimerCard.svelte";
     import TimerEditDialog from "#lib/components/timers/TimerEditDialog.svelte";
@@ -225,8 +226,10 @@
         updatePreferencesMutation.mutate(preferences);
     }
 
-    async function handleDialogSubmit(data: TimerFormSubmission) {
-        if (saving?.session === dialog.session) return;
+    async function handleDialogSubmit(
+        data: TimerFormSubmission,
+    ): Promise<boolean> {
+        if (saving?.session === dialog.session) return false;
         const request = {
             session: dialog.session,
             snapshot: JSON.stringify(data),
@@ -263,7 +266,9 @@
                 inputSnapshot === request.snapshot
             )
                 dialog.open = false;
+            return true;
         } catch {
+            return false;
         } finally {
             if (saving === request) saving = undefined;
         }
@@ -362,6 +367,9 @@
 
 <TimerEditDialog
     session={dialog.session}
+    draftKey={dialog.mode === "create"
+        ? draftKeys.timerAdd(dialog.ephemeral)
+        : draftKeys.timerEdit(dialog.timerId)}
     open={dialog.open}
     mode={dialog.mode}
     ephemeral={dialog.ephemeral}

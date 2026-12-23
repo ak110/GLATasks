@@ -1,0 +1,305 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import {
+  addItem,
+  openCalories,
+  openCaloriesAsNewUser,
+} from "./helpers/calorie-page";
+import { openStubbedPage } from "./helpers/translate-page";
+import {
+  addTask,
+  cleanupTestLists,
+  isTrpcUrl,
+  makeContextOptions,
+  setupTestLists,
+  uniqueTestName,
+  waitForSuccessfulMutationResponse,
+} from "./helpers/common";
+
+const NOTICE = "書きかけを戻しました。";
+
+async function openWhenReady(page: Page, path: string) {
+  await Promise.all([
+    page.goto(path),
+    page.waitForResponse((response) => response.url().includes("/api/trpc")),
+  ]);
+}
+
+async function selectList(page: Page, name: string) {
+  await page.getByTestId("list-select-btn").filter({ hasText: name }).click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+}
+
+const addBody = (page: Page) =>
+  page.getByTestId("task-add-form").locator("textarea");
+
+test.describe("タスクの書きかけ", () => {
+  const stamp = uniqueTestName("書きかけ");
+  const lists = [`${stamp}_A`, `${stamp}_B`];
+  test.beforeAll(({ browser }) => setupTestLists(browser, lists));
+  test.afterAll(({ browser }) => cleanupTestLists(browser, lists));
+
+  test("追加欄は、リストの切り替え・画面の移動・再読み込みの後も、リストごとに続きから書ける", async ({
+    page,
+  }) => {
+    const form = page.getByTestId("task-add-form");
+    await openWhenReady(page, "/");
+    await selectList(page, lists[0]);
+    await addBody(page).fill("Aの書きかけ");
+    await form.getByTestId("tag-editor-input").fill("Aのタグ");
+    await form.getByTestId("tag-editor-add").click();
+    await form.locator('input[type="file"]').setInputFiles({
+      name: "memo.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("a"),
+    });
+
+    await selectList(page, lists[1]);
+    await expect(addBody(page)).toHaveValue("");
+    await addBody(page).fill(`Bのタスク_${stamp}`);
+    await expect(form.getByTestId("tag-editor-current")).toHaveCount(0);
+    await expect(form.getByTestId("selected-attachments")).toHaveCount(0);
+    const created = waitForSuccessfulMutationResponse(page, "tasks.create");
+    await form
+      .getByRole("button", { name: "追加", exact: true })
+      .first()
+      .click();
+    await created;
+    const row = page
+      .getByTestId("task-item")
+      .filter({ hasText: `Bのタスク_${stamp}` });
+    await expect(row).toHaveCount(1);
+    await expect(row).not.toContainText("Aのタグ");
+    await expect(addBody(page)).toHaveValue("");
+
+    await page.getByTestId("header-nav-timers").click();
+    await expect(page.locator("h1")).toHaveText("タイマー");
+    await page.getByTestId("header-nav-tasks").click();
+    await selectList(page, lists[0]);
+    await expect(addBody(page)).toHaveValue("Aの書きかけ");
+    await expect(form.getByTestId("tag-editor-current")).toContainText(
+      "Aのタグ",
+    );
+    await expect(form.getByTestId("selected-attachments")).toContainText(
+      "memo.txt",
+    );
+
+    await page.reload();
+    await expect(addBody(page)).toHaveValue("Aの書きかけ");
+    await expect(form.getByTestId("draft-missing-files")).toContainText(
+      "memo.txt",
+    );
+    await form.getByRole("button", { name: "書きかけを消す" }).click();
+    await expect(addBody(page)).toHaveValue("");
+    await page.reload();
+    await expect(addBody(page)).toBeVisible();
+    await expect(addBody(page)).toHaveValue("");
+  });
+
+  test("編集は確かめずに閉じ、再読み込みの後も続きから書け、別の端末の変更を黙って上書きしない", async ({
+    page,
+    browser,
+  }) => {
+    const title = uniqueTestName("編集の対象");
+    const editor = page.getByRole("dialog", { name: "タスクの編集" });
+    const row = page.getByTestId("task-item").filter({ hasText: title });
+    await openWhenReady(page, "/");
+    await selectList(page, lists[0]);
+    await addTask(page, title);
+    await row.getByTestId("task-edit-btn").click();
+    await editor.getByLabel("内容").fill(`${title}の書きかけ`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.reload();
+    await row.getByTestId("task-edit-btn").click();
+    await expect(editor.getByLabel("内容")).toHaveValue(`${title}の書きかけ`);
+    await expect(editor.getByText(NOTICE)).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    const other = await browser.newContext(makeContextOptions());
+    try {
+      const otherPage = await other.newPage();
+      await openWhenReady(otherPage, "/");
+      await selectList(otherPage, lists[0]);
+      const otherRow = otherPage
+        .getByTestId("task-item")
+        .filter({ hasText: title });
+      await otherRow.getByTestId("task-edit-btn").click();
+      const otherEditor = otherPage.getByRole("dialog", {
+        name: "タスクの編集",
+      });
+      await expect(otherEditor.getByLabel("内容")).toHaveValue(title);
+      await otherEditor.getByLabel("内容").fill(`${title}の別端末`);
+      const saved = waitForSuccessfulMutationResponse(
+        otherPage,
+        "tasks.update",
+      );
+      await otherEditor.getByRole("button", { name: "保存して閉じる" }).click();
+      await saved;
+    } finally {
+      await other.close();
+    }
+
+    await expect(row).toContainText(`${title}の別端末`);
+    await row.getByTestId("task-edit-btn").click();
+    await expect(editor.getByTestId("draft-choice-draft")).toContainText(
+      `${title}の書きかけ`,
+    );
+    await expect(editor.getByTestId("draft-choice-current")).toContainText(
+      `${title}の別端末`,
+    );
+    await expect(editor.getByLabel("内容")).toBeHidden();
+    await editor.getByRole("button", { name: "書きかけを使う" }).click();
+    await expect(editor.getByLabel("内容")).toBeFocused();
+    const saved = waitForSuccessfulMutationResponse(page, "tasks.update");
+    await editor.getByRole("button", { name: "保存して閉じる" }).click();
+    await saved;
+    await expect(editor).toHaveCount(0);
+    await expect(row).toContainText(`${title}の書きかけ`);
+    await row.getByTestId("task-edit-btn").click();
+    await expect(editor.getByLabel("内容")).toHaveValue(`${title}の書きかけ`);
+    await expect(editor.getByText(NOTICE)).toHaveCount(0);
+  });
+
+  test("リスト名の変更に失敗しても、入力した名前を残して送り直せる", async ({
+    page,
+  }) => {
+    await openWhenReady(page, "/");
+    const row = page.getByTestId("list-item").filter({ hasText: lists[1] });
+    await row.getByTestId("list-menu-btn").click();
+    await page.getByRole("menuitem", { name: "名前変更" }).click();
+    const dialog = page.getByRole("dialog", { name: "リスト名の変更" });
+    const isRename = (url: URL) => isTrpcUrl(url.toString(), "lists.rename");
+    await page.route(isRename, (route) => route.fulfill({ status: 500 }));
+    await dialog.getByLabel("リスト名").fill(`${lists[1]}改`);
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await expect(dialog.getByRole("button", { name: "保存" })).toBeEnabled();
+    await expect(dialog.getByLabel("リスト名")).toHaveValue(`${lists[1]}改`);
+    await page.unroute(isRename);
+    await dialog.getByLabel("リスト名").fill(lists[1]);
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+});
+
+test("タイマーの追加の書きかけを、再読み込みの後に戻し、消せる", async ({
+  page,
+}) => {
+  await openWhenReady(page, "/timers");
+  await page.getByTestId("timer-add-btn").click();
+  await page.getByTestId("timer-name-input").fill("書きかけのタイマー");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await openWhenReady(page, "/timers");
+  await page.getByTestId("timer-add-btn").click();
+  await expect(page.getByTestId("timer-name-input")).toHaveValue(
+    "書きかけのタイマー",
+  );
+  await page.getByRole("button", { name: "書きかけを消す" }).click();
+  await expect(page.getByTestId("timer-name-input")).toHaveValue("");
+});
+
+test("カロリーの追加欄と編集の書きかけを別々に残し、別の利用者には見せない", async ({
+  browser,
+}: {
+  browser: Browser;
+}) => {
+  const { context, page } = await openCaloriesAsNewUser(browser);
+  try {
+    const itemName = uniqueTestName("品目");
+    await addItem(page, itemName, "120");
+    const add = page.locator("#calorie-item-name");
+    await add.fill("追加中の品目");
+    const row = page
+      .getByTestId("calorie-item-row")
+      .filter({ hasText: itemName });
+    const dialog = page.getByRole("dialog", { name: "品目の編集" });
+    const edit = async () => {
+      await row.getByTestId("calorie-item-menu-btn").click();
+      await row.getByRole("menuitem", { name: "編集" }).click();
+    };
+    await add.fill("");
+    await page.locator("#calorie-item-note").fill("追加中の備考");
+    await edit();
+    await dialog.getByLabel("備考").fill("編集中の備考");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#calorie-item-note")).toHaveValue(
+      "追加中の備考",
+    );
+    await openCalories(page);
+    await expect(page.locator("#calorie-item-note")).toHaveValue(
+      "追加中の備考",
+    );
+    await edit();
+    await expect(dialog.getByLabel("備考")).toHaveValue("編集中の備考");
+
+    await context.clearCookies();
+    const name = `u${Date.now().toString(36)}`;
+    await page.goto("/auth/regist_user");
+    await page.getByLabel("ユーザーID", { exact: true }).last().fill(name);
+    await page.locator("#password").fill("password-for-e2e");
+    await page.locator("#password_confirm").fill("not-the-same-value");
+    await page.getByRole("button", { name: "登録", exact: true }).click();
+    await expect(page.getByText("パスワードが一致しません")).toBeVisible();
+    await expect(page.locator("#user_id")).toHaveValue(name);
+    await expect(page.locator("#password")).toHaveValue("");
+    await page.locator("#password").fill("password-for-e2e");
+    await page.locator("#password_confirm").fill("password-for-e2e");
+    await page.getByRole("button", { name: "登録", exact: true }).click();
+    await page.waitForURL("/");
+    await openCalories(page);
+    await expect(page.locator("#calorie-item-note")).toHaveValue("");
+  } finally {
+    await context.close();
+  }
+});
+
+test("共有からの追加に失敗しても、直した本文・リスト・タグ・TODOを残す", async ({
+  page,
+  browser,
+}) => {
+  const stamp = uniqueTestName("共有の失敗");
+  const lists = [`${stamp}_A`, `${stamp}_B`];
+  await setupTestLists(browser, lists);
+  try {
+    await openWhenReady(page, "/share/ingest?text=元の本文");
+    const body = page.getByLabel("内容");
+    const list = page.getByLabel("リスト");
+    await list.selectOption({ label: lists[1] });
+    const selected = await list.inputValue();
+    await page.getByTestId("tag-editor-input").fill("共有タグ");
+    await page.getByTestId("tag-editor-add").click();
+    await page.getByLabel("TODO").check();
+    // pyfltr: allow-comment — 画面の検査を外して空の本文を送り、サーバーに拒否させる。
+    await body.evaluate((element: HTMLTextAreaElement) => {
+      element.required = false;
+    });
+    await body.fill("");
+    await page.getByRole("button", { name: "タスクを追加" }).click();
+    await expect(page.getByText("入力内容が不正です")).toBeVisible();
+    await expect(body).toHaveValue("");
+    await expect(list).toHaveValue(selected);
+    await expect(page.getByTestId("tag-editor-current")).toContainText(
+      "共有タグ",
+    );
+    await expect(page.getByLabel("TODO")).toBeChecked();
+  } finally {
+    await cleanupTestLists(browser, lists);
+  }
+});
+
+test("翻訳の原文を、画面の移動と再読み込みの後に戻す", async ({ page }) => {
+  await openStubbedPage(page);
+  const source = page.getByTestId("translate-source-input");
+  await source.fill("書きかけの原文");
+  await page.getByTestId("header-nav-timers").click();
+  await expect(page.locator("h1")).toHaveText("タイマー");
+  await page.getByTestId("header-nav-translate").click();
+  await expect(source).toHaveValue("書きかけの原文");
+  await page.reload();
+  await expect(source).toHaveValue("書きかけの原文");
+  await expect(source).toBeEnabled();
+  await page.getByRole("button", { name: "書きかけを消す" }).click();
+  await expect(source).toHaveValue("");
+  await expect(source).toBeFocused();
+});

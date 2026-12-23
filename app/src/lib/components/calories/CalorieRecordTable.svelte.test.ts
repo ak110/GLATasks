@@ -205,7 +205,7 @@ describe("CalorieRecordTable", () => {
       await fireEvent.click(screen.getByRole("button", { name: "取消" }));
 
       expect(quantity.value).toBe("1");
-      expect(datetime.dataset.cleanValue).toBe(datetime.value);
+      expect(datetime.value).toMatch(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/);
       expect(isUserBusy()).toBe(false);
     } finally {
       stopTracking();

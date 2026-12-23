@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { comparedTextClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { createQuery, hashKey } from "@tanstack/svelte-query";
     import {
@@ -42,8 +43,6 @@
     });
 
     const name = $derived(content.split("\n", 1)[0]);
-    const contentClass =
-        "rounded border border-gray-200 bg-gray-50 p-2 wrap-anywhere whitespace-pre-wrap dark:border-gray-600 dark:bg-gray-700";
 
     let copied = $state(false);
     async function copy() {
@@ -57,7 +56,7 @@
     <div class="grid gap-2 sm:grid-cols-2">
         <div class="min-w-0">
             <p class="font-semibold">この端末の内容</p>
-            <p class={contentClass} data-testid="unsent-failure-content">
+            <p class={comparedTextClass} data-testid="unsent-failure-content">
                 {content}
             </p>
         </div>
@@ -65,7 +64,7 @@
             <div class="min-w-0">
                 <p class="font-semibold">別の端末で変えた今の内容</p>
                 <p
-                    class={contentClass}
+                    class={comparedTextClass}
                     data-testid="unsent-failure-current"
                     data-query-error-key={query.isError
                         ? hashKey(

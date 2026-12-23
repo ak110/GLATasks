@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ScheduleDialog from "./ScheduleDialog.svelte";
 import { tick } from "svelte";
+import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -44,9 +45,6 @@ describe("ScheduleDialogの非同期応答", () => {
     });
     await fireEvent.submit(screen.getByTestId("recurrence-editor"));
     await fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
-    await fireEvent.click(
-      screen.getByRole("button", { name: "破棄して閉じる" }),
-    );
     await fireEvent.click(screen.getByTestId("schedule-add-btn"));
     await fireEvent.input(screen.getByLabelText("タイトル"), {
       target: { value: "B" },
@@ -82,5 +80,37 @@ describe("ScheduleDialogの非同期応答", () => {
     expect(screen.queryByText("定期TODOはありません")).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole("button", { name: "再試行" }));
     expect(mocks.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("追加を書きかけて閉じても、繰り返しの指定まで残り、保存すると消える", async () => {
+    localStorage.clear();
+    setDraftUser(1);
+    mocks.create.mockResolvedValue({});
+    try {
+      render(ScheduleDialog, { open: true, listId: 1, onClose: vi.fn() });
+      await fireEvent.click(screen.getByTestId("schedule-add-btn"));
+      await fireEvent.input(screen.getByLabelText("タイトル"), {
+        target: { value: "書きかけ" },
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "水" }));
+      await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+      await fireEvent.click(screen.getByTestId("schedule-add-btn"));
+      expect(screen.getByLabelText("タイトル")).toHaveValue("書きかけ");
+      expect(screen.getByText("書きかけを戻しました。")).toBeInTheDocument();
+      await fireEvent.submit(screen.getByTestId("recurrence-editor"));
+      await waitFor(() =>
+        expect(screen.getByTestId("schedule-add-btn")).toBeInTheDocument(),
+      );
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "書きかけ",
+          rrule: expect.stringContaining("BYDAY=WE"),
+        }),
+      );
+      expect(localStorage).toHaveLength(0);
+    } finally {
+      setDraftUser(undefined);
+      localStorage.clear();
+    }
   });
 });

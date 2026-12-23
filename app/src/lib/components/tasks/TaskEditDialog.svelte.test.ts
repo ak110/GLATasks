@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
 
 import TaskEditDialog from "./TaskEditDialog.svelte";
 
@@ -184,31 +185,101 @@ describe("TaskEditDialog", () => {
     expect(props.onAttachmentChange).toHaveBeenCalled();
   });
 
-  it("編集中のcancelは破棄確認を開き、確認のcancelでは編集を保つ", async () => {
-    const props = makeDefaultProps();
-    render(TaskEditDialog, { props });
-    await fireEvent.input(screen.getByRole("textbox", { name: "内容" }), {
-      target: { value: "変更後" },
+  describe("書きかけ", () => {
+    beforeEach(() => {
+      localStorage.clear();
+      setDraftUser(1);
     });
-    const editor = screen.getByRole("dialog", { name: "タスクの編集" });
-    await fireEvent(
-      editor,
-      new Event("cancel", { cancelable: true, bubbles: true }),
-    );
-    const confirmation = await screen.findByRole("dialog", {
-      name: "変更の破棄",
+    afterEach(() => {
+      setDraftUser(undefined);
+      localStorage.clear();
     });
-    expect(editor).toHaveAttribute("open");
-    expect(confirmation).toHaveAttribute("open");
-    await fireEvent(
-      confirmation,
-      new Event("cancel", { cancelable: true, bubbles: true }),
+
+    const body = () => screen.getByRole("textbox", { name: "内容" });
+    async function writeAndClose(props: ReturnType<typeof makeDefaultProps>) {
+      const view = render(TaskEditDialog, { props });
+      await fireEvent.input(body(), { target: { value: "書きかけ" } });
+      await fireEvent(
+        screen.getByRole("dialog", { name: "タスクの編集" }),
+        new Event("cancel", { cancelable: true, bubbles: true }),
+      );
+      expect(props.onClose).toHaveBeenCalledOnce();
+      await view.rerender({ ...props, open: false });
+      return view;
+    }
+
+    it("確かめずに閉じ、開き直すと書きかけを戻し、元の内容へ戻せる", async () => {
+      const props = makeDefaultProps();
+      const view = await writeAndClose(props);
+      await view.rerender({ ...props, sessionId: 2 });
+      expect(body()).toHaveValue("書きかけ");
+      expect(screen.getByText("書きかけを戻しました。")).toBeInTheDocument();
+
+      await fireEvent.click(
+        screen.getByRole("button", { name: "元の内容に戻す" }),
+      );
+      expect(body()).toHaveValue(props.text);
+      expect(screen.queryByTestId("draft-notice")).not.toBeInTheDocument();
+      expect(localStorage).toHaveLength(0);
+    });
+
+    it("別のタスクには書きかけを出さない", async () => {
+      const props = makeDefaultProps();
+      const view = await writeAndClose(props);
+      await view.rerender({
+        ...props,
+        taskId: 43,
+        sessionId: 2,
+        text: "別のタスク",
+      });
+      expect(body()).toHaveValue("別のタスク");
+      expect(screen.queryByTestId("draft-notice")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      { button: "書きかけを使う", expected: "書きかけ" },
+      { button: "今の内容を使う", expected: "別の端末の変更" },
+    ])(
+      "別の端末で内容が変わっていたら、両方を見せて「$button」で選べる",
+      async ({ button, expected }) => {
+        const props = makeDefaultProps();
+        const view = await writeAndClose(props);
+        await view.rerender({
+          ...props,
+          sessionId: 2,
+          text: "別の端末の変更",
+        });
+        expect(screen.getByTestId("draft-choice-draft")).toHaveTextContent(
+          "書きかけ",
+        );
+        expect(screen.getByTestId("draft-choice-current")).toHaveTextContent(
+          "別の端末の変更",
+        );
+        await fireEvent.keyDown(
+          screen.getByRole("dialog", { name: "タスクの編集" }),
+          { key: "s", ctrlKey: true },
+        );
+        expect(props.onSubmit).not.toHaveBeenCalled();
+
+        await fireEvent.click(screen.getByRole("button", { name: button }));
+        expect(body()).toHaveValue(expected);
+        expect(screen.queryByTestId("draft-choice")).not.toBeInTheDocument();
+      },
     );
-    expect(
-      screen.queryByRole("dialog", { name: "変更の破棄" }),
-    ).not.toBeInTheDocument();
-    expect(props.onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox", { name: "内容" })).toHaveValue("変更後");
+
+    it("保存に成功すると書きかけを消し、失敗すると残す", async () => {
+      const props = makeDefaultProps();
+      props.onSubmit.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      render(TaskEditDialog, { props });
+      await fireEvent.input(body(), { target: { value: "保存する内容" } });
+      const button = screen.getByRole("button", { name: "保存して閉じる" });
+      await fireEvent.click(button);
+      await waitFor(() => expect(button).not.toBeDisabled());
+      expect(localStorage).toHaveLength(1);
+      await fireEvent.click(button);
+      await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
+      expect(localStorage).toHaveLength(0);
+    });
   });
 
   it("既存添付の削除ボタンでattachments.deleteのmutateが発火しonAttachmentChangeが呼ばれる", async () => {

@@ -23,6 +23,16 @@
     import { menuBehavior } from "#lib/actions/menu.ts";
     import { getDeviceTimeZone } from "#lib/date-time.ts";
 
+    import {
+        createDraft,
+        dropDraft,
+        settleDraft,
+        type DraftSubmission,
+    } from "#lib/client/ui/drafts.svelte.ts";
+    import { numberText } from "./number-text.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
+    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -57,44 +67,76 @@
     }
 
     let { items, autoRecords, onCreate, onUpdate, onDelete }: Props = $props();
-    let editing = $state<AutoRecord | undefined>();
+    type FormValue = { timeOfDay: string; itemName: string; quantity: string };
+    const DEFAULT_QUANTITY = "1";
+    const BLANK = { timeOfDay: "", itemName: "", quantity: DEFAULT_QUANTITY };
+    let add = $state<FormValue>({ ...BLANK });
+    let addSession = Symbol();
+    let editing = $state<
+        FormValue & { session: symbol; autoRecord: AutoRecord }
+    >();
+    const fields = $derived(editing ?? add);
+    let formEl = $state<HTMLFormElement>();
     let deleteTarget = $state<AutoRecord | undefined>();
     let openMenuId = $state<number | undefined>();
-    let session = $state(Symbol());
     let pending = $state(0);
     let deleting = $state<symbol | undefined>();
     const updates = createKeyedQueue();
     const markLatest = createLatestTracker();
     let dispatching = false;
 
-    let timeOfDay = $state("");
-    let itemName = $state("");
-    const DEFAULT_QUANTITY = "1";
-    let quantity = $state(DEFAULT_QUANTITY);
+    const addDraft = createDraft<FormValue>({
+        key: () => draftKeys.autoRecordAdd,
+        read: () => ({ ...add, quantity: numberText(add.quantity) }),
+        apply: (value) => {
+            addSession = Symbol();
+            add = { ...value };
+            itemError = "";
+        },
+    });
 
-    function resetForm() {
-        session = Symbol();
+    const editDraft = createDraft<FormValue>({
+        key: () => editing && draftKeys.autoRecordEdit(editing.autoRecord.id),
+        read: () => ({
+            timeOfDay: editing?.timeOfDay ?? "",
+            itemName: editing?.itemName ?? "",
+            quantity: numberText(editing?.quantity),
+        }),
+        apply: (value) => {
+            if (editing) Object.assign(editing, value);
+            itemError = "";
+        },
+    });
+
+    function describeForm(value: FormValue): string {
+        return [
+            value.timeOfDay,
+            value.itemName,
+            `数量: ${value.quantity}`,
+        ].join("\n");
+    }
+
+    function closeEdit() {
+        editDraft.close();
         editing = undefined;
-        timeOfDay = "";
-        itemName = "";
-        quantity = DEFAULT_QUANTITY;
         itemError = "";
     }
 
     function edit(autoRecord: AutoRecord) {
-        session = Symbol();
         openMenuId = undefined;
-        editing = autoRecord;
-        timeOfDay = autoRecord.timeOfDay;
-        itemName = autoRecord.itemName;
-        quantity = String(autoRecord.quantity);
-        itemError = "";
+        const value = {
+            timeOfDay: autoRecord.timeOfDay,
+            itemName: autoRecord.itemName,
+            quantity: String(autoRecord.quantity),
+        };
+        editing = { ...value, session: Symbol(), autoRecord };
+        editDraft.open(value, "edit");
     }
 
     async function toggle(autoRecord: AutoRecord) {
         markLatest(autoRecord.id);
         unsaved = unsaved.filter(
-            (entry) => entry.value.submitted.editing?.id !== autoRecord.id,
+            (entry) => entry.value.autoRecord?.id !== autoRecord.id,
         );
         await updates(autoRecord.id, () =>
             onUpdate({
@@ -108,18 +150,19 @@
         );
     }
 
-    function formSnapshot() {
-        return JSON.stringify([editing?.id, timeOfDay, itemName, quantity]);
-    }
-
     function formVersion(): FormVersion {
-        return { session, snapshot: formSnapshot() };
+        return {
+            session: editing?.session ?? addSession,
+            snapshot: JSON.stringify([editing, add]),
+        };
     }
 
     async function submit(event: SubmitEvent) {
         event.preventDefault();
-        const item = items.find((candidate) => candidate.name === itemName);
-        const numericQuantity = Number(quantity);
+        const item = items.find(
+            (candidate) => candidate.name === fields.itemName,
+        );
+        const numericQuantity = Number(fields.quantity);
         itemError = item ? "" : "品目表にある品目を選んでください。";
         if (!item) itemInputEl?.focus();
         if (
@@ -130,10 +173,10 @@
         )
             return;
         const input = {
-            timeOfDay: timeOfDay,
+            timeOfDay: fields.timeOfDay,
             itemId: item.id,
             quantity: numericQuantity,
-            enabled: editing?.enabled ?? true,
+            enabled: editing?.autoRecord.enabled ?? true,
             ...getDeviceTimeZone(),
         };
         const before = formVersion();
@@ -142,43 +185,45 @@
                 ? restored.job
                 : undefined;
         restored = undefined;
-        const job = resent ?? {
-            submitted: { editing, timeOfDay, itemName, quantity },
-            input:
-                editing === undefined
-                    ? { ...input, requestId: crypto.randomUUID() }
-                    : input,
+        const { timeOfDay, itemName, quantity } = fields;
+        const job: Job = resent ?? {
+            autoRecord: editing?.autoRecord,
+            value: { timeOfDay, itemName, quantity },
+            draft: editing && editDraft.submission(),
+            input: editing
+                ? input
+                : { ...input, requestId: crypto.randomUUID() },
         };
         dispatching = true;
         await send(job, () => {
             dispatching = false;
             if (!sameForm(before, formVersion())) return undefined;
-            resetForm();
+            if (editing) closeEdit();
+            else addDraft.discard();
             return formVersion();
         });
     }
 
     type Job = {
-        submitted: {
-            editing: AutoRecord | undefined;
-            timeOfDay: string;
-            itemName: string;
-            quantity: string;
-        };
+        autoRecord: AutoRecord | undefined;
+        value: FormValue;
+        // pyfltr: allow-comment — 編集の書きかけは、保存に成功した時に消す。
+        draft: DraftSubmission | undefined;
         input: AutoRecordInput;
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
     let itemError = $state("");
     let itemInputEl = $state<HTMLInputElement>();
+    addDraft.open(BLANK, "add");
     let restored = $state.raw<{ version: FormVersion; job: Job }>();
 
     async function send(job: Job, clear?: () => FormVersion | undefined) {
-        const autoRecordId = job.submitted.editing?.id;
+        const autoRecordId = job.autoRecord?.id;
         let isLatest = () => true;
         if (autoRecordId !== undefined) {
             isLatest = markLatest(autoRecordId);
             unsaved = unsaved.filter(
-                (entry) => entry.value.submitted.editing?.id !== autoRecordId,
+                (entry) => entry.value.autoRecord?.id !== autoRecordId,
             );
         }
         pending++;
@@ -198,12 +243,14 @@
                 saved,
                 clear,
             ));
-        if (!(await saved) && isLatest()) {
+        const succeeded = await saved;
+        if (succeeded && job.draft) settleDraft(job.draft);
+        if (!succeeded && isLatest()) {
             if (cleared && sameForm(cleared, formVersion())) restoreForm(job);
             else
                 unsaved = addUnsaved(
                     unsaved,
-                    `${job.submitted.timeOfDay} ${job.submitted.itemName}`,
+                    `${job.value.timeOfDay} ${job.value.itemName}`,
                     job,
                 );
         }
@@ -211,10 +258,21 @@
     }
 
     function restoreForm(job: Job) {
-        session = Symbol();
-        ({ editing, timeOfDay, itemName, quantity } = job.submitted);
-        itemError = "";
+        if (job.autoRecord) {
+            edit(job.autoRecord);
+            if (editing && !editDraft.conflict)
+                Object.assign(editing, job.value);
+        } else {
+            addSession = Symbol();
+            add = { ...job.value };
+            itemError = "";
+        }
         restored = { version: formVersion(), job };
+    }
+
+    function dismiss(entry: UnsavedEntry<Job>) {
+        unsaved = removeUnsaved(unsaved, entry.key);
+        if (entry.value.draft) dropDraft(entry.value.draft);
     }
 
     function retry(entry: UnsavedEntry<Job>) {
@@ -227,12 +285,7 @@
         restoreForm(entry.value);
     }
 
-    const formBlank = $derived(
-        editing === undefined &&
-            !timeOfDay &&
-            !itemName &&
-            quantity === DEFAULT_QUANTITY,
-    );
+    const formBlank = $derived(!editing && !addDraft.dirty);
 
     async function confirmDelete() {
         if (!deleteTarget || deleting) return;
@@ -260,14 +313,21 @@
         canRestore={formBlank}
         onRetry={retry}
         onRestore={restoreUnsaved}
-        onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
+        onDismiss={dismiss}
     />
     <p class="mb-3 {leadTextClass}">
         ONの設定は、毎日指定した時刻に記録を追加します。
     </p>
 
     {#snippet autoRecordForm()}
+        <DraftNotice
+            draft={editing ? editDraft : addDraft}
+            focus={() => formEl?.querySelector("input")}
+            class="mb-3"
+        />
         <form
+            bind:this={formEl}
+            data-draft
             class={editing === undefined
                 ? "mb-4 grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"
                 : "grid gap-3"}
@@ -282,7 +342,7 @@
                 </label>
                 <input
                     id="calorie-auto-time"
-                    bind:value={timeOfDay}
+                    bind:value={fields.timeOfDay}
                     type="time"
                     required
                     class="w-full {inputClass}"
@@ -303,7 +363,7 @@
                     aria-describedby={itemError
                         ? "calorie-auto-item-error"
                         : undefined}
-                    bind:value={itemName}
+                    bind:value={fields.itemName}
                     list="calorie-auto-item-options"
                     required
                     placeholder="品目"
@@ -331,8 +391,7 @@
                 </label>
                 <input
                     id="calorie-auto-quantity"
-                    bind:value={quantity}
-                    data-clean-value={DEFAULT_QUANTITY}
+                    bind:value={fields.quantity}
                     required
                     type="number"
                     min="0"
@@ -355,13 +414,13 @@
         </form>
     {/snippet}
     {#if editing !== undefined}
-        <Dialog
-            title="自動記録の編集"
-            onClose={resetForm}
-            draft={formSnapshot()}
-            dirty={restored?.version.session === session}
-        >
-            {@render autoRecordForm()}
+        <Dialog title="自動記録の編集" onClose={closeEdit}>
+            <DraftChoice
+                draft={editDraft}
+                describe={describeForm}
+                focus={() => formEl?.querySelector("input")}
+            />
+            {#if !editDraft.conflict}{@render autoRecordForm()}{/if}
         </Dialog>
     {:else}
         {@render autoRecordForm()}

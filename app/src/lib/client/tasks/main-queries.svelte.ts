@@ -24,7 +24,7 @@ export function createMainQueries(queryClient: QueryClient, state: MainState) {
     enabled:
       state.showType === "archived" &&
       state.selectedListId !== null &&
-      (state.addTaskText.length > 0 || state.dialogs.editDialog.open),
+      (state.hasAddTaskText || state.dialogs.editDialog.open),
   }));
   const searchResultsQuery = createQuery(() => ({
     ...searchOptions(

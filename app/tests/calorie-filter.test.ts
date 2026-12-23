@@ -75,11 +75,11 @@ test.describe("calories filter", () => {
       await expect(
         recordDialog.getByLabel("品目", { exact: true }),
       ).toHaveValue("Apple Pie");
-      await expect(records).toHaveCount(2);
+      await expect(records).toHaveCount(1);
       await recordDialog.getByRole("button", { name: "閉じる" }).click();
       await expect(recordDialog).toHaveCount(0);
-      await expect(recordInput).toHaveValue("");
-      await expect(records).toHaveCount(2);
+      await expect(recordInput).toHaveValue("apple");
+      await expect(records).toHaveCount(1);
     } finally {
       await context.close();
     }

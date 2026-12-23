@@ -7,6 +7,9 @@
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { onDestroy, onMount } from "svelte";
+    import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import Header from "#lib/components/layout/Header.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { describePreparationDirection } from "#lib/client/translate/translate-client.ts";
@@ -14,7 +17,16 @@
     import type { TranslateEngine } from "#lib/client/translate/translate.ts";
 
     const translation = createTranslationController();
-    onMount(translation.initialize);
+    let sourceEl = $state<HTMLTextAreaElement>();
+    const draft = createDraft({
+        key: () => draftKeys.translateSource,
+        read: () => ({ text: translation.sourceText }),
+        apply: ({ text }) => translation.handleSourceInput(text),
+    });
+    onMount(() => {
+        translation.initialize();
+        draft.open({ text: "" }, "add");
+    });
     onDestroy(translation.destroy);
 
     function handleNativeLanguageInput(event: Event): void {
@@ -117,6 +129,7 @@
         {/if}
     </div>
 
+    <DraftNotice {draft} focus={() => sourceEl} class="mb-3 shrink-0" />
     <div
         class="grid min-h-0 flex-1 gap-3 sm:grid-cols-2"
         data-testid="translate-editor-grid"
@@ -130,6 +143,8 @@
             </label>
             <textarea
                 id="translate-source"
+                data-draft
+                bind:this={sourceEl}
                 value={translation.sourceText}
                 oninput={handleSourceInput}
                 disabled={translation.sourceDisabled}

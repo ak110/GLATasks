@@ -1,7 +1,16 @@
+<script module lang="ts">
+    import { SvelteSet } from "svelte/reactivity";
+
+    // pyfltr: allow-comment — リストを切り替えて戻っても、応答待ちの同じ内容を二重に送らないよう、画面の外に持つ。
+    const sending = new SvelteSet<string>();
+</script>
+
 <script lang="ts">
+    import { untrack } from "svelte";
     import {
         choiceInputClass,
         choiceLabelClass,
+        hintTextClass,
     } from "#lib/components/ui/styles.ts";
     import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
     import Button from "#lib/components/ui/Button.svelte";
@@ -12,67 +21,74 @@
     import { FILE_DROP_HIGHLIGHT_CLASSES } from "#lib/client/attachments/attachment-utils.ts";
     import TagEditor from "./TagEditor.svelte";
     import AttachmentPicker from "./AttachmentPicker.svelte";
-    import { TagsSchema } from "#lib/schemas.ts";
     import {
-        holdUnsavedDraft,
-        restoreRecoveryDraft,
-    } from "#lib/client/ui/user-busy.ts";
+        createDraft,
+        keepDraftFiles,
+        keptDraftFiles,
+        settleDraft,
+    } from "#lib/client/ui/drafts.svelte.ts";
+    import { draftKeys } from "#lib/client/ui/draft-keys.ts";
+    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
 
     interface Props {
-        value: string;
+        hasText?: boolean;
         listId: number;
         listTagCandidates: TagInfo[];
         onSubmit: (data: TaskAddSubmission) => Promise<boolean>;
     }
 
     let {
-        value = $bindable(),
+        hasText = $bindable(false),
         listId,
         listTagCandidates,
         onSubmit,
     }: Props = $props();
+    const draftKey = untrack(() => draftKeys.taskAdd(listId));
+    let text = $state("");
+    let tagInput = $state("");
+    let missingFiles = $state<string[]>([]);
+    let textareaEl = $state<HTMLTextAreaElement>();
     let formFocused = $state(false);
     let tags = $state<TagInfo[]>([]);
     let selectedAttachments = $state<File[]>([]);
     let isTodo = $state(false);
     const attachmentInput = createAttachmentInput(addAttachments);
 
-    const expanded = $derived(
-        formFocused ||
-            value.length > 0 ||
-            tags.length > 0 ||
-            selectedAttachments.length > 0,
+    const draft = createDraft({
+        key: () => draftKey,
+        read: () => ({
+            text,
+            tags: tags.map(({ name, color }) => ({ name, color })),
+            tagInput,
+            isTodo,
+            files: [
+                ...selectedAttachments.map((file) => file.name),
+                ...missingFiles,
+            ],
+        }),
+        apply: (value) => {
+            ({ text, tags, tagInput, isTodo } = value);
+            selectedAttachments = keptDraftFiles(draftKey).filter((file) =>
+                value.files.includes(file.name),
+            );
+            missingFiles = value.files.filter(
+                (name) =>
+                    !selectedAttachments.some((file) => file.name === name),
+            );
+        },
+        volatile: () => selectedAttachments.length > 0,
+    });
+    draft.open(
+        { text: "", tags: [], tagInput: "", isTodo: false, files: [] },
+        "add",
     );
-
+    $effect(() => keepDraftFiles(draftKey, selectedAttachments));
     $effect(() => {
-        restoreRecoveryDraft(`task-add-text:${listId}`, (raw) => {
-            value = raw;
-            return true;
-        });
+        hasText = text.length > 0;
+        return () => (hasText = false);
     });
 
-    $effect(() => {
-        restoreRecoveryDraft(`task-add-options:${listId}`, (raw) => {
-            const data = JSON.parse(raw) as { tags: unknown; isTodo: unknown };
-            const result = TagsSchema.safeParse(data.tags);
-            if (!result.success || typeof data.isTodo !== "boolean")
-                return false;
-            tags = result.data;
-            isTodo = data.isTodo;
-            return true;
-        });
-    });
-
-    $effect(() => {
-        if (tags.length > 0 || selectedAttachments.length > 0 || isTodo)
-            return holdUnsavedDraft({
-                key: `task-add-options:${listId}`,
-                serialize: () =>
-                    selectedAttachments.length > 0
-                        ? undefined
-                        : JSON.stringify({ tags, isTodo }),
-            });
-    });
+    const expanded = $derived(formFocused || draft.dirty);
 
     function handleBlur(e: FocusEvent) {
         const form = (e.currentTarget as HTMLElement).closest("form");
@@ -88,20 +104,20 @@
 
     async function handleSubmit(e: Event) {
         e.preventDefault();
-        const text = value.trimEnd();
-        if (!text) return;
+        const submission = draft.submission();
+        const request = JSON.stringify(submission);
+        if (sending.has(request) || !text.trimEnd()) return;
+        sending.add(request);
         const ok = await onSubmit({
-            text,
+            text: text.trimEnd(),
             tags,
             attachments: selectedAttachments,
             kind: isTodo ? "todo" : "normal",
         });
-        if (ok) {
-            tags = [];
-            selectedAttachments = [];
-            isTodo = false;
-            formFocused = false;
-        }
+        sending.delete(request);
+        if (!ok) return;
+        settleDraft(submission);
+        if (!draft.dirty) formFocused = false;
     }
 
     function handleKeydown(e: KeyboardEvent) {
@@ -113,6 +129,7 @@
 
     function addAttachments(files: File[]) {
         selectedAttachments = [...selectedAttachments, ...files];
+        missingFiles = [];
     }
 
     function removeAttachment(index: number) {
@@ -133,6 +150,7 @@
 >
     <!-- eslint-disable-next-line glatasks/shared-ui -- 入力欄と添付・TODOの指定を1つの枠で囲み、枠の余白を入力欄に持たせる -->
     <form
+        data-draft
         onsubmit={handleSubmit}
         class="flex flex-col gap-2 rounded border border-gray-300 bg-white focus-within:border-blue-500 dark:border-gray-600 dark:bg-gray-800"
         class:pb-3={expanded}
@@ -144,8 +162,8 @@
         >
             <!-- eslint-disable-next-line glatasks/shared-ui -- 外側のformが入力欄の枠を持つ -->
             <textarea
-                bind:value
-                data-recovery-key={`task-add:${listId}`}
+                bind:value={text}
+                bind:this={textareaEl}
                 placeholder="タスクを追加... (Ctrl+Enter で送信)"
                 rows={expanded ? 5 : 1}
                 onfocus={() => (formFocused = true)}
@@ -166,6 +184,11 @@
             {/if}
         </div>
         {#if expanded}
+            <DraftNotice
+                {draft}
+                focus={() => textareaEl}
+                class="px-3 sm:px-4"
+            />
             <label
                 class="mx-3 w-fit sm:mx-4 {choiceLabelClass}"
                 onfocusin={() => (formFocused = true)}
@@ -186,13 +209,28 @@
                 role="group"
                 aria-label="タグ"
             >
-                <TagEditor bind:tags candidates={listTagCandidates} />
+                <TagEditor
+                    bind:tags
+                    bind:input={tagInput}
+                    candidates={listTagCandidates}
+                />
             </div>
             <div
                 class="px-3 sm:px-4"
                 onfocusin={() => (formFocused = true)}
                 onfocusout={handleBlur}
             >
+                {#if missingFiles.length > 0}
+                    <p
+                        role="status"
+                        class="mb-2 wrap-anywhere {hintTextClass}"
+                        data-testid="draft-missing-files"
+                    >
+                        添付ファイルは残せないため、付け直してください（{missingFiles.join(
+                            "、",
+                        )}）。
+                    </p>
+                {/if}
                 <AttachmentPicker
                     attachments={selectedAttachments}
                     onAdd={addAttachments}

@@ -15,7 +15,6 @@ export function createMainNavigation(
   function clearSelection() {
     state.selectedListId = null;
     state.hasHash = false;
-    state.addTaskText = "";
     state.updatedTaskIds.clear();
     localStorage.removeItem("selectedList");
     history.replaceState(
@@ -111,7 +110,6 @@ export function createMainNavigation(
   function selectList(listId: number) {
     if (!getLists().some((list) => list.id === listId)) return;
     state.selectedListId = listId;
-    state.addTaskText = "";
     state.updatedTaskIds.clear();
     location.hash = "#" + listId;
   }
