@@ -119,15 +119,23 @@ test("Query通知: hashなし320px検索は失敗を結果の欄に示し、通�
   await expect(page.getByTestId("list-item")).toBeVisible();
 });
 
-test("Query通知: 320pxでリストのURLを直接開いても、リストの取得失敗を本文に示す", async ({
+test("Query通知: 320pxでリストを開いた後に表示範囲を変えても、リストの取得失敗を本文に示す", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await routeFailures(page, new Set(["lists.list"]));
-  await page.goto("/#91001");
-  await expect(
-    page.locator("main").getByText("リストを取得できませんでした。"),
-  ).toBeVisible();
+  const failures = new Set<string>();
+  await routeFailures(page, failures);
+  await page.goto("/");
+  await page.getByTestId("list-select-btn").first().click();
+  await expect(page).toHaveURL(/#91001$/);
+  failures.add("lists.list");
+  await page.getByLabel("表示範囲").selectOption({ label: "すべて" });
+  const failure = page
+    .locator("main")
+    .getByRole("alert")
+    .filter({ hasText: "リストを取得できませんでした" });
+  await expect(failure).toBeVisible();
+  await expect(failure.getByRole("button", { name: "再試行" })).toBeVisible();
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
 });
 
@@ -144,6 +152,7 @@ test("Query通知: viewportだけの切替でも可視inlineへ通知を集約�
   });
   try {
     await page.goto("/");
+    await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
     await page.getByTestId("search-input").fill("表示幅の切替");
     await expect(page.locator("main")).toBeVisible();
     gate.resolve();

@@ -26,7 +26,8 @@ TabとShift+Tabの循環、閉じた後のフォーカス復帰、ネストし�
 ## メニュー、バナー、添付
 
 操作方法と表示の優先順位を画面間でそろえる。
-メニューの表示、外側クリック、項目の選択後の閉じ方は`actions/menu.ts`の`menuBehavior`へ集約する。
+メニューの外側クリックとEscape、矢印キー、フォーカスの復帰は`app/src/lib/actions/menu.ts`の`menuBehavior`が担当する。
+開閉の状態と、項目を選んだ後に閉じる処理は、使う側が持つ。
 更新と接続回復の案内は`ui/ReloadBanner.svelte`を使う。
 メニュー、バナー、Toastなどの重なり順は`UI_LAYERS`を使う。
 ボタン、入力欄、知らせの見た目は`style.md`「共通の部品と定義」から選ぶ。
