@@ -16,18 +16,21 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 export const actions: Actions = {
   default: async ({ request, cookies, url }) => {
     const data = await request.formData();
+    const user = String(data.get("user_id") ?? "");
     const parsed = RegisterUserSchema.safeParse({
       userId: data.get("user_id"),
       password: data.get("password"),
     });
     if (!parsed.success)
       return fail(400, {
+        user,
         error:
           parsed.error.issues[0]?.message ??
           `入力内容が不正です。ユーザーIDを4～32文字の英数字で、パスワードを${MIN_PASSWORD_LENGTH}文字以上で入力してください。`,
       });
     if (parsed.data.password !== data.get("password_confirm")) {
       return fail(400, {
+        user,
         error:
           "パスワードが一致しません。確認欄へパスワードと同じ値を入力してください。",
       });
@@ -41,7 +44,10 @@ export const actions: Actions = {
       const token = await createSessionToken(userInfo.id);
       setSessionCookie(cookies, token);
     } catch (e) {
-      return fail(getErrorStatus(e), { error: getPublicError(e).message });
+      return fail(getErrorStatus(e), {
+        user,
+        error: getPublicError(e).message,
+      });
     }
 
     redirect(302, safeReturnTo(url.searchParams.get("returnTo")));

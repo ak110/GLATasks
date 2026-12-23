@@ -109,4 +109,28 @@ describe("PromptDialog", () => {
     };
     expect(props).not.toHaveProperty("submitLabel");
   });
+
+  it("応答を待つ間は二重に送らず、失敗しても入力を残す", async () => {
+    const save = Promise.withResolvers<void>();
+    const onSubmit = vi.fn(() => save.promise);
+    render(PromptDialog, {
+      props: {
+        open: true,
+        inputLabel: "リスト名",
+        submitLabel: "保存",
+        onSubmit,
+        onCancel: vi.fn(),
+      },
+    });
+    const field = screen.getByRole("textbox");
+    await fireEvent.input(field, { target: { value: "新しい名前" } });
+    const button = screen.getByRole("button", { name: "保存" });
+    await fireEvent.click(button);
+    expect(button).toBeDisabled();
+    await fireEvent.submit(field.closest("form")!);
+    expect(onSubmit).toHaveBeenCalledOnce();
+    save.resolve();
+    await vi.waitFor(() => expect(button).toBeEnabled());
+    expect(field).toHaveValue("新しい名前");
+  });
 });

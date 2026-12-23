@@ -10,7 +10,7 @@
     import CardPage from "#lib/components/layout/CardPage.svelte";
     import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
     import Button from "#lib/components/ui/Button.svelte";
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import type { ActionData, PageData } from "./$types";
 
     import { createQuery, useQueryClient } from "@tanstack/svelte-query";
@@ -31,7 +31,10 @@
     onMount(() => {
         ready = true;
     });
-    let tags = $state<TagInfo[]>([]);
+    const failedInput = untrack(() =>
+        form && "input" in form ? form.input : undefined,
+    );
+    let tags = $state<TagInfo[]>(failedInput?.tags ?? []);
     let input = $state("");
     const submittedTags = $derived.by(() => {
         const name = input.trim();
@@ -39,13 +42,13 @@
         return [...tags, { name, color: resolveTagColor(name, tags) }];
     });
     const validTags = $derived(TagsSchema.safeParse(submittedTags).success);
-    const defaultText = $derived(data.initialText);
+    const defaultText = failedInput?.text ?? untrack(() => data.initialText);
     const addedListTitle = $derived.by(() => {
         const added = form && "added" in form ? form.added : undefined;
         if (!added) return undefined;
         return data.lists.find((list) => list.id === added.listId)?.title ?? "";
     });
-    let listId = $state<number>();
+    let listId = $state<number | undefined>(failedInput?.listId || undefined);
     const candidateOptions = $derived(
         activeTagCandidatesOptions(
             ready && addedListTitle === undefined ? (listId ?? null) : null,
@@ -139,6 +142,7 @@
                         type="checkbox"
                         name="kind"
                         value="todo"
+                        checked={failedInput?.isTodo ?? false}
                     />
                     TODO
                 </label>

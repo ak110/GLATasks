@@ -5,6 +5,7 @@
         inputClass,
     } from "#lib/components/ui/styles.ts";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -37,12 +38,14 @@
     let inputEl = $state<HTMLInputElement | null>(null);
 
     let error = $state("");
+    let submitting = $state.raw<symbol>();
 
     let prevOpen = $state(false);
     $effect(() => {
         if (open && !prevOpen) {
             inputValue = defaultValue;
             error = "";
+            submitting = undefined;
             queueMicrotask(() => {
                 inputEl?.focus();
                 inputEl?.select();
@@ -51,15 +54,22 @@
         prevOpen = open;
     });
 
-    function handleSubmit(event: SubmitEvent) {
+    async function handleSubmit(event: SubmitEvent) {
         event.preventDefault();
+        if (submitting) return;
         const value = inputValue.trim();
         if (!value) {
             error = `${inputLabel}を入力してください。`;
             inputEl?.focus();
             return;
         }
-        onSubmit(value);
+        const request = Symbol();
+        submitting = request;
+        try {
+            await onSubmit(value);
+        } finally {
+            if (submitting === request) submitting = undefined;
+        }
     }
 </script>
 
@@ -92,10 +102,16 @@
             </p>
         {/if}
         <DialogActions>
+            <BusyIndicator busy={submitting !== undefined} label="保存中" />
             <Button onclick={onCancel} variant="secondary" size="lg">
                 {cancelLabel}
             </Button>
-            <Button type="submit" variant="primary" size="lg">
+            <Button
+                type="submit"
+                disabled={submitting !== undefined}
+                variant="primary"
+                size="lg"
+            >
                 {submitLabel}
             </Button>
         </DialogActions>

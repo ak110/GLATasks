@@ -43,6 +43,7 @@
                 name="user_id"
                 type="text"
                 required
+                defaultValue={form?.user ?? ""}
                 autocomplete="username"
                 class="w-full {inputClass}"
             />
