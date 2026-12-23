@@ -150,6 +150,54 @@ describeDb("processSchedules", () => {
     expect(await countTodoTasks(listId)).toBe(3);
   });
 
+  it.each([
+    { time: "145900", lastFired: "2026-01-03T05:59:00.000Z" },
+    { time: "150000", lastFired: "2026-01-03T06:00:00.000Z" },
+    { time: "180000", lastFired: "2026-01-03T09:00:00.000Z" },
+    { time: "235900", lastFired: "2026-01-03T14:59:00.000Z" },
+    { time: "000000", lastFired: "2026-01-02T15:00:00.000Z" },
+  ])(
+    "終了日を指定した予定（日本時間$time）は、終了日の分まで生成し、翌日の分は生成しない",
+    async ({ time, lastFired }) => {
+      const { userId, listId } = await createFixtureList();
+      createdUserIds.push(userId);
+
+      const scheduleId = await insertSchedule({
+        listId,
+        rrule:
+          `DTSTART;TZID=Asia/Tokyo:20260101T${time}\n` +
+          "RRULE:FREQ=DAILY;UNTIL=20260103T145959Z",
+        created: new Date("2025-12-31T00:00:00.000Z"),
+      });
+
+      await processSchedules(new Date("2026-01-10T00:00:00.000Z"));
+
+      expect(await countTodoTasks(listId)).toBe(3);
+      expect(await getLastFired(scheduleId)).toBe(lastFired);
+    },
+  );
+
+  it("終了日の前日の分で止まっている予定は、終了日の分だけをさかのぼって生成する", async () => {
+    const { userId, listId } = await createFixtureList();
+    createdUserIds.push(userId);
+
+    await insertSchedule({
+      listId,
+      rrule:
+        "DTSTART;TZID=Asia/Tokyo:20260101T180000\n" +
+        "RRULE:FREQ=DAILY;UNTIL=20260103T145959Z",
+      created: new Date("2025-12-31T00:00:00.000Z"),
+      lastFired: new Date("2026-01-02T09:00:00.000Z"),
+    });
+
+    const now = new Date("2026-01-10T00:00:00.000Z");
+    await processSchedules(now);
+    expect(await countTodoTasks(listId)).toBe(1);
+
+    await processSchedules(now);
+    expect(await countTodoTasks(listId)).toBe(1);
+  });
+
   it("時刻帯の変換前に9時間遅れで記録されたlast_firedから、重複も欠落もなく生成する", async () => {
     const { userId, listId } = await createFixtureList();
     createdUserIds.push(userId);

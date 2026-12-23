@@ -1,7 +1,11 @@
 import { logFailure } from "#lib/server/service-log.ts";
 import { eq } from "drizzle-orm";
 import { rrulestr } from "rrule";
-import { formatLocalIso, SCHEDULE_TIMEZONE } from "#lib/date-time.ts";
+import {
+  formatLocalIso,
+  SCHEDULE_TIMEZONE,
+  SCHEDULE_UTC_OFFSET_MS,
+} from "#lib/date-time.ts";
 
 import { getDb } from "./db";
 import { processInterval, processState } from "./process-state";
@@ -58,13 +62,28 @@ export function getSchedulerHealth(now = new Date()) {
   };
 }
 
+// pyfltr: allow-comment — rruleは`tzid`を指定しても、保存形式の`UNTIL`（UTCの真の時刻）を予定の壁時計の時刻とそのまま比べるため、壁時計の時刻をUTCの成分に持つ表現へ直して渡す。
+function parseStoredRRule(rrule: string) {
+  const converted = rrule.replace(
+    /(?<=UNTIL=)(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/g,
+    (_match, ...parts: string[]) => {
+      const [year, month, day, hour, minute, second] = parts.map(Number);
+      const until = Date.UTC(year!, month! - 1, day, hour, minute, second);
+      return new Date(until + SCHEDULE_UTC_OFFSET_MS)
+        .toISOString()
+        .replace(/[-:]|\.\d{3}/g, "");
+    },
+  );
+  return rrulestr(converted, { tzid: SCHEDULE_TIMEZONE });
+}
+
 function collectDueOccurrences(
   rrule: string,
   after: Date,
   now: Date,
   includeAfterBoundary: boolean,
 ): Date[] {
-  const rule = rrulestr(rrule, { tzid: SCHEDULE_TIMEZONE });
+  const rule = parseStoredRRule(rrule);
   const occurrences: Date[] = [];
   rule.between(toRRuleDate(after), toRRuleDate(now), true, (rruleDate) => {
     const date = fromRRuleDate(rruleDate);
@@ -132,7 +151,7 @@ export async function processSchedules(now: Date): Promise<boolean> {
       if (occurrences.length === 0) continue;
 
       const tagList = parseTags(schedule.tags);
-      const rule = rrulestr(schedule.rrule, { tzid: SCHEDULE_TIMEZONE });
+      const rule = parseStoredRRule(schedule.rrule);
       const lastRRuleDate = rule.before(toRRuleDate(now), true);
       const lastOccurrence = lastRRuleDate && fromRRuleDate(lastRRuleDate);
       await db.transaction(async (tx) => {
