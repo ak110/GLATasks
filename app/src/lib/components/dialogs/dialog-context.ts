@@ -6,6 +6,6 @@ export function provideDialogClose(close: () => void): void {
   setContext(KEY, close);
 }
 
-export function useDialogClose(): (() => void) | undefined {
-  return getContext<(() => void) | undefined>(KEY);
+export function useDialogClose(): () => void {
+  return getContext<() => void>(KEY);
 }

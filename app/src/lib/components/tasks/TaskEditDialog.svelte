@@ -340,7 +340,8 @@
                 bind:value={localText}
                 bind:this={textareaEl}
                 onpaste={attachmentInput.onpaste}
-                class="w-full {inputClass}"></textarea>
+                class="w-full max-sm:h-[clamp(5rem,calc(100dvh-36rem),16rem)] {inputClass}"
+            ></textarea>
         </div>
         <div class="mb-4" role="group" aria-labelledby="edit-tags-label">
             <p id="edit-tags-label" class={fieldLabelClass}>タグ</p>

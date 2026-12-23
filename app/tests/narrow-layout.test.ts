@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 
 import {
+  addTask,
   cleanupTestList,
   createListFromPage,
   makeContextOptions,
@@ -364,6 +365,32 @@ test.describe("狭い画面の長い名前", () => {
       await expect(
         page.getByTestId("list-item").filter({ hasText: listName }),
       ).toHaveCount(0);
+    }
+  });
+
+  test("360x740でタスクの編集を開くと、確定までの全部の操作がスクロールせずに見える", async ({
+    page,
+    browser,
+  }) => {
+    const listName = uniqueTestName("編集の高さ");
+    await page.setViewportSize(DESKTOP);
+    await openPage(page, "tasks");
+    try {
+      await createListFromPage(page, listName);
+      const row = await addTask(page, uniqueTestName("高さ"));
+      await page.setViewportSize({ width: 360, height: 740 });
+      await row.getByTestId("task-edit-btn").click();
+      const dialog = page.getByRole("dialog", { name: "タスクの編集" });
+      for (const target of [
+        dialog.getByLabel("内容"),
+        dialog.getByLabel("リスト", { exact: true }),
+        dialog.getByRole("button", { name: "保存して閉じる" }),
+      ]) {
+        await expect(target).toBeInViewport({ ratio: 1 });
+      }
+      await page.keyboard.press("Escape");
+    } finally {
+      await cleanupTestList(browser, listName);
     }
   });
 });

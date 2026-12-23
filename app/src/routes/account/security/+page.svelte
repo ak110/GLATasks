@@ -176,12 +176,14 @@
     ) {
         editingId = id;
         editingName = name;
+        error = "";
         renameTrigger = trigger;
         message = "";
         await tick();
         editingInput?.focus();
     }
     async function cancelRename() {
+        error = "";
         editingId = undefined;
         await tick();
         (renameTrigger?.isConnected
@@ -528,12 +530,21 @@
                 id="rename-{id}"
                 class="w-full {inputClass}"
                 bind:value={editingName}
+                oninput={() => (error = "")}
+                aria-invalid={error ? "true" : undefined}
+                aria-describedby={error ? `rename-${id}-error` : undefined}
                 bind:this={editingInput}
                 disabled={busy}
                 data-testid="passkey-name-input"
             />
             {#if error}
-                <p role="alert" class="mt-1 {errorTextClass}">{error}</p>
+                <p
+                    id="rename-{id}-error"
+                    role="alert"
+                    class="mt-1 {errorTextClass}"
+                >
+                    {error}
+                </p>
             {/if}
             <DialogActions>
                 <BusyIndicator {busy} label="保存中" />

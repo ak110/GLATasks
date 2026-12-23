@@ -247,7 +247,7 @@
         {:else}
             <div
                 class={[
-                    "min-h-0 scroll-pb-20 overflow-y-auto px-6 pb-6",
+                    "min-h-0 overflow-y-auto px-6 pb-6",
                     title ? "pt-1" : "pt-6",
                 ]}
             >
