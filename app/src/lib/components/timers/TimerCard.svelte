@@ -1,10 +1,13 @@
 <script lang="ts">
-    import IconButton from "#lib/components/ui/IconButton.svelte";
-    import Button from "#lib/components/ui/Button.svelte";
     import {
         actionAreaClass,
+        cardClass,
+        inputClass,
         nameAreaClass,
+        subsectionTitleClass,
     } from "#lib/components/ui/styles.ts";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import Button from "#lib/components/ui/Button.svelte";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
 
     import type { RouterInputs } from "#lib/client/trpc.ts";
@@ -139,7 +142,7 @@
 </script>
 
 <div
-    class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+    class={cardClass}
     class:opacity-50={isDragging}
     class:border-t-2={dropIndicator === "before"}
     class:border-t-blue-500={dropIndicator === "before"}
@@ -166,7 +169,7 @@
         {/if}
         {#if timer.name}
             <h3
-                class="{nameAreaClass} font-medium text-gray-800 dark:text-gray-100"
+                class="{nameAreaClass} {subsectionTitleClass}"
                 data-testid="timer-name"
             >
                 {timer.name}
@@ -204,7 +207,7 @@
                     bind:value={editValue}
                     onblur={commitEdit}
                     onkeydown={handleEditKeydown}
-                    class="cursor-pointer rounded border border-gray-300 bg-white px-1 py-0.5 text-center text-base focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    class="text-center {inputClass}"
                     data-testid="timer-time-input"
                 />
             </div>
@@ -232,6 +235,7 @@
             data-testid="timer-display"
         >
             {#if editing}
+                <!-- eslint-disable-next-line glatasks/shared-ui -- 残り時間の大きな表示をその場で編集する欄なので、文字の大きさを表示に合わせる -->
                 <input
                     type={timer.mode === "alarm" ? "time" : "text"}
                     bind:value={editValue}

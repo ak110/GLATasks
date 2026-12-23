@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { emptyTextClass } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
+    import type { QueryKey } from "@tanstack/svelte-query";
     import Button from "#lib/components/ui/Button.svelte";
     import type { TaskStatus } from "#lib/schemas.ts";
     import { onDestroy } from "svelte";
@@ -12,7 +15,8 @@
         tasks: TaskListItem[];
         isLoading: boolean;
         error?: string;
-        queryErrorKey?: string;
+        queryErrorKey?: QueryKey;
+        isFetching?: boolean;
         onRetry?: () => void;
         onToggle: (taskId: number, nextStatus: TaskStatus) => void;
         onEdit: (task: TaskListItem) => void;
@@ -34,8 +38,9 @@
         tasks,
         isLoading,
         error,
-        queryErrorKey,
-        onRetry,
+        queryErrorKey = [],
+        isFetching = false,
+        onRetry = () => {},
         onToggle,
         onEdit,
         onReorder,
@@ -75,19 +80,18 @@
         <BusyIndicator busy={isLoading} label="読み込み中" />
     </div>
     {#if !isLoading && error}
-        <div
-            role="alert"
-            data-query-error-key={queryErrorKey}
-            class="p-4 text-red-600 dark:text-red-400"
-        >
-            <p>{error}</p>
-            <Button onclick={onRetry} variant="secondary">再試行</Button>
-        </div>
+        <QueryError
+            message={error}
+            queryKey={queryErrorKey}
+            {isFetching}
+            {onRetry}
+            class="m-3 sm:m-4"
+        />
     {:else if !isLoading && tasks.length === 0}
-        <p class="p-4 text-gray-600 dark:text-gray-400">タスクなし</p>
+        <p class={emptyTextClass}>タスクはありません</p>
     {:else if !isLoading}
         <div
-            class="border-y border-gray-200 bg-white sm:mx-4 sm:mb-4 sm:rounded-md sm:border-x dark:border-gray-700 dark:bg-gray-800"
+            class="border-y border-gray-200 bg-white sm:mx-4 sm:mb-4 sm:rounded sm:border-x dark:border-gray-700 dark:bg-gray-800"
         >
             {#each tasks as task (task._key)}
                 <TaskItem

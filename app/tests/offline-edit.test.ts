@@ -375,7 +375,7 @@ test("通信できない間のカロリーの記録を、通信が戻ると別�
       await row(page, name).getByRole("menuitem", { name: "編集" }).click();
       const dialog = page.getByRole("dialog", { name: "記録の編集" });
       await dialog.locator("#calorie-record-quantity").fill(quantity);
-      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await dialog.getByRole("button", { name: "保存", exact: true }).click();
       await expect(dialog).toHaveCount(0);
     };
     await add("米", "1");

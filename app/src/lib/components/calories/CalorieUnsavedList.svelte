@@ -1,4 +1,5 @@
 <script lang="ts" generics="T">
+    import { errorToneClass } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { UnsavedEntry } from "./unsaved.ts";
 
@@ -18,7 +19,7 @@
     <ul class="mb-3 space-y-1" data-testid="calorie-unsaved">
         {#each entries as entry (entry.key)}
             <li
-                class="flex items-center gap-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-base text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+                class="flex items-center gap-2 rounded border px-2 py-1 text-base {errorToneClass}"
             >
                 <svg
                     aria-hidden="true"

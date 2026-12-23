@@ -1,7 +1,15 @@
 <script lang="ts">
+    import {
+        fieldLabelClass,
+        hintTextClass,
+        inputClass,
+        leadTextClass,
+        linkClass,
+        sectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import type { ActionData } from "./$types";
-    import AuthCard from "#lib/components/layout/AuthCard.svelte";
+    import CardPage from "#lib/components/layout/CardPage.svelte";
     import PasskeyAuth from "#lib/components/layout/PasskeyAuth.svelte";
     import { resolve } from "$app/paths";
     import { page } from "$app/state";
@@ -23,34 +31,24 @@
     <title>ユーザー登録 - GLATasks</title>
 </svelte:head>
 
-<AuthCard title="GLATasksに登録" error={form?.error}>
+<CardPage title="GLATasksに登録" error={form?.error}>
     <PasskeyAuth mode="register" />
     <div class="my-5 border-t border-gray-200 dark:border-gray-700"></div>
-    <h2 class="mb-3 font-semibold">パスワードで登録</h2>
+    <h2 class="mb-3 {sectionTitleClass}">パスワードで登録</h2>
     <form method="POST">
         <div class="mb-4">
-            <label
-                class="mb-1 block cursor-pointer font-medium text-gray-700 dark:text-gray-200"
-                for="user_id"
-            >
-                ユーザーID
-            </label>
+            <label class={fieldLabelClass} for="user_id"> ユーザーID </label>
             <input
                 id="user_id"
                 name="user_id"
                 type="text"
                 required
                 autocomplete="username"
-                class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="w-full {inputClass}"
             />
         </div>
         <div class="mb-4">
-            <label
-                class="mb-1 block cursor-pointer font-medium text-gray-700 dark:text-gray-200"
-                for="password"
-            >
-                パスワード
-            </label>
+            <label class={fieldLabelClass} for="password"> パスワード </label>
             <input
                 id="password"
                 name="password"
@@ -59,20 +57,14 @@
                 minlength={MIN_PASSWORD_LENGTH}
                 aria-describedby="password-hint"
                 autocomplete="new-password"
-                class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="w-full {inputClass}"
             />
-            <p
-                id="password-hint"
-                class="mt-1 text-sm text-gray-600 dark:text-gray-300"
-            >
+            <p id="password-hint" class="mt-1 {hintTextClass}">
                 {MIN_PASSWORD_LENGTH}文字以上で入力してください。
             </p>
         </div>
         <div class="mb-6">
-            <label
-                class="mb-1 block cursor-pointer font-medium text-gray-700 dark:text-gray-200"
-                for="password_confirm"
-            >
+            <label class={fieldLabelClass} for="password_confirm">
                 パスワード（確認）
             </label>
             <input
@@ -81,7 +73,7 @@
                 type="password"
                 required
                 autocomplete="new-password"
-                class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="w-full {inputClass}"
             />
         </div>
         <Button type="submit" variant="primary" size="lg" class="w-full">
@@ -89,14 +81,11 @@
         </Button>
     </form>
     {#snippet footer()}
-        <p class="mt-4 text-center text-gray-600 dark:text-gray-300">
+        <p class={leadTextClass}>
             アカウントをお持ちの方は
-            <a
-                href="{resolve('/auth/login')}{loginQuery}"
-                class="text-blue-600 hover:underline dark:text-blue-400"
-            >
+            <a href="{resolve('/auth/login')}{loginQuery}" class={linkClass}>
                 ログイン
             </a>
         </p>
     {/snippet}
-</AuthCard>
+</CardPage>

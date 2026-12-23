@@ -205,7 +205,7 @@ test.describe("lists", () => {
     await page.click('button:has-text("名前変更")');
     const dialogInput = page.locator('[role="dialog"] input[type="text"]');
     await dialogInput.fill(newName);
-    await page.click('[role="dialog"] button:has-text("変更")');
+    await page.click('[role="dialog"] button:has-text("保存")');
 
     await expect(
       page.locator(`[data-testid="list-select-btn"]:has-text("${newName}")`),

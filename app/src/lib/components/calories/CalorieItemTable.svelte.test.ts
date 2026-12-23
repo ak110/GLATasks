@@ -72,7 +72,7 @@ describe("CalorieItemTable", () => {
         target: { value: "未保存" },
       });
       const submitButton = within(dialog).getByRole("button", {
-        name: "変更",
+        name: "保存",
       });
       submitButton.focus();
       expect(submitButton).toHaveFocus();

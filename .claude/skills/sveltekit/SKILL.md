@@ -15,7 +15,7 @@ SvelteのマークアップとTailwindのクラス順はPrettierと両プラグ�
 
 変更先と利用側の動作をそろえるため、途中で対象が増えた場合も編集前に該当資料を全文読む。
 
-- スタイル、Tailwind、ダークモードでは、配色と画面幅別の操作性を保つため`.claude/skills/sveltekit/references/style.md`を読む
+- 画面や画面の部品を足す・変える時は、同じ役割の見た目・動き・配置をそろえるため、`.claude/skills/sveltekit/references/style.md`「共通の部品と定義」から部品を選ぶ。スタイル、Tailwind、ダークモードでも同じ資料を読む
 - ダイアログ、メニュー、バナー、添付表示では、フォーカスや重なり順を保つため`.claude/skills/sveltekit/references/dialogs.md`を読む
 - tRPC、operations、api、入出力スキーマ、SSEでは、入力・所有権・通知の仕様を合わせるため`.claude/skills/sveltekit/references/trpc.md`を読む
 - 画面状態、共有モジュール、ルーティング、rune、D&Dでは、状態とモジュールの共有方法をそろえるため`.claude/skills/sveltekit/references/client.md`を読む

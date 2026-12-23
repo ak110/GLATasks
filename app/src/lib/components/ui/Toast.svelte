@@ -1,10 +1,10 @@
 <script lang="ts">
+    import { UI_LAYERS, errorToneClass } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import {
         getToasts,
         dismissToast,
     } from "#lib/client/ui/toast-store.svelte.ts";
-    import { UI_LAYERS } from "#lib/components/ui/styles.ts";
     import { notificationLayer } from "#lib/client/ui/notification-layer.ts";
 
     const toasts = $derived(getToasts());
@@ -18,7 +18,7 @@
     >
         {#each toasts as toast (toast.id)}
             <div
-                class="flex items-center gap-2 rounded-lg bg-red-100 text-red-800 shadow-lg dark:bg-red-900/40 dark:text-red-400"
+                class="flex items-center gap-2 rounded border shadow-lg {errorToneClass}"
                 role="alert"
                 data-testid="toast-error"
             >

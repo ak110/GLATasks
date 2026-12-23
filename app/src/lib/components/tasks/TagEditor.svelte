@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { chipClass, inputClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import type { TagInfo, TagColorKey } from "#lib/types.ts";
     import { getTagColorClass, resolveTagColor } from "#lib/tag-palette.ts";
@@ -53,9 +54,7 @@
         >
             {#each tags as tag (tag.name)}
                 <span
-                    class="inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-sm leading-tight wrap-anywhere {getTagColorClass(
-                        tag.color,
-                    )}"
+                    class="{chipClass} {getTagColorClass(tag.color)}"
                     data-testid="tag-editor-current"
                 >
                     {tag.name}
@@ -107,7 +106,7 @@
             placeholder="新しいタグ"
             maxlength={40}
             aria-label="新しいタグ"
-            class="min-w-0 flex-1 rounded border border-gray-200 px-2 py-1 text-base focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            class="min-w-0 flex-1 {inputClass}"
             data-testid="tag-editor-input"
         />
         <Button

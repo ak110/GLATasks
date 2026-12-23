@@ -197,7 +197,7 @@ test.describe("calories temporary items", () => {
         "calories.updateItem",
       );
       await itemDialog
-        .getByRole("button", { name: "変更", exact: true })
+        .getByRole("button", { name: "保存", exact: true })
         .click();
       await itemResponse;
       await expect(itemRow).toContainText("300");

@@ -102,7 +102,7 @@ describe("カロリー画面の取得状態", () => {
       pending.reject(new Error(diagnostic));
       const alert = await screen.findByRole("alert");
       expect(
-        within(alert).getByText(`${label}の取得に失敗しました`, {
+        within(alert).getByText(`${label}を取得できませんでした。`, {
           exact: true,
         }),
       ).toBeVisible();

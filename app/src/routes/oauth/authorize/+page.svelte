@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { leadTextClass } from "#lib/components/ui/styles.ts";
+    import CardPage from "#lib/components/layout/CardPage.svelte";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import type { PageData } from "./$types";
 
@@ -21,49 +24,41 @@
     </title>
 </svelte:head>
 
-<div
-    class="mx-auto mt-20 max-w-md rounded border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
->
-    {#if data.error}
-        <h1 class="mb-4 text-xl font-semibold text-red-600 dark:text-red-400">
-            認可リクエストエラー
-        </h1>
+{#if data.error}<CardPage title="認可リクエストエラー">
         <p class="text-gray-700 dark:text-gray-200">
             {errorReasons[data.error] ?? "認可リクエストの内容が不正です。"}
             MCPクライアントから接続をやり直してください。
         </p>
-    {:else if data.params}
-        <h1 class="mb-4 text-xl font-semibold text-gray-800 dark:text-gray-100">
-            アクセスを許可しますか
-        </h1>
+    </CardPage>{:else if data.params}<CardPage title="アクセスを許可しますか？">
         <p class="mb-4 text-gray-700 dark:text-gray-200">
             <strong>{data.clientName}</strong>
             が GLATasks のあなたのデータへアクセスしようとしています。
         </p>
-        <p class="mb-6 text-base text-gray-500 dark:text-gray-400">
+        <p class={leadTextClass}>
             リスト・タスク・タイマーの読み書きが可能になります。
             心当たりがない場合は許可しないでください。
         </p>
-        <form method="POST" class="flex justify-end gap-3">
-            <Button
-                type="submit"
-                name="decision"
-                value="deny"
-                data-testid="oauth-deny"
-                variant="secondary"
-                size="lg"
-            >
-                拒否
-            </Button>
-            <Button
-                type="submit"
-                name="decision"
-                value="allow"
-                variant="primary"
-                size="lg"
-            >
-                許可
-            </Button>
+        <form method="POST">
+            <DialogActions>
+                <Button
+                    type="submit"
+                    name="decision"
+                    value="deny"
+                    data-testid="oauth-deny"
+                    variant="secondary"
+                    size="lg"
+                >
+                    拒否
+                </Button>
+                <Button
+                    type="submit"
+                    name="decision"
+                    value="allow"
+                    variant="primary"
+                    size="lg"
+                >
+                    許可
+                </Button>
+            </DialogActions>
         </form>
-    {/if}
-</div>
+    </CardPage>{/if}

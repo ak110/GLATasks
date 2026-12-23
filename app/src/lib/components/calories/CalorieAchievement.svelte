@@ -1,4 +1,8 @@
 <script lang="ts">
+    import {
+        cardClass,
+        subsectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
     import type { RouterOutputs } from "#lib/client/trpc.ts";
 
     type Achievement = RouterOutputs["calories"]["summary"]["achievement"];
@@ -44,15 +48,13 @@
 
 <section
     aria-labelledby="calorie-achievement-title"
-    class={`mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded border p-4 ${
-        achieved
-            ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-100"
-            : "border-gray-200 bg-white text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-    }`}
+    class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 {achieved
+        ? 'rounded border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-100'
+        : cardClass}"
     data-testid="calorie-achievement"
     data-achieved={achieved}
 >
-    <h3 id="calorie-achievement-title" class="text-base font-semibold">
+    <h3 id="calorie-achievement-title" class={subsectionTitleClass}>
         達成状況
     </h3>
     {#if achieved}

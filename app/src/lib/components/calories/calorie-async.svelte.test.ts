@@ -171,7 +171,7 @@ describe("カロリーの非同期フォーム", () => {
         await fireEvent.input(screen.getByLabelText(field), {
           target: { value },
         });
-        await fireEvent.click(screen.getByRole("button", { name: "変更" }));
+        await fireEvent.click(screen.getByRole("button", { name: "保存" }));
       }
       expect(onUpdate).toHaveBeenCalledOnce();
       first.resolve();
@@ -294,7 +294,7 @@ describe("カロリーの非同期フォーム", () => {
         await fireEvent.input(screen.getByLabelText(field), {
           target: { value },
         });
-        await fireEvent.click(screen.getByRole("button", { name: "変更" }));
+        await fireEvent.click(screen.getByRole("button", { name: "保存" }));
       }
       first.resolve();
       await waitFor(() => {
@@ -345,7 +345,7 @@ describe("カロリーの非同期フォーム", () => {
           onDelete: vi.fn(),
         });
       await editRow(`${kind}の操作`, 0);
-      await fireEvent.click(screen.getByRole("button", { name: "変更" }));
+      await fireEvent.click(screen.getByRole("button", { name: "保存" }));
       expect(onUpdate).toHaveBeenCalledOnce();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(
@@ -356,7 +356,7 @@ describe("カロリーの非同期フォーム", () => {
       expect(
         within(screen.getByRole("dialog", { name: `${kind}の編集` })).getByRole(
           "button",
-          { name: "変更" },
+          { name: "保存" },
         ),
       ).toBeEnabled();
       save.resolve();

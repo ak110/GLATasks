@@ -105,7 +105,7 @@ test("通信断で可視復帰しても、オフライン画面へ移らず表�
   await expect(
     page.locator('[data-testid="connectivity-recovery-banner"]'),
   ).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("You are offline")).toHaveCount(0);
+  await expect(page.getByText("オフラインです")).toHaveCount(0);
   expect(page.url()).toBe(url);
   expect(
     await page.evaluate(
@@ -161,7 +161,7 @@ test("オフライン画面は応答の横取りでもonlineイベントなし�
   });
   await page.goto("/offline.html");
   await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
-  await expect(page.getByText("You are offline")).toHaveCount(0);
+  await expect(page.getByText("オフラインです")).toHaveCount(0);
 });
 
 for (const scenario of ["期間切替なし", "期間切替後", "期間切替後・退避不能"]) {

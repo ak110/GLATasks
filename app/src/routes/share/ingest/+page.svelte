@@ -1,17 +1,22 @@
 <script lang="ts">
+    import {
+        choiceInputClass,
+        choiceLabelClass,
+        errorTextClass,
+        fieldLabelClass,
+        inputClass,
+    } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
+    import CardPage from "#lib/components/layout/CardPage.svelte";
+    import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { onMount } from "svelte";
     import type { ActionData, PageData } from "./$types";
 
-    import {
-        createQuery,
-        hashKey,
-        useQueryClient,
-    } from "@tanstack/svelte-query";
+    import { createQuery, useQueryClient } from "@tanstack/svelte-query";
     import { activeTagCandidatesOptions } from "#lib/client/query-options.ts";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
-    import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import TagEditor from "#lib/components/tasks/TagEditor.svelte";
     import { TagsSchema, type TagInfo } from "#lib/schemas.ts";
     import { resolveTagColor } from "#lib/tag-palette.ts";
@@ -61,135 +66,90 @@
     >
 </svelte:head>
 
-<PageScrollArea>
-    <div
-        class="flex flex-1 items-center justify-center bg-gray-100 p-3 dark:bg-gray-900"
-    >
-        <div
-            class="w-full max-w-lg min-w-0 rounded-lg bg-white p-4 shadow dark:bg-gray-800 dark:text-gray-100"
-        >
-            {#if addedListTitle !== undefined}
-                <div role="status" data-testid="ingest-added">
-                    <h1
-                        class="rounded bg-green-100 p-3 text-lg font-bold wrap-anywhere text-green-800"
-                    >
-                        {addedListTitle
-                            ? `「${addedListTitle}」にタスクを追加しました。`
-                            : "タスクを追加しました。"}
-                    </h1>
-                </div>
-            {:else}
-                <h1
-                    class="mb-3 text-lg font-bold text-gray-800 dark:text-gray-100"
+{#if addedListTitle !== undefined}<CardPage title="タスクを追加しました">
+        <p role="status" class="wrap-anywhere" data-testid="ingest-added">
+            {addedListTitle
+                ? `「${addedListTitle}」にタスクを追加しました。`
+                : "タスクを追加しました。"}
+        </p>
+    </CardPage>{:else}<CardPage title="タスクを追加" error={form?.error}>
+        <form method="POST">
+            <div class="mb-3">
+                <label class={fieldLabelClass} for="text"> 内容 </label>
+                <textarea
+                    id="text"
+                    onkeydown={(event) => {
+                        if (!isSubmitKey(event)) return;
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                    }}
+                    name="text"
+                    rows={3}
+                    required
+                    value={defaultText}
+                    class="w-full {inputClass}"></textarea>
+            </div>
+            <div class="mb-3">
+                <label class={fieldLabelClass} for="list_id"> リスト </label>
+                <select
+                    id="list_id"
+                    name="list_id"
+                    bind:value={listId}
+                    required
+                    class="w-full {inputClass}"
                 >
-                    タスクを追加
-                </h1>
-                {#if form?.error}
-                    <p class="mb-3 rounded bg-red-100 p-3 text-red-700">
-                        {form.error}
+                    {#each data.lists as list (list.id)}
+                        <option value={list.id}>{list.title}</option>
+                    {/each}
+                </select>
+            </div>
+            <fieldset class="mb-3 min-w-0" disabled={!ready}>
+                <legend class={fieldLabelClass}>タグ</legend>
+                {#if candidates.isLoading}
+                    <p role="status">タグ候補を読み込んでいます。</p>
+                {:else if candidates.isError}
+                    <QueryError
+                        message="タグ候補を取得できませんでした。タグは手入力できます。"
+                        queryKey={candidateOptions.queryKey}
+                        isFetching={candidates.isFetching}
+                        onRetry={() => candidates.refetch()}
+                        class="mb-2"
+                    />
+                {/if}
+                <TagEditor
+                    bind:tags
+                    bind:input
+                    candidates={candidates.data ?? []}
+                />
+                <input
+                    type="hidden"
+                    name="tags"
+                    value={JSON.stringify(submittedTags)}
+                />
+                {#if !validTags}
+                    <p role="alert" class="mt-1 {errorTextClass}">
+                        タグは32個までです。不要なタグを外してください。
                     </p>
                 {/if}
-                <form method="POST">
-                    <div class="mb-3">
-                        <label
-                            class="mb-1 block cursor-pointer font-medium text-gray-700 dark:text-gray-200"
-                            for="text"
-                        >
-                            内容
-                        </label>
-                        <textarea
-                            id="text"
-                            name="text"
-                            rows={3}
-                            required
-                            value={defaultText}
-                            class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700"
-                        ></textarea>
-                    </div>
-                    <div class="mb-3">
-                        <label
-                            class="mb-1 block cursor-pointer font-medium text-gray-700 dark:text-gray-200"
-                            for="list_id"
-                        >
-                            リスト
-                        </label>
-                        <select
-                            id="list_id"
-                            name="list_id"
-                            bind:value={listId}
-                            required
-                            class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700"
-                        >
-                            {#each data.lists as list (list.id)}
-                                <option value={list.id}>{list.title}</option>
-                            {/each}
-                        </select>
-                    </div>
-                    <fieldset class="mb-3 min-w-0" disabled={!ready}>
-                        <legend class="mb-1 font-medium">タグ</legend>
-                        {#if candidates.isLoading}
-                            <p role="status">タグ候補を読み込んでいます。</p>
-                        {:else if candidates.isError}
-                            <div
-                                role="alert"
-                                data-query-error-key={hashKey(
-                                    candidateOptions.queryKey,
-                                )}
-                            >
-                                <p>
-                                    タグ候補を更新できませんでした。タグは手入力できます。
-                                </p>
-                                <Button
-                                    variant="secondary"
-                                    disabled={candidates.isFetching}
-                                    onclick={() => void candidates.refetch()}
-                                >
-                                    再試行
-                                </Button>
-                            </div>
-                        {/if}
-                        <TagEditor
-                            bind:tags
-                            bind:input
-                            candidates={candidates.data ?? []}
-                        />
-                        <input
-                            type="hidden"
-                            name="tags"
-                            value={JSON.stringify(submittedTags)}
-                        />
-                        {#if !validTags}
-                            <p
-                                role="alert"
-                                class="mt-1 text-red-700 dark:text-red-300"
-                            >
-                                タグは32個までです。不要なタグを外してください。
-                            </p>
-                        {/if}
-                    </fieldset>
-                    <div class="flex items-center justify-between">
-                        <label
-                            class="flex cursor-pointer items-center gap-2 py-2"
-                        >
-                            <input
-                                type="checkbox"
-                                name="kind"
-                                value="todo"
-                                class="size-4 cursor-pointer"
-                            />
-                            TODO
-                        </label>
-                        <Button
-                            type="submit"
-                            disabled={!validTags}
-                            variant="primary"
-                            size="lg"
-                        >
-                            タスクを追加
-                        </Button>
-                    </div>
-                </form>
-            {/if}
-        </div>
-    </div>
-</PageScrollArea>
+            </fieldset>
+            <div class="flex items-center justify-between">
+                <label class="{choiceLabelClass} py-2">
+                    <input
+                        class={choiceInputClass}
+                        type="checkbox"
+                        name="kind"
+                        value="todo"
+                    />
+                    TODO
+                </label>
+                <Button
+                    type="submit"
+                    disabled={!validTags}
+                    variant="primary"
+                    size="lg"
+                >
+                    タスクを追加
+                </Button>
+            </div>
+        </form>
+    </CardPage>{/if}

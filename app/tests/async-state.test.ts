@@ -137,13 +137,15 @@ test.describe("非同期の画面状態", () => {
         .getByRole("alert")
         .filter({ hasText: "タスクを取得できませんでした" });
       await expect(alert).toBeVisible();
-      await expect(page.getByText("タスクなし", { exact: true })).toHaveCount(
-        0,
-      );
+      await expect(
+        page.getByText("タスクはありません", { exact: true }),
+      ).toHaveCount(0);
       fail = false;
       await alert.getByRole("button", { name: "再試行" }).click();
       await expect(alert).toHaveCount(0);
-      await expect(page.getByText("タスクなし", { exact: true })).toBeVisible();
+      await expect(
+        page.getByText("タスクはありません", { exact: true }),
+      ).toBeVisible();
     } finally {
       await page.unroute("**/api/trpc/**");
       await cleanupTestList(browser, listName);

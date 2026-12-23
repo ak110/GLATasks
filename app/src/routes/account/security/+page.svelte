@@ -1,12 +1,21 @@
 <script lang="ts">
+    import {
+        actionAreaClass,
+        cardClass,
+        errorTextClass,
+        fieldLabelClass,
+        hintTextClass,
+        inputClass,
+        nameAreaClass,
+        rowCardClass,
+        sectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
+    import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { tick } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
-    import {
-        createQuery,
-        hashKey,
-        useQueryClient,
-    } from "@tanstack/svelte-query";
+    import { createQuery, useQueryClient } from "@tanstack/svelte-query";
     import { invalidateAll } from "$app/navigation";
     import type { PageData } from "./$types";
     import {
@@ -28,13 +37,7 @@
     } from "#lib/client/passkey.ts";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import Header from "#lib/components/layout/Header.svelte";
-    import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import RecoveryCodes from "#lib/components/layout/RecoveryCodes.svelte";
-    import {
-        actionAreaClass,
-        inputClass,
-        nameAreaClass,
-    } from "#lib/components/ui/styles.ts";
     import VerificationDialog from "./VerificationDialog.svelte";
     import type { Proof } from "./verification.ts";
     let { data }: { data: PageData } = $props();
@@ -271,7 +274,7 @@
             if (available) run(() => rename(id));
         }}
     >
-        <label class="block text-base" for="rename-{id}">
+        <label class={fieldLabelClass} for="rename-{id}">
             パスキーの名前
         </label>
         <input
@@ -304,45 +307,36 @@
 {/snippet}
 
 <Header page="security" isLoading={busy} />
-<PageScrollArea>
-    <main
-        class="mx-auto max-w-2xl space-y-5 p-4 text-gray-800 dark:text-gray-100"
-    >
-        <h1 class="text-xl font-semibold">アカウント設定</h1>
+<PageBody title="アカウント設定">
+    <div class="max-w-2xl space-y-5">
         <div bind:this={feedback} tabindex="-1">
-            {#if error}<p role="alert" class="text-red-600 dark:text-red-400">
+            {#if error}<p role="alert" class={errorTextClass}>
                     {error}
                 </p>{/if}
             {#if message}<p role="status">{message}</p>{/if}
         </div>
         <section
-            class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"
+            class="space-y-3 {cardClass}"
             aria-labelledby="passkeys-heading"
         >
-            <h2 id="passkeys-heading" class="font-semibold">パスキー</h2>
+            <h2 id="passkeys-heading" class={sectionTitleClass}>パスキー</h2>
             {#if passkeysQuery.isError && !passkeysQuery.isFetching}
-                <div
-                    role="alert"
-                    data-query-error-key={hashKey(passkeyOptions.queryKey)}
+                <QueryError
+                    message="パスキーの一覧を取得できませんでした。"
+                    queryKey={passkeyOptions.queryKey}
+                    isFetching={passkeysQuery.isFetching}
+                    onRetry={() => passkeysQuery.refetch()}
                 >
-                    <p class="text-red-600 dark:text-red-400">
-                        パスキーの一覧を更新できませんでした。最終取得: {passkeysFetchedAt.toLocaleString(
+                    <p>
+                        最終取得: {passkeysFetchedAt.toLocaleString(
                             undefined,
                             dateFormat,
                         )}
                     </p>
-                    <Button
-                        variant="secondary"
-                        onclick={() => passkeysQuery.refetch()}
-                    >
-                        再試行
-                    </Button>
-                </div>
+                </QueryError>
             {/if}
             {#if editingId !== undefined}
-                <div
-                    class="space-y-2 rounded border border-gray-200 p-3 dark:border-gray-700"
-                >
+                <div class="space-y-2 {rowCardClass}">
                     <p role="status">
                         {#if !editingAvailable}
                             編集中のパスキーは削除されました。名前をコピーするか、キャンセルで編集を閉じてください。
@@ -353,10 +347,7 @@
             {/if}
             {#if !passkeys.length}<p>登録済みのパスキーはありません。</p>{/if}
             {#each passkeys as key (key.id)}
-                <div
-                    class="space-y-2 rounded border border-gray-200 p-3 dark:border-gray-700"
-                    data-testid="passkey-row"
-                >
+                <div class="space-y-2 {rowCardClass}" data-testid="passkey-row">
                     <div class="flex items-start gap-2">
                         <p
                             class="{nameAreaClass} font-medium"
@@ -395,7 +386,7 @@
                             </Button>
                         </div>
                     </div>
-                    <p class="text-sm text-gray-600 dark:text-gray-300">
+                    <p class={hintTextClass}>
                         登録: {new Date(key.created).toLocaleString(
                             undefined,
                             dateFormat,
@@ -425,10 +416,10 @@
             </Button>
         </section>
         <section
-            class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"
+            class="space-y-3 {cardClass}"
             aria-labelledby="password-heading"
         >
-            <h2 id="password-heading" class="font-semibold">パスワード</h2>
+            <h2 id="password-heading" class={sectionTitleClass}>パスワード</h2>
             <p data-testid="password-status">
                 {data.passwordEnabled
                     ? "パスワードでもログインできます。"
@@ -442,7 +433,7 @@
                 }}
             >
                 <div class="space-y-1">
-                    <label class="block text-base" for="new-password">
+                    <label class={fieldLabelClass} for="new-password">
                         新しいパスワード
                     </label>
                     <input
@@ -461,15 +452,12 @@
                             : "new-password-hint"}
                         data-testid="new-password"
                     />
-                    <p
-                        id="new-password-hint"
-                        class="text-sm text-gray-600 dark:text-gray-300"
-                    >
+                    <p id="new-password-hint" class={hintTextClass}>
                         {MIN_PASSWORD_LENGTH}文字以上で入力してください。
                     </p>
                 </div>
                 <div class="space-y-1">
-                    <label class="block text-base" for="new-password-confirm">
+                    <label class={fieldLabelClass} for="new-password-confirm">
                         新しいパスワード（確認用）
                     </label>
                     <input
@@ -490,7 +478,7 @@
                     />
                     {#if passwordError}<p
                             id="new-password-error"
-                            class="text-base text-red-600 dark:text-red-400"
+                            class={errorTextClass}
                             data-testid="new-password-error"
                         >
                             {passwordError}
@@ -524,11 +512,8 @@
                     </p>{/if}
             {/if}
         </section>
-        <section
-            class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"
-            aria-labelledby="codes-heading"
-        >
-            <h2 id="codes-heading" class="font-semibold">復旧コード</h2>
+        <section class="space-y-3 {cardClass}" aria-labelledby="codes-heading">
+            <h2 id="codes-heading" class={sectionTitleClass}>復旧コード</h2>
             <p>再発行すると、以前の復旧コードは使えなくなります。</p>
             <Button
                 variant="secondary"
@@ -542,12 +527,12 @@
         {#if codes.length}<div bind:this={codesPanel} tabindex="-1">
                 <RecoveryCodes {codes} onSaved={() => run(saved)} />
             </div>{/if}
-    </main>
-</PageScrollArea>
+    </div>
+</PageBody>
 <ConfirmDialog
     open={deleteTarget !== undefined}
     title="パスキーの削除"
-    message="「{deleteTarget?.name}」を削除します。削除したパスキーではログインできなくなります。"
+    message="「{deleteTarget?.name}」を削除しますか？削除したパスキーではログインできなくなります。"
     confirmLabel="削除"
     variant="danger"
     onCancel={() => (deleteTarget = undefined)}
@@ -560,7 +545,7 @@
 <ConfirmDialog
     open={confirmingReissue}
     title="復旧コードの再発行"
-    message="再発行すると、以前の復旧コードは使えなくなります。新しい復旧コードを保存してください。"
+    message="復旧コードを再発行しますか？以前の復旧コードは使えなくなります。新しい復旧コードを保存してください。"
     confirmLabel="再発行"
     variant="danger"
     onCancel={() => (confirmingReissue = false)}

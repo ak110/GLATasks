@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { emptyTextClass, inputClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import type { ListInfo } from "#lib/types.ts";
     import ListItem from "./ListItem.svelte";
@@ -74,7 +75,7 @@
             />
         {/each}
         {#if lists.length === 0 && !isLoading}
-            <p class="p-4 text-gray-400 dark:text-gray-500">リストなし</p>
+            <p class={emptyTextClass}>リストはありません</p>
         {/if}
     </div>
     <div class="border-t border-gray-200 p-3 dark:border-gray-700">
@@ -83,7 +84,7 @@
                 type="text"
                 bind:value={addListTitle}
                 placeholder="新しいリスト"
-                class="min-w-0 flex-1 rounded border border-gray-200 px-2.5 py-1.5 focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="min-w-0 flex-1 {inputClass}"
             />
             <Button type="submit" variant="primary">追加</Button>
         </form>

@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { emptyTextClass } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
+    import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
     import { onMount } from "svelte";
@@ -13,7 +16,6 @@
         createQuery,
         createMutation,
         useQueryClient,
-        hashKey,
     } from "@tanstack/svelte-query";
     import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
     import { createDragReorder } from "#lib/actions/dnd-reorder.svelte.ts";
@@ -27,7 +29,6 @@
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import type { TimerInfo, TimersResult } from "#lib/types.ts";
     import Header from "#lib/components/layout/Header.svelte";
-    import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import TimerCard from "#lib/components/timers/TimerCard.svelte";
     import TimerEditDialog from "#lib/components/timers/TimerEditDialog.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
@@ -290,101 +291,74 @@
 
 <Header page="timers" {isLoading} />
 
-<PageScrollArea>
-    <div class="mx-auto max-w-4xl px-3 py-4 sm:px-4 sm:py-6">
-        <div class="mb-6 flex items-center justify-between">
-            <h1 class="text-xl font-bold text-gray-800 dark:text-gray-100">
-                タイマー
-            </h1>
-            <div class="flex gap-2">
-                <Button
-                    onclick={() => openCreateDialog(false)}
-                    variant="primary"
-                    data-testid="timer-add-btn"
-                >
-                    + 追加
-                </Button>
-                <Button
-                    onclick={() => openCreateDialog(true)}
-                    variant="secondary"
-                    title="満了後に確認なしで削除できる使い切りタイマー"
-                    data-testid="timer-add-ephemeral-btn"
-                >
-                    + 一時追加
-                </Button>
-            </div>
-        </div>
+<PageBody title="タイマー">
+    {#snippet actions()}
+        <Button
+            onclick={() => openCreateDialog(false)}
+            variant="primary"
+            data-testid="timer-add-btn"
+        >
+            + 追加
+        </Button>
+        <Button
+            onclick={() => openCreateDialog(true)}
+            variant="secondary"
+            title="満了後に確認なしで削除できる使い切りタイマー"
+            data-testid="timer-add-ephemeral-btn"
+        >
+            + 一時追加
+        </Button>
+    {/snippet}
 
-        {#if timersQuery.isError}
-            <div
-                role="alert"
-                data-query-error-key={hashKey(queryKeys.timers)}
-                class="py-8 text-center"
-            >
-                <p class="mb-4 text-red-600 dark:text-red-400">
-                    タイマーを取得できませんでした
-                </p>
-                <Button
-                    variant="secondary"
-                    onclick={() => timersQuery.refetch()}
-                    disabled={timersQuery.isFetching}
-                >
-                    再試行
-                </Button>
-            </div>
-        {:else if timersList.length === 0 && !isLoading}
-            <div class="flex flex-col items-center justify-center py-16">
-                <p class="mb-4 text-gray-600 dark:text-gray-400">
-                    タイマーがありません
-                </p>
-            </div>
-        {:else}
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {#each timersList as timer (timer.id)}
-                    <TimerCard
-                        {timer}
-                        onStart={(id) =>
-                            startTimerMutation.mutate({
-                                timerId: id,
-                                tzOffsetMinutes: getTzOffset(id),
-                            })}
-                        onPause={(id) => pauseTimerMutation.mutate(id)}
-                        onReset={(id) =>
-                            resetTimerMutation.mutate({
-                                timerId: id,
-                                tzOffsetMinutes: getTzOffset(id),
-                            })}
-                        onAdjust={(id, minutes) =>
-                            adjustTimerMutation.mutate({
-                                timerId: id,
-                                minutes,
-                            })}
-                        onSetTime={(
-                            id,
+    {#if timersQuery.isError}
+        <QueryError
+            message="タイマーを取得できませんでした。"
+            queryKey={queryKeys.timers}
+            isFetching={timersQuery.isFetching}
+            onRetry={() => timersQuery.refetch()}
+        />
+    {:else if timersList.length === 0 && !isLoading}
+        <p class={emptyTextClass}>タイマーはありません</p>
+    {:else}
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {#each timersList as timer (timer.id)}
+                <TimerCard
+                    {timer}
+                    onStart={(id) =>
+                        startTimerMutation.mutate({
+                            timerId: id,
+                            tzOffsetMinutes: getTzOffset(id),
+                        })}
+                    onPause={(id) => pauseTimerMutation.mutate(id)}
+                    onReset={(id) =>
+                        resetTimerMutation.mutate({
+                            timerId: id,
+                            tzOffsetMinutes: getTzOffset(id),
+                        })}
+                    onAdjust={(id, minutes) =>
+                        adjustTimerMutation.mutate({
+                            timerId: id,
+                            minutes,
+                        })}
+                    onSetTime={(id, seconds, targetMinutes, tzOffsetMinutes) =>
+                        setTimerTimeMutation.mutate({
+                            timerId: id,
                             seconds,
-                            targetMinutes,
-                            tzOffsetMinutes,
-                        ) =>
-                            setTimerTimeMutation.mutate({
-                                timerId: id,
-                                seconds,
-                                targetMinutes: targetMinutes,
-                                tzOffsetMinutes: tzOffsetMinutes,
-                            })}
-                        onEdit={openEditDialog}
-                        onDelete={handleDelete}
-                        isDragging={dnd.isActive && dnd.draggedId === timer.id}
-                        dropIndicator={dnd.isActive &&
-                        dnd.dropTargetId === timer.id
-                            ? dnd.dropPosition
-                            : null}
-                        onDragStart={dnd.handleDragStart}
-                    />
-                {/each}
-            </div>
-        {/if}
-    </div>
-</PageScrollArea>
+                            targetMinutes: targetMinutes,
+                            tzOffsetMinutes: tzOffsetMinutes,
+                        })}
+                    onEdit={openEditDialog}
+                    onDelete={handleDelete}
+                    isDragging={dnd.isActive && dnd.draggedId === timer.id}
+                    dropIndicator={dnd.isActive && dnd.dropTargetId === timer.id
+                        ? dnd.dropPosition
+                        : null}
+                    onDragStart={dnd.handleDragStart}
+                />
+            {/each}
+        </div>
+    {/if}
+</PageBody>
 
 <TimerEditDialog
     session={dialog.session}

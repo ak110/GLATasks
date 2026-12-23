@@ -18,31 +18,90 @@ const HTML = `<!doctype html>
     <title>GLATasks(オフライン)</title>
     <link rel="icon" href="${faviconDataUrl}" />
 
-    <!-- inline the webpage's stylesheet -->
+    <script>
+      // app.htmlと同じ判定で配色を選ぶ
+      const theme = localStorage.getItem("theme");
+      if (theme === "dark" || (!theme && matchMedia("(prefers-color-scheme:dark)").matches))
+        document.documentElement.classList.add("dark");
+    </script>
+
+    <!-- 共通の部品を読み込めないため、CardPageとButtonの見た目をここに書き写す -->
     <style>
       :root {
-        --heading-color: #373fff;
+        color-scheme: light;
+        --page: #f9fafb;
+        --card: #fff;
+        --line: #e5e7eb;
+        --text: #1f2937;
+      }
+
+      :root.dark {
+        color-scheme: dark;
+        --page: #111827;
+        --card: #1f2937;
+        --line: #374151;
+        --text: #f3f4f6;
       }
 
       body {
-        font-family: helvetica, arial, sans-serif;
-        margin: 2em;
+        box-sizing: border-box;
+        display: flex;
+        min-height: 100vh;
+        margin: 0;
+        padding: 1rem;
+        align-items: center;
+        justify-content: center;
+        background: var(--page);
+        color: var(--text);
+        font: 1rem/1.5 ui-sans-serif, system-ui, sans-serif;
+      }
+
+      main {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 28rem;
+        padding: 1.5rem;
+        border: 1px solid var(--line);
+        border-radius: 0.25rem;
+        background: var(--card);
       }
 
       h1 {
-        font-style: italic;
-        color: var(--heading-color);
+        margin: 0 0 1.25rem;
+        font-size: 1.25rem;
+        line-height: 1.4;
+      }
+
+      p {
+        margin: 0 0 1.5rem;
       }
 
       button {
-        display: block;
+        padding: 0.5rem 1.5rem;
+        border: 1px solid transparent;
+        border-radius: 0.25rem;
+        background: #155dfc;
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #1447e6;
+      }
+
+      button:focus-visible {
+        outline: 2px solid #2b7fff;
+        outline-offset: 2px;
       }
     </style>
   </head>
   <body>
-    <h1>You are offline</h1>
-
-    <button type="button">⤾ Reload</button>
+    <main>
+      <h1>オフラインです</h1>
+      <p>サーバーに接続できません。接続が戻ると、自動で元の画面を開きます。</p>
+      <button type="button">再読み込み</button>
+    </main>
 
     <!-- inline the webpage's javascript file -->
     <script type="module">

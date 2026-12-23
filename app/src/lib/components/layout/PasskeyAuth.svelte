@@ -1,4 +1,11 @@
 <script lang="ts">
+    import {
+        errorTextClass,
+        fieldLabelClass,
+        inputClass,
+        linkClass,
+        sectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { onMount } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
@@ -13,7 +20,6 @@
     } from "#lib/client/passkey.ts";
     import { createPasskeyLogin } from "#lib/client/passkey-login.ts";
     import { safeReturnTo } from "#lib/return-to.ts";
-    import { inputClass } from "#lib/components/ui/styles.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import RecoveryCodes from "./RecoveryCodes.svelte";
 
@@ -98,7 +104,7 @@
             )}
             target="_blank"
             rel="noopener"
-            class="text-blue-600 underline dark:text-blue-400"
+            class={linkClass}
             data-testid="passkey-open-tab"
         >
             新しいタブで認証する
@@ -107,7 +113,7 @@
         <RecoveryCodes {codes} onSaved={finish} />
     {:else}
         {#if mode !== "login"}
-            <h2 class="font-semibold">
+            <h2 class={sectionTitleClass}>
                 {mode === "register"
                     ? "パスキーで登録"
                     : recovering
@@ -116,20 +122,22 @@
             </h2>
         {/if}
         {#if mode !== "login" && !recovering}
-            <label class="block" for="passkey-user">ユーザーID</label>
+            <label class={fieldLabelClass} for="passkey-user">ユーザーID</label>
             <input
                 id="passkey-user"
-                class={inputClass}
+                class="w-full {inputClass}"
                 bind:value={userId}
                 autocomplete="username"
                 data-testid="passkey-user"
             />
         {/if}
         {#if mode === "recover" && !recovering}
-            <label class="block" for="recovery-code">未使用の復旧コード</label>
+            <label class={fieldLabelClass} for="recovery-code">
+                未使用の復旧コード
+            </label>
             <input
                 id="recovery-code"
-                class={inputClass}
+                class="w-full {inputClass}"
                 bind:value={code}
                 autocomplete="off"
                 data-testid="recovery-code"
@@ -184,7 +192,7 @@
             <BusyIndicator {busy} label="認証中" />
         </div>
     {/if}
-    {#if error}<p role="alert" class="text-red-600 dark:text-red-400">
+    {#if error}<p role="alert" class={errorTextClass}>
             {error}
         </p>{/if}
 </section>

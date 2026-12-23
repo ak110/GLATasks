@@ -1,4 +1,10 @@
 <script lang="ts">
+    import {
+        cardClass,
+        errorTextClass,
+        leadTextClass,
+        sectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
     import { buttonClass } from "#lib/components/ui/button.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -160,17 +166,9 @@
     }
 </script>
 
-<section
-    class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
-    aria-labelledby="calorie-csv-title"
->
-    <h2
-        id="calorie-csv-title"
-        class="mb-2 text-lg font-bold text-gray-800 dark:text-gray-100"
-    >
-        CSV
-    </h2>
-    <p class="mb-3 text-base text-gray-600 dark:text-gray-300">
+<section class={cardClass} aria-labelledby="calorie-csv-title">
+    <h2 id="calorie-csv-title" class="mb-3 {sectionTitleClass}">CSV</h2>
+    <p class="mb-3 {leadTextClass}">
         移行時は品目CSVを先に取り込み、その後に記録CSVを取り込んでください。
     </p>
     <div class="flex flex-wrap gap-2">
@@ -225,15 +223,12 @@
         <BusyIndicator {busy} label="取り込み中" />
     </div>
     {#if exportState.kind === "failure"}<p
-            class="mt-3 text-base text-gray-700 dark:text-gray-200"
+            class="mt-3 {errorTextClass}"
             role="status"
         >
             {exportState.message}
         </p>{/if}
-    {#if resultMessage}<p
-            class="mt-3 text-sm text-gray-700 dark:text-gray-200"
-            role="status"
-        >
+    {#if resultMessage}<p class="mt-3 {leadTextClass}" role="status">
             {resultMessage}
         </p>{/if}
 </section>

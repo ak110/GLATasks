@@ -1,5 +1,6 @@
 <script lang="ts">
-    import AuthCard from "#lib/components/layout/AuthCard.svelte";
+    import { linkClass } from "#lib/components/ui/styles.ts";
+    import CardPage from "#lib/components/layout/CardPage.svelte";
     import PasskeyAuth from "#lib/components/layout/PasskeyAuth.svelte";
     import { page } from "$app/state";
     import { resolve } from "$app/paths";
@@ -9,13 +10,13 @@
     <title>アカウントの復旧 - GLATasks</title>
 </svelte:head>
 
-<AuthCard title="アカウントの復旧">
+<CardPage title="アカウントの復旧">
     <p>登録済みのパスキーと以前の復旧コードは使えなくなります。</p>
     <PasskeyAuth mode="recover" />
     {#snippet footer()}<a
             href="{resolve('/auth/login')}{page.url.search}"
-            class="text-blue-600 underline dark:text-blue-400"
+            class={linkClass}
         >
             ログインへ戻る
         </a>{/snippet}
-</AuthCard>
+</CardPage>

@@ -5,7 +5,6 @@
         "aria-label": string;
         tone?: "default" | "danger" | "dangerActive" | "inherit" | "overlay";
         size?: "md" | "touch";
-        /** 余白や表示条件など、置く場所の指定だけに使う。 */
         class?: string;
     }
 
@@ -31,7 +30,6 @@
     };
     const sizeClasses = {
         md: "p-1",
-        // 指で押す狭い幅では44px以上を確保する
         touch: "min-w-11 px-2 py-2.5 focus-visible:-outline-offset-2 sm:min-w-6",
     };
 </script>

@@ -1,4 +1,12 @@
 <script lang="ts">
+    import {
+        choiceInputClass,
+        choiceLabelClass,
+        inputClass,
+        labelTextClass,
+        leadTextClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import {
@@ -209,16 +217,11 @@
     data-testid="recurrence-editor"
 >
     <div class="flex items-center gap-2">
-        <label
-            class="font-medium text-gray-700 dark:text-gray-200"
-            for="recur-freq"
-        >
-            頻度
-        </label>
+        <label class={labelTextClass} for="recur-freq"> 頻度 </label>
         <select
             id="recur-freq"
             bind:value={freq}
-            class="cursor-pointer rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            class={inputClass}
             data-testid="recur-freq-select"
         >
             <option value="DAILY">毎日</option>
@@ -226,17 +229,15 @@
             <option value="MONTHLY">毎月</option>
             <option value="YEARLY">毎年</option>
         </select>
-        <label class="text-gray-700 dark:text-gray-200" for="recur-interval">
-            間隔
-        </label>
+        <label class={labelTextClass} for="recur-interval"> 間隔 </label>
         <input
             id="recur-interval"
             type="number"
             min="1"
             bind:value={interval}
-            class="w-16 rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            class="w-16 {inputClass}"
         />
-        <span class="text-base text-gray-500 dark:text-gray-400">回ごと</span>
+        <span class={leadTextClass}>回ごと</span>
     </div>
 
     {#if freq === "WEEKLY"}
@@ -255,80 +256,84 @@
     {#if freq === "MONTHLY" || freq === "YEARLY"}
         <div class="flex items-center gap-2">
             {#if freq === "YEARLY"}
-                <label
-                    class="text-gray-700 dark:text-gray-200"
-                    for="recur-month"
-                >
-                    月
-                </label>
+                <label class={labelTextClass} for="recur-month"> 月 </label>
                 <input
                     id="recur-month"
                     type="number"
                     min="1"
                     max="12"
                     bind:value={yearMonth}
-                    class="w-16 rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    class="w-16 {inputClass}"
                 />
             {/if}
-            <label class="text-gray-700 dark:text-gray-200" for="recur-day">
-                日
-            </label>
+            <label class={labelTextClass} for="recur-day"> 日 </label>
             <input
                 id="recur-day"
                 type="number"
                 min="1"
                 max="31"
                 bind:value={monthDay}
-                class="w-16 rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="w-16 {inputClass}"
             />
         </div>
     {/if}
 
     <div class="flex items-center gap-2">
-        <label class="text-gray-700 dark:text-gray-200" for="recur-time">
-            時刻
-        </label>
+        <label class={labelTextClass} for="recur-time"> 時刻 </label>
         <input
             id="recur-time"
             type="time"
             bind:value={timeStr}
-            class="rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            class={inputClass}
         />
     </div>
 
     <div class="flex flex-col gap-1.5">
-        <span class="font-medium text-gray-700 dark:text-gray-200">
-            終了条件
-        </span>
-        <label class="flex cursor-pointer items-center gap-1.5">
-            <input type="radio" bind:group={endCondition} value="never" />
+        <span class={labelTextClass}> 終了条件 </span>
+        <label class={choiceLabelClass}>
+            <input
+                class={choiceInputClass}
+                type="radio"
+                bind:group={endCondition}
+                value="never"
+            />
             無期限
         </label>
-        <label class="flex cursor-pointer items-center gap-1.5">
-            <input type="radio" bind:group={endCondition} value="count" />
+        <label class={choiceLabelClass}>
+            <input
+                class={choiceInputClass}
+                type="radio"
+                bind:group={endCondition}
+                value="count"
+            />
             回数指定
             <input
                 type="number"
                 min="1"
                 bind:value={count}
                 disabled={endCondition !== "count"}
-                class="w-16 rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="w-16 {inputClass}"
             />
             回
         </label>
-        <label class="flex cursor-pointer items-center gap-1.5">
-            <input type="radio" bind:group={endCondition} value="until" />
+        <label class={choiceLabelClass}>
+            <input
+                class={choiceInputClass}
+                type="radio"
+                bind:group={endCondition}
+                value="until"
+            />
             日付指定
             <input
                 type="date"
                 bind:value={untilDateStr}
                 disabled={endCondition !== "until"}
-                class="rounded border border-gray-200 px-2 py-1 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class={inputClass}
             />
         </label>
     </div>
 
-    <div class="flex items-center justify-end gap-2">
+    <DialogActions>
         <Button onclick={onCancel} variant="secondary" size="lg">
             キャンセル
         </Button>
@@ -342,5 +347,5 @@
         >
             確定
         </Button>
-    </div>
+    </DialogActions>
 </form>

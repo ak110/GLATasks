@@ -249,7 +249,7 @@ test.describe("calories", () => {
       const itemDialog = page.getByRole("dialog", { name: "品目の編集" });
       await itemDialog.getByLabel("kcal").fill(String(200 + index));
       await itemDialog
-        .getByRole("button", { name: "変更", exact: true })
+        .getByRole("button", { name: "保存", exact: true })
         .click();
       await expect(itemDialog).toHaveCount(0);
     }
@@ -380,7 +380,7 @@ test.describe("calories", () => {
       await row.getByRole("menuitem", { name: "編集" }).click();
       const dialog = page.getByRole("dialog", { name: "自動記録の編集" });
       await dialog.getByLabel("数量").fill(quantity);
-      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await dialog.getByRole("button", { name: "保存", exact: true }).click();
       await expect(dialog).toHaveCount(0);
     }
     await expect.poll(autoUpdate.count).toBe(2);
@@ -400,7 +400,7 @@ test.describe("calories", () => {
       await row.getByRole("menuitem", { name: "編集" }).click();
       const dialog = page.getByRole("dialog", { name: "記録の編集" });
       await dialog.getByLabel("数量").fill(quantity);
-      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await dialog.getByRole("button", { name: "保存", exact: true }).click();
       await expect(dialog).toHaveCount(0);
     }
     await expect.poll(recordUpdate.count).toBe(2);
@@ -415,7 +415,7 @@ test.describe("calories", () => {
       await itemRow.getByRole("menuitem", { name: "編集" }).click();
       const dialog = page.getByRole("dialog", { name: "品目の編集" });
       await dialog.getByLabel("kcal").fill(kcal);
-      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await dialog.getByRole("button", { name: "保存", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       if (kcal === "300") await expect.poll(itemUpdate.count).toBe(1);
     }
@@ -492,7 +492,7 @@ test.describe("calories", () => {
       await rows.getByRole("menuitem", { name: "編集" }).click();
       const dialog = page.getByRole("dialog", { name: "記録の編集" });
       await dialog.getByLabel("数量").fill(quantity);
-      await dialog.getByRole("button", { name: "変更", exact: true }).click();
+      await dialog.getByRole("button", { name: "保存", exact: true }).click();
       await expect(dialog).toHaveCount(0);
     }
     release();
@@ -681,7 +681,7 @@ test.describe("calories", () => {
         recordDialog.getByRole("button", { name: "一時項目に変換" }),
       );
       const submitBox = await requireBoundingBox(
-        recordDialog.getByRole("button", { name: "変更", exact: true }),
+        recordDialog.getByRole("button", { name: "保存", exact: true }),
       );
       expect(convertBox.x - dialogBox.x).toBeLessThan(
         dialogBox.x + dialogBox.width - (convertBox.x + convertBox.width),
@@ -706,7 +706,7 @@ test.describe("calories", () => {
         "calories.updateRecord",
       );
       await recordDialog
-        .getByRole("button", { name: "変更", exact: true })
+        .getByRole("button", { name: "保存", exact: true })
         .click();
       await updateRecordResponse;
       await expect(recordDialog).toHaveCount(0);
@@ -739,7 +739,7 @@ test.describe("calories", () => {
         "calories.updateItem",
       );
       await itemDialog
-        .getByRole("button", { name: "変更", exact: true })
+        .getByRole("button", { name: "保存", exact: true })
         .click();
       await updateItemResponse;
       await expect(itemDialog).toHaveCount(0);
@@ -882,7 +882,7 @@ test.describe("calories", () => {
     const next = page.getByRole("button", { name: "次の30日" });
     const alert = page
       .getByRole("alert")
-      .filter({ hasText: "記録の取得に失敗しました" });
+      .filter({ hasText: "記録を取得できませんでした。" });
     const retry = alert.getByRole("button", { name: "再試行" });
     const pastRow = page
       .getByTestId("calorie-record-row")
@@ -892,7 +892,7 @@ test.describe("calories", () => {
     await previous.press("Enter");
     await expect(alert).toBeVisible();
     await expect(
-      alert.getByText("記録の取得に失敗しました", { exact: true }),
+      alert.getByText("記録を取得できませんでした。", { exact: true }),
     ).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Service Unavailable");
     expect(failedRequests).toBeGreaterThanOrEqual(2);
@@ -952,7 +952,7 @@ test.describe("calories", () => {
     await page.getByRole("button", { name: "前の30日" }).press("Enter");
     const alert = page.getByRole("alert");
     await expect(
-      alert.getByText("記録の取得に失敗しました", { exact: true }),
+      alert.getByText("記録を取得できませんでした。", { exact: true }),
     ).toBeVisible();
     await expect(
       alert.getByText("ページを再読み込みしてください"),
@@ -991,7 +991,7 @@ test.describe("calories", () => {
     );
     const alert = page
       .getByRole("alert")
-      .filter({ hasText: "記録の取得に失敗しました" });
+      .filter({ hasText: "記録を取得できませんでした。" });
     const typeDuringFailure = async (
       field: Locator,
       typed: string,
@@ -1051,7 +1051,7 @@ test.describe("calories", () => {
     const next = page.getByRole("button", { name: "次の30日" });
     const alert = page
       .getByRole("alert")
-      .filter({ hasText: "記録の取得に失敗しました" });
+      .filter({ hasText: "記録を取得できませんでした。" });
     const retry = alert.getByRole("button", { name: "再試行" });
     const initialPeriod = await expectCalorieRecordPeriod(page, 0, Date.now());
 

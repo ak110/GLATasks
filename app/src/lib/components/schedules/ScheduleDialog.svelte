@@ -1,9 +1,10 @@
 <script lang="ts">
+    import { fieldLabelClass, inputClass } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { queryKeys } from "#lib/client/query-options.ts";
     import { schedulesOptions } from "#lib/client/query-options.ts";
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
-    import { dialogInputClass } from "#lib/components/ui/styles.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
 
@@ -11,7 +12,6 @@
         createQuery,
         createMutation,
         useQueryClient,
-        hashKey,
     } from "@tanstack/svelte-query";
     import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
     import type { TagInfo, ScheduleInfo } from "#lib/types.ts";
@@ -173,7 +173,7 @@
 <ConfirmDialog
     open={confirmDeleteTarget !== null}
     title="定期TODOの削除"
-    message="この定期TODOを削除しますか?"
+    message="この定期TODOを削除しますか？"
     confirmLabel="削除"
     variant="danger"
     onConfirm={confirmDelete}
@@ -187,75 +187,55 @@
     {onClose}
     testId="schedule-dialog"
 >
-    <div class="max-h-[70vh] overflow-y-auto p-6">
-        {#if formTarget !== null}
-            <div class="mb-4">
-                <label
-                    class="mb-1 block cursor-pointer font-medium text-gray-700 dark:text-gray-200"
-                    for="schedule-title"
-                >
-                    タイトル
-                </label>
-                <input
-                    id="schedule-title"
-                    type="text"
-                    bind:value={formTitle}
-                    class="w-full {dialogInputClass}"
-                    data-testid="schedule-title-input"
-                />
-            </div>
-            <div class="mb-4">
-                <span
-                    class="mb-1 block font-medium text-gray-700 dark:text-gray-200"
-                >
-                    タグ
-                </span>
-                <TagEditor bind:tags={formTags} candidates={[]} />
-            </div>
-            <RecurrenceEditor
-                {pending}
-                value={formTarget === "new" ? null : formTarget}
-                onSubmit={handleRecurrenceSubmit}
-                onCancel={closeForm}
+    {#if formTarget !== null}
+        <div class="mb-4">
+            <label class={fieldLabelClass} for="schedule-title">
+                タイトル
+            </label>
+            <input
+                id="schedule-title"
+                type="text"
+                bind:value={formTitle}
+                class="w-full {inputClass}"
+                data-testid="schedule-title-input"
             />
-        {:else}
-            <div class="relative flex">
-                <BusyIndicator
-                    busy={schedulesQuery.isPending}
-                    label="読み込み中"
-                />
-            </div>
-            {#if !schedulesQuery.isPending && schedulesQuery.isError && schedulesQuery.data === undefined}
-                <div
-                    role="alert"
-                    data-query-error-key={hashKey(
-                        queryKeys.listSchedules(listId),
-                    )}
-                >
-                    <p>定期TODOを取得できませんでした。</p>
-                    <Button
-                        variant="secondary"
-                        onclick={() => void schedulesQuery.refetch()}
-                    >
-                        再試行
-                    </Button>
-                </div>
-            {:else if !schedulesQuery.isPending}
-                <ScheduleList
-                    {schedules}
-                    onEdit={openEditForm}
-                    onToggle={handleToggle}
-                    onDelete={requestDelete}
-                />
-            {/if}
-            <Button
-                onclick={openNewForm}
-                variant="primary"
-                class="mt-4 w-full"
-                data-testid="schedule-add-btn"
-            >
-                定期TODOを追加
-            </Button>
+        </div>
+        <div class="mb-4">
+            <span class={fieldLabelClass}> タグ </span>
+            <TagEditor bind:tags={formTags} candidates={[]} />
+        </div>
+        <RecurrenceEditor
+            {pending}
+            value={formTarget === "new" ? null : formTarget}
+            onSubmit={handleRecurrenceSubmit}
+            onCancel={closeForm}
+        />
+    {:else}
+        <div class="relative flex">
+            <BusyIndicator busy={schedulesQuery.isPending} label="読み込み中" />
+        </div>
+        {#if !schedulesQuery.isPending && schedulesQuery.isError && schedulesQuery.data === undefined}
+            <QueryError
+                message="定期TODOを取得できませんでした。"
+                queryKey={queryKeys.listSchedules(listId)}
+                isFetching={schedulesQuery.isFetching}
+                onRetry={() => schedulesQuery.refetch()}
+            />
+        {:else if !schedulesQuery.isPending}
+            <ScheduleList
+                {schedules}
+                onEdit={openEditForm}
+                onToggle={handleToggle}
+                onDelete={requestDelete}
+            />
         {/if}
-    </div>
+        <Button
+            onclick={openNewForm}
+            variant="primary"
+            class="mt-4 w-full"
+            data-testid="schedule-add-btn"
+        >
+            定期TODOを追加
+        </Button>
+    {/if}
 </Dialog>

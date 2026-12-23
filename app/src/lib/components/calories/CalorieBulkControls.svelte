@@ -1,8 +1,15 @@
 <script lang="ts">
+    import {
+        cardClass,
+        inputClass,
+        labelTextClass,
+        leadTextClass,
+        sectionTitleClass,
+        subsectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { inputClass } from "#lib/components/ui/styles.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
 
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
@@ -170,30 +177,20 @@
     }
 </script>
 
-<section
-    class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
-    aria-labelledby="calorie-bulk-title"
->
-    <h2
-        id="calorie-bulk-title"
-        class="mb-3 text-lg font-bold text-gray-800 dark:text-gray-100"
-    >
-        一括操作
-    </h2>
+<section class={cardClass} aria-labelledby="calorie-bulk-title">
+    <h2 id="calorie-bulk-title" class="mb-3 {sectionTitleClass}">一括操作</h2>
     <datalist id="calorie-bulk-item-options">
         {#each items as item (item.id)}<option value={item.name}
             ></option>{/each}
     </datalist>
 
-    <h3 class="mb-2 text-base font-semibold text-gray-700 dark:text-gray-200">
-        期間の各日に記録を追加
-    </h3>
+    <h3 class="mb-2 {subsectionTitleClass}">期間の各日に記録を追加</h3>
     <form
         class="mb-4 grid gap-2 sm:grid-cols-2"
         onsubmit={submitCreate}
         data-testid="calorie-bulk-create-form"
     >
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             開始日
             <input
                 bind:value={createStart}
@@ -203,7 +200,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             終了日
             <input
                 bind:value={createEnd}
@@ -213,7 +210,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             時刻
             <input
                 bind:value={createTime}
@@ -223,7 +220,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             品目
             <input
                 bind:value={createItemName}
@@ -234,7 +231,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             数量
             <input
                 bind:value={createQuantity}
@@ -263,15 +260,13 @@
         </div>
     </form>
 
-    <h3 class="mb-2 text-base font-semibold text-gray-700 dark:text-gray-200">
-        期間内の品目の記録を削除
-    </h3>
+    <h3 class="mb-2 {subsectionTitleClass}">期間内の品目の記録を削除</h3>
     <form
         class="grid gap-2 sm:grid-cols-2"
         onsubmit={submitDelete}
         data-testid="calorie-bulk-delete-form"
     >
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             開始日
             <input
                 bind:value={deleteStart}
@@ -281,7 +276,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             終了日
             <input
                 bind:value={deleteEnd}
@@ -291,7 +286,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 text-base text-gray-700 dark:text-gray-200">
+        <label class="grid gap-1 {labelTextClass}">
             品目
             <input
                 bind:value={deleteItemName}
@@ -321,7 +316,7 @@
 
     {#if statusMessage}
         <p
-            class="mt-3 text-sm text-gray-600 dark:text-gray-300"
+            class="mt-3 {leadTextClass}"
             role="status"
             data-testid="calorie-bulk-status"
         >

@@ -1,5 +1,7 @@
 <script lang="ts">
-    import Button from "#lib/components/ui/Button.svelte";
+    import { leadTextClass } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
+    import PageBody from "#lib/components/layout/PageBody.svelte";
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import { page } from "$app/state";
@@ -33,13 +35,11 @@
         createMutation,
         createQuery,
         useQueryClient,
-        hashKey,
         keepPreviousData,
         type QueryKey,
     } from "@tanstack/svelte-query";
 
     import Header from "#lib/components/layout/Header.svelte";
-    import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import CalorieAchievement from "#lib/components/calories/CalorieAchievement.svelte";
     import CalorieAutoRecordPanel from "#lib/components/calories/CalorieAutoRecordPanel.svelte";
     import CalorieBulkControls from "#lib/components/calories/CalorieBulkControls.svelte";
@@ -422,37 +422,25 @@
     detail?: string,
 )}
     {#if query.error}
-        <div
-            role="alert"
-            data-query-error-key={hashKey(queryKey)}
-            class="mb-3 rounded border border-red-300 p-3 text-red-700 dark:border-red-700 dark:text-red-300"
+        <QueryError
+            message={`${label}を取得できませんでした。`}
+            {queryKey}
+            isFetching={query.isFetching}
+            onRetry={() => query.refetch()}
+            {retryAttachment}
+            class="mb-3"
         >
-            <p>{label}の取得に失敗しました</p>
             {#if query.error.cause instanceof ResponseDecryptionError}
                 <p>ページを再読み込みしてください</p>
             {/if}
             {#if detail}
                 <p>{detail}</p>
             {/if}
-            <Button
-                {@attach retryAttachment}
-                disabled={query.isFetching}
-                onclick={() => {
-                    void query.refetch();
-                }}
-                variant="secondary"
-                class="mt-2"
-            >
-                再試行
-            </Button>
-        </div>
+        </QueryError>
     {/if}
     <div class="relative flex items-center gap-2">
         {#if !query.error && query.isPending}
-            <span
-                aria-hidden="true"
-                class="text-base text-gray-600 dark:text-gray-300"
-            >
+            <span aria-hidden="true" class={leadTextClass}>
                 {label}
             </span>
         {/if}
@@ -463,131 +451,117 @@
     </div>
 {/snippet}
 
-<PageScrollArea>
-    <main class="mx-auto w-full min-w-0 px-3 py-4 sm:px-4 sm:py-6 xl:max-w-285">
-        <h1 class="mb-5 text-2xl font-bold text-gray-800 dark:text-gray-100">
-            カロリー計算
-        </h1>
-        {@render queryStatus(
-            "カロリー集計",
-            summaryQuery,
-            queryKeys.calorieSummaryAt(tzOffsetMinutes),
-        )}
-        {#if summaryQuery.data}
-            {#if recordOverlay.unsentIds.size > 0}
-                <p
-                    class="mb-2 flex items-center gap-1 text-base text-gray-600 dark:text-gray-300"
-                    data-testid="calorie-unsent-notice"
-                >
-                    <UnsentIcon />
-                    送信していない記録は、送信が終わると集計に入ります。
-                </p>
-            {/if}
-            <CalorieSummary
-                periods={summaryQuery.data.periods}
-                goalKcal={summaryQuery.data.goalKcal}
-                onSaveGoal={(goal) => updateGoalMutation.mutateAsync(goal)}
-            />
-            <CalorieAchievement achievement={summaryQuery.data.achievement} />
+<PageBody title="カロリー計算">
+    {@render queryStatus(
+        "カロリー集計",
+        summaryQuery,
+        queryKeys.calorieSummaryAt(tzOffsetMinutes),
+    )}
+    {#if summaryQuery.data}
+        {#if recordOverlay.unsentIds.size > 0}
+            <p
+                class="mb-2 flex items-center gap-1 text-base text-gray-600 dark:text-gray-300"
+                data-testid="calorie-unsent-notice"
+            >
+                <UnsentIcon />
+                送信していない記録は、送信が終わると集計に入ります。
+            </p>
         {/if}
-        <div class="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-            <div bind:this={recordsArea} onfocusin={rememberRecordsControl}>
-                {@render queryStatus(
-                    "記録",
-                    recordsQuery,
-                    queryKeys.calorieRecords(windowOffset, tzOffsetMinutes),
-                    recordsRetryFocus,
-                    staleRecordsNotice,
-                )}
-                {#if recordsView && itemsQuery.data}
-                    <CalorieRecordTable
-                        {items}
-                        records={recordOverlay.rows}
-                        unsentIds={recordOverlay.unsentIds}
-                        {windowOffset}
-                        period={recordsView.period}
-                        loadingPeriod={recordsQuery.isPlaceholderData}
-                        onWindowChange={changeWindow}
-                        onCreate={(input) =>
-                            createRecordMutation.mutateAsync(input)}
-                        onUpdate={(input, previous) =>
-                            updateRecordMutation.mutateAsync({
-                                input,
-                                previous,
-                            })}
-                        onDelete={(record) => (deleteTarget = { ...record })}
-                        bind:addItemName={recordAddItemName}
-                        {filterKeywords}
-                        onClearFilter={clearFilter}
-                    />
-                {/if}
-            </div>
-            <div>
-                {@render queryStatus(
-                    "品目",
-                    itemsQuery,
-                    queryKeys.calorieItems,
-                )}
-                {#if itemsQuery.data}
-                    <CalorieItemTable
-                        {items}
-                        onCreate={(input) =>
-                            createItemMutation.mutateAsync(input)}
-                        onUpdate={(input) =>
-                            updateItemMutation.mutateAsync(input)}
-                        onDelete={(itemId) =>
-                            deleteItemMutation.mutateAsync(itemId)}
-                        bind:addName={itemAddName}
-                        {filterKeywords}
-                        onClearFilter={clearFilter}
-                    />
-                {/if}
-            </div>
-        </div>
-        <div class="mt-5 grid gap-5 lg:grid-cols-2">
-            <div>
-                {@render queryStatus(
-                    "自動記録",
-                    autoRecordsQuery,
-                    queryKeys.calorieAutoRecords,
-                )}
-                {#if autoRecordsQuery.data && itemsQuery.data}
-                    <CalorieAutoRecordPanel
-                        {items}
-                        {autoRecords}
-                        onCreate={(input) =>
-                            createAutoRecordMutation.mutateAsync(input)}
-                        onUpdate={(input) =>
-                            updateAutoRecordMutation.mutateAsync(input)}
-                        onDelete={(autoRecordId) =>
-                            deleteAutoRecordMutation.mutateAsync(autoRecordId)}
-                    />
-                {/if}
-            </div>
-            {#if itemsQuery.data}
-                <CalorieBulkControls
+        <CalorieSummary
+            periods={summaryQuery.data.periods}
+            goalKcal={summaryQuery.data.goalKcal}
+            onSaveGoal={(goal) => updateGoalMutation.mutateAsync(goal)}
+        />
+        <CalorieAchievement achievement={summaryQuery.data.achievement} />
+    {/if}
+    <div class="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <div bind:this={recordsArea} onfocusin={rememberRecordsControl}>
+            {@render queryStatus(
+                "記録",
+                recordsQuery,
+                queryKeys.calorieRecords(windowOffset, tzOffsetMinutes),
+                recordsRetryFocus,
+                staleRecordsNotice,
+            )}
+            {#if recordsView && itemsQuery.data}
+                <CalorieRecordTable
                     {items}
-                    onBulkCreate={(input) =>
-                        bulkCreateMutation.mutateAsync(input)}
-                    onBulkDelete={(input) =>
-                        bulkDeleteMutation.mutateAsync(input)}
+                    records={recordOverlay.rows}
+                    unsentIds={recordOverlay.unsentIds}
+                    {windowOffset}
+                    period={recordsView.period}
+                    loadingPeriod={recordsQuery.isPlaceholderData}
+                    onWindowChange={changeWindow}
+                    onCreate={(input) =>
+                        createRecordMutation.mutateAsync(input)}
+                    onUpdate={(input, previous) =>
+                        updateRecordMutation.mutateAsync({
+                            input,
+                            previous,
+                        })}
+                    onDelete={(record) => (deleteTarget = { ...record })}
+                    bind:addItemName={recordAddItemName}
+                    {filterKeywords}
+                    onClearFilter={clearFilter}
                 />
             {/if}
         </div>
-        <div class="mt-5">
+        <div>
+            {@render queryStatus("品目", itemsQuery, queryKeys.calorieItems)}
             {#if itemsQuery.data}
-                <CalorieCsvControls
+                <CalorieItemTable
                     {items}
-                    onExportRecords={() => trpc.calories.allRecords.query()}
-                    onImportItems={(rows) =>
-                        importItemsMutation.mutateAsync(rows)}
-                    onImportRecords={(rows) =>
-                        importRecordsMutation.mutateAsync(rows)}
+                    onCreate={(input) => createItemMutation.mutateAsync(input)}
+                    onUpdate={(input) => updateItemMutation.mutateAsync(input)}
+                    onDelete={(itemId) =>
+                        deleteItemMutation.mutateAsync(itemId)}
+                    bind:addName={itemAddName}
+                    {filterKeywords}
+                    onClearFilter={clearFilter}
                 />
             {/if}
         </div>
-    </main>
-</PageScrollArea>
+    </div>
+    <div class="mt-5 grid gap-5 lg:grid-cols-2">
+        <div>
+            {@render queryStatus(
+                "自動記録",
+                autoRecordsQuery,
+                queryKeys.calorieAutoRecords,
+            )}
+            {#if autoRecordsQuery.data && itemsQuery.data}
+                <CalorieAutoRecordPanel
+                    {items}
+                    {autoRecords}
+                    onCreate={(input) =>
+                        createAutoRecordMutation.mutateAsync(input)}
+                    onUpdate={(input) =>
+                        updateAutoRecordMutation.mutateAsync(input)}
+                    onDelete={(autoRecordId) =>
+                        deleteAutoRecordMutation.mutateAsync(autoRecordId)}
+                />
+            {/if}
+        </div>
+        {#if itemsQuery.data}
+            <CalorieBulkControls
+                {items}
+                onBulkCreate={(input) => bulkCreateMutation.mutateAsync(input)}
+                onBulkDelete={(input) => bulkDeleteMutation.mutateAsync(input)}
+            />
+        {/if}
+    </div>
+    <div class="mt-5">
+        {#if itemsQuery.data}
+            <CalorieCsvControls
+                {items}
+                onExportRecords={() => trpc.calories.allRecords.query()}
+                onImportItems={(rows) => importItemsMutation.mutateAsync(rows)}
+                onImportRecords={(rows) =>
+                    importRecordsMutation.mutateAsync(rows)}
+            />
+        {/if}
+    </div>
+</PageBody>
 
 <ConfirmDialog
     open={deleteTarget !== undefined}

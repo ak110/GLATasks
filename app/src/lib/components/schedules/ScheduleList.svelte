@@ -1,4 +1,10 @@
 <script lang="ts">
+    import {
+        choiceInputClass,
+        choiceLabelClass,
+        emptyTextClass,
+        rowCardClass,
+    } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { ScheduleInfo } from "#lib/types.ts";
     import { describeSchedule } from "#lib/schedule-utils.ts";
@@ -16,7 +22,7 @@
 <ul class="flex flex-col gap-1" data-testid="schedule-list">
     {#each schedules as schedule (schedule.id)}
         <li
-            class="flex items-center justify-between gap-2 rounded border border-gray-200 px-3 py-2 dark:border-gray-600"
+            class="flex items-center justify-between gap-2 {rowCardClass}"
             data-testid="schedule-item"
             class:opacity-50={!schedule.enabled}
         >
@@ -35,8 +41,9 @@
                 </p>
             </div>
             <div class="flex shrink-0 items-center gap-1">
-                <label class="flex cursor-pointer items-center gap-1 text-base">
+                <label class={choiceLabelClass}>
                     <input
+                        class={choiceInputClass}
                         type="checkbox"
                         checked={schedule.enabled}
                         onchange={() => onToggle(schedule)}
@@ -65,6 +72,6 @@
         </li>
     {/each}
     {#if schedules.length === 0}
-        <p class="text-gray-400 dark:text-gray-500">定期TODOはありません</p>
+        <p class={emptyTextClass}>定期TODOはありません</p>
     {/if}
 </ul>

@@ -1,15 +1,24 @@
 <script lang="ts">
+    import {
+        cardClass,
+        emptyTextClass,
+        inputClass,
+        labelTextClass,
+        leadTextClass,
+        menuBlueItemClass,
+        menuDangerItemClass,
+        menuFrameClass,
+        sectionTitleClass,
+        tableClass,
+        tableHeadClass,
+        tableRowClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import { MAX_CALORIE_WINDOW_OFFSET } from "#lib/schemas.ts";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { inputClass } from "#lib/components/ui/styles.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
-    import {
-        menuFrameClass,
-        menuBlueItemClass,
-        menuDangerItemClass,
-    } from "#lib/components/ui/styles.ts";
     import { formatLocalMinute, pad2 } from "#lib/date-time.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
     import { onMount } from "svelte";
@@ -448,18 +457,10 @@
     }
 </script>
 
-<section
-    class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
-    aria-labelledby="calorie-records-title"
->
+<section class={cardClass} aria-labelledby="calorie-records-title">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-            <h2
-                id="calorie-records-title"
-                class="text-lg font-bold text-gray-800 dark:text-gray-100"
-            >
-                記録
-            </h2>
+            <h2 id="calorie-records-title" class={sectionTitleClass}>記録</h2>
             <BusyIndicator
                 busy={pending > 0 || loadingPeriod}
                 label={pending > 0 ? "記録を保存中" : "記録を取得中"}
@@ -541,10 +542,7 @@
         />
     {/snippet}
     {#snippet temporaryNotice(inDialog: boolean)}
-        <p
-            class="text-base text-gray-600 dark:text-gray-300"
-            data-testid="calorie-record-temporary-notice"
-        >
+        <p class={leadTextClass} data-testid="calorie-record-temporary-notice">
             {inDialog
                 ? "一時項目として記録します（品目表には登録しません）。"
                 : "一時項目として記録します。数量の欄にはkcalを入力してください。"}
@@ -575,7 +573,7 @@
             {/if}
         </form>
     {:else}
-        <Dialog contentClass="p-6 pt-0" title="記録の編集" onClose={resetForm}>
+        <Dialog title="記録の編集" onClose={resetForm}>
             <form bind:this={editForm} class="@container" onsubmit={submit}>
                 <div
                     class="grid gap-3 @sm:grid-cols-[4rem_minmax(0,1fr)] @sm:items-center"
@@ -583,17 +581,14 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-record-datetime"
-                            class="text-base font-medium text-gray-700 dark:text-gray-200"
+                            class={labelTextClass}
                         >
                             日時
                         </label>
                         {@render datetimeInput()}
                     </div>
                     <div class="grid gap-1 @sm:contents">
-                        <label
-                            for="calorie-record-item"
-                            class="text-base font-medium text-gray-700 dark:text-gray-200"
-                        >
+                        <label for="calorie-record-item" class={labelTextClass}>
                             品目
                         </label>
                         {@render itemInput()}
@@ -601,7 +596,7 @@
                     <div class="grid gap-1 @sm:contents">
                         <label
                             for="calorie-record-quantity"
-                            class="text-base font-medium text-gray-700 dark:text-gray-200"
+                            class={labelTextClass}
                         >
                             {quantityLabel}
                         </label>
@@ -618,23 +613,29 @@
                         </p>
                     {/if}
                 {/if}
-                <div class="mt-5 flex items-center gap-2">
-                    {#if convertible}
-                        <Button onclick={requestConversion} variant="secondary">
-                            一時項目に変換
-                        </Button>
-                    {:else if keepTemporary && matchedItem}
-                        <Button
-                            onclick={requestRegularConversion}
-                            variant="secondary"
-                        >
-                            通常項目に変換
-                        </Button>
-                    {/if}
-                    <Button type="submit" variant="primary" class="ml-auto">
-                        変更
+                <DialogActions>
+                    {#snippet aside()}{#if convertible}
+                            <Button
+                                onclick={requestConversion}
+                                variant="secondary"
+                            >
+                                一時項目に変換
+                            </Button>
+                        {:else if keepTemporary && matchedItem}
+                            <Button
+                                onclick={requestRegularConversion}
+                                variant="secondary"
+                            >
+                                通常項目に変換
+                            </Button>
+                        {/if}{/snippet}<Button
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                    >
+                        保存
                     </Button>
-                </div>
+                </DialogActions>
             </form>
             <ConfirmDialog
                 open={conversion !== undefined}
@@ -649,7 +650,7 @@
             />
             {#if regularConversion}
                 <Dialog title="通常項目への変換" onClose={cancelConversion}>
-                    <form class="p-6" onsubmit={confirmRegularConversion}>
+                    <form onsubmit={confirmRegularConversion}>
                         <p class="mb-4 text-gray-700 dark:text-gray-200">
                             「{regularConversion.item
                                 .name}」は1個当たり{regularConversion.item.kcal}
@@ -657,7 +658,7 @@
                         </p>
                         <label
                             for="calorie-conversion-quantity"
-                            class="text-base text-gray-700 dark:text-gray-200"
+                            class={labelTextClass}
                         >
                             数量
                         </label>
@@ -674,7 +675,7 @@
                             {regularConversion.previousKcal} kcal → {regularConversion
                                 .item.kcal * (regularConversion.quantity ?? 0)} kcal
                         </p>
-                        <div class="mt-6 flex justify-end gap-2">
+                        <DialogActions>
                             <Button
                                 onclick={cancelConversion}
                                 variant="secondary"
@@ -685,7 +686,7 @@
                             <Button type="submit" variant="primary" size="lg">
                                 変換
                             </Button>
-                        </div>
+                        </DialogActions>
                     </form>
                 </Dialog>
             {/if}
@@ -693,15 +694,13 @@
     {/if}
 
     <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
-    <table class="w-full table-fixed text-left text-base">
+    <table class={tableClass}>
         <colgroup>
             <col class="w-14 sm:w-36" /><col /><col class="w-12 sm:w-16" /><col
                 class="w-14 sm:w-16"
             /><col class="w-10" />
         </colgroup>
-        <thead
-            class="border-b border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
-        >
+        <thead class={tableHeadClass}>
             <tr>
                 <th class="p-2 whitespace-nowrap">日時</th><th
                     class="p-2 whitespace-nowrap"
@@ -716,10 +715,7 @@
         </thead>
         <tbody>
             {#each visibleRecords as record (record.id)}
-                <tr
-                    class="border-b border-gray-200 text-gray-800 last:border-0 dark:border-gray-700 dark:text-gray-100"
-                    data-testid="calorie-record-row"
-                >
+                <tr class={tableRowClass} data-testid="calorie-record-row">
                     <td class="p-2 whitespace-nowrap">
                         <span class="grid sm:hidden">
                             <span>
@@ -816,10 +812,7 @@
                 </tr>
             {:else}
                 <tr>
-                    <td
-                        colspan="5"
-                        class="p-4 text-center text-gray-600 dark:text-gray-400"
-                    >
+                    <td colspan="5" class={emptyTextClass}>
                         {records.length === 0
                             ? "この期間の記録はありません"
                             : "該当する記録はありません"}

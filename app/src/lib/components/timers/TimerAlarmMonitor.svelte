@@ -1,10 +1,10 @@
 <script lang="ts">
-    import IconButton from "#lib/components/ui/IconButton.svelte";
-    import { invalidateEventQueries } from "#lib/client/query-sync.ts";
     import {
         FAVICON_BADGE_COLOR,
         UI_LAYERS,
     } from "#lib/components/ui/styles.ts";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import { invalidateEventQueries } from "#lib/client/query-sync.ts";
     import { notificationLayer } from "#lib/client/ui/notification-layer.ts";
     import { timersOptions, queryKeys } from "#lib/client/query-options.ts";
 
@@ -293,7 +293,7 @@
     >
         {#each alarms as alarm (alarm.timerId)}
             <div
-                class="flex items-center gap-2 rounded-lg bg-red-600 text-white shadow-lg"
+                class="flex items-center gap-2 rounded bg-red-600 text-white shadow-lg"
             >
                 <a
                     href={resolve("/timers")}

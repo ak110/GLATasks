@@ -36,7 +36,7 @@ test("空の一覧の案内が実際の背景に対して読める", async ({ br
       page.waitForResponse((response) => response.url().includes("/api/trpc")),
     ]);
     await createListFromPage(page, uniqueTestName("空のタスク一覧"));
-    const emptyTaskList = page.getByText("タスクなし", { exact: true });
+    const emptyTaskList = page.getByText("タスクはありません", { exact: true });
     await expectEmptyStateContrast(emptyTaskList);
     await addTask(page, "空ではなくなった一覧のタスク");
     await expect(emptyTaskList).toHaveCount(0);

@@ -1,11 +1,11 @@
 <script lang="ts">
-    import IconButton from "#lib/components/ui/IconButton.svelte";
-    import { menuBehavior } from "#lib/actions/menu.ts";
     import {
+        menuDangerItemClass,
         menuFrameClass,
         menuItemClass,
-        menuDangerItemClass,
     } from "#lib/components/ui/styles.ts";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import { menuBehavior } from "#lib/actions/menu.ts";
 
     import type { ListInfo } from "#lib/types.ts";
 

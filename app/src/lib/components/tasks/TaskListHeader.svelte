@@ -1,10 +1,11 @@
 <script lang="ts">
-    import IconButton from "#lib/components/ui/IconButton.svelte";
-    import Button from "#lib/components/ui/Button.svelte";
     import {
         actionAreaClass,
         nameAreaClass,
+        sectionTitleClass,
     } from "#lib/components/ui/styles.ts";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import Button from "#lib/components/ui/Button.svelte";
 
     interface Props {
         title: string;
@@ -39,9 +40,7 @@
                 />
             </svg>
         </IconButton>
-        <h2
-            class="{nameAreaClass} font-semibold text-gray-800 dark:text-gray-100"
-        >
+        <h2 class="{nameAreaClass} {sectionTitleClass}">
             {title}
         </h2>
     </div>

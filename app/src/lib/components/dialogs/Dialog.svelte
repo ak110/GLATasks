@@ -8,9 +8,9 @@
 </script>
 
 <script lang="ts">
+    import { UI_LAYERS, sectionTitleClass } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import { tick, type Snippet } from "svelte";
-    import { UI_LAYERS } from "#lib/components/ui/styles.ts";
     import { DIALOG_OPENED_EVENT } from "#lib/client/ui/notification-layer.ts";
 
     interface Props {
@@ -22,7 +22,6 @@
         closeTestId?: string;
         lightbox?: boolean;
         widthClass?: string;
-        contentClass?: string;
         onClose: () => void;
         onkeydown?: (event: KeyboardEvent) => void;
         initialFocus?: () => HTMLElement | null | undefined;
@@ -37,7 +36,6 @@
         closeTestId,
         lightbox = false,
         widthClass = "max-w-lg",
-        contentClass,
         onClose,
         onkeydown,
         initialFocus,
@@ -163,14 +161,16 @@
         onkeydown={handleKeydown}
         class={lightbox
             ? `m-auto max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] overflow-visible bg-transparent p-0 backdrop:bg-black/70 ${UI_LAYERS.dialog}`
-            : `m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-lg bg-white p-0 text-gray-800 shadow-xl backdrop:bg-black/50 dark:bg-gray-800 dark:text-gray-100 ${widthClass} ${UI_LAYERS.dialog}`}
+            : `m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded bg-white p-0 text-gray-800 shadow-xl backdrop:bg-black/50 open:flex dark:bg-gray-800 dark:text-gray-100 ${widthClass} ${UI_LAYERS.dialog}`}
     >
         {#if title}
-            <div class="flex items-center justify-between px-6 py-4">
+            <div
+                class="flex shrink-0 items-center justify-between gap-2 px-6 pt-4 pb-3"
+            >
                 <h2
                     id={titleId}
                     data-testid={titleTestId}
-                    class="text-lg font-semibold"
+                    class={sectionTitleClass}
                 >
                     {title}
                 </h2>
@@ -195,10 +195,17 @@
                 ✕
             </IconButton>
         {/if}
-        {#if contentClass}
-            <div class={contentClass}>{@render children()}</div>
-        {:else}
+        {#if lightbox}
             {@render children()}
+        {:else}
+            <div
+                class={[
+                    "min-h-0 overflow-y-auto px-6 pb-6",
+                    title ? "pt-1" : "pt-6",
+                ]}
+            >
+                {@render children()}
+            </div>
         {/if}
     </dialog>
 {/if}

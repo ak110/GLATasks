@@ -1,8 +1,13 @@
 <script lang="ts">
+    import {
+        errorTextClass,
+        fieldLabelClass,
+        inputClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { untrack } from "svelte";
-    import { dialogInputClass } from "#lib/components/ui/styles.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
     import type { ListInfo } from "#lib/types.ts";
@@ -59,43 +64,34 @@
 </script>
 
 <Dialog {open} title="リストの統合" widthClass="max-w-md" {onClose}>
-    <div class="p-6">
-        <p class="mb-4 text-gray-700 dark:text-gray-200">
-            「{sourceList.title}」の{taskCount}件のタスクを別のリストに移動し、このリストを削除します。
-        </p>
+    <p class="mb-4 text-gray-700 dark:text-gray-200">
+        「{sourceList.title}」の{taskCount}件のタスクを別のリストに移動し、このリストを削除します。
+    </p>
 
-        <div class="mb-4">
-            <label
-                class="mb-1 block cursor-pointer font-medium text-gray-700 dark:text-gray-200"
-                for="merge-target"
-            >
-                統合先リスト
-            </label>
-            <select
-                id="merge-target"
-                bind:value={selectedTargetId}
-                class="w-full cursor-pointer {dialogInputClass}"
-            >
-                {#each targetCandidates as l (l.id)}
-                    <option value={String(l.id)}>{l.title}</option>
-                {/each}
-            </select>
-        </div>
-
-        <p class="mb-6 text-base text-red-600 dark:text-red-400">
-            この操作は元に戻せません。
-        </p>
-
-        <div class="flex items-center justify-end gap-2">
-            <BusyIndicator busy={submitting} label="統合中" />
-            <Button
-                onclick={handleSubmit}
-                disabled={!selectedTargetId || submitting}
-                variant="danger"
-                size="lg"
-            >
-                統合
-            </Button>
-        </div>
+    <div class="mb-4">
+        <label class={fieldLabelClass} for="merge-target"> 統合先リスト </label>
+        <select
+            id="merge-target"
+            bind:value={selectedTargetId}
+            class="w-full {inputClass}"
+        >
+            {#each targetCandidates as l (l.id)}
+                <option value={String(l.id)}>{l.title}</option>
+            {/each}
+        </select>
     </div>
+
+    <p class={errorTextClass}>この操作は元に戻せません。</p>
+
+    <DialogActions>
+        <BusyIndicator busy={submitting} label="統合中" />
+        <Button
+            onclick={handleSubmit}
+            disabled={!selectedTargetId || submitting}
+            variant="danger"
+            size="lg"
+        >
+            統合
+        </Button>
+    </DialogActions>
 </Dialog>

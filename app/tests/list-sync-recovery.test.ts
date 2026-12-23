@@ -35,7 +35,7 @@ async function renameList(page: Page, name: string, renamed: string) {
   const dialog = page.getByRole("dialog").last();
   await dialog.locator('input[type="text"]').fill(renamed);
   const response = waitForSuccessfulMutationResponse(page, "lists.rename");
-  await dialog.getByRole("button", { name: "変更", exact: true }).click();
+  await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await response;
   await expect(listRow(page, renamed)).toBeVisible();
 }

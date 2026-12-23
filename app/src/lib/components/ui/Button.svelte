@@ -9,7 +9,6 @@
     interface Props extends HTMLButtonAttributes {
         variant: ButtonVariant;
         size?: ButtonSize;
-        /** 余白や幅など、置く場所の指定だけに使う。 */
         class?: string;
         element?: HTMLButtonElement | null;
     }

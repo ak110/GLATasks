@@ -1,5 +1,6 @@
 <script lang="ts">
-    import Button from "#lib/components/ui/Button.svelte";
+    import { emptyTextClass } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
     import { handleMainKeyboard } from "#lib/client/tasks/main-keyboard.svelte.ts";
     import { queryKeys } from "#lib/client/query-options.ts";
     import { trpc } from "#lib/client/trpc.ts";
@@ -11,7 +12,7 @@
     import { createMainQueries } from "#lib/client/tasks/main-queries.svelte.ts";
     import { createMainState } from "#lib/client/tasks/main-state.svelte.ts";
 
-    import { useQueryClient, hashKey } from "@tanstack/svelte-query";
+    import { useQueryClient } from "@tanstack/svelte-query";
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
@@ -536,18 +537,16 @@
 />
 
 {#if listsQuery.isError && listsQuery.data === undefined}
-    <div
-        role="alert"
-        data-query-error-key={hashKey(queryKeys.list(state.showType))}
-        class="p-4 text-red-600 dark:text-red-400"
-    >
-        <p>リストを取得できませんでした。</p>
-        <Button variant="secondary" onclick={() => void listsQuery.refetch()}>
-            再試行
-        </Button>
-    </div>
+    <QueryError
+        message="リストを取得できませんでした。"
+        queryKey={queryKeys.list(state.showType)}
+        isFetching={listsQuery.isFetching}
+        onRetry={() => listsQuery.refetch()}
+        class="m-3 shrink-0 sm:m-4"
+    />
 {/if}
 
+<!-- eslint-disable-next-line glatasks/shared-ui -- リストとタスクを並べ、それぞれをスクロールさせるため、PageBodyの1列の本文にしない -->
 <div class="mx-auto flex min-h-0 w-full flex-1 xl:max-w-285">
     <ListSidebar
         {lists}
@@ -594,14 +593,15 @@
             <SearchResults
                 query={state.searchQuery}
                 {searchResultsByList}
-                queryErrorKey={hashKey([
+                queryErrorKey={[
                     ...queryKeys.searchResults(
                         state.debouncedQuery,
                         state.showType,
                     ),
                     state.selectedListId,
                     state.searchPage,
-                ])}
+                ]}
+                isFetching={searchResultsQuery.isFetching}
                 isLoading={waitingForSearch || searchResultsQuery.isLoading}
                 error={!waitingForSearch &&
                 searchResultsQuery.isError &&
@@ -634,14 +634,13 @@
             <TaskList
                 bind:this={state.taskList}
                 {tasks}
-                queryErrorKey={hashKey(
-                    state.showType === "archived"
-                        ? [
-                              ...queryKeys.archivedTasks(state.selectedListId),
-                              state.archivePage,
-                          ]
-                        : queryKeys.activeTasks,
-                )}
+                queryErrorKey={state.showType === "archived"
+                    ? [
+                          ...queryKeys.archivedTasks(state.selectedListId),
+                          state.archivePage,
+                      ]
+                    : queryKeys.activeTasks}
+                isFetching={displayedTasksQuery.isFetching}
                 isLoading={displayedTasksQuery.isLoading}
                 error={displayedTasksQuery.isError &&
                 displayedTasksQuery.data === undefined
@@ -668,7 +667,7 @@
             {/if}
         {:else}
             <div class="flex flex-1 items-center justify-center">
-                <p class="text-gray-600 dark:text-gray-400">
+                <p class={emptyTextClass}>
                     サイドバーからリストを選択してください
                 </p>
             </div>
@@ -716,7 +715,7 @@
 <ConfirmDialog
     open={state.dialogs.confirmDeleteListDialog.open}
     title="リストの削除"
-    message="このリストと全てのタスクを削除しますか?"
+    message="このリストと全てのタスクを削除しますか？"
     confirmLabel="削除"
     variant="danger"
     onConfirm={submitDeleteList}
@@ -737,7 +736,7 @@
     title="リスト名の変更"
     inputLabel="リスト名"
     defaultValue={state.dialogs.renameListDialog.currentTitle}
-    submitLabel="変更"
+    submitLabel="保存"
     onSubmit={submitRenameList}
     onCancel={() => (state.dialogs.renameListDialog.open = false)}
 />

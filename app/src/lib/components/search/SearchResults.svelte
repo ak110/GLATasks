@@ -1,5 +1,10 @@
 <script lang="ts">
-    import Button from "#lib/components/ui/Button.svelte";
+    import {
+        emptyTextClass,
+        sectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
+    import QueryError from "#lib/components/ui/QueryError.svelte";
+    import type { QueryKey } from "@tanstack/svelte-query";
     import { taskTextColor } from "#lib/task-colors.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import NotesExpandButton from "#lib/components/tasks/NotesExpandButton.svelte";
@@ -17,7 +22,8 @@
         >;
         isLoading: boolean;
         error?: string;
-        queryErrorKey?: string;
+        queryErrorKey?: QueryKey;
+        isFetching?: boolean;
         onRetry?: () => void;
         onGoToResult: (listId: number, taskId?: number) => void;
     }
@@ -27,8 +33,9 @@
         searchResultsByList,
         isLoading,
         error,
-        queryErrorKey,
-        onRetry,
+        queryErrorKey = [],
+        isFetching = false,
+        onRetry = () => {},
         onGoToResult,
     }: Props = $props();
 
@@ -51,7 +58,7 @@
 <div
     class="border-b border-gray-200 bg-blue-50 px-4 py-3 dark:border-gray-700 dark:bg-blue-900/30"
 >
-    <h2 class="font-semibold text-gray-800 dark:text-gray-100">
+    <h2 class={sectionTitleClass}>
         検索結果: "{query}"
     </h2>
 </div>
@@ -60,18 +67,15 @@
     <BusyIndicator busy={isLoading} label="検索中" />
 </div>
 {#if !isLoading && error}
-    <div
-        role="alert"
-        data-query-error-key={queryErrorKey}
-        class="p-4 text-red-600 dark:text-red-400"
-    >
-        <p>{error}</p>
-        <Button onclick={onRetry} variant="secondary">再試行</Button>
-    </div>
+    <QueryError
+        message={error}
+        queryKey={queryErrorKey}
+        {isFetching}
+        {onRetry}
+        class="m-3 sm:m-4"
+    />
 {:else if !isLoading && searchResultsByList.size === 0}
-    <p class="p-4 text-gray-600 dark:text-gray-400">
-        該当するタスクがありません
-    </p>
+    <p class={emptyTextClass}>該当するタスクがありません</p>
 {:else if !isLoading}
     {#each [...searchResultsByList] as [listId, group] (listId)}
         <div
@@ -86,7 +90,7 @@
         </div>
         {#each group.tasks as task (task.id)}
             <div
-                class="flex items-start gap-3 border-b border-gray-200 px-3 py-3 hover:bg-gray-50 sm:px-5 dark:border-gray-700 dark:hover:bg-gray-700"
+                class="flex items-start gap-3 border-b border-gray-200 px-3 py-3 hover:bg-gray-50 sm:px-4 dark:border-gray-700 dark:hover:bg-gray-700"
             >
                 <div class="min-w-0 flex-1 wrap-break-word break-all">
                     {#if !task.title && task.notes}

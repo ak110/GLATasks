@@ -1,4 +1,11 @@
 <script lang="ts">
+    import {
+        inputClass,
+        labelTextClass,
+        leadTextClass,
+        sectionTitleClass,
+        subsectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     type Period = RouterOutputs["calories"]["summary"]["periods"][number];
@@ -73,19 +80,9 @@
 
 <section aria-labelledby="calorie-summary-title">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2
-            id="calorie-summary-title"
-            class="text-lg font-bold text-gray-800 dark:text-gray-100"
-        >
-            カロリー
-        </h2>
+        <h2 id="calorie-summary-title" class={sectionTitleClass}>カロリー</h2>
         <form class="flex items-center gap-2" onsubmit={handleGoalSubmit}>
-            <label
-                for="calorie-goal"
-                class="text-base text-gray-700 dark:text-gray-200"
-            >
-                1日目標
-            </label>
+            <label for="calorie-goal" class={labelTextClass}> 1日目標 </label>
             <input
                 id="calorie-goal"
                 name="goalKcal"
@@ -94,9 +91,9 @@
                 step="1"
                 value={goalKcal}
                 data-clean-value={goalKcal}
-                class="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-right text-base text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                class="w-28 text-right {inputClass}"
             />
-            <span class="text-base text-gray-600 dark:text-gray-300">kcal</span>
+            <span class={leadTextClass}>kcal</span>
             <Button type="submit" variant="secondary">保存</Button>
         </form>
     </div>
@@ -139,7 +136,7 @@
                     <div
                         class="flex flex-wrap items-baseline justify-between gap-2"
                     >
-                        <h3 class="text-base font-semibold">
+                        <h3 class={subsectionTitleClass}>
                             {periodLabels[1]}
                         </h3>
                         <p
@@ -172,7 +169,7 @@
                     class={`flex flex-wrap items-baseline justify-between gap-2 rounded border p-4 ${averageColorClass(period.dailyKcal)}`}
                     data-testid={`calorie-summary-${period.days}`}
                 >
-                    <h3 class="text-base font-semibold">
+                    <h3 class={subsectionTitleClass}>
                         {periodLabels[period.days]}
                     </h3>
                     <p class="text-xl font-bold">

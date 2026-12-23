@@ -1,14 +1,22 @@
 <script lang="ts">
+    import {
+        cardClass,
+        emptyTextClass,
+        inputClass,
+        labelTextClass,
+        menuBlueItemClass,
+        menuDangerItemClass,
+        menuFrameClass,
+        sectionTitleClass,
+        tableClass,
+        tableHeadClass,
+        tableRowClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { inputClass } from "#lib/components/ui/styles.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
-    import {
-        menuFrameClass,
-        menuBlueItemClass,
-        menuDangerItemClass,
-    } from "#lib/components/ui/styles.ts";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -241,17 +249,9 @@
     );
 </script>
 
-<section
-    class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
-    aria-labelledby="calorie-items-title"
->
+<section class={cardClass} aria-labelledby="calorie-items-title">
     <div class="mb-3 flex items-center gap-2">
-        <h2
-            id="calorie-items-title"
-            class="text-lg font-bold text-gray-800 dark:text-gray-100"
-        >
-            品目
-        </h2>
+        <h2 id="calorie-items-title" class={sectionTitleClass}>品目</h2>
         <BusyIndicator busy={pending > 0} label="品目を保存中" />
     </div>
     <CalorieUnsavedList
@@ -309,55 +309,46 @@
             </div>
         </form>
     {:else}
-        <Dialog contentClass="p-6 pt-0" title="品目の編集" onClose={clearForm}>
+        <Dialog title="品目の編集" onClose={clearForm}>
             <form class="@container" onsubmit={submit}>
                 <div
                     class="grid gap-3 @sm:grid-cols-[4rem_minmax(0,1fr)] @sm:items-center"
                 >
                     <div class="grid gap-1 @sm:contents">
-                        <label
-                            for="calorie-item-name"
-                            class="text-base font-medium text-gray-700 dark:text-gray-200"
-                        >
+                        <label for="calorie-item-name" class={labelTextClass}>
                             品目名
                         </label>
                         {@render nameInput()}
                     </div>
                     <div class="grid gap-1 @sm:contents">
-                        <label
-                            for="calorie-item-kcal"
-                            class="text-base font-medium text-gray-700 dark:text-gray-200"
-                        >
+                        <label for="calorie-item-kcal" class={labelTextClass}>
                             kcal
                         </label>
                         {@render kcalInput()}
                     </div>
                     <div class="grid gap-1 @sm:contents">
-                        <label
-                            for="calorie-item-note"
-                            class="text-base font-medium text-gray-700 dark:text-gray-200"
-                        >
+                        <label for="calorie-item-note" class={labelTextClass}>
                             備考
                         </label>
                         {@render noteInput()}
                     </div>
                 </div>
-                <div class="mt-5 flex justify-end">
-                    <Button type="submit" variant="primary">変更</Button>
-                </div>
+                <DialogActions>
+                    <Button type="submit" variant="primary" size="lg">
+                        保存
+                    </Button>
+                </DialogActions>
             </form>
         </Dialog>
     {/if}
 
     <!-- 横スクロールの要素で囲むと、最後の行の「⋯」メニューが表の下端で切り取られるため囲まない -->
     <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
-    <table class="w-full table-fixed text-left text-base">
+    <table class={tableClass}>
         <colgroup>
             <col /><col class="w-16" /><col class="w-20" /><col class="w-10" />
         </colgroup>
-        <thead
-            class="border-b border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
-        >
+        <thead class={tableHeadClass}>
             <tr>
                 <th class="p-2">品目</th><th class="p-2 text-right">kcal</th><th
                     class="p-2"
@@ -368,10 +359,7 @@
         </thead>
         <tbody>
             {#each visibleItems as item (item.id)}
-                <tr
-                    class="border-b border-gray-200 text-gray-800 last:border-0 dark:border-gray-700 dark:text-gray-100"
-                    data-testid="calorie-item-row"
-                >
+                <tr class={tableRowClass} data-testid="calorie-item-row">
                     <td class="truncate p-2" title={item.name}>{item.name}</td>
                     <td class="p-2 text-right">{item.kcal}</td>
                     <td
@@ -441,10 +429,7 @@
                 </tr>
             {:else}
                 <tr>
-                    <td
-                        colspan="4"
-                        class="p-4 text-center text-gray-600 dark:text-gray-400"
-                    >
+                    <td colspan="4" class={emptyTextClass}>
                         {items.length === 0
                             ? "品目がありません"
                             : "該当する品目はありません"}

@@ -1,10 +1,12 @@
 <script lang="ts">
-    import IconButton from "#lib/components/ui/IconButton.svelte";
-    import { menuBehavior } from "#lib/actions/menu.ts";
     import {
+        chipClass,
+        choiceInputClass,
         menuFrameClass,
         menuItemClass,
     } from "#lib/components/ui/styles.ts";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import { menuBehavior } from "#lib/actions/menu.ts";
     import { clampDetector } from "#lib/actions/clamp.ts";
     import { taskTextColor } from "#lib/task-colors.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
@@ -102,9 +104,9 @@
 </script>
 
 <div
-    class="relative flex items-start gap-3 border-gray-200 px-3 pt-3 first:rounded-t-md hover:bg-gray-50 sm:px-4 dark:border-gray-700 dark:hover:bg-gray-700 {hasActionsBelow
+    class="relative flex items-start gap-3 border-gray-200 px-3 pt-3 first:rounded-t hover:bg-gray-50 sm:px-4 dark:border-gray-700 dark:hover:bg-gray-700 {hasActionsBelow
         ? ''
-        : 'border-b pb-3 last:rounded-b-md last:border-b-0'}"
+        : 'border-b pb-3 last:rounded-b last:border-b-0'}"
     class:opacity-50={isDragging}
     data-status={task.status}
     data-testid="task-item"
@@ -120,13 +122,13 @@
         ></div>
     {/if}
     <input
+        class="mt-1 {choiceInputClass}"
         type="checkbox"
         aria-label={checkboxName}
         checked={isCompleted}
         indeterminate={isRunning}
         onclick={isLocked ? (event) => event.preventDefault() : undefined}
         onchange={isLocked ? undefined : handleToggle}
-        class="mt-1 size-4 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
         disabled={isLocked}
     />
     <div
@@ -136,7 +138,7 @@
     >
         {#if task.kind === "todo"}
             <span
-                class="mb-0.5 inline-flex items-center rounded bg-red-100 px-1.5 py-0.5 text-sm leading-tight text-red-700 dark:bg-red-900/40 dark:text-red-400"
+                class="mb-0.5 {chipClass} bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400"
                 data-testid="task-kind-todo"
             >
                 TODO
@@ -206,7 +208,7 @@
                     <div class="flex flex-wrap gap-1" data-testid="task-tags">
                         {#each task.tags as tag (tag.name)}
                             <span
-                                class="inline-flex items-center rounded px-1.5 py-0.5 text-sm leading-tight {getTagColorClass(
+                                class="{chipClass} {getTagColorClass(
                                     tag.color,
                                 )}"
                             >

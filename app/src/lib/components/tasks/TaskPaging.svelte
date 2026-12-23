@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { inputClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
 
     let {
@@ -51,7 +52,7 @@
                 type="number"
                 name="page"
                 aria-label="ページ番号"
-                class="w-20 rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800"
+                class="w-20 {inputClass}"
                 min="1"
                 max={pageCount}
                 value={data.page + 1}

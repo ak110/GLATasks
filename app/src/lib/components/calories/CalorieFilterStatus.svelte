@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { leadTextClass } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     interface Props {
         keywords: string[];
@@ -10,7 +11,7 @@
 
 {#if keywords.length > 0}
     <div
-        class="mb-2 flex items-center gap-1 text-sm text-gray-600 dark:text-gray-300"
+        class="mb-2 flex items-center gap-1 {leadTextClass}"
         role="status"
         data-testid="calorie-filter-status"
     >

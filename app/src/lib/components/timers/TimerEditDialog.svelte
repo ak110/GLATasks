@@ -1,8 +1,9 @@
 <script lang="ts">
+    import { fieldLabelClass, inputClass } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
-    import { timerInputClass } from "#lib/components/ui/styles.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -157,21 +158,16 @@
             e.preventDefault();
             handleSubmit();
         }}
-        class="flex flex-col gap-4 p-6"
+        class="flex flex-col gap-4"
     >
         <div>
-            <label
-                for="timer-name"
-                class="mb-1 block text-base text-gray-600 dark:text-gray-300"
-            >
-                名前
-            </label>
+            <label for="timer-name" class={fieldLabelClass}> 名前 </label>
             <input
                 id="timer-name"
                 type="text"
                 bind:value={localName}
                 bind:this={nameInputEl}
-                class="w-full {timerInputClass}"
+                class="w-full {inputClass}"
                 placeholder="例: 作業タイマー"
                 maxlength="255"
                 data-testid="timer-name-input"
@@ -203,44 +199,35 @@
 
         {#if localTimerMode === "countdown"}
             <div>
-                <label
-                    for="timer-base-time"
-                    class="mb-1 block text-base text-gray-600 dark:text-gray-300"
-                >
+                <label for="timer-base-time" class={fieldLabelClass}>
                     ベース時間
                 </label>
                 <input
                     id="timer-base-time"
                     type="text"
                     bind:value={localBaseTime}
-                    class="w-full font-mono {timerInputClass}"
+                    class="w-full font-mono {inputClass}"
                     placeholder="HH:MM:SS"
                     data-testid="timer-base-time-input"
                 />
             </div>
         {:else}
             <div>
-                <label
-                    for="timer-target-time"
-                    class="mb-1 block text-base text-gray-600 dark:text-gray-300"
-                >
+                <label for="timer-target-time" class={fieldLabelClass}>
                     目標時刻
                 </label>
                 <input
                     id="timer-target-time"
                     type="time"
                     bind:value={localTargetTime}
-                    class="w-full font-mono {timerInputClass}"
+                    class="w-full font-mono {inputClass}"
                     data-testid="timer-target-time-input"
                 />
             </div>
         {/if}
 
         <div>
-            <label
-                for="timer-adjust"
-                class="mb-1 block text-base text-gray-600 dark:text-gray-300"
-            >
+            <label for="timer-adjust" class={fieldLabelClass}>
                 延長/削減の単位（分）
             </label>
             <input
@@ -250,16 +237,13 @@
                 min="1"
                 max="999"
                 required
-                class="w-24 text-center {timerInputClass}"
+                class="w-24 text-center {inputClass}"
                 data-testid="timer-adjust-input"
             />
         </div>
 
         <div>
-            <label
-                for="timer-ring-seconds"
-                class="mb-1 block text-base text-gray-600 dark:text-gray-300"
-            >
+            <label for="timer-ring-seconds" class={fieldLabelClass}>
                 鳴らす時間（秒）
             </label>
             <input
@@ -269,36 +253,30 @@
                 min="1"
                 max="3600"
                 required
-                class="w-24 text-center {timerInputClass}"
+                class="w-24 text-center {inputClass}"
                 data-testid="timer-ring-seconds-input"
             />
         </div>
 
-        <div class="flex items-center justify-between">
-            {#if onSaveAsDefault}
-                <Button
-                    onclick={handleSaveAsDefault}
-                    variant="secondary"
-                    title="現在のフォーム値を新規作成時の既定値として保存する"
-                    data-testid="timer-save-default-btn"
-                >
-                    現在の値を既定として保存
-                </Button>
-            {:else}
-                <span></span>
-            {/if}
-            <div class="flex items-center gap-2">
-                <BusyIndicator busy={submitting} label="保存中" />
-                <Button
-                    type="submit"
-                    disabled={submitting}
-                    variant="primary"
-                    size="lg"
-                    data-testid="timer-submit-btn"
-                >
-                    {mode === "create" ? "追加" : "保存"}
-                </Button>
-            </div>
-        </div>
+        <DialogActions>
+            {#snippet aside()}{#if onSaveAsDefault}<Button
+                        onclick={handleSaveAsDefault}
+                        variant="secondary"
+                        title="現在のフォーム値を新規作成時の既定値として保存する"
+                        data-testid="timer-save-default-btn"
+                    >
+                        現在の値を既定として保存
+                    </Button>{/if}{/snippet}
+            <BusyIndicator busy={submitting} label="保存中" />
+            <Button
+                type="submit"
+                disabled={submitting}
+                variant="primary"
+                size="lg"
+                data-testid="timer-submit-btn"
+            >
+                {mode === "create" ? "追加" : "保存"}
+            </Button>
+        </DialogActions>
     </form>
 </Dialog>

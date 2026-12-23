@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { UI_LAYERS, leadTextClass } from "#lib/components/ui/styles.ts";
     import "../app.css";
     import type { Snippet } from "svelte";
     import { QueryClientProvider } from "@tanstack/svelte-query";
@@ -37,7 +38,6 @@
     import { startOutbox } from "#lib/client/outbox/index.ts";
     import UnsentFailures from "#lib/components/ui/UnsentFailures.svelte";
     import ConnectivityRecoveryBanner from "#lib/components/ui/ConnectivityRecoveryBanner.svelte";
-    import { UI_LAYERS } from "#lib/components/ui/styles.ts";
     import { beforeNavigate, goto } from "$app/navigation";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { updated } from "$app/state";
@@ -227,7 +227,9 @@
             <ConnectivityRecoveryBanner />
             <UnsentFailures />
             {#if draftRestored}
-                <p role="status">入力中の内容を復元しました。</p>
+                <p role="status" class="px-4 py-2 text-center {leadTextClass}">
+                    入力中の内容を復元しました。
+                </p>
             {/if}
         </div>
         {@render children()}

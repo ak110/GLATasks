@@ -27,11 +27,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 
 const sizeClasses: Record<ButtonSize, string> = {
   md: "px-3 py-1.5",
-  // 画面やダイアログの作業を終える確定・取り消しを押しやすくする
   lg: "px-6 py-2",
 };
 
-/** `<label>`など`Button.svelte`を使えない要素を、同じ見た目にするためのクラスを返す。 */
 export function buttonClass(
   variant: ButtonVariant,
   size: ButtonSize = "md",

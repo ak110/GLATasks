@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import ts from "typescript-eslint";
 import svelte from "eslint-plugin-svelte";
 import globals from "globals";
+import sharedUi from "./eslint-rules/shared-ui.js";
 
 export default [
   js.configs.recommended,
@@ -28,6 +29,15 @@ export default [
     languageOptions: {
       parserOptions: { parser: ts.parser },
     },
+  },
+  {
+    files: ["app/src/**/*.svelte"],
+    ignores: [
+      "app/src/lib/components/ui/**",
+      "app/src/lib/components/layout/**",
+    ],
+    plugins: { glatasks: { rules: { "shared-ui": sharedUi } } },
+    rules: { "glatasks/shared-ui": "error" },
   },
   {
     // 再読み込みと完全な画面遷移の検出。通信断の間はService Workerのオフライン画面へ移り、表示中の画面を失う。

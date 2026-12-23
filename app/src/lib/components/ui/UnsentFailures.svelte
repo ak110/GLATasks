@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { errorToneClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { tick } from "svelte";
     import { outbox } from "#lib/client/outbox/index.ts";
@@ -40,7 +41,7 @@
 
 {#if outbox.failures.length > 0}
     <section
-        class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-red-200 bg-red-50 px-4 py-2 text-base text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
+        class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b px-4 py-2 text-base {errorToneClass}"
         aria-label="送信できなかった変更"
         data-testid="unsent-failures"
     >
@@ -56,7 +57,6 @@
         title="送信できなかった変更"
         testId="unsent-failures-dialog"
         widthClass="max-w-3xl"
-        contentClass="px-6 pb-6"
         onClose={() => (open = false)}
     >
         <ul bind:this={listEl} tabindex="-1" class="space-y-4 outline-none">

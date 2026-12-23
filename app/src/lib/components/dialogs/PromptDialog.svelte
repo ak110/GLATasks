@@ -1,6 +1,11 @@
 <script lang="ts">
+    import {
+        errorTextClass,
+        fieldLabelClass,
+        inputClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { dialogInputClass } from "#lib/components/ui/styles.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
     interface Props {
@@ -47,7 +52,8 @@
         prevOpen = open;
     });
 
-    function handleSubmit() {
+    function handleSubmit(event: SubmitEvent) {
+        event.preventDefault();
         if (validationError !== null) return;
         onSubmit(inputValue);
     }
@@ -61,11 +67,8 @@
     initialFocus={() => inputEl}
     label="入力ダイアログ"
 >
-    <div class="p-6">
-        <label
-            class="mb-1 block text-base text-gray-700 dark:text-gray-200"
-            for={inputId}
-        >
+    <form onsubmit={handleSubmit}>
+        <label class={fieldLabelClass} for={inputId}>
             {inputLabel}
         </label>
         <input
@@ -74,31 +77,25 @@
             bind:value={inputValue}
             type="text"
             {placeholder}
-            onkeydown={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleSubmit();
-                }
-            }}
-            class="w-full {dialogInputClass}"
+            class="w-full {inputClass}"
         />
         {#if validationError}
-            <p class="mt-1 text-base text-red-600 dark:text-red-400">
+            <p class="mt-1 {errorTextClass}">
                 {validationError}
             </p>
         {/if}
-        <div class="mt-6 flex justify-end gap-2">
+        <DialogActions>
             <Button onclick={onCancel} variant="secondary" size="lg">
                 {cancelLabel}
             </Button>
             <Button
-                onclick={handleSubmit}
+                type="submit"
                 disabled={validationError !== null}
                 variant="primary"
                 size="lg"
             >
                 {submitLabel}
             </Button>
-        </div>
-    </div>
+        </DialogActions>
+    </form>
 </Dialog>

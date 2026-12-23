@@ -1,4 +1,9 @@
 <script lang="ts">
+    import {
+        choiceInputClass,
+        choiceLabelClass,
+        sectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     let {
         codes,
@@ -13,14 +18,15 @@
     class="my-4 space-y-3"
     data-testid="recovery-codes"
 >
-    <h2 class="font-semibold">復旧コードを保存</h2>
+    <h2 class={sectionTitleClass}>復旧コードを保存</h2>
     <p>
         再表示できません。安全な場所に保存してください。各コードは1回だけ使えます。
     </p>
     <pre
         class="overflow-x-auto rounded bg-gray-100 p-3 text-base dark:bg-gray-700">{displayedCodes}</pre>
-    <label class="flex cursor-pointer gap-2">
+    <label class={choiceLabelClass}>
         <input
+            class={choiceInputClass}
             type="checkbox"
             checked={savedCodes === displayedCodes}
             onchange={(event) => {

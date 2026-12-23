@@ -1,4 +1,12 @@
 <script lang="ts">
+    import {
+        choiceInputClass,
+        choiceLabelClass,
+        inputClass,
+        rowCardClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
+    import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -284,6 +292,9 @@
         if ((e.ctrlKey || e.metaKey) && e.key === "s") {
             e.preventDefault();
             void handleSubmit(false);
+        } else if (isSubmitKey(e)) {
+            e.preventDefault();
+            void handleSubmit(true);
         }
     }
 </script>
@@ -318,152 +329,143 @@
         ondragleave={attachmentInput.ondragleave}
         ondrop={attachmentInput.ondrop}
     >
-        <div class="max-h-[80vh] overflow-y-auto p-6">
-            <div class="mb-4 flex items-center gap-4">
-                <label
-                    class="flex cursor-pointer items-center gap-2 text-gray-700 dark:text-gray-200"
-                >
-                    <input
-                        type="checkbox"
-                        bind:checked={localCompleted}
-                        class="cursor-pointer"
-                    />
-                    完了
-                </label>
-                <label
-                    class="flex cursor-pointer items-center gap-2 text-gray-700 dark:text-gray-200"
-                >
-                    <input
-                        type="checkbox"
-                        checked={localKind === "todo"}
-                        onchange={(e) =>
-                            (localKind = e.currentTarget.checked
-                                ? "todo"
-                                : "normal")}
-                        class="cursor-pointer"
-                        data-testid="task-edit-todo-checkbox"
-                    />
-                    TODO
-                </label>
-            </div>
-            <div class="mb-4">
-                <textarea
-                    id="edit-text"
-                    rows={10}
-                    bind:value={localText}
-                    bind:this={textareaEl}
-                    onpaste={attachmentInput.onpaste}
-                    aria-label="内容"
-                    class="w-full rounded border border-gray-200 px-3 py-2 wrap-break-word break-all focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
-                ></textarea>
-            </div>
-            <div class="mb-4" role="group" aria-label="タグ">
-                <TagEditor
-                    bind:tags={localTags}
-                    candidates={listTagCandidates}
+        <div class="mb-4 flex items-center gap-4">
+            <label class={choiceLabelClass}>
+                <input
+                    class={choiceInputClass}
+                    type="checkbox"
+                    bind:checked={localCompleted}
                 />
-            </div>
-            <div class="mb-4" role="group" aria-label="添付ファイル">
-                <BusyIndicator
-                    busy={attachmentOperations > 0}
-                    label="添付ファイルを更新中"
+                完了
+            </label>
+            <label class={choiceLabelClass}>
+                <input
+                    class={choiceInputClass}
+                    type="checkbox"
+                    checked={localKind === "todo"}
+                    onchange={(e) =>
+                        (localKind = e.currentTarget.checked
+                            ? "todo"
+                            : "normal")}
+                    data-testid="task-edit-todo-checkbox"
                 />
-                {#if localAttachments.length > 0}
-                    <ul class="mb-2 flex flex-col gap-1">
-                        {#each localAttachments as attachment (attachment.id)}
-                            <li
-                                class="flex items-center justify-between gap-2 rounded border border-gray-200 px-2 py-1 text-base dark:border-gray-600"
-                            >
-                                {#if isImageAttachment(attachment.mimeType)}
-                                    {#await thumbnails.ensure(attachment.id) then imageUrl}
-                                        <button
-                                            type="button"
-                                            onclick={() =>
-                                                thumbnails.open(attachment.id)}
-                                            class="shrink-0 cursor-pointer"
-                                            data-testid="task-attachment-thumbnail"
-                                            title={attachment.filename}
-                                            aria-label={`${attachment.filename}を拡大表示`}
-                                        >
-                                            <img
-                                                src={imageUrl}
-                                                alt={attachment.filename}
-                                                class="h-12 w-12 rounded object-cover"
-                                            />
-                                        </button>
-                                    {:catch}
-                                        <span
-                                            class="shrink-0 text-sm text-gray-400"
-                                            title={attachment.filename}
-                                            aria-label={`${attachment.filename}の画像取得に失敗`}
-                                        >
-                                            ⚠️
-                                        </span>
-                                    {/await}
-                                {/if}
-                                <span
-                                    class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200"
-                                    title={attachment.filename}
-                                >
-                                    {attachment.filename}
-                                </span>
-                                <IconButton
-                                    onclick={() =>
-                                        handleDeleteAttachment(attachment.id)}
-                                    tone="danger"
-                                    aria-label={`${attachment.filename}を削除`}
-                                    title="削除"
-                                >
-                                    🗑️
-                                </IconButton>
-                            </li>
-                        {/each}
-                    </ul>
-                {/if}
-                <AttachmentPicker onAdd={handleAddAttachments} />
-            </div>
-            <div class="mb-4">
-                <select
-                    id="edit-move-to"
-                    bind:value={localMoveTo}
-                    aria-label="リスト"
-                    class="w-full rounded border border-gray-200 px-3 py-2 wrap-break-word break-all focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
-                >
-                    {#each lists as l (l.id)}
-                        <option value={String(l.id)}>{l.title}</option>
-                    {/each}
-                </select>
-            </div>
-            <div class="mt-6 flex items-center justify-end gap-2">
-                <BusyIndicator
-                    busy={!!saving && !saving.closeAfter}
-                    label="保存中"
-                />
-                <Button
-                    onclick={() => handleSubmit(false)}
-                    disabled={!!saving}
-                    variant="secondary"
-                    size="lg"
-                    data-testid="task-edit-save-btn"
-                    title="Ctrl+S"
-                >
-                    保存
-                </Button>
-                <BusyIndicator
-                    busy={!!saving && saving.closeAfter}
-                    label="保存中"
-                />
-                <Button
-                    onclick={() => handleSubmit(true)}
-                    disabled={!!saving}
-                    variant="primary"
-                    size="lg"
-                    data-testid="task-edit-save-close-btn"
-                >
-                    保存して閉じる
-                </Button>
-            </div>
+                TODO
+            </label>
         </div>
+        <div class="mb-4">
+            <textarea
+                id="edit-text"
+                rows={10}
+                bind:value={localText}
+                bind:this={textareaEl}
+                onpaste={attachmentInput.onpaste}
+                aria-label="内容"
+                class="w-full {inputClass}"></textarea>
+        </div>
+        <div class="mb-4" role="group" aria-label="タグ">
+            <TagEditor bind:tags={localTags} candidates={listTagCandidates} />
+        </div>
+        <div class="mb-4" role="group" aria-label="添付ファイル">
+            <BusyIndicator
+                busy={attachmentOperations > 0}
+                label="添付ファイルを更新中"
+            />
+            {#if localAttachments.length > 0}
+                <ul class="mb-2 flex flex-col gap-1">
+                    {#each localAttachments as attachment (attachment.id)}
+                        <li
+                            class="flex items-center justify-between gap-2 {rowCardClass}"
+                        >
+                            {#if isImageAttachment(attachment.mimeType)}
+                                {#await thumbnails.ensure(attachment.id) then imageUrl}
+                                    <button
+                                        type="button"
+                                        onclick={() =>
+                                            thumbnails.open(attachment.id)}
+                                        class="shrink-0 cursor-pointer"
+                                        data-testid="task-attachment-thumbnail"
+                                        title={attachment.filename}
+                                        aria-label={`${attachment.filename}を拡大表示`}
+                                    >
+                                        <img
+                                            src={imageUrl}
+                                            alt={attachment.filename}
+                                            class="h-12 w-12 rounded object-cover"
+                                        />
+                                    </button>
+                                {:catch}
+                                    <span
+                                        class="shrink-0 text-sm text-gray-400"
+                                        title={attachment.filename}
+                                        aria-label={`${attachment.filename}の画像取得に失敗`}
+                                    >
+                                        ⚠️
+                                    </span>
+                                {/await}
+                            {/if}
+                            <span
+                                class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200"
+                                title={attachment.filename}
+                            >
+                                {attachment.filename}
+                            </span>
+                            <IconButton
+                                onclick={() =>
+                                    handleDeleteAttachment(attachment.id)}
+                                tone="danger"
+                                aria-label={`${attachment.filename}を削除`}
+                                title="削除"
+                            >
+                                🗑️
+                            </IconButton>
+                        </li>
+                    {/each}
+                </ul>
+            {/if}
+            <AttachmentPicker onAdd={handleAddAttachments} />
+        </div>
+        <div class="mb-4">
+            <select
+                id="edit-move-to"
+                bind:value={localMoveTo}
+                aria-label="リスト"
+                class="w-full {inputClass}"
+            >
+                {#each lists as l (l.id)}
+                    <option value={String(l.id)}>{l.title}</option>
+                {/each}
+            </select>
+        </div>
+        <DialogActions>
+            <BusyIndicator
+                busy={!!saving && !saving.closeAfter}
+                label="保存中"
+            />
+            <Button
+                onclick={() => handleSubmit(false)}
+                disabled={!!saving}
+                variant="secondary"
+                size="lg"
+                data-testid="task-edit-save-btn"
+                title="Ctrl+S"
+            >
+                保存
+            </Button>
+            <BusyIndicator
+                busy={!!saving && saving.closeAfter}
+                label="保存中"
+            />
+            <Button
+                onclick={() => handleSubmit(true)}
+                disabled={!!saving}
+                variant="primary"
+                size="lg"
+                data-testid="task-edit-save-close-btn"
+                title="Ctrl+Enter"
+            >
+                保存して閉じる
+            </Button>
+        </DialogActions>
     </div>
 </Dialog>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -45,25 +46,23 @@
     initialFocus={() => cancelButtonEl}
     label="確認ダイアログ"
 >
-    <div class="p-6">
-        <p class="text-gray-700 dark:text-gray-200">{message}</p>
-        <div class="mt-6 flex justify-end gap-2">
-            <Button
-                bind:element={cancelButtonEl}
-                onclick={onCancel}
-                variant="secondary"
-                size="lg"
-            >
-                {cancelLabel}
-            </Button>
-            <Button
-                onclick={onConfirm}
-                disabled={confirmDisabled}
-                variant={variant === "danger" ? "danger" : "primary"}
-                size="lg"
-            >
-                {confirmLabel}
-            </Button>
-        </div>
-    </div>
+    <p class="text-gray-700 dark:text-gray-200">{message}</p>
+    <DialogActions>
+        <Button
+            bind:element={cancelButtonEl}
+            onclick={onCancel}
+            variant="secondary"
+            size="lg"
+        >
+            {cancelLabel}
+        </Button>
+        <Button
+            onclick={onConfirm}
+            disabled={confirmDisabled}
+            variant={variant === "danger" ? "danger" : "primary"}
+            size="lg"
+        >
+            {confirmLabel}
+        </Button>
+    </DialogActions>
 </Dialog>

@@ -1,14 +1,23 @@
 <script lang="ts">
+    import {
+        cardClass,
+        choiceInputClass,
+        emptyTextClass,
+        inputClass,
+        leadTextClass,
+        menuBlueItemClass,
+        menuDangerItemClass,
+        menuFrameClass,
+        sectionTitleClass,
+        tableClass,
+        tableHeadClass,
+        tableRowClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { inputClass } from "#lib/components/ui/styles.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
-    import {
-        menuFrameClass,
-        menuBlueItemClass,
-        menuDangerItemClass,
-    } from "#lib/components/ui/styles.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
 
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
@@ -233,15 +242,9 @@
     }
 </script>
 
-<section
-    class="rounded border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
-    aria-labelledby="calorie-auto-records-title"
->
-    <div class="mb-1 flex items-center gap-2">
-        <h2
-            id="calorie-auto-records-title"
-            class="text-lg font-bold text-gray-800 dark:text-gray-100"
-        >
+<section class={cardClass} aria-labelledby="calorie-auto-records-title">
+    <div class="mb-3 flex items-center gap-2">
+        <h2 id="calorie-auto-records-title" class={sectionTitleClass}>
             自動記録
         </h2>
         <BusyIndicator busy={pending > 0} label="自動記録を保存中" />
@@ -253,7 +256,7 @@
         onRestore={restoreUnsaved}
         onDismiss={(entry) => (unsaved = removeUnsaved(unsaved, entry.key))}
     />
-    <p class="mb-3 text-base text-gray-600 dark:text-gray-300">
+    <p class="mb-3 {leadTextClass}">
         ONの設定は、毎日指定した時刻に記録を追加します。
     </p>
 
@@ -298,32 +301,30 @@
                 placeholder="数量"
                 class={inputClass}
             />
-            <Button type="submit" variant="primary">
-                {editing === undefined ? "追加" : "変更"}
-            </Button>
+            {#if editing === undefined}<Button type="submit" variant="primary">
+                    追加
+                </Button>{:else}<DialogActions>
+                    <Button type="submit" variant="primary" size="lg">
+                        保存
+                    </Button>
+                </DialogActions>{/if}
         </form>
     {/snippet}
     {#if editing !== undefined}
-        <Dialog
-            contentClass="p-6 pt-0"
-            title="自動記録の編集"
-            onClose={resetForm}
-        >
+        <Dialog title="自動記録の編集" onClose={resetForm}>
             {@render autoRecordForm()}
         </Dialog>
     {:else}
         {@render autoRecordForm()}
     {/if}
 
-    <table class="w-full table-fixed text-left text-base">
+    <table class={tableClass}>
         <colgroup>
             <col class="w-16" /><col /><col class="w-14" /><col
                 class="w-14"
             /><col class="w-10" />
         </colgroup>
-        <thead
-            class="border-b border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300"
-        >
+        <thead class={tableHeadClass}>
             <tr>
                 <th class="p-2 whitespace-nowrap">時刻</th><th
                     class="p-2 whitespace-nowrap"
@@ -338,10 +339,7 @@
         </thead>
         <tbody>
             {#each autoRecords as autoRecord (autoRecord.id)}
-                <tr
-                    class="border-b border-gray-200 text-gray-800 last:border-0 dark:border-gray-700 dark:text-gray-100"
-                    data-testid="calorie-auto-record-row"
-                >
+                <tr class={tableRowClass} data-testid="calorie-auto-record-row">
                     <td class="p-2">{autoRecord.timeOfDay}</td>
                     <td class="truncate p-2" title={autoRecord.itemName}>
                         {autoRecord.itemName}
@@ -349,12 +347,12 @@
                     <td class="p-2 text-right">{autoRecord.quantity}</td>
                     <td class="p-2 text-center">
                         <input
+                            class={choiceInputClass}
                             type="checkbox"
                             checked={autoRecord.enabled}
                             onchange={() => toggle(autoRecord)}
                             aria-label={`${autoRecord.timeOfDay} ${autoRecord.itemName}の自動記録`}
                             data-testid="calorie-auto-record-enabled"
-                            class="cursor-pointer"
                         />
                     </td>
                     <td class="p-2 text-right">
@@ -412,10 +410,7 @@
                 </tr>
             {:else}
                 <tr>
-                    <td
-                        colspan="5"
-                        class="p-4 text-center text-gray-600 dark:text-gray-400"
-                    >
+                    <td colspan="5" class={emptyTextClass}>
                         自動記録の設定はありません
                     </td>
                 </tr>

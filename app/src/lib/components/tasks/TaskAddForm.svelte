@@ -1,4 +1,9 @@
 <script lang="ts">
+    import {
+        choiceInputClass,
+        choiceLabelClass,
+    } from "#lib/components/ui/styles.ts";
+    import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
 
@@ -100,7 +105,7 @@
     }
 
     function handleKeydown(e: KeyboardEvent) {
-        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        if (isSubmitKey(e)) {
             e.preventDefault();
             void handleSubmit(e);
         }
@@ -126,9 +131,10 @@
     ondragleave={attachmentInput.ondragleave}
     ondrop={attachmentInput.ondrop}
 >
+    <!-- eslint-disable-next-line glatasks/shared-ui -- 入力欄と添付・TODOの指定を1つの枠で囲み、枠の余白を入力欄に持たせる -->
     <form
         onsubmit={handleSubmit}
-        class="flex flex-col gap-2 rounded-md border border-gray-300 bg-white focus-within:border-blue-500 dark:border-gray-600 dark:bg-gray-800"
+        class="flex flex-col gap-2 rounded border border-gray-300 bg-white focus-within:border-blue-500 dark:border-gray-600 dark:bg-gray-800"
         class:pb-3={expanded}
     >
         <div
@@ -136,6 +142,7 @@
             class:pr-2={expanded}
             class:pt-2={expanded}
         >
+            <!-- eslint-disable-next-line glatasks/shared-ui -- 外側のformが入力欄の枠を持つ -->
             <textarea
                 bind:value
                 data-recovery-key={`task-add:${listId}`}
@@ -145,7 +152,7 @@
                 onblur={handleBlur}
                 onkeydown={handleKeydown}
                 onpaste={attachmentInput.onpaste}
-                class="min-w-0 flex-1 resize-none rounded-md bg-transparent px-3 py-2.5 text-base focus:outline-none sm:px-4 dark:text-gray-100"
+                class="min-w-0 flex-1 resize-none rounded bg-transparent px-3 py-2.5 text-base focus:outline-none sm:px-4 dark:text-gray-100"
             ></textarea>
             {#if expanded}
                 <Button
@@ -160,14 +167,14 @@
         </div>
         {#if expanded}
             <label
-                class="mx-3 flex w-fit cursor-pointer items-center gap-1.5 text-base text-gray-600 sm:mx-4 dark:text-gray-300"
+                class="mx-3 w-fit sm:mx-4 {choiceLabelClass}"
                 onfocusin={() => (formFocused = true)}
                 onfocusout={handleBlur}
             >
                 <input
+                    class={choiceInputClass}
                     type="checkbox"
                     bind:checked={isTodo}
-                    class="cursor-pointer"
                     data-testid="task-add-todo-checkbox"
                 />
                 TODO

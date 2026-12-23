@@ -1,0 +1,102 @@
+import path from "node:path";
+import { ESLint } from "eslint";
+import { describe, expect, it } from "vitest";
+
+const root = path.resolve(import.meta.dirname, "../../../../..");
+const eslint = new ESLint({ cwd: root });
+
+async function lint(markup: string, script = "") {
+  const [result] = await eslint.lintText(
+    `<script lang="ts">\n${script}\n</script>\n\n${markup}\n`,
+    { filePath: path.join(root, "app/src/routes/sample/+page.svelte") },
+  );
+  return result.messages
+    .filter(({ ruleId }) => ruleId === "glatasks/shared-ui")
+    .map(({ message }) => message);
+}
+
+describe("glatasks/shared-ui", () => {
+  it.each([
+    [
+      "色付きのボタン",
+      '<button class="rounded bg-blue-600">追加</button>',
+      "Button.svelte",
+    ],
+    [
+      "条件で色を付けたボタン",
+      "<button class=\"p-1 {true ? 'bg-red-600' : ''}\">削除</button>",
+      "Button.svelte",
+    ],
+    [
+      "class指令で色を付けたボタン",
+      "<button class:bg-red-600={true}>削除</button>",
+      "Button.svelte",
+    ],
+    [
+      "ボタンに見せたリンク",
+      '<a href="/" class="bg-blue-600">開く</a>',
+      "buttonClass()",
+    ],
+    [
+      "枠を付けた入力欄",
+      '<input class="w-full rounded border" />',
+      "inputClass",
+    ],
+    [
+      "文字を指定したラベル",
+      '<label class="font-medium">名前<input /></label>',
+      "fieldLabelClass",
+    ],
+    ["画面の題名", "<h1>題名</h1>", "PageBody.svelte"],
+    [
+      "文字を指定した見出し",
+      '<h2 class="text-lg">見出し</h2>',
+      "sectionTitleClass",
+    ],
+    [
+      "直接書いた枠",
+      '<div class="rounded border bg-white">中身</div>',
+      "cardClass",
+    ],
+    [
+      "直接書いた本文の幅",
+      '<div class="mx-auto max-w-4xl">中身</div>',
+      "PageBody.svelte",
+    ],
+    [
+      "直接書いた取得の失敗",
+      '<div role="alert" data-query-error-key="k">失敗</div>',
+      "QueryError.svelte",
+    ],
+    [
+      "見た目を足した共通のボタン",
+      '<Button class="bg-green-600">追加</Button>',
+      "役割で選ぶ",
+    ],
+  ])("%sを見つけ、使う部品を示す", async (_, markup, component) => {
+    expect(await lint(markup)).toEqual([expect.stringContaining(component)]);
+  });
+
+  it("同じファイルの定数に置いた色も見つける", async () => {
+    expect(
+      await lint(
+        "<button class={look}>追加</button>",
+        'const look = "rounded bg-blue-600";',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "一覧の行",
+      '<button class="flex w-full px-4 hover:bg-gray-100">行</button>',
+    ],
+    [
+      "置く場所だけを指定した共通のボタン",
+      '<Button class="mt-2 w-full">追加</Button>',
+    ],
+    ["共通の定義を使う入力欄", '<input class="w-20 {inputClass}" />'],
+  ])("%sは通す", async (_, markup) => {
+    expect(await lint(markup)).toEqual([]);
+  });
+});

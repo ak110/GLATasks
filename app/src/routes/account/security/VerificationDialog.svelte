@@ -1,10 +1,18 @@
 <script lang="ts">
+    import {
+        choiceInputClass,
+        choiceLabelClass,
+        errorTextClass,
+        fieldLabelClass,
+        inputClass,
+        subsectionTitleClass,
+    } from "#lib/components/ui/styles.ts";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { startAuthentication } from "@simplewebauthn/browser";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import { trpc } from "#lib/client/trpc.ts";
     import { passkeyError, requireWebAuthn } from "#lib/client/passkey.ts";
-    import { inputClass } from "#lib/components/ui/styles.ts";
     import type { Proof } from "./verification.ts";
 
     interface Props {
@@ -63,15 +71,16 @@
     onClose={onCancel}
     initialFocus={() => passwordEl}
 >
-    <form class="space-y-3 px-6 pb-6" onsubmit={submit}>
+    <form class="space-y-3" onsubmit={submit}>
         <p class="text-base">
             前回の本人確認から15分を過ぎたため、続ける前に本人確認をしてください。
         </p>
         {#if passwordEnabled && hasPasskeys}
             <fieldset class="space-y-1" disabled={busy}>
-                <legend class="text-base font-semibold">確認方法</legend>
-                <label class="flex cursor-pointer items-center gap-2">
+                <legend class={subsectionTitleClass}>確認方法</legend>
+                <label class={choiceLabelClass}>
                     <input
+                        class={choiceInputClass}
                         type="radio"
                         value="password"
                         bind:group={method}
@@ -79,8 +88,9 @@
                     />
                     パスワード
                 </label>
-                <label class="flex cursor-pointer items-center gap-2">
+                <label class={choiceLabelClass}>
                     <input
+                        class={choiceInputClass}
                         type="radio"
                         value="passkey"
                         bind:group={method}
@@ -91,7 +101,7 @@
             </fieldset>
         {/if}
         {#if usePassword}
-            <label class="block text-base" for="current-password">
+            <label class={fieldLabelClass} for="current-password">
                 現在のパスワード
             </label>
             <input
@@ -107,13 +117,8 @@
         {:else if !(passwordEnabled && hasPasskeys)}
             <p class="text-base">登録済みのパスキーで確認します。</p>
         {/if}
-        {#if error}<p
-                role="alert"
-                class="text-base text-red-600 dark:text-red-400"
-            >
-                {error}
-            </p>{/if}
-        <div class="flex justify-end gap-2 pt-2">
+        {#if error}<p role="alert" class={errorTextClass}>{error}</p>{/if}
+        <DialogActions>
             <Button variant="secondary" size="lg" onclick={onCancel}>
                 キャンセル
             </Button>
@@ -126,6 +131,6 @@
             >
                 確認して続ける
             </Button>
-        </div>
+        </DialogActions>
     </form>
 </Dialog>
