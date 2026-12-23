@@ -3,6 +3,8 @@
         cardClass,
         choiceInputClass,
         emptyTextClass,
+        errorTextClass,
+        fieldLabelClass,
         inputClass,
         leadTextClass,
         menuBlueItemClass,
@@ -13,6 +15,7 @@
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
@@ -119,6 +122,7 @@
         event.preventDefault();
         const item = items.find((candidate) => candidate.name === itemName);
         const numericQuantity = Number(quantity);
+        itemError = item ? "" : "品目表にある品目を選んでください。";
         if (
             dispatching ||
             !item ||
@@ -165,6 +169,7 @@
         input: AutoRecordInput;
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
+    let itemError = $state("");
     let restored: { version: FormVersion; job: Job } | undefined;
 
     async function send(job: Job, clear?: () => FormVersion | undefined) {
@@ -264,54 +269,95 @@
         <form
             class={editing === undefined
                 ? "mb-4 grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"
-                : "grid gap-2"}
+                : "grid gap-3"}
             onsubmit={submit}
         >
-            <label class="sr-only" for="calorie-auto-time">時刻</label>
-            <input
-                id="calorie-auto-time"
-                bind:value={timeOfDay}
-                type="time"
-                required
-                class={inputClass}
-            />
-            <label class="sr-only" for="calorie-auto-item">品目</label>
-            <input
-                id="calorie-auto-item"
-                bind:value={itemName}
-                list="calorie-auto-item-options"
-                required
-                placeholder="品目"
-                autocomplete="off"
-                class={inputClass}
-            />
+            <div class="min-w-0">
+                <label
+                    class={editing === undefined ? "sr-only" : fieldLabelClass}
+                    for="calorie-auto-time"
+                >
+                    時刻
+                </label>
+                <input
+                    id="calorie-auto-time"
+                    bind:value={timeOfDay}
+                    type="time"
+                    required
+                    class="w-full {inputClass}"
+                />
+            </div>
+            <div class="min-w-0">
+                <label
+                    class={editing === undefined ? "sr-only" : fieldLabelClass}
+                    for="calorie-auto-item"
+                >
+                    品目
+                </label>
+                <input
+                    id="calorie-auto-item"
+                    oninput={() => (itemError = "")}
+                    aria-invalid={itemError ? "true" : undefined}
+                    aria-describedby={itemError
+                        ? "calorie-auto-item-error"
+                        : undefined}
+                    bind:value={itemName}
+                    list="calorie-auto-item-options"
+                    required
+                    placeholder="品目"
+                    autocomplete="off"
+                    class="w-full {inputClass}"
+                />
+                {#if itemError}<p
+                        id="calorie-auto-item-error"
+                        role="alert"
+                        class="mt-1 {errorTextClass}"
+                    >
+                        {itemError}
+                    </p>{/if}
+            </div>
             <datalist id="calorie-auto-item-options">
                 {#each items as item (item.id)}<option value={item.name}
                     ></option>{/each}
             </datalist>
-            <label class="sr-only" for="calorie-auto-quantity">数量</label>
-            <input
-                id="calorie-auto-quantity"
-                bind:value={quantity}
-                data-clean-value={DEFAULT_QUANTITY}
-                required
-                type="number"
-                min="0"
-                step="1"
-                placeholder="数量"
-                class={inputClass}
-            />
-            {#if editing === undefined}<Button type="submit" variant="primary">
-                    追加
-                </Button>{:else}<DialogActions>
-                    <Button type="submit" variant="primary" size="lg">
+            <div class="min-w-0">
+                <label
+                    class={editing === undefined ? "sr-only" : fieldLabelClass}
+                    for="calorie-auto-quantity"
+                >
+                    数量
+                </label>
+                <input
+                    id="calorie-auto-quantity"
+                    bind:value={quantity}
+                    data-clean-value={DEFAULT_QUANTITY}
+                    required
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="数量"
+                    class="w-full {inputClass}"
+                />
+            </div>
+            {#if editing === undefined}<div>
+                    <Button type="submit" variant="primary">追加</Button>
+                </div>{:else}<DialogActions>
+                    <CancelButton /><Button
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                    >
                         保存
                     </Button>
                 </DialogActions>{/if}
         </form>
     {/snippet}
     {#if editing !== undefined}
-        <Dialog title="自動記録の編集" onClose={resetForm}>
+        <Dialog
+            title="自動記録の編集"
+            onClose={resetForm}
+            draft={formSnapshot()}
+        >
             {@render autoRecordForm()}
         </Dialog>
     {:else}

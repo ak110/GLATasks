@@ -94,7 +94,7 @@ test.describe("page scroll", () => {
           .toBe(name === "tasks" ? "/" : `/${name}`);
         if (name === "translate") await expectStubbedPageReady(page);
         const timerDialog = page.getByRole("dialog", {
-          name: /^(?:一時)?タイマー追加$/,
+          name: /^(?:一時)?タイマーの追加$/,
         });
         if (name === "timers") {
           await page.getByTestId("timer-add-btn").click();

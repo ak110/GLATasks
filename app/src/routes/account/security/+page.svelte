@@ -1,7 +1,4 @@
 <script lang="ts">
-    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
-    import Dialog from "#lib/components/dialogs/Dialog.svelte";
-    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import {
         actionAreaClass,
         cardClass,
@@ -13,6 +10,10 @@
         rowCardClass,
         sectionTitleClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
+    import Dialog from "#lib/components/dialogs/Dialog.svelte";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
@@ -269,6 +270,16 @@
     <title>アカウント設定 - GLATasks</title>
 </svelte:head>
 
+{#snippet passwordErrorText()}
+    <p
+        id="new-password-error"
+        class={errorTextClass}
+        data-testid="new-password-error"
+    >
+        {passwordError}
+    </p>
+{/snippet}
+
 <Header page="security" isLoading={busy} />
 <PageBody title="アカウント設定">
     <div class="max-w-3xl space-y-5">
@@ -411,6 +422,7 @@
                     <p id="new-password-hint" class={hintTextClass}>
                         {MIN_PASSWORD_LENGTH}文字以上で入力してください。
                     </p>
+                    {#if passwordErrorField === "new"}{@render passwordErrorText()}{/if}
                 </div>
                 <div class="space-y-1">
                     <label class={fieldLabelClass} for="new-password-confirm">
@@ -432,13 +444,7 @@
                             : undefined}
                         data-testid="new-password-confirm"
                     />
-                    {#if passwordError}<p
-                            id="new-password-error"
-                            class={errorTextClass}
-                            data-testid="new-password-error"
-                        >
-                            {passwordError}
-                        </p>{/if}
+                    {#if passwordErrorField === "confirm"}{@render passwordErrorText()}{/if}
                 </div>
                 <Button
                     type="submit"
@@ -480,7 +486,11 @@
                 復旧コードを再発行
             </Button>
         </section>
-        {#if codes.length}<div bind:this={codesPanel} tabindex="-1">
+        {#if codes.length}<div
+                bind:this={codesPanel}
+                tabindex="-1"
+                class={cardClass}
+            >
                 <RecoveryCodes {codes} onSaved={() => run(saved)} />
             </div>{/if}
     </div>
@@ -488,7 +498,7 @@
 {#if editingId !== undefined}
     {@const id = editingId}
     <Dialog
-        title="パスキーの名前を変更"
+        title="パスキー名の変更"
         widthClass="max-w-sm"
         onClose={cancelRename}
         initialFocus={() => editingInput}
@@ -517,16 +527,11 @@
                 <p role="alert" class="mt-1 {errorTextClass}">{error}</p>
             {/if}
             <DialogActions>
-                <Button
-                    variant="secondary"
-                    size="lg"
-                    disabled={busy}
-                    onclick={cancelRename}
-                    data-testid="passkey-name-cancel"
-                >
-                    キャンセル
-                </Button>
                 <BusyIndicator {busy} label="保存中" />
+                <CancelButton
+                    disabled={busy}
+                    data-testid="passkey-name-cancel"
+                />
                 <Button
                     type="submit"
                     variant="primary"

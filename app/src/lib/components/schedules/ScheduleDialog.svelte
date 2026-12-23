@@ -1,5 +1,9 @@
 <script lang="ts">
-    import { fieldLabelClass, inputClass } from "#lib/components/ui/styles.ts";
+    import {
+        errorTextClass,
+        fieldLabelClass,
+        inputClass,
+    } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { queryKeys } from "#lib/client/query-options.ts";
@@ -42,6 +46,9 @@
         void reconcileVisibleQueryErrorToasts();
     });
     let formTitle = $state("");
+    let titleError = $state("");
+    let titleInputEl = $state<HTMLInputElement>();
+    let recurrenceDraft = $state("");
     let formTags = $state<TagInfo[]>([]);
     let formSession = 0;
     let pending = $state(false);
@@ -85,6 +92,7 @@
         formSession++;
         formTarget = "new";
         formTitle = "";
+        titleError = "";
         formTags = [];
     }
 
@@ -92,6 +100,7 @@
         formSession++;
         formTarget = schedule;
         formTitle = schedule.title;
+        titleError = "";
         formTags = schedule.tags;
     }
 
@@ -105,7 +114,12 @@
         isCurrent: () => boolean,
     ) {
         const title = formTitle.trim();
-        if (!title || listId === null || formTarget === null || pending) return;
+        if (!title) {
+            titleError = "タイトルを入力してください。";
+            titleInputEl?.focus();
+            return;
+        }
+        if (listId === null || formTarget === null || pending) return;
         const session = formSession;
         const snapshot = JSON.stringify([formTitle, formTags, formTarget]);
         const target = formTarget;
@@ -182,9 +196,16 @@
 
 <Dialog
     {open}
-    title="定期TODO"
+    title={formTarget === null
+        ? "定期TODO"
+        : formTarget === "new"
+          ? "定期TODOの追加"
+          : "定期TODOの編集"}
     widthClass="max-w-lg"
-    {onClose}
+    onClose={formTarget === null ? onClose : closeForm}
+    draft={formTarget === null
+        ? undefined
+        : JSON.stringify([formTitle, formTags, recurrenceDraft])}
     testId="schedule-dialog"
 >
     {#if formTarget !== null}
@@ -194,11 +215,24 @@
             </label>
             <input
                 id="schedule-title"
+                bind:this={titleInputEl}
+                oninput={() => (titleError = "")}
+                aria-invalid={titleError ? "true" : undefined}
+                aria-describedby={titleError
+                    ? "schedule-title-error"
+                    : undefined}
                 type="text"
                 bind:value={formTitle}
                 class="w-full {inputClass}"
                 data-testid="schedule-title-input"
             />
+            {#if titleError}<p
+                    id="schedule-title-error"
+                    role="alert"
+                    class="mt-1 {errorTextClass}"
+                >
+                    {titleError}
+                </p>{/if}
         </div>
         <div class="mb-4">
             <span class={fieldLabelClass}> タグ </span>
@@ -208,7 +242,7 @@
             {pending}
             value={formTarget === "new" ? null : formTarget}
             onSubmit={handleRecurrenceSubmit}
-            onCancel={closeForm}
+            bind:draft={recurrenceDraft}
         />
     {:else}
         <div class="relative flex">

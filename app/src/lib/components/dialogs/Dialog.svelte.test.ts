@@ -1,4 +1,4 @@
-import { createRawSnippet } from "svelte";
+import { createRawSnippet, tick } from "svelte";
 import {
   fireEvent,
   render,
@@ -24,6 +24,28 @@ describe("共通ダイアログ", () => {
     await waitFor(() =>
       expect(screen.getByRole("textbox", { name: "内容" })).toHaveFocus(),
     );
+  });
+  it("入力を変えた後は、破棄してよいかを尋ねてから閉じる", async () => {
+    const onClose = vi.fn();
+    const props = {
+      title: "編集",
+      onClose,
+      draft: "変更前",
+      children: createRawSnippet(() => ({ render: () => "<p>本文</p>" })),
+    };
+    const { rerender } = render(Dialog, props);
+    await tick();
+    await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(onClose).toHaveBeenCalledOnce();
+
+    await rerender({ ...props, draft: "変更後" });
+    await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    const confirm = screen.getByRole("dialog", { name: "変更の破棄" });
+    await fireEvent.click(
+      within(confirm).getByRole("button", { name: "破棄して閉じる" }),
+    );
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
   it("cancelイベントはブラウザによる閉鎖を止め、呼出側の閉じる処理へ渡す", async () => {
     const onClose = vi.fn();

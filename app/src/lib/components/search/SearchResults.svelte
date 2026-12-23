@@ -75,7 +75,7 @@
         class="m-3 sm:m-4"
     />
 {:else if !isLoading && searchResultsByList.size === 0}
-    <p class={emptyTextClass}>該当するタスクがありません</p>
+    <p class={emptyTextClass}>該当するタスクはありません</p>
 {:else if !isLoading}
     {#each [...searchResultsByList] as [listId, group] (listId)}
         <div

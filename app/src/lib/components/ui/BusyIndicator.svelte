@@ -8,7 +8,11 @@
     let { busy, label, onDarkBackground = false }: Props = $props();
 </script>
 
-<span aria-live="polite" aria-atomic="true" class="inline-flex items-center">
+<span
+    aria-live="polite"
+    aria-atomic="true"
+    class={busy ? "inline-flex items-center" : "absolute"}
+>
     {#if busy}
         <svg
             aria-hidden="true"

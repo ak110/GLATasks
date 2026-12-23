@@ -29,7 +29,7 @@
             "rounded-full bg-gray-800 text-white shadow hover:bg-gray-700 focus-visible:outline-white",
     };
     const sizeClasses = {
-        md: "p-1",
+        md: "min-w-8 p-1",
         touch: "min-w-11 px-2 py-2.5 focus-visible:-outline-offset-2 sm:min-w-6",
     };
 </script>

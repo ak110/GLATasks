@@ -58,7 +58,7 @@ describe("TimerEditDialog", () => {
     expect(onInputChange).toHaveBeenLastCalledWith(onSubmit.mock.calls[0][0]);
   });
 
-  it("mode=create のとき aria-labelledby でタイトル「タイマー追加」がアクセシブル名として取得できる", () => {
+  it("mode=create のとき aria-labelledby でタイトル「タイマーの追加」がアクセシブル名として取得できる", () => {
     render(TimerEditDialog, {
       props: {
         open: true,
@@ -76,7 +76,7 @@ describe("TimerEditDialog", () => {
     });
 
     expect(
-      screen.getByRole("dialog", { name: "タイマー追加" }),
+      screen.getByRole("dialog", { name: "タイマーの追加" }),
     ).toBeInTheDocument();
   });
 });

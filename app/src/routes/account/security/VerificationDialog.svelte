@@ -7,6 +7,7 @@
         inputClass,
         subsectionTitleClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { startAuthentication } from "@simplewebauthn/browser";
@@ -119,9 +120,7 @@
         {/if}
         {#if error}<p role="alert" class={errorTextClass}>{error}</p>{/if}
         <DialogActions>
-            <Button variant="secondary" size="lg" onclick={onCancel}>
-                キャンセル
-            </Button>
+            <CancelButton />
             <Button
                 type="submit"
                 variant="primary"

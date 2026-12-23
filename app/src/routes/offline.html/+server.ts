@@ -60,7 +60,7 @@ const HTML = `<!doctype html>
         box-sizing: border-box;
         width: 100%;
         max-width: 28rem;
-        padding: 1.5rem;
+        padding: 1rem;
         border: 1px solid var(--line);
         border-radius: 0.25rem;
         background: var(--card);
@@ -94,6 +94,12 @@ const HTML = `<!doctype html>
       button:focus-visible {
         outline: 2px solid #2b7fff;
         outline-offset: 2px;
+      }
+
+      @media (width >= 40rem) {
+        main {
+          padding: 1.5rem;
+        }
       }
     </style>
   </head>

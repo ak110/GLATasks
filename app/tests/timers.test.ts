@@ -174,7 +174,7 @@ test.describe("timers", () => {
       release();
       await completed;
       await expect(
-        page.getByRole("dialog", { name: "タイマー編集" }),
+        page.getByRole("dialog", { name: "タイマーの編集" }),
       ).toBeVisible();
       await expect(page.getByTestId("timer-name-input")).toHaveValue(names[1]);
     } finally {
@@ -578,7 +578,7 @@ test.describe("timers", () => {
     await page.click('[data-testid="timer-add-ephemeral-btn"]');
     await page.locator('[data-testid="timer-name-input"]').waitFor();
     await expect(page.locator('[data-testid="timer-dialog-title"]')).toHaveText(
-      "一時タイマー追加",
+      "一時タイマーの追加",
     );
 
     await page.fill('[data-testid="timer-name-input"]', timerName);

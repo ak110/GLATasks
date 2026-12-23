@@ -296,7 +296,7 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     await expectContrast(lastResult, true);
     await search.fill(`${keyword} 該当なし`);
     await expectEmptyStateContrast(
-      page.getByText("該当するタスクがありません", { exact: true }),
+      page.getByText("該当するタスクはありません", { exact: true }),
     );
     await search.fill(keyword);
     await expect(pager).toContainText("1 / 2");

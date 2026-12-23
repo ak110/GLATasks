@@ -1,5 +1,6 @@
 <script lang="ts">
     import { emptyTextClass, inputClass } from "#lib/components/ui/styles.ts";
+    import type { Snippet } from "svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import type { ListInfo } from "#lib/types.ts";
     import ListItem from "./ListItem.svelte";
@@ -8,6 +9,7 @@
         lists: ListInfo[];
         selectedListId: number | null;
         isLoading: boolean;
+        failure?: Snippet;
         mobileView: "lists" | "tasks";
         openMenuId: number | null;
         addListTitle: string;
@@ -27,6 +29,7 @@
         lists,
         selectedListId,
         isLoading,
+        failure,
         mobileView,
         openMenuId,
         addListTitle = $bindable(),
@@ -74,7 +77,9 @@
                 {onOpenSchedules}
             />
         {/each}
-        {#if lists.length === 0 && !isLoading}
+        {#if failure}
+            {@render failure()}
+        {:else if lists.length === 0 && !isLoading}
             <p class={emptyTextClass}>リストはありません</p>
         {/if}
     </div>

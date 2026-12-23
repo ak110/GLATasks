@@ -245,7 +245,9 @@
                     data-testid="timer-time-input"
                 />
             {:else if timer.running}
-                <span class="text-blue-600">{formatTime(displaySeconds)}</span>
+                <span class="text-blue-600 dark:text-blue-400">
+                    {formatTime(displaySeconds)}
+                </span>
             {:else}
                 <button
                     class="cursor-pointer bg-transparent {isExpired

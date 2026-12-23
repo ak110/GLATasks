@@ -72,10 +72,10 @@ describe("CalorieCsvControls", () => {
         await screen.findByRole("button", { name: "取り込む" }),
       );
       await waitFor(() => {
-        expect(screen.getByRole("status")).toHaveTextContent(
+        expect(screen.getByRole("alert")).toHaveTextContent(
           failure instanceof Error ? failure.message : failure,
         );
-        expect(screen.getByRole("status")).toHaveTextContent(
+        expect(screen.getByRole("alert")).toHaveTextContent(
           "一覧を確認してから、再操作",
         );
       });
@@ -141,9 +141,7 @@ describe("CalorieCsvControls", () => {
       screen.getByRole("button", { name: "記録をエクスポート" }),
     );
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "取得に失敗しました",
-      ),
+      expect(screen.getByRole("alert")).toHaveTextContent("取得に失敗しました"),
     );
     expect(onExportRecords).toHaveBeenCalledOnce();
   });
@@ -157,10 +155,10 @@ describe("CalorieCsvControls", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(
+      expect(screen.getByRole("alert")).toHaveTextContent(
         "CSVヘッダーは品目,kcal,備考が必要です",
       );
-      expect(screen.getByRole("status")).toHaveTextContent(
+      expect(screen.getByRole("alert")).toHaveTextContent(
         "CSVファイルを確認し、選び直し",
       );
     });
@@ -177,7 +175,7 @@ describe("CalorieCsvControls", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(
+      expect(screen.getByRole("alert")).toHaveTextContent(
         "記録CSVの2行目が不正です",
       );
     });

@@ -6,6 +6,7 @@
         labelTextClass,
         leadTextClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
@@ -28,10 +29,15 @@
             input: Pick<RouterInputs["schedules"]["create"], "rrule">,
             isCurrent: () => boolean,
         ) => void;
-        onCancel: () => void;
+        draft?: string;
     }
 
-    let { value, pending = false, onSubmit, onCancel }: Props = $props();
+    let {
+        value,
+        pending = false,
+        onSubmit,
+        draft = $bindable(""),
+    }: Props = $props();
 
     type FreqOption = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
     type EndCondition = "never" | "count" | "until";
@@ -203,6 +209,20 @@
         return rruleStr;
     }
 
+    $effect(() => {
+        draft = JSON.stringify([
+            freq,
+            interval,
+            selectedWeekdays,
+            yearMonth,
+            monthDay,
+            timeStr,
+            endCondition,
+            count,
+            untilDateStr,
+        ]);
+    });
+
     function handleSubmit(e: Event) {
         e.preventDefault();
         if (pending) return;
@@ -334,10 +354,8 @@
     </div>
 
     <DialogActions>
-        <Button onclick={onCancel} variant="secondary" size="lg">
-            キャンセル
-        </Button>
         <BusyIndicator busy={pending} label="保存中" />
+        <CancelButton />
         <Button
             type="submit"
             disabled={pending}
@@ -345,7 +363,7 @@
             size="lg"
             data-testid="recur-submit-btn"
         >
-            確定
+            {value === null ? "追加" : "保存"}
         </Button>
     </DialogActions>
 </form>

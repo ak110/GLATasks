@@ -2,8 +2,8 @@
     import {
         cardClass,
         emptyTextClass,
+        fieldLabelClass,
         inputClass,
-        labelTextClass,
         menuBlueItemClass,
         menuDangerItemClass,
         menuFrameClass,
@@ -12,6 +12,7 @@
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
@@ -267,6 +268,8 @@
             bind:value={() => name, setName}
             required
             maxlength="255"
+            pattern=".*\S.*"
+            title="空白以外の文字を入力してください"
             placeholder="品目名"
             class={inputClass}
         />
@@ -309,32 +312,34 @@
             </div>
         </form>
     {:else}
-        <Dialog title="品目の編集" onClose={clearForm}>
-            <form class="@container" onsubmit={submit}>
-                <div
-                    class="grid gap-3 @sm:grid-cols-[4rem_minmax(0,1fr)] @sm:items-center"
-                >
-                    <div class="grid gap-1 @sm:contents">
-                        <label for="calorie-item-name" class={labelTextClass}>
+        <Dialog title="品目の編集" onClose={clearForm} draft={formSnapshot()}>
+            <form onsubmit={submit}>
+                <div class="grid gap-3">
+                    <div class="grid">
+                        <label for="calorie-item-name" class={fieldLabelClass}>
                             品目名
                         </label>
                         {@render nameInput()}
                     </div>
-                    <div class="grid gap-1 @sm:contents">
-                        <label for="calorie-item-kcal" class={labelTextClass}>
+                    <div class="grid">
+                        <label for="calorie-item-kcal" class={fieldLabelClass}>
                             kcal
                         </label>
                         {@render kcalInput()}
                     </div>
-                    <div class="grid gap-1 @sm:contents">
-                        <label for="calorie-item-note" class={labelTextClass}>
+                    <div class="grid">
+                        <label for="calorie-item-note" class={fieldLabelClass}>
                             備考
                         </label>
                         {@render noteInput()}
                     </div>
                 </div>
                 <DialogActions>
-                    <Button type="submit" variant="primary" size="lg">
+                    <CancelButton /><Button
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                    >
                         保存
                     </Button>
                 </DialogActions>

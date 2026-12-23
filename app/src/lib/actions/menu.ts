@@ -54,16 +54,26 @@ export function menuBehavior(node: HTMLElement, initial: MenuState) {
     event.preventDefault();
     items[next].focus();
   }
+  // pyfltr: allow-comment — 項目から開いたダイアログが、閉じた後に戻るフォーカスの起点をここにする。
+  function restoreFocus(event: MouseEvent) {
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[data-menu-frame]")
+    )
+      node.querySelector("button")?.focus({ preventScroll: true });
+  }
   update(initial);
   document.addEventListener("mousedown", outside);
   document.addEventListener("keydown", escape);
   node.addEventListener("keydown", keyboard);
+  node.addEventListener("click", restoreFocus, true);
   return {
     update,
     destroy() {
       document.removeEventListener("mousedown", outside);
       document.removeEventListener("keydown", escape);
       node.removeEventListener("keydown", keyboard);
+      node.removeEventListener("click", restoreFocus, true);
     },
   };
 }

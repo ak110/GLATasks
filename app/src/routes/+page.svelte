@@ -159,6 +159,10 @@
             (state.showType === "archived" && archivedTasksQuery.isLoading),
     );
     const isSearching = $derived(state.searchQuery.length > 0);
+    const shownView = $derived(isSearching ? "tasks" : mobileView);
+    const listsFailed = $derived(
+        listsQuery.isError && listsQuery.data === undefined,
+    );
     const waitingForSearch = $derived(
         state.searchQuery !== state.debouncedQuery,
     );
@@ -536,15 +540,15 @@
     onSearchChange={(q) => (state.searchQuery = q)}
 />
 
-{#if listsQuery.isError && listsQuery.data === undefined}
+{#snippet listsFailure()}
     <QueryError
         message="リストを取得できませんでした。"
         queryKey={queryKeys.list(state.showType)}
         isFetching={listsQuery.isFetching}
         onRetry={() => listsQuery.refetch()}
-        class="m-3 shrink-0 sm:m-4"
+        class="m-3"
     />
-{/if}
+{/snippet}
 
 <!-- eslint-disable-next-line glatasks/shared-ui -- リストとタスクを並べ、それぞれをスクロールさせるため、PageBodyの1列の本文にしない -->
 <div class="mx-auto flex min-h-0 w-full flex-1 xl:max-w-285">
@@ -552,7 +556,8 @@
         {lists}
         selectedListId={state.selectedListId}
         {isLoading}
-        {mobileView}
+        mobileView={shownView}
+        failure={listsFailed ? listsFailure : undefined}
         openMenuId={state.openMenuId}
         dragOverListId={state.dragOverListId}
         bind:addListTitle={state.addListTitle}
@@ -574,8 +579,8 @@
         class="flex-1 flex-col sm:flex {isSearching
             ? 'bg-white dark:bg-gray-800'
             : 'bg-gray-100 dark:bg-gray-900'}"
-        class:flex={mobileView === "tasks"}
-        class:hidden={mobileView !== "tasks"}
+        class:flex={shownView === "tasks"}
+        class:hidden={shownView !== "tasks"}
         class:min-h-0={!isSearching}
         class:overflow-hidden={!isSearching}
         class:overflow-y-auto={isSearching}
@@ -665,7 +670,7 @@
                     }}
                 />
             {/if}
-        {:else}
+        {:else if !listsFailed}
             <div class="flex flex-1 items-center justify-center">
                 <p class={emptyTextClass}>
                     サイドバーからリストを選択してください

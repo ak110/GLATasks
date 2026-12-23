@@ -2,9 +2,11 @@
     import {
         choiceInputClass,
         choiceLabelClass,
+        fieldLabelClass,
         inputClass,
         rowCardClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
@@ -302,7 +304,7 @@
 <ConfirmDialog
     open={confirmCloseOpen}
     title="変更の破棄"
-    message="未保存の変更があります。破棄して閉じますか？"
+    message="保存していない変更があります。破棄して閉じますか？"
     confirmLabel="破棄して閉じる"
     variant="danger"
     onConfirm={() => {
@@ -353,16 +355,17 @@
             </label>
         </div>
         <div class="mb-4">
+            <label class={fieldLabelClass} for="edit-text">内容</label>
             <textarea
                 id="edit-text"
                 rows={10}
                 bind:value={localText}
                 bind:this={textareaEl}
                 onpaste={attachmentInput.onpaste}
-                aria-label="内容"
                 class="w-full {inputClass}"></textarea>
         </div>
-        <div class="mb-4" role="group" aria-label="タグ">
+        <div class="mb-4" role="group" aria-labelledby="edit-tags-label">
+            <p id="edit-tags-label" class={fieldLabelClass}>タグ</p>
             <TagEditor bind:tags={localTags} candidates={listTagCandidates} />
         </div>
         <div class="mb-4" role="group" aria-label="添付ファイル">
@@ -425,10 +428,10 @@
             <AttachmentPicker onAdd={handleAddAttachments} />
         </div>
         <div class="mb-4">
+            <label class={fieldLabelClass} for="edit-move-to">リスト</label>
             <select
                 id="edit-move-to"
                 bind:value={localMoveTo}
-                aria-label="リスト"
                 class="w-full {inputClass}"
             >
                 {#each lists as l (l.id)}
@@ -437,10 +440,8 @@
             </select>
         </div>
         <DialogActions>
-            <BusyIndicator
-                busy={!!saving && !saving.closeAfter}
-                label="保存中"
-            />
+            <BusyIndicator busy={!!saving} label="保存中" />
+            <CancelButton />
             <Button
                 onclick={() => handleSubmit(false)}
                 disabled={!!saving}
@@ -451,10 +452,6 @@
             >
                 保存
             </Button>
-            <BusyIndicator
-                busy={!!saving && saving.closeAfter}
-                label="保存中"
-            />
             <Button
                 onclick={() => handleSubmit(true)}
                 disabled={!!saving}

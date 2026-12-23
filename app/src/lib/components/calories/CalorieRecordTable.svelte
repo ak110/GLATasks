@@ -2,8 +2,8 @@
     import {
         cardClass,
         emptyTextClass,
+        fieldLabelClass,
         inputClass,
-        labelTextClass,
         leadTextClass,
         menuBlueItemClass,
         menuDangerItemClass,
@@ -13,6 +13,7 @@
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
@@ -573,30 +574,31 @@
             {/if}
         </form>
     {:else}
-        <Dialog title="記録の編集" onClose={resetForm}>
-            <form bind:this={editForm} class="@container" onsubmit={submit}>
-                <div
-                    class="grid gap-3 @sm:grid-cols-[4rem_minmax(0,1fr)] @sm:items-center"
-                >
-                    <div class="grid gap-1 @sm:contents">
+        <Dialog title="記録の編集" onClose={resetForm} draft={snapshot()}>
+            <form bind:this={editForm} onsubmit={submit}>
+                <div class="grid gap-3">
+                    <div class="grid">
                         <label
                             for="calorie-record-datetime"
-                            class={labelTextClass}
+                            class={fieldLabelClass}
                         >
                             日時
                         </label>
                         {@render datetimeInput()}
                     </div>
-                    <div class="grid gap-1 @sm:contents">
-                        <label for="calorie-record-item" class={labelTextClass}>
+                    <div class="grid">
+                        <label
+                            for="calorie-record-item"
+                            class={fieldLabelClass}
+                        >
                             品目
                         </label>
                         {@render itemInput()}
                     </div>
-                    <div class="grid gap-1 @sm:contents">
+                    <div class="grid">
                         <label
                             for="calorie-record-quantity"
-                            class={labelTextClass}
+                            class={fieldLabelClass}
                         >
                             {quantityLabel}
                         </label>
@@ -628,7 +630,7 @@
                             >
                                 通常項目に変換
                             </Button>
-                        {/if}{/snippet}<Button
+                        {/if}{/snippet}<CancelButton /><Button
                         type="submit"
                         variant="primary"
                         size="lg"
@@ -658,7 +660,7 @@
                         </p>
                         <label
                             for="calorie-conversion-quantity"
-                            class={labelTextClass}
+                            class={fieldLabelClass}
                         >
                             数量
                         </label>

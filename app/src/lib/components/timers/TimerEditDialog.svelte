@@ -1,5 +1,10 @@
 <script lang="ts">
-    import { fieldLabelClass, inputClass } from "#lib/components/ui/styles.ts";
+    import {
+        errorTextClass,
+        fieldLabelClass,
+        inputClass,
+    } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
@@ -60,10 +65,10 @@
 
     const dialogTitle = $derived(
         mode === "edit"
-            ? "タイマー編集"
+            ? "タイマーの編集"
             : ephemeral
-              ? "一時タイマー追加"
-              : "タイマー追加",
+              ? "一時タイマーの追加"
+              : "タイマーの追加",
     );
 
     let localName = $state("");
@@ -72,12 +77,25 @@
     let localTargetTime = $state("");
     let localAdjustMinutes = $state(TIMER_DEFAULT_ADJUST_MINUTES);
     let localRingSeconds = $state(TIMER_DEFAULT_RING_SECONDS);
+    let timeError = $state("");
+    let timeInputEl = $state<HTMLInputElement | null>(null);
+    const draft = $derived(
+        JSON.stringify([
+            localName,
+            localTimerMode,
+            localBaseTime,
+            localTargetTime,
+            localAdjustMinutes,
+            localRingSeconds,
+        ]),
+    );
     let nameInputEl = $state<HTMLInputElement | null>(null);
     let formEl = $state<HTMLFormElement | null>(null);
 
     $effect(() => {
         void session;
         if (open) {
+            timeError = "";
             localName = initialName;
             localTimerMode = initialTimerMode;
             localBaseTime = formatTime(initialBaseSeconds);
@@ -122,7 +140,15 @@
     function handleSubmit() {
         if (submitting) return;
         const data = getSubmission();
-        if (data) onSubmit(data);
+        if (data) {
+            onSubmit(data);
+            return;
+        }
+        timeError =
+            localTimerMode === "alarm"
+                ? "目標時刻を入力してください。"
+                : "ベース時間は、00:10:00のように1秒以上で入力してください。";
+        timeInputEl?.focus();
     }
 
     function handleSaveAsDefault() {
@@ -147,6 +173,7 @@
     title={dialogTitle}
     widthClass="max-w-md"
     {onClose}
+    {draft}
     initialFocus={() => nameInputEl}
     titleTestId="timer-dialog-title"
 >
@@ -178,6 +205,7 @@
             <ToggleButton
                 onclick={() => {
                     localTimerMode = "countdown";
+                    timeError = "";
                     onInputChange?.(getSubmission());
                 }}
                 selected={localTimerMode === "countdown"}
@@ -188,6 +216,7 @@
             <ToggleButton
                 onclick={() => {
                     localTimerMode = "alarm";
+                    timeError = "";
                     onInputChange?.(getSubmission());
                 }}
                 selected={localTimerMode === "alarm"}
@@ -203,6 +232,12 @@
                     ベース時間
                 </label>
                 <input
+                    bind:this={timeInputEl}
+                    oninput={() => (timeError = "")}
+                    aria-invalid={timeError ? "true" : undefined}
+                    aria-describedby={timeError
+                        ? "timer-time-error"
+                        : undefined}
                     id="timer-base-time"
                     type="text"
                     bind:value={localBaseTime}
@@ -210,6 +245,13 @@
                     placeholder="HH:MM:SS"
                     data-testid="timer-base-time-input"
                 />
+                {#if timeError}<p
+                        id="timer-time-error"
+                        role="alert"
+                        class="mt-1 {errorTextClass}"
+                    >
+                        {timeError}
+                    </p>{/if}
             </div>
         {:else}
             <div>
@@ -217,12 +259,25 @@
                     目標時刻
                 </label>
                 <input
+                    bind:this={timeInputEl}
+                    oninput={() => (timeError = "")}
+                    aria-invalid={timeError ? "true" : undefined}
+                    aria-describedby={timeError
+                        ? "timer-time-error"
+                        : undefined}
                     id="timer-target-time"
                     type="time"
                     bind:value={localTargetTime}
                     class="w-full font-mono {inputClass}"
                     data-testid="timer-target-time-input"
                 />
+                {#if timeError}<p
+                        id="timer-time-error"
+                        role="alert"
+                        class="mt-1 {errorTextClass}"
+                    >
+                        {timeError}
+                    </p>{/if}
             </div>
         {/if}
 
@@ -268,6 +323,7 @@
                         現在の値を既定として保存
                     </Button>{/if}{/snippet}
             <BusyIndicator busy={submitting} label="保存中" />
+            <CancelButton />
             <Button
                 type="submit"
                 disabled={submitting}

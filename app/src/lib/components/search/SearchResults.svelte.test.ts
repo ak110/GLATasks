@@ -14,13 +14,13 @@ describe("検索結果の取得状態", () => {
     expect(indicator).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("検索中")).toHaveClass("sr-only");
     expect(
-      screen.queryByText("該当するタスクがありません"),
+      screen.queryByText("該当するタスクはありません"),
     ).not.toBeInTheDocument();
 
     await rerender({ isLoading: false });
     expect(indicator).not.toBeInTheDocument();
     expect(screen.queryByText("検索中")).not.toBeInTheDocument();
-    expect(screen.getByText("該当するタスクがありません")).toBeInTheDocument();
+    expect(screen.getByText("該当するタスクはありません")).toBeInTheDocument();
   });
 
   it("空成功と区別し再試行できる", async () => {
@@ -35,7 +35,7 @@ describe("検索結果の取得状態", () => {
     });
     expect(screen.getByRole("alert")).toHaveTextContent("取得できませんでした");
     expect(
-      screen.queryByText("該当するタスクがありません"),
+      screen.queryByText("該当するタスクはありません"),
     ).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole("button", { name: "再試行" }));
     expect(onRetry).toHaveBeenCalledOnce();

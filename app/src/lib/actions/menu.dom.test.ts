@@ -68,4 +68,20 @@ describe("行メニュー", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it("項目を押すと、項目の処理より先にメニューを開いたボタンへフォーカスを戻す", async () => {
+    const node = document.createElement("div");
+    node.innerHTML =
+      "<button>操作</button><div data-menu-frame><button>編集</button></div>";
+    document.body.append(node);
+    const action = menuBehavior(node, { open: true, onClose: vi.fn() });
+    const [trigger, item] = node.querySelectorAll("button");
+    let focused: Element | null = null;
+    item.addEventListener("click", () => (focused = document.activeElement));
+    item.focus();
+    item.click();
+    expect(focused).toBe(trigger);
+    action.destroy();
+    node.remove();
+  });
 });

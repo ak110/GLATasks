@@ -224,11 +224,16 @@
     </div>
     {#if exportState.kind === "failure"}<p
             class="mt-3 {errorTextClass}"
-            role="status"
+            role="alert"
         >
             {exportState.message}
         </p>{/if}
-    {#if resultMessage}<p class="mt-3 {leadTextClass}" role="status">
+    {#if resultMessage}<p
+            class="mt-3 {importState.kind === 'failure'
+                ? errorTextClass
+                : leadTextClass}"
+            role={importState.kind === "failure" ? "alert" : "status"}
+        >
             {resultMessage}
         </p>{/if}
 </section>

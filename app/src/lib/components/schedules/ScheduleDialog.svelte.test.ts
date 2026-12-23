@@ -44,6 +44,9 @@ describe("ScheduleDialogの非同期応答", () => {
     });
     await fireEvent.submit(screen.getByTestId("recurrence-editor"));
     await fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: "破棄して閉じる" }),
+    );
     await fireEvent.click(screen.getByTestId("schedule-add-btn"));
     await fireEvent.input(screen.getByLabelText("タイトル"), {
       target: { value: "B" },
