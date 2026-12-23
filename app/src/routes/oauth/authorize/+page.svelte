@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import type { PageData } from "./$types";
 
     interface Props {
@@ -44,23 +45,25 @@
             心当たりがない場合は許可しないでください。
         </p>
         <form method="POST" class="flex justify-end gap-3">
-            <button
+            <Button
                 type="submit"
                 name="decision"
                 value="deny"
                 data-testid="oauth-deny"
-                class="cursor-pointer rounded bg-gray-100 px-4 py-2 text-base text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                variant="secondary"
+                size="lg"
             >
                 拒否
-            </button>
-            <button
+            </Button>
+            <Button
                 type="submit"
                 name="decision"
                 value="allow"
-                class="cursor-pointer rounded bg-blue-600 px-4 py-2 text-base font-semibold text-white hover:bg-blue-700"
+                variant="primary"
+                size="lg"
             >
                 許可
-            </button>
+            </Button>
         </form>
     {/if}
 </div>

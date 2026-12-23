@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import type { ListInfo } from "#lib/types.ts";
     import ListItem from "./ListItem.svelte";
 
@@ -84,12 +85,7 @@
                 placeholder="新しいリスト"
                 class="min-w-0 flex-1 rounded border border-gray-200 px-2.5 py-1.5 focus:border-blue-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
-            <button
-                type="submit"
-                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
-            >
-                追加
-            </button>
+            <Button type="submit" variant="primary">追加</Button>
         </form>
     </div>
 </aside>

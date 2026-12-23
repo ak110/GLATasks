@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { inputClass } from "#lib/components/ui/styles.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
@@ -296,12 +298,9 @@
                 placeholder="数量"
                 class={inputClass}
             />
-            <button
-                type="submit"
-                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
-            >
+            <Button type="submit" variant="primary">
                 {editing === undefined ? "追加" : "変更"}
-            </button>
+            </Button>
         </form>
     {/snippet}
     {#if editing !== undefined}
@@ -367,20 +366,19 @@
                                 onClose: () => (openMenuId = undefined),
                             }}
                         >
-                            <button
-                                type="button"
+                            <IconButton
                                 onclick={() =>
                                     (openMenuId =
                                         openMenuId === autoRecord.id
                                             ? undefined
                                             : autoRecord.id)}
-                                class="cursor-pointer rounded px-1 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
+                                class="-my-1"
                                 data-testid="calorie-auto-record-menu-btn"
                                 aria-label="自動記録の操作"
                                 title="操作"
                             >
                                 ⋯
-                            </button>
+                            </IconButton>
                             {#if openMenuId === autoRecord.id}
                                 <div
                                     class={menuFrameClass}

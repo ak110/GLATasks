@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { createQuery, hashKey } from "@tanstack/svelte-query";
     import {
         currentRecordOptions,
@@ -9,7 +10,6 @@
         describeRecord,
         describeTask,
     } from "#lib/client/outbox/overlay.ts";
-    import { surfaceButtonClass } from "#lib/components/ui/styles.ts";
 
     interface Props {
         operation: StoredOperation;
@@ -83,40 +83,36 @@
     {#if !conflict}<p>{operation.failure?.message}</p>{/if}
     <div class="flex flex-wrap gap-2">
         {#if conflict}
-            <button
-                type="button"
-                class={surfaceButtonClass}
+            <Button
+                variant="secondary"
                 aria-label="この内容で上書き: {name}"
                 disabled={!current || query.isFetching}
                 onclick={onOverwrite}
             >
                 この内容で上書き
-            </button>
+            </Button>
         {:else}
-            <button
-                type="button"
-                class={surfaceButtonClass}
+            <Button
+                variant="secondary"
                 aria-label="送り直す: {name}"
                 onclick={onRetry}
             >
                 送り直す
-            </button>
+            </Button>
         {/if}
-        <button
-            type="button"
-            class={surfaceButtonClass}
+        <Button
+            variant="secondary"
             aria-label="{copied ? 'コピーしました' : 'コピー'}: {name}"
             onclick={copy}
         >
             {copied ? "コピーしました" : "コピー"}
-        </button>
-        <button
-            type="button"
-            class={surfaceButtonClass}
+        </Button>
+        <Button
+            variant="secondary"
             aria-label="破棄: {name}"
             onclick={onDiscard}
         >
             破棄
-        </button>
+        </Button>
     </div>
 </li>

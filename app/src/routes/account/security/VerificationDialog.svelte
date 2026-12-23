@@ -1,13 +1,10 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { startAuthentication } from "@simplewebauthn/browser";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import { trpc } from "#lib/client/trpc.ts";
     import { passkeyError, requireWebAuthn } from "#lib/client/passkey.ts";
-    import {
-        grayButtonClass,
-        inputClass,
-        primaryButtonClass,
-    } from "#lib/components/ui/styles.ts";
+    import { inputClass } from "#lib/components/ui/styles.ts";
     import type { Proof } from "./verification.ts";
 
     interface Props {
@@ -117,17 +114,18 @@
                 {error}
             </p>{/if}
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" class={grayButtonClass} onclick={onCancel}>
+            <Button variant="secondary" size="lg" onclick={onCancel}>
                 キャンセル
-            </button>
-            <button
+            </Button>
+            <Button
                 type="submit"
-                class={primaryButtonClass}
+                variant="primary"
+                size="lg"
                 disabled={busy || (usePassword && !password)}
                 data-testid="verification-submit"
             >
                 確認して続ける
-            </button>
+            </Button>
         </div>
     </form>
 </Dialog>

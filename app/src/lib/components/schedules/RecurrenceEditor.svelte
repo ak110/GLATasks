@@ -1,4 +1,6 @@
 <script lang="ts">
+    import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
+    import Button from "#lib/components/ui/Button.svelte";
     import {
         pad2,
         SCHEDULE_TIMEZONE,
@@ -240,18 +242,12 @@
     {#if freq === "WEEKLY"}
         <div class="flex flex-wrap gap-1" data-testid="recur-weekday-group">
             {#each WEEKDAY_OPTIONS as opt (opt.code)}
-                <button
-                    type="button"
+                <ToggleButton
                     onclick={() => toggleWeekday(opt.code)}
-                    aria-pressed={selectedWeekdays.includes(opt.code)}
-                    class="cursor-pointer rounded px-2 py-1 text-base {selectedWeekdays.includes(
-                        opt.code,
-                    )
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'}"
+                    selected={selectedWeekdays.includes(opt.code)}
                 >
                     {opt.label}
-                </button>
+                </ToggleButton>
             {/each}
         </div>
     {/if}
@@ -333,21 +329,18 @@
     </div>
 
     <div class="flex items-center justify-end gap-2">
-        <button
-            type="button"
-            onclick={onCancel}
-            class="cursor-pointer rounded bg-gray-100 px-4 py-1.5 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-        >
+        <Button onclick={onCancel} variant="secondary" size="lg">
             キャンセル
-        </button>
+        </Button>
         <BusyIndicator busy={pending} label="保存中" />
-        <button
+        <Button
             type="submit"
             disabled={pending}
-            class="cursor-pointer rounded bg-blue-600 px-4 py-1.5 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            variant="primary"
+            size="lg"
             data-testid="recur-submit-btn"
         >
             確定
-        </button>
+        </Button>
     </div>
 </form>

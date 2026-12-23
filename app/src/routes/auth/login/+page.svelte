@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { onMount, untrack } from "svelte";
     import type { ActionData } from "./$types";
     import AuthCard from "#lib/components/layout/AuthCard.svelte";
@@ -99,13 +100,15 @@
             </p>
         {/if}
         <p class="sr-only" role="status">{announcement}</p>
-        <button
+        <Button
             type="submit"
             disabled={counting && remaining > 0}
-            class="w-full cursor-pointer rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-default disabled:opacity-50"
+            variant="primary"
+            size="lg"
+            class="w-full"
         >
             ログイン
-        </button>
+        </Button>
     </form>
     {#snippet footer()}
         <p class="mt-4 text-center text-gray-600 dark:text-gray-300">

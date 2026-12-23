@@ -1,11 +1,11 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { tick } from "svelte";
     import { outbox } from "#lib/client/outbox/index.ts";
     import type { StoredOperation } from "#lib/client/outbox/operations.ts";
     import { describeOperation } from "#lib/client/outbox/overlay.ts";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
-    import { surfaceButtonClass } from "#lib/components/ui/styles.ts";
     import UnsentFailureItem from "./UnsentFailureItem.svelte";
 
     let open = $state(false);
@@ -47,13 +47,9 @@
         <p role="alert">
             送信できなかった変更が{outbox.failures.length}件あります
         </p>
-        <button
-            type="button"
-            class={surfaceButtonClass}
-            onclick={() => (open = true)}
-        >
+        <Button variant="secondary" onclick={() => (open = true)}>
             確認する
-        </button>
+        </Button>
     </section>
     <Dialog
         {open}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { onDestroy, onMount } from "svelte";
     import Header from "#lib/components/layout/Header.svelte";
     import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
@@ -156,15 +157,14 @@
                     >
                         訳文
                     </label>
-                    <button
-                        type="button"
+                    <Button
                         onclick={translation.copyTranslation}
                         disabled={!translation.targetText}
-                        class="min-h-8 cursor-pointer rounded bg-gray-100 px-3 text-base text-gray-600 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                        variant="secondary"
                         data-testid="translate-copy-btn"
                     >
                         コピー
-                    </button>
+                    </Button>
                 </div>
                 <textarea
                     id="translate-target"
@@ -219,12 +219,11 @@
                 </span>
             {/if}
             {#if showsPrepareButton}
-                <button
-                    type="button"
+                <Button
                     onclick={translation.handlePrepare}
                     disabled={translation.isPreparing ||
                         translation.pendingPreparationStale}
-                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    variant="primary"
                     data-testid="translate-prepare-btn"
                 >
                     {#if translation.isPreparing && translation.preparationProgress !== undefined}
@@ -242,7 +241,7 @@
                     {:else}
                         モデルを準備する
                     {/if}
-                </button>
+                </Button>
             {/if}
         </div>
     </div>

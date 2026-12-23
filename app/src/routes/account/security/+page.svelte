@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { tick } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
     import {
@@ -31,11 +32,8 @@
     import RecoveryCodes from "#lib/components/layout/RecoveryCodes.svelte";
     import {
         actionAreaClass,
-        dangerButtonClass,
-        grayButtonClass,
         inputClass,
         nameAreaClass,
-        primaryButtonClass,
     } from "#lib/components/ui/styles.ts";
     import VerificationDialog from "./VerificationDialog.svelte";
     import type { Proof } from "./verification.ts";
@@ -50,7 +48,7 @@
     let editingName = $state("");
     let editingInput = $state<HTMLInputElement>();
     let renameTrigger: HTMLButtonElement | undefined;
-    let addPasskeyButton: HTMLButtonElement;
+    let addPasskeyButton = $state<HTMLButtonElement | null>(null);
     let deleteTarget = $state<{ id: string; name: string }>();
     let confirmingReissue = $state(false);
     let codes = $state<string[]>([]);
@@ -285,23 +283,22 @@
             data-testid="passkey-name-input"
         />
         <div class="flex flex-wrap gap-2">
-            <button
+            <Button
                 type="submit"
-                class={primaryButtonClass}
+                variant="primary"
                 disabled={busy || !available || !editingName.trim()}
                 data-testid="passkey-name-save"
             >
                 保存
-            </button>
-            <button
-                type="button"
-                class={grayButtonClass}
+            </Button>
+            <Button
+                variant="secondary"
                 disabled={busy}
                 onclick={cancelRename}
                 data-testid="passkey-name-cancel"
             >
                 キャンセル
-            </button>
+            </Button>
         </div>
     </form>
 {/snippet}
@@ -334,13 +331,12 @@
                             dateFormat,
                         )}
                     </p>
-                    <button
-                        type="button"
-                        class={grayButtonClass}
+                    <Button
+                        variant="secondary"
                         onclick={() => passkeysQuery.refetch()}
                     >
                         再試行
-                    </button>
+                    </Button>
                 </div>
             {/if}
             {#if editingId !== undefined}
@@ -369,9 +365,8 @@
                             {key.name}
                         </p>
                         <div class="{actionAreaClass} flex gap-2">
-                            <button
-                                type="button"
-                                class={grayButtonClass}
+                            <Button
+                                variant="secondary"
                                 disabled={busy || editingId === key.id}
                                 onclick={(e) =>
                                     beginRename(
@@ -382,10 +377,9 @@
                                 data-testid="passkey-rename"
                             >
                                 名前を変更
-                            </button>
-                            <button
-                                type="button"
-                                class={dangerButtonClass}
+                            </Button>
+                            <Button
+                                variant="danger"
                                 disabled={busy ||
                                     editingId === key.id ||
                                     (!data.passwordEnabled &&
@@ -398,7 +392,7 @@
                                 data-testid="passkey-delete"
                             >
                                 削除
-                            </button>
+                            </Button>
                         </div>
                     </div>
                     <p class="text-sm text-gray-600 dark:text-gray-300">
@@ -420,16 +414,15 @@
                         </p>{/if}
                 </div>
             {/each}
-            <button
-                type="button"
-                class={primaryButtonClass}
+            <Button
+                variant="primary"
                 disabled={busy}
-                bind:this={addPasskeyButton}
+                bind:element={addPasskeyButton}
                 onclick={() => run(add)}
                 data-testid="passkey-add"
             >
                 パスキーを追加
-            </button>
+            </Button>
         </section>
         <section
             class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"
@@ -503,30 +496,29 @@
                             {passwordError}
                         </p>{/if}
                 </div>
-                <button
+                <Button
                     type="submit"
-                    class={primaryButtonClass}
+                    variant="primary"
                     disabled={busy}
                     data-testid="password-set"
                 >
                     {data.passwordEnabled
                         ? "パスワードを変更"
                         : "パスワードを設定"}
-                </button>
+                </Button>
             </form>
             {#if data.passwordEnabled}
                 <p>
                     無効化すると、パスキーでのみログインできます。新しい復旧コードの保存が必要です。
                 </p>
-                <button
-                    type="button"
-                    class={dangerButtonClass}
+                <Button
+                    variant="danger"
                     disabled={busy || !data.passkeys.length}
                     onclick={() => run(disablePassword)}
                     data-testid="password-disable"
                 >
                     パスワードを無効化
-                </button>
+                </Button>
                 {#if !passkeys.length}<p class="text-base">
                         先にパスキーを追加してください。
                     </p>{/if}
@@ -538,15 +530,14 @@
         >
             <h2 id="codes-heading" class="font-semibold">復旧コード</h2>
             <p>再発行すると、以前の復旧コードは使えなくなります。</p>
-            <button
-                type="button"
-                class={grayButtonClass}
+            <Button
+                variant="secondary"
                 disabled={busy}
                 onclick={() => (confirmingReissue = true)}
                 data-testid="codes-reissue"
             >
                 復旧コードを再発行
-            </button>
+            </Button>
         </section>
         {#if codes.length}<div bind:this={codesPanel} tabindex="-1">
                 <RecoveryCodes {codes} onSaved={() => run(saved)} />

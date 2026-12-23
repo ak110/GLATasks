@@ -1,7 +1,9 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import { MAX_CALORIE_WINDOW_OFFSET } from "#lib/schemas.ts";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { grayButtonClass, inputClass } from "#lib/components/ui/styles.ts";
+    import { inputClass } from "#lib/components/ui/styles.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
     import {
         menuFrameClass,
@@ -32,9 +34,6 @@
     } from "./send-first.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
-
-    const periodButtonClass =
-        "cursor-pointer rounded bg-gray-100 px-3 py-1.5 text-base text-gray-600 hover:bg-gray-200 disabled:cursor-default disabled:opacity-40 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600";
 
     type Item = Pick<
         RouterOutputs["calories"]["items"][number],
@@ -474,22 +473,20 @@
                 {period.startDate}〜{period.endDate}
             </span>
             <div class="flex gap-1">
-                <button
-                    type="button"
+                <Button
                     disabled={windowOffset === MAX_CALORIE_WINDOW_OFFSET}
                     onclick={() => onWindowChange(windowOffset + 1)}
-                    class={periodButtonClass}
+                    variant="secondary"
                 >
                     前の30日
-                </button>
-                <button
-                    type="button"
+                </Button>
+                <Button
                     disabled={windowOffset === 0}
                     onclick={() => onWindowChange(windowOffset - 1)}
-                    class={periodButtonClass}
+                    variant="secondary"
                 >
                     次の30日
-                </button>
+                </Button>
             </div>
         </div>
     </div>
@@ -568,19 +565,8 @@
             </label>
             {@render quantityInput()}
             <div class="flex gap-1">
-                <button
-                    type="submit"
-                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
-                >
-                    追加
-                </button>
-                <button
-                    type="button"
-                    onclick={resetForm}
-                    class={grayButtonClass}
-                >
-                    取消
-                </button>
+                <Button type="submit" variant="primary">追加</Button>
+                <Button onclick={resetForm} variant="secondary">取消</Button>
             </div>
             {#if temporary}
                 <div class="sm:col-span-4">
@@ -634,28 +620,20 @@
                 {/if}
                 <div class="mt-5 flex items-center gap-2">
                     {#if convertible}
-                        <button
-                            type="button"
-                            onclick={requestConversion}
-                            class={grayButtonClass}
-                        >
+                        <Button onclick={requestConversion} variant="secondary">
                             一時項目に変換
-                        </button>
+                        </Button>
                     {:else if keepTemporary && matchedItem}
-                        <button
-                            type="button"
+                        <Button
                             onclick={requestRegularConversion}
-                            class={grayButtonClass}
+                            variant="secondary"
                         >
                             通常項目に変換
-                        </button>
+                        </Button>
                     {/if}
-                    <button
-                        type="submit"
-                        class="ml-auto cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
-                    >
+                    <Button type="submit" variant="primary" class="ml-auto">
                         変更
-                    </button>
+                    </Button>
                 </div>
             </form>
             <ConfirmDialog
@@ -697,19 +675,16 @@
                                 .item.kcal * (regularConversion.quantity ?? 0)} kcal
                         </p>
                         <div class="mt-6 flex justify-end gap-2">
-                            <button
-                                type="button"
+                            <Button
                                 onclick={cancelConversion}
-                                class={grayButtonClass}
+                                variant="secondary"
+                                size="lg"
                             >
                                 キャンセル
-                            </button>
-                            <button
-                                type="submit"
-                                class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700"
-                            >
+                            </Button>
+                            <Button type="submit" variant="primary" size="lg">
                                 変換
-                            </button>
+                            </Button>
                         </div>
                     </form>
                 </Dialog>
@@ -785,20 +760,19 @@
                                 onClose: () => (openMenuId = undefined),
                             }}
                         >
-                            <button
-                                type="button"
+                            <IconButton
                                 onclick={() =>
                                     (openMenuId =
                                         openMenuId === record.id
                                             ? undefined
                                             : record.id)}
-                                class="cursor-pointer rounded px-1 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
+                                class="-my-1"
                                 data-testid="calorie-record-menu-btn"
                                 aria-label="記録の操作"
                                 title="操作"
                             >
                                 ⋯
-                            </button>
+                            </IconButton>
                             {#if openMenuId === record.id}
                                 <div
                                     class={menuFrameClass}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { untrack } from "svelte";
     import { dialogInputClass } from "#lib/components/ui/styles.ts";
@@ -87,13 +88,14 @@
 
         <div class="flex items-center justify-end gap-2">
             <BusyIndicator busy={submitting} label="統合中" />
-            <button
+            <Button
                 onclick={handleSubmit}
                 disabled={!selectedTargetId || submitting}
-                class="cursor-pointer rounded bg-red-600 px-6 py-2 text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="danger"
+                size="lg"
             >
                 統合
-            </button>
+            </Button>
         </div>
     </div>
 </Dialog>

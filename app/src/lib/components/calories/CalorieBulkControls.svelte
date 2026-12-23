@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { inputClass } from "#lib/components/ui/styles.ts";
@@ -246,13 +247,13 @@
             />
         </label>
         <div class="flex items-end gap-2">
-            <button
+            <Button
                 type="submit"
-                class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="primary"
                 disabled={createState.kind === "sending"}
             >
                 一括追加
-            </button>
+            </Button>
             <span class="self-center">
                 <BusyIndicator
                     busy={createState.kind === "sending"}
@@ -302,13 +303,13 @@
             />
         </label>
         <div class="flex items-end gap-2">
-            <button
+            <Button
                 type="submit"
-                class="cursor-pointer rounded bg-red-600 px-3 py-1.5 text-base text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="danger"
                 disabled={deleteState.kind === "sending"}
             >
                 一括削除
-            </button>
+            </Button>
             <span class="self-center">
                 <BusyIndicator
                     busy={deleteState.kind === "sending"}

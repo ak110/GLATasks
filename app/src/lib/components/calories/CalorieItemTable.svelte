@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { inputClass } from "#lib/components/ui/styles.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
@@ -303,12 +305,7 @@
             <label class="sr-only" for="calorie-item-note">備考</label>
             {@render noteInput()}
             <div class="flex gap-1">
-                <button
-                    type="submit"
-                    class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
-                >
-                    追加
-                </button>
+                <Button type="submit" variant="primary">追加</Button>
             </div>
         </form>
     {:else}
@@ -346,12 +343,7 @@
                     </div>
                 </div>
                 <div class="mt-5 flex justify-end">
-                    <button
-                        type="submit"
-                        class="cursor-pointer rounded bg-blue-600 px-3 py-1.5 text-base text-white hover:bg-blue-700"
-                    >
-                        変更
-                    </button>
+                    <Button type="submit" variant="primary">変更</Button>
                 </div>
             </form>
         </Dialog>
@@ -397,20 +389,19 @@
                                 onClose: () => (openMenuId = undefined),
                             }}
                         >
-                            <button
-                                type="button"
+                            <IconButton
                                 onclick={() =>
                                     (openMenuId =
                                         openMenuId === item.id
                                             ? undefined
                                             : item.id)}
-                                class="cursor-pointer rounded px-1 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
+                                class="-my-1"
                                 data-testid="calorie-item-menu-btn"
                                 aria-label="品目の操作"
                                 title="操作"
                             >
                                 ⋯
-                            </button>
+                            </IconButton>
                             {#if openMenuId === item.id}
                                 {@const inUse = usageText(item)}
                                 <div

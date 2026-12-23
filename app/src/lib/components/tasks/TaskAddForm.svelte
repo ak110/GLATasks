@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
 
     import type { TaskAddSubmission } from "#lib/client/tasks/task-form-types.ts";
@@ -147,14 +148,14 @@
                 class="min-w-0 flex-1 resize-none rounded-md bg-transparent px-3 py-2.5 text-base focus:outline-none sm:px-4 dark:text-gray-100"
             ></textarea>
             {#if expanded}
-                <button
+                <Button
                     type="submit"
                     onfocus={() => (formFocused = true)}
                     onblur={handleBlur}
-                    class="cursor-pointer rounded bg-blue-100 px-3 py-1.5 text-base text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
+                    variant="primary"
                 >
                     追加
-                </button>
+                </Button>
             {/if}
         </div>
         {#if expanded}

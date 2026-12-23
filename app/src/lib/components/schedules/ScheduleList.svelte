@@ -1,4 +1,5 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { ScheduleInfo } from "#lib/types.ts";
     import { describeSchedule } from "#lib/schedule-utils.ts";
 
@@ -43,24 +44,23 @@
                     />
                     有効
                 </label>
-                <button
+                <IconButton
                     onclick={() => onEdit(schedule)}
-                    class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
                     aria-label="編集"
                     title="編集"
                     data-testid="schedule-edit-btn"
                 >
                     ✏️
-                </button>
-                <button
+                </IconButton>
+                <IconButton
                     onclick={() => onDelete(schedule)}
-                    class="cursor-pointer rounded p-1 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-900/30 dark:hover:text-red-400"
+                    tone="danger"
                     aria-label="削除"
                     title="削除"
                     data-testid="schedule-delete-btn"
                 >
                     🗑️
-                </button>
+                </IconButton>
             </div>
         </li>
     {/each}

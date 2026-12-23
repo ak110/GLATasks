@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { surfaceButtonClass } from "#lib/components/ui/styles.ts";
+    import Button from "#lib/components/ui/Button.svelte";
 
     let {
         data,
@@ -31,23 +31,21 @@
         aria-label="ページ切り替え"
         class="flex shrink-0 flex-wrap items-center justify-center gap-3 p-2 text-gray-800 dark:text-gray-100"
     >
-        <button
-            type="button"
-            class={surfaceButtonClass}
+        <Button
+            variant="secondary"
             disabled={data.page === 0}
             onclick={() => onPage(data.page - 1)}
         >
             前のページ
-        </button>
+        </Button>
         <span role="status">{data.page + 1} / {pageCount}</span>
-        <button
-            type="button"
-            class={surfaceButtonClass}
+        <Button
+            variant="secondary"
             disabled={data.page + 1 >= pageCount}
             onclick={() => onPage(data.page + 1)}
         >
             次のページ
-        </button>
+        </Button>
         <form class="flex items-center gap-2" onsubmit={jump}>
             <input
                 type="number"
@@ -59,7 +57,7 @@
                 value={data.page + 1}
                 required
             />
-            <button type="submit" class={surfaceButtonClass}>移動</button>
+            <Button type="submit" variant="secondary">移動</Button>
         </form>
     </nav>
 {/if}

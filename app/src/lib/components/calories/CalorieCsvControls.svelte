@@ -1,7 +1,8 @@
 <script lang="ts">
+    import { buttonClass } from "#lib/components/ui/button.ts";
+    import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import { formatLocalMinute } from "#lib/date-time.ts";
     import {
         exportCalorieItemsCsv,
@@ -173,28 +174,26 @@
         移行時は品目CSVを先に取り込み、その後に記録CSVを取り込んでください。
     </p>
     <div class="flex flex-wrap gap-2">
-        <button
-            type="button"
+        <Button
             onclick={() =>
                 download(exportCalorieItemsCsv(items), "カロリー品目.csv")}
-            class={grayButtonClass}
+            variant="secondary"
         >
             品目をエクスポート
-        </button>
-        <button
-            type="button"
+        </Button>
+        <Button
             onclick={exportRecords}
             disabled={exportState.kind === "sending"}
-            class="{grayButtonClass} disabled:cursor-not-allowed disabled:opacity-50"
+            variant="secondary"
         >
             記録をエクスポート
-        </button>
+        </Button>
         <BusyIndicator
             busy={exportState.kind === "sending"}
             label="記録を取得中"
         />
         <label
-            class="{grayButtonClass} {busy
+            class="{buttonClass('secondary')} {busy
                 ? 'cursor-not-allowed opacity-50'
                 : ''}"
         >
@@ -209,7 +208,7 @@
             />
         </label>
         <label
-            class="{grayButtonClass} {busy
+            class="{buttonClass('secondary')} {busy
                 ? 'cursor-not-allowed opacity-50'
                 : ''}"
         >

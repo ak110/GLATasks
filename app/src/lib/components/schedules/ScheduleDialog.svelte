@@ -1,11 +1,9 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { queryKeys } from "#lib/client/query-options.ts";
     import { schedulesOptions } from "#lib/client/query-options.ts";
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
-    import {
-        dialogInputClass,
-        grayButtonClass,
-    } from "#lib/components/ui/styles.ts";
+    import { dialogInputClass } from "#lib/components/ui/styles.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
 
@@ -235,13 +233,12 @@
                     )}
                 >
                     <p>定期TODOを取得できませんでした。</p>
-                    <button
-                        type="button"
-                        class={grayButtonClass}
+                    <Button
+                        variant="secondary"
                         onclick={() => void schedulesQuery.refetch()}
                     >
                         再試行
-                    </button>
+                    </Button>
                 </div>
             {:else if !schedulesQuery.isPending}
                 <ScheduleList
@@ -251,13 +248,14 @@
                     onDelete={requestDelete}
                 />
             {/if}
-            <button
+            <Button
                 onclick={openNewForm}
-                class="mt-4 w-full cursor-pointer rounded bg-blue-100 px-4 py-2 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-400 dark:hover:bg-blue-900/60"
+                variant="primary"
+                class="mt-4 w-full"
                 data-testid="schedule-add-btn"
             >
                 定期TODOを追加
-            </button>
+            </Button>
         {/if}
     </div>
 </Dialog>

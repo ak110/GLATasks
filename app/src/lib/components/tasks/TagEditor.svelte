@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import type { TagInfo, TagColorKey } from "#lib/types.ts";
     import { getTagColorClass, resolveTagColor } from "#lib/tag-palette.ts";
 
@@ -109,14 +110,13 @@
             class="min-w-0 flex-1 rounded border border-gray-200 px-2 py-1 text-base focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             data-testid="tag-editor-input"
         />
-        <button
-            type="button"
+        <Button
             onclick={handleAddClick}
             disabled={!input.trim()}
-            class="cursor-pointer rounded px-2 py-1 text-base text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400 dark:text-gray-300 dark:hover:bg-gray-700 dark:disabled:text-gray-500"
+            variant="secondary"
             data-testid="tag-editor-add"
         >
             追加
-        </button>
+        </Button>
     </div>
 </div>

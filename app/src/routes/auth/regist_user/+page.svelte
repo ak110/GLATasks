@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import type { ActionData } from "./$types";
     import AuthCard from "#lib/components/layout/AuthCard.svelte";
     import PasskeyAuth from "#lib/components/layout/PasskeyAuth.svelte";
@@ -83,12 +84,9 @@
                 class="w-full rounded border border-gray-200 px-3 py-2 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
         </div>
-        <button
-            type="submit"
-            class="w-full cursor-pointer rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-        >
+        <Button type="submit" variant="primary" size="lg" class="w-full">
             登録
-        </button>
+        </Button>
     </form>
     {#snippet footer()}
         <p class="mt-4 text-center text-gray-600 dark:text-gray-300">

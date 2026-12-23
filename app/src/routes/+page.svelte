@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { handleMainKeyboard } from "#lib/client/tasks/main-keyboard.svelte.ts";
     import { queryKeys } from "#lib/client/query-options.ts";
     import { trpc } from "#lib/client/trpc.ts";
@@ -35,7 +36,6 @@
     import { groupSearchResultsByList } from "#lib/client/search/search-grouping.ts";
     import { collectTagCandidates, compareTagName } from "#lib/tag-sort.ts";
     import Header from "#lib/components/layout/Header.svelte";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import ListSidebar from "#lib/components/lists/ListSidebar.svelte";
     import TaskList from "#lib/components/tasks/TaskList.svelte";
     import TaskAddForm from "#lib/components/tasks/TaskAddForm.svelte";
@@ -542,13 +542,9 @@
         class="p-4 text-red-600 dark:text-red-400"
     >
         <p>リストを取得できませんでした。</p>
-        <button
-            type="button"
-            class={grayButtonClass}
-            onclick={() => void listsQuery.refetch()}
-        >
+        <Button variant="secondary" onclick={() => void listsQuery.refetch()}>
             再試行
-        </button>
+        </Button>
     </div>
 {/if}
 

@@ -8,8 +8,9 @@
 </script>
 
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import { tick, type Snippet } from "svelte";
-    import { closeButtonClass, UI_LAYERS } from "#lib/components/ui/styles.ts";
+    import { UI_LAYERS } from "#lib/components/ui/styles.ts";
     import { DIALOG_OPENED_EVENT } from "#lib/client/ui/notification-layer.ts";
 
     interface Props {
@@ -173,28 +174,26 @@
                 >
                     {title}
                 </h2>
-                <button
-                    type="button"
+                <IconButton
                     onclick={onClose}
                     aria-label="閉じる"
                     title="閉じる"
                     data-testid={closeTestId}
-                    class={closeButtonClass}
                 >
                     ✕
-                </button>
+                </IconButton>
             </div>
         {:else if lightbox}
-            <button
-                type="button"
+            <IconButton
                 onclick={onClose}
                 aria-label="閉じる"
                 title="閉じる"
                 data-testid={closeTestId}
-                class="absolute -top-3 -right-3 cursor-pointer rounded-full bg-gray-800 p-2 text-white shadow"
+                tone="overlay"
+                class="absolute -top-3 -right-3"
             >
                 ✕
-            </button>
+            </IconButton>
         {/if}
         {#if contentClass}
             <div class={contentClass}>{@render children()}</div>

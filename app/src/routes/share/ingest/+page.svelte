@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { onMount } from "svelte";
     import type { ActionData, PageData } from "./$types";
 
@@ -10,7 +11,6 @@
     import { activeTagCandidatesOptions } from "#lib/client/query-options.ts";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import TagEditor from "#lib/components/tasks/TagEditor.svelte";
     import { TagsSchema, type TagInfo } from "#lib/schemas.ts";
@@ -139,14 +139,13 @@
                                 <p>
                                     タグ候補を更新できませんでした。タグは手入力できます。
                                 </p>
-                                <button
-                                    type="button"
-                                    class={grayButtonClass}
+                                <Button
+                                    variant="secondary"
                                     disabled={candidates.isFetching}
                                     onclick={() => void candidates.refetch()}
                                 >
                                     再試行
-                                </button>
+                                </Button>
                             </div>
                         {/if}
                         <TagEditor
@@ -180,13 +179,14 @@
                             />
                             TODO
                         </label>
-                        <button
+                        <Button
                             type="submit"
                             disabled={!validTags}
-                            class="cursor-pointer rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                            variant="primary"
+                            size="lg"
                         >
                             タスクを追加
-                        </button>
+                        </Button>
                     </div>
                 </form>
             {/if}

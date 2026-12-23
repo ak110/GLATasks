@@ -1,10 +1,11 @@
 <script lang="ts">
+    import Button from "./Button.svelte";
     import type { Snippet } from "svelte";
     interface Props {
         testId: string;
         children: Snippet;
         showReloadButton?: boolean;
-        actions?: Snippet<[string]>;
+        actions?: Snippet;
     }
     let {
         testId,
@@ -12,11 +13,6 @@
         showReloadButton = true,
         actions,
     }: Props = $props();
-
-    const buttonClass =
-        "cursor-pointer whitespace-nowrap rounded bg-white px-3 py-1 font-semibold text-blue-700 hover:bg-blue-50 dark:bg-blue-100 dark:hover:bg-white";
-    const secondaryButtonClass =
-        "cursor-pointer whitespace-nowrap rounded border border-white px-3 py-1 font-semibold text-white hover:bg-blue-700 dark:hover:bg-blue-800";
 
     function reloadPage(): void {
         // eslint-disable-next-line no-restricted-syntax -- 利用者の操作で起こる再読み込み。通信断ならオフライン画面になるが、利用者が求めた結果である
@@ -32,15 +28,14 @@
     <span class="min-w-0">{@render children()}</span>
     {#if actions || showReloadButton}
         <div class="flex shrink-0 flex-wrap items-center gap-2">
-            {@render actions?.(buttonClass)}
+            {@render actions?.()}
             {#if showReloadButton}
-                <button
-                    type="button"
-                    class={actions ? secondaryButtonClass : buttonClass}
+                <Button
+                    variant={actions ? "bannerSecondary" : "banner"}
                     onclick={reloadPage}
                 >
                     再読み込み
-                </button>
+                </Button>
             {/if}
         </div>
     {/if}

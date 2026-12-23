@@ -1,7 +1,8 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import Button from "#lib/components/ui/Button.svelte";
     import {
         actionAreaClass,
-        grayButtonClass,
         nameAreaClass,
     } from "#lib/components/ui/styles.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
@@ -172,34 +173,23 @@
             </h3>
         {/if}
         <div class="{actionAreaClass} ml-auto flex items-center gap-1">
-            <button
+            <IconButton
                 onclick={() => onEdit(timer)}
-                class="cursor-pointer rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
                 title="編集"
                 aria-label="タイマーを編集"
                 data-testid="timer-edit-btn"
             >
                 ✏️
-            </button>
-            <button
+            </IconButton>
+            <IconButton
                 onclick={() => onDelete(timer, showEphemeralDeleteEmphasis)}
-                class="cursor-pointer rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700"
-                class:text-gray-400={!showEphemeralDeleteEmphasis}
-                class:hover:text-red-500={!showEphemeralDeleteEmphasis}
-                class:bg-red-100={showEphemeralDeleteEmphasis}
-                class:text-red-600={showEphemeralDeleteEmphasis}
-                class:ring-2={showEphemeralDeleteEmphasis}
-                class:ring-red-400={showEphemeralDeleteEmphasis}
-                class:hover:bg-red-200={showEphemeralDeleteEmphasis}
-                class:dark:bg-red-900={showEphemeralDeleteEmphasis}
-                class:dark:text-red-300={showEphemeralDeleteEmphasis}
-                class:dark:ring-red-500={showEphemeralDeleteEmphasis}
+                tone={showEphemeralDeleteEmphasis ? "dangerActive" : "danger"}
                 title={showEphemeralDeleteEmphasis ? "削除 (確認なし)" : "削除"}
                 aria-label="タイマーを削除"
                 data-testid="timer-delete-btn"
             >
                 🗑
-            </button>
+            </IconButton>
         </div>
     </div>
 
@@ -269,47 +259,47 @@
         <div class="flex flex-nowrap items-center gap-2">
             {#if timer.running}
                 {#if timer.mode !== "alarm"}
-                    <button
+                    <Button
                         onclick={() => onPause(timer.id)}
-                        class="cursor-pointer rounded bg-yellow-100 px-3 py-1.5 text-base text-yellow-700 hover:bg-yellow-200"
+                        variant="timerPause"
                         data-testid="timer-pause-btn"
                     >
                         ⏸ 一時停止
-                    </button>
+                    </Button>
                 {/if}
             {:else}
-                <button
+                <Button
                     onclick={() => onStart(timer.id)}
                     disabled={displaySeconds <= 0}
-                    class="cursor-pointer rounded bg-green-100 px-3 py-1.5 text-base text-green-700 hover:bg-green-200 disabled:cursor-not-allowed disabled:opacity-50"
+                    variant="timerStart"
                     data-testid="timer-start-btn"
                 >
                     ▶ 開始
-                </button>
+                </Button>
             {/if}
-            <button
+            <Button
                 onclick={() => onReset(timer.id)}
-                class={grayButtonClass}
+                variant="secondary"
                 data-testid="timer-reset-btn"
             >
                 🔄 リセット
-            </button>
+            </Button>
         </div>
         <div class="flex flex-nowrap items-center gap-2">
-            <button
+            <Button
                 onclick={() => onAdjust(timer.id, timer.adjustMinutes)}
-                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 dark:hover:text-blue-400"
+                variant="timerAdjust"
                 data-testid="timer-plus-btn"
             >
                 +{timer.adjustMinutes}分
-            </button>
-            <button
+            </Button>
+            <Button
                 onclick={() => onAdjust(timer.id, -timer.adjustMinutes)}
-                class="cursor-pointer rounded bg-blue-50 px-3 py-1.5 text-base text-blue-600 hover:bg-blue-100 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 dark:hover:text-blue-400"
+                variant="timerAdjust"
                 data-testid="timer-minus-btn"
             >
                 -{timer.adjustMinutes}分
-            </button>
+            </Button>
         </div>
     </div>
 </div>

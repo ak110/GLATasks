@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import type { TaskStatus } from "#lib/schemas.ts";
     import { onDestroy } from "svelte";
     import type { TaskListItem } from "#lib/types.ts";
@@ -6,10 +7,6 @@
     import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import TaskItem from "./TaskItem.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
-    import {
-        grayButtonClass,
-        surfaceButtonClass,
-    } from "#lib/components/ui/styles.ts";
 
     interface Props {
         tasks: TaskListItem[];
@@ -84,9 +81,7 @@
             class="p-4 text-red-600 dark:text-red-400"
         >
             <p>{error}</p>
-            <button type="button" onclick={onRetry} class={surfaceButtonClass}>
-                再試行
-            </button>
+            <Button onclick={onRetry} variant="secondary">再試行</Button>
         </div>
     {:else if !isLoading && tasks.length === 0}
         <p class="p-4 text-gray-600 dark:text-gray-400">タスクなし</p>
@@ -115,19 +110,17 @@
                     <div
                         class="flex flex-wrap gap-2 border-b border-gray-200 px-3 pt-1 pb-4 last:border-b-0 sm:px-4 dark:border-gray-700"
                     >
-                        <button
-                            type="button"
-                            class={grayButtonClass}
+                        <Button
+                            variant="secondary"
                             aria-label={`完了済みのまま戻す: ${task.title || task.notes.slice(0, 40)}`}
                             disabled={archivePageActions.disabled}
                             onclick={() => archivePageActions?.restore(task.id)}
                         >
                             完了済みのまま戻す
-                        </button>
+                        </Button>
                         {#if archivePageActions.previous}
-                            <button
-                                type="button"
-                                class={grayButtonClass}
+                            <Button
+                                variant="secondary"
                                 aria-label={`前のページの末尾へ移す: ${task.title}`}
                                 disabled={archivePageActions.disabled}
                                 onclick={() =>
@@ -137,19 +130,18 @@
                                     )}
                             >
                                 前のページの末尾へ移す
-                            </button>
+                            </Button>
                         {/if}
                         {#if archivePageActions.next}
-                            <button
-                                type="button"
-                                class={grayButtonClass}
+                            <Button
+                                variant="secondary"
                                 aria-label={`次のページの先頭へ移す: ${task.title}`}
                                 disabled={archivePageActions.disabled}
                                 onclick={() =>
                                     archivePageActions?.move(task.id, "next")}
                             >
                                 次のページの先頭へ移す
-                            </button>
+                            </Button>
                         {/if}
                     </div>
                 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import { menuBehavior } from "#lib/actions/menu.ts";
     import {
         menuFrameClass,
@@ -191,16 +192,14 @@
                             </span>
                         {/await}
                     {:else}
-                        <button
-                            type="button"
+                        <IconButton
                             onclick={() => handleDownloadClick(attachment.id)}
-                            class="cursor-pointer rounded p-0.5 text-base hover:bg-gray-100 dark:hover:bg-gray-700"
                             data-testid="task-attachment-icon"
                             title={attachment.filename}
                             aria-label={`${attachment.filename}をダウンロード`}
                         >
                             📎
-                        </button>
+                        </IconButton>
                     {/if}
                 {/each}
                 {#if task.tags.length > 0}
@@ -224,16 +223,15 @@
             {#if isUnsent}
                 <UnsentIcon />
             {/if}
-            <button
+            <IconButton
                 onclick={isLocked ? undefined : () => onEdit(task)}
-                class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
                 data-testid="task-edit-btn"
                 aria-label="タスクを編集"
                 disabled={isLocked}
                 title="編集"
             >
                 ✏️
-            </button>
+            </IconButton>
             <div
                 class="relative"
                 use:menuBehavior={{
@@ -241,15 +239,14 @@
                     onClose: () => (copyMenuOpen = false),
                 }}
             >
-                <button
+                <IconButton
                     onclick={() => (copyMenuOpen = !copyMenuOpen)}
-                    class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
                     data-testid="task-copy-btn"
                     aria-label="タスクをコピー"
                     title="コピー"
                 >
                     📋
-                </button>
+                </IconButton>
                 {#if copyMenuOpen}
                     <div
                         class={menuFrameClass}

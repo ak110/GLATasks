@@ -1,4 +1,5 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import { menuBehavior } from "#lib/actions/menu.ts";
     import {
         menuFrameClass,
@@ -72,8 +73,9 @@
             onClose: () => onToggleMenu(list.id),
         }}
     >
-        <button
-            class="min-w-11 cursor-pointer rounded px-2 py-2.5 text-base text-gray-600 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current sm:min-w-6 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+        <IconButton
+            size="touch"
+            class="sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             onclick={(e) => {
                 e.stopPropagation();
                 onToggleMenu(list.id);
@@ -83,7 +85,7 @@
             data-testid="list-menu-btn"
         >
             ⋮
-        </button>
+        </IconButton>
         {#if openMenuId === list.id}
             <div class={menuFrameClass} data-menu-frame>
                 <button

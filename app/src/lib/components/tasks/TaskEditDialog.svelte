@@ -1,4 +1,6 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
@@ -405,15 +407,15 @@
                                 >
                                     {attachment.filename}
                                 </span>
-                                <button
+                                <IconButton
                                     onclick={() =>
                                         handleDeleteAttachment(attachment.id)}
-                                    class="cursor-pointer rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30 dark:hover:text-red-400"
+                                    tone="danger"
                                     aria-label={`${attachment.filename}を削除`}
                                     title="削除"
                                 >
                                     🗑️
-                                </button>
+                                </IconButton>
                             </li>
                         {/each}
                     </ul>
@@ -437,27 +439,29 @@
                     busy={!!saving && !saving.closeAfter}
                     label="保存中"
                 />
-                <button
+                <Button
                     onclick={() => handleSubmit(false)}
                     disabled={!!saving}
-                    class="cursor-pointer rounded bg-gray-100 px-6 py-2 text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                    variant="secondary"
+                    size="lg"
                     data-testid="task-edit-save-btn"
                     title="Ctrl+S"
                 >
                     保存
-                </button>
+                </Button>
                 <BusyIndicator
                     busy={!!saving && saving.closeAfter}
                     label="保存中"
                 />
-                <button
+                <Button
                     onclick={() => handleSubmit(true)}
                     disabled={!!saving}
-                    class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    variant="primary"
+                    size="lg"
                     data-testid="task-edit-save-close-btn"
                 >
                     保存して閉じる
-                </button>
+                </Button>
             </div>
         </div>
     </div>

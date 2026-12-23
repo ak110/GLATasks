@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import { page } from "$app/state";
@@ -38,7 +39,6 @@
     } from "@tanstack/svelte-query";
 
     import Header from "#lib/components/layout/Header.svelte";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import CalorieAchievement from "#lib/components/calories/CalorieAchievement.svelte";
     import CalorieAutoRecordPanel from "#lib/components/calories/CalorieAutoRecordPanel.svelte";
@@ -434,17 +434,17 @@
             {#if detail}
                 <p>{detail}</p>
             {/if}
-            <button
-                type="button"
+            <Button
                 {@attach retryAttachment}
                 disabled={query.isFetching}
                 onclick={() => {
                     void query.refetch();
                 }}
-                class="mt-2 {grayButtonClass} disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                class="mt-2"
             >
                 再試行
-            </button>
+            </Button>
         </div>
     {/if}
     <div class="relative flex items-center gap-2">

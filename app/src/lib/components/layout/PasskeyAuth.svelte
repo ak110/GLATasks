@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { onMount } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
     import { resolve } from "$app/paths";
@@ -12,7 +13,7 @@
     } from "#lib/client/passkey.ts";
     import { createPasskeyLogin } from "#lib/client/passkey-login.ts";
     import { safeReturnTo } from "#lib/return-to.ts";
-    import { grayButtonClass, inputClass } from "#lib/components/ui/styles.ts";
+    import { inputClass } from "#lib/components/ui/styles.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import RecoveryCodes from "./RecoveryCodes.svelte";
 
@@ -136,16 +137,15 @@
             <p class="text-base">
                 このブラウザーで本人確認済みなら、15分以内は登録を再開できます。
             </p>
-            <button
-                type="button"
-                class={grayButtonClass}
+            <Button
+                variant="secondary"
                 disabled={!ready}
                 onclick={() => {
                     recovering = true;
                 }}
             >
                 本人確認済みの登録を再開
-            </button>
+            </Button>
         {/if}
         {#if recovering && verified}<p>
                 本人確認が完了しました。15分以内に登録してください。
@@ -154,9 +154,8 @@
             </p>
         {/if}
         {#if recovering}
-            <button
-                type="button"
-                class={grayButtonClass}
+            <Button
+                variant="secondary"
                 onclick={() => {
                     recovering = false;
                     verified = false;
@@ -165,12 +164,11 @@
                 data-testid="recovery-back"
             >
                 復旧コードの入力に戻る
-            </button>
+            </Button>
         {/if}
         <div class="flex items-center gap-2">
-            <button
-                type="button"
-                class="{grayButtonClass} disabled:cursor-not-allowed disabled:opacity-50"
+            <Button
+                variant="secondary"
                 disabled={busy || !ready}
                 onclick={run}
                 data-testid="passkey-submit"
@@ -182,7 +180,7 @@
                       : recovering
                         ? "新しいパスキーを登録"
                         : "復旧コードで本人確認"}
-            </button>
+            </Button>
             <BusyIndicator {busy} label="認証中" />
         </div>
     {/if}

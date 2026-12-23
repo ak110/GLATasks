@@ -1,8 +1,8 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { taskTextColor } from "#lib/task-colors.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import NotesExpandButton from "#lib/components/tasks/NotesExpandButton.svelte";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
 
     import { SvelteSet } from "svelte/reactivity";
     import type { SearchTaskResult } from "#lib/types.ts";
@@ -66,9 +66,7 @@
         class="p-4 text-red-600 dark:text-red-400"
     >
         <p>{error}</p>
-        <button type="button" onclick={onRetry} class={grayButtonClass}>
-            再試行
-        </button>
+        <Button onclick={onRetry} variant="secondary">再試行</Button>
     </div>
 {:else if !isLoading && searchResultsByList.size === 0}
     <p class="p-4 text-gray-600 dark:text-gray-400">

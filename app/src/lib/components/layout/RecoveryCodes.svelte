@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
+    import Button from "#lib/components/ui/Button.svelte";
     let {
         codes,
         onSaved,
@@ -31,13 +31,12 @@
             data-testid="codes-saved"
         />安全な場所に保存済み
     </label>
-    <button
-        type="button"
-        class={grayButtonClass}
+    <Button
+        variant="secondary"
         disabled={savedCodes !== displayedCodes}
         onclick={onSaved}
         data-testid="codes-continue"
     >
         続ける
-    </button>
+    </Button>
 </section>

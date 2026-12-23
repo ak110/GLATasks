@@ -1,4 +1,5 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import { invalidateEventQueries } from "#lib/client/query-sync.ts";
     import {
         FAVICON_BADGE_COLOR,
@@ -302,14 +303,15 @@
                         ? `${alarm.timerName} 完了`
                         : "タイマー完了"}
                 </a>
-                <button
-                    class="cursor-pointer rounded p-1 pr-3 hover:bg-red-700"
+                <IconButton
+                    tone="inherit"
+                    class="mr-2"
                     aria-label="タイマー完了の通知を閉じる"
                     title="タイマー完了の通知を閉じる"
                     onclick={() => dismissAlarm(alarm)}
                 >
                     ✕
-                </button>
+                </IconButton>
             </div>
         {/each}
     </div>

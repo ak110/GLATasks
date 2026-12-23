@@ -1,4 +1,5 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import {
         getToasts,
         dismissToast,
@@ -22,14 +23,15 @@
                 data-testid="toast-error"
             >
                 <span class="px-4 py-3 text-base">{toast.message}</span>
-                <button
-                    class="cursor-pointer rounded p-1 pr-3 hover:bg-red-200 dark:hover:bg-red-900/60"
+                <IconButton
+                    tone="inherit"
+                    class="mr-2"
                     aria-label="エラー通知を閉じる"
                     title="エラー通知を閉じる"
                     onclick={() => dismissToast(toast.id)}
                 >
                     ✕
-                </button>
+                </IconButton>
             </div>
         {/each}
     </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "./Button.svelte";
     import {
         connectivityState,
         openAuthWindow,
@@ -6,10 +7,10 @@
     import ReloadBanner from "./ReloadBanner.svelte";
 </script>
 
-{#snippet authAction(buttonClass: string)}
-    <button type="button" class={buttonClass} onclick={() => openAuthWindow()}>
+{#snippet authAction()}
+    <Button variant="banner" onclick={() => openAuthWindow()}>
         認証画面を開く
-    </button>
+    </Button>
 {/snippet}
 
 {#if connectivityState.notice !== "none"}

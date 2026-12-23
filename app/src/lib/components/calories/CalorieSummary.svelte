@@ -1,6 +1,6 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     type Period = RouterOutputs["calories"]["summary"]["periods"][number];
 
     interface Props {
@@ -97,7 +97,7 @@
                 class="w-28 rounded border border-gray-300 bg-white px-2 py-1 text-right text-base text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             />
             <span class="text-base text-gray-600 dark:text-gray-300">kcal</span>
-            <button type="submit" class={grayButtonClass}>保存</button>
+            <Button type="submit" variant="secondary">保存</Button>
         </form>
     </div>
 

@@ -1,7 +1,8 @@
 <script lang="ts">
+    import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
+    import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { timerInputClass } from "#lib/components/ui/styles.ts";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -177,35 +178,27 @@
             />
         </div>
 
-        <div class="flex gap-0" data-testid="timer-mode-selector">
-            <button
-                type="button"
+        <div class="flex gap-1" data-testid="timer-mode-selector">
+            <ToggleButton
                 onclick={() => {
                     localTimerMode = "countdown";
                     onInputChange?.(getSubmission());
                 }}
-                class="cursor-pointer rounded-l px-4 py-1.5 text-base {localTimerMode ===
-                'countdown'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}"
+                selected={localTimerMode === "countdown"}
                 data-testid="timer-mode-countdown"
             >
                 カウントダウン
-            </button>
-            <button
-                type="button"
+            </ToggleButton>
+            <ToggleButton
                 onclick={() => {
                     localTimerMode = "alarm";
                     onInputChange?.(getSubmission());
                 }}
-                class="cursor-pointer rounded-r px-4 py-1.5 text-base {localTimerMode ===
-                'alarm'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}"
+                selected={localTimerMode === "alarm"}
                 data-testid="timer-mode-alarm"
             >
                 アラーム
-            </button>
+            </ToggleButton>
         </div>
 
         {#if localTimerMode === "countdown"}
@@ -283,28 +276,28 @@
 
         <div class="flex items-center justify-between">
             {#if onSaveAsDefault}
-                <button
-                    type="button"
+                <Button
                     onclick={handleSaveAsDefault}
-                    class={grayButtonClass}
+                    variant="secondary"
                     title="現在のフォーム値を新規作成時の既定値として保存する"
                     data-testid="timer-save-default-btn"
                 >
                     現在の値を既定として保存
-                </button>
+                </Button>
             {:else}
                 <span></span>
             {/if}
             <div class="flex items-center gap-2">
                 <BusyIndicator busy={submitting} label="保存中" />
-                <button
+                <Button
                     type="submit"
                     disabled={submitting}
-                    class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    variant="primary"
+                    size="lg"
                     data-testid="timer-submit-btn"
                 >
                     {mode === "create" ? "追加" : "保存"}
-                </button>
+                </Button>
             </div>
         </div>
     </form>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
     import { onMount } from "svelte";
     import {
@@ -26,7 +27,6 @@
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import type { TimerInfo, TimersResult } from "#lib/types.ts";
     import Header from "#lib/components/layout/Header.svelte";
-    import { grayButtonClass } from "#lib/components/ui/styles.ts";
     import PageScrollArea from "#lib/components/layout/PageScrollArea.svelte";
     import TimerCard from "#lib/components/timers/TimerCard.svelte";
     import TimerEditDialog from "#lib/components/timers/TimerEditDialog.svelte";
@@ -297,21 +297,21 @@
                 タイマー
             </h1>
             <div class="flex gap-2">
-                <button
+                <Button
                     onclick={() => openCreateDialog(false)}
-                    class="cursor-pointer rounded bg-blue-600 px-4 py-2 text-base text-white hover:bg-blue-700"
+                    variant="primary"
                     data-testid="timer-add-btn"
                 >
                     + 追加
-                </button>
-                <button
+                </Button>
+                <Button
                     onclick={() => openCreateDialog(true)}
-                    class="cursor-pointer rounded border border-blue-600 bg-white px-4 py-2 text-base text-blue-600 hover:bg-blue-50 dark:border-blue-400 dark:bg-gray-800 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                    variant="secondary"
                     title="満了後に確認なしで削除できる使い切りタイマー"
                     data-testid="timer-add-ephemeral-btn"
                 >
                     + 一時追加
-                </button>
+                </Button>
             </div>
         </div>
 
@@ -324,13 +324,13 @@
                 <p class="mb-4 text-red-600 dark:text-red-400">
                     タイマーを取得できませんでした
                 </p>
-                <button
-                    class="{grayButtonClass} disabled:cursor-not-allowed disabled:opacity-50"
+                <Button
+                    variant="secondary"
                     onclick={() => timersQuery.refetch()}
                     disabled={timersQuery.isFetching}
                 >
                     再試行
-                </button>
+                </Button>
             </div>
         {:else if timersList.length === 0 && !isLoading}
             <div class="flex flex-col items-center justify-center py-16">

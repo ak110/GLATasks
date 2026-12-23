@@ -1,4 +1,5 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     interface Props {
         attachments?: File[];
         onAdd: (files: File[]) => void;
@@ -35,15 +36,14 @@
                 >
                     {file.name}
                 </span>
-                <button
-                    type="button"
+                <IconButton
                     onclick={() => onRemove?.(i)}
-                    class="cursor-pointer rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30 dark:hover:text-red-400"
+                    tone="danger"
                     aria-label={`${file.name}を削除`}
                     title="削除"
                 >
                     🗑️
-                </button>
+                </IconButton>
             </li>
         {/each}
     </ul>

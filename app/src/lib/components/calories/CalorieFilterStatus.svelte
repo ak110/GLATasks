@@ -1,4 +1,5 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     interface Props {
         keywords: string[];
         onClear: () => void;
@@ -16,14 +17,12 @@
         <span class="min-w-0 truncate">
             {keywords.map((keyword) => `「${keyword}」`).join("")}で検索中
         </span>
-        <button
-            type="button"
+        <IconButton
             onclick={onClear}
-            class="cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
             aria-label="検索を解除"
             title="検索を解除"
         >
             ×
-        </button>
+        </IconButton>
     </div>
 {/if}

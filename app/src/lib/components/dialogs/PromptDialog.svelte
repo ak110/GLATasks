@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Button from "#lib/components/ui/Button.svelte";
     import { dialogInputClass } from "#lib/components/ui/styles.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -87,19 +88,17 @@
             </p>
         {/if}
         <div class="mt-6 flex justify-end gap-2">
-            <button
-                onclick={onCancel}
-                class="cursor-pointer rounded bg-gray-100 px-6 py-2 text-gray-700 hover:bg-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-            >
+            <Button onclick={onCancel} variant="secondary" size="lg">
                 {cancelLabel}
-            </button>
-            <button
+            </Button>
+            <Button
                 onclick={handleSubmit}
                 disabled={validationError !== null}
-                class="cursor-pointer rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                variant="primary"
+                size="lg"
             >
                 {submitLabel}
-            </button>
+            </Button>
         </div>
     </div>
 </Dialog>

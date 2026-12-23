@@ -1,4 +1,5 @@
 <script lang="ts" generics="T">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { UnsavedEntry } from "./unsaved.ts";
 
     interface Props {
@@ -11,8 +12,6 @@
 
     let { entries, canRestore, onRetry, onRestore, onDismiss }: Props =
         $props();
-    const iconButtonClass =
-        "cursor-pointer rounded p-1 text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-200 dark:hover:bg-red-900";
 </script>
 
 {#if entries.length > 0}
@@ -42,9 +41,8 @@
                         を保存できませんでした
                     </span>
                 </span>
-                <button
-                    type="button"
-                    class={iconButtonClass}
+                <IconButton
+                    tone="inherit"
                     aria-label={`${entry.label}を再送信`}
                     title="再送信"
                     onclick={() => onRetry(entry)}
@@ -62,10 +60,9 @@
                         <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
                         <path d="M21 3v5h-5" />
                     </svg>
-                </button>
-                <button
-                    type="button"
-                    class={iconButtonClass}
+                </IconButton>
+                <IconButton
+                    tone="inherit"
                     aria-label={`${entry.label}を入力欄へ戻す`}
                     title="入力欄へ戻す"
                     disabled={!canRestore}
@@ -84,10 +81,9 @@
                         <path d="M12 20h9" />
                         <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
                     </svg>
-                </button>
-                <button
-                    type="button"
-                    class={iconButtonClass}
+                </IconButton>
+                <IconButton
+                    tone="inherit"
                     aria-label={`${entry.label}を破棄`}
                     title="破棄"
                     onclick={() => onDismiss(entry)}
@@ -104,7 +100,7 @@
                         <path d="M18 6 6 18" />
                         <path d="m6 6 12 12" />
                     </svg>
-                </button>
+                </IconButton>
             </li>
         {/each}
     </ul>

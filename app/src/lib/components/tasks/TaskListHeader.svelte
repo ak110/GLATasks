@@ -1,8 +1,9 @@
 <script lang="ts">
+    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import Button from "#lib/components/ui/Button.svelte";
     import {
         actionAreaClass,
         nameAreaClass,
-        surfaceButtonClass,
     } from "#lib/components/ui/styles.ts";
 
     interface Props {
@@ -18,9 +19,9 @@
     class="flex shrink-0 items-center justify-between gap-2 px-3 pt-4 pb-3 sm:[scrollbar-gutter:stable] sm:overflow-y-hidden sm:px-4"
 >
     <div class="flex min-w-0 flex-1 items-center gap-1">
-        <button
+        <IconButton
             onclick={onBack}
-            class="shrink-0 cursor-pointer rounded p-1 text-gray-500 hover:bg-gray-200 hover:text-gray-700 sm:hidden dark:text-gray-400 dark:hover:bg-gray-600 dark:hover:text-gray-200"
+            class="shrink-0 sm:hidden"
             aria-label="リスト一覧に戻る"
             title="戻る"
         >
@@ -37,20 +38,21 @@
                     d="M15 19l-7-7 7-7"
                 />
             </svg>
-        </button>
+        </IconButton>
         <h2
             class="{nameAreaClass} font-semibold text-gray-800 dark:text-gray-100"
         >
             {title}
         </h2>
     </div>
-    <button
+    <Button
         onclick={onClear}
-        class="{surfaceButtonClass} {actionAreaClass}"
+        variant="secondary"
+        class={actionAreaClass}
         title="完了済みタスクを非表示にする"
     >
         <span class="sm:hidden">非表示</span><span class="hidden sm:inline">
             完了済みを非表示
         </span>
-    </button>
+    </Button>
 </div>
