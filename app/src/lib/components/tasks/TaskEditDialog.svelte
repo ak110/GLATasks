@@ -13,7 +13,7 @@
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
-    import { createDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
+    import { createDraft, submitDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
     import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
@@ -194,28 +194,21 @@
             tags: localTags.map((tag) => ({ ...tag })),
             kind: localKind,
             closeAfter,
+            draft: submission,
         };
         try {
-            const success = await onSubmit(
-                data,
-                () =>
-                    open &&
-                    sessionId === request.sessionId &&
-                    taskId === request.taskId &&
-                    draft.submission().value === request.snapshot,
-            );
-            const unchanged = draft.submission().value === request.snapshot;
-            if (success) settleDraft(submission);
-            if (
-                success &&
-                closeAfter &&
+            let unchanged = false;
+            const isCurrent = () =>
                 open &&
                 sessionId === request.sessionId &&
                 taskId === request.taskId &&
-                unchanged
-            ) {
-                onClose();
-            }
+                draft.submission().value === request.snapshot;
+            const success = await submitDraft(submission, async () => {
+                const saved = (await onSubmit(data, isCurrent)) === true;
+                unchanged = isCurrent();
+                return saved;
+            });
+            if (success && closeAfter && unchanged) onClose();
         } catch (error) {
             if (
                 open &&
@@ -454,8 +447,7 @@
                 {/each}
             </select>
         </div>
-        <DialogActions>
-            <BusyIndicator busy={!!saving} label="保存中" />
+        <DialogActions busy={!!saving}>
             <CancelButton />
             <Button
                 onclick={() => handleSubmit(false)}

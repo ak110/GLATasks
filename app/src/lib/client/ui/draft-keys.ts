@@ -13,5 +13,8 @@ export const draftKeys = {
   autoRecordAdd: "calorie-auto-record-add",
   autoRecordEdit: (autoRecordId: number) =>
     `calorie-auto-record-edit:${autoRecordId}`,
+  failedRecords: "calorie-record-failed",
+  failedItems: "calorie-item-failed",
+  failedAutoRecords: "calorie-auto-record-failed",
   translateSource: "translate-source",
 };

@@ -7,10 +7,17 @@
     interface Props {
         draft: Draft<T>;
         focus: () => HTMLElement | null | undefined;
+        // pyfltr: allow-comment — 同じ操作のボタンが欄の横にある時はfalseにする。
+        discardable?: boolean;
         class?: string;
     }
 
-    let { draft, focus, class: className = "" }: Props = $props();
+    let {
+        draft,
+        focus,
+        discardable = true,
+        class: className = "",
+    }: Props = $props();
 
     async function discard() {
         draft.discard();
@@ -25,8 +32,10 @@
         data-testid="draft-notice"
     >
         <p role="status" class={leadTextClass}>書きかけを戻しました。</p>
-        <Button variant="secondary" onclick={discard}>
-            {draft.kind === "edit" ? "元の内容に戻す" : "書きかけを消す"}
-        </Button>
+        {#if discardable}
+            <Button variant="secondary" onclick={discard}>
+                {draft.kind === "edit" ? "元の内容に戻す" : "書きかけを消す"}
+            </Button>
+        {/if}
     </div>
 {/if}

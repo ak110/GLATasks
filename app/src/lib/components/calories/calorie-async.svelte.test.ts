@@ -70,16 +70,16 @@ async function editRow(menu: string, index: number) {
   await fireEvent.click(screen.getByRole("menuitem", { name: "編集" }));
 }
 
-describe("カロリーの非同期フォーム", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    setDraftUser(1);
-  });
-  afterEach(() => {
-    setDraftUser(undefined);
-    localStorage.clear();
-  });
+beforeEach(() => {
+  localStorage.clear();
+  setDraftUser(1);
+});
+afterEach(() => {
+  setDraftUser(undefined);
+  localStorage.clear();
+});
 
+describe("カロリーの非同期フォーム", () => {
   it.each(["記録", "品目", "自動記録"])(
     "%sの編集を開いて閉じても、保存しても、追加欄の書きかけを残す",
     async (kind) => {
@@ -961,4 +961,69 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
       expect(ids[3]).toBe(ids[2]);
     },
   );
+
+  describe.each(["記録", "品目", "自動記録"])("%sの追加の失敗", (kind) => {
+    const name = () =>
+      screen.getByLabelText(kind === "品目" ? "品目名" : "品目");
+    function open(onCreate: () => Promise<void>) {
+      const common = { items, onCreate, onUpdate: vi.fn(), onDelete: vi.fn() };
+      const filter = { filterKeywords: [], onClearFilter: vi.fn() };
+      if (kind === "品目")
+        return render(CalorieItemTable, { ...common, ...filter });
+      if (kind === "自動記録")
+        return render(CalorieAutoRecordPanel, { ...common, autoRecords });
+      return render(CalorieRecordTable, {
+        ...common,
+        ...filter,
+        records,
+        windowOffset: 0,
+        period,
+        onWindowChange: vi.fn(),
+      });
+    }
+    async function send() {
+      await fireEvent.input(name(), { target: { value: "食品" } });
+      if (kind === "品目")
+        await fireEvent.input(screen.getByLabelText("kcal"), {
+          target: { value: "200" },
+        });
+      if (kind === "自動記録")
+        await fireEvent.input(screen.getByLabelText("時刻"), {
+          target: { value: "07:30" },
+        });
+      await fireEvent.submit(name().closest("form")!);
+      await waitFor(() => expect(name()).toHaveValue(""));
+    }
+
+    it.each(["応答の前に画面を移る", "次を書き始めてから画面を移る"])(
+      "%s時も、失敗した内容を一覧に残し、送り直すと消す",
+      async (scenario) => {
+        const save = Promise.withResolvers<void>();
+        const onCreate = vi
+          .fn<() => Promise<void>>()
+          .mockReturnValueOnce(save.promise)
+          .mockResolvedValue();
+        const view = open(onCreate);
+        await send();
+        if (scenario.startsWith("次"))
+          await fireEvent.input(name(), { target: { value: "飲料" } });
+        else view.unmount();
+        save.reject(new Error("失敗"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        view.unmount();
+
+        const reopened = open(onCreate);
+        expect(name()).toHaveValue(scenario.startsWith("次") ? "飲料" : "");
+        expect(screen.getByTestId("calorie-unsaved")).toHaveTextContent("食品");
+        await fireEvent.click(
+          screen.getByRole("button", { name: /を再送信$/ }),
+        );
+        await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(2));
+        expect(onCreate.mock.calls[1]).toEqual(onCreate.mock.calls[0]);
+        reopened.unmount();
+        open(onCreate);
+        expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
+      },
+    );
+  });
 });

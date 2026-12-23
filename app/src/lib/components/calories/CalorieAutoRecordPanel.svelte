@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import {
         cardClass,
         choiceInputClass,
@@ -43,6 +44,7 @@
         removeUnsaved,
         type UnsavedEntry,
     } from "./unsaved.ts";
+    import { createFailedAdds } from "./failed-adds.svelte.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
     import {
         clearAfterSend,
@@ -212,6 +214,9 @@
         input: AutoRecordInput;
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
+    const failedAdds = createFailedAdds<Job>(draftKeys.failedAutoRecords);
+    let destroyed = false;
+    onDestroy(() => (destroyed = true));
     let itemError = $state("");
     let itemInputEl = $state<HTMLInputElement>();
     addDraft.open(BLANK, "add");
@@ -246,7 +251,14 @@
         const succeeded = await saved;
         if (succeeded && job.draft) settleDraft(job.draft);
         if (!succeeded && isLatest()) {
-            if (cleared && sameForm(cleared, formVersion())) restoreForm(job);
+            if (!destroyed && cleared && sameForm(cleared, formVersion()))
+                restoreForm(job);
+            else if (!job.autoRecord && job.input.requestId)
+                failedAdds.add(
+                    job.input.requestId,
+                    `${job.value.timeOfDay} ${job.value.itemName}`,
+                    job,
+                );
             else
                 unsaved = addUnsaved(
                     unsaved,
@@ -271,17 +283,22 @@
     }
 
     function dismiss(entry: UnsavedEntry<Job>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
+        forget(entry);
         if (entry.value.draft) dropDraft(entry.value.draft);
     }
 
-    function retry(entry: UnsavedEntry<Job>) {
+    function forget(entry: UnsavedEntry<Job>) {
         unsaved = removeUnsaved(unsaved, entry.key);
+        failedAdds.remove(entry.key);
+    }
+
+    function retry(entry: UnsavedEntry<Job>) {
+        forget(entry);
         void send(entry.value);
     }
 
     function restoreUnsaved(entry: UnsavedEntry<Job>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
+        forget(entry);
         restoreForm(entry.value);
     }
 
@@ -309,7 +326,7 @@
         <BusyIndicator busy={pending > 0} label="自動記録を保存中" />
     </div>
     <CalorieUnsavedList
-        entries={unsaved}
+        entries={[...failedAdds.entries, ...unsaved]}
         canRestore={formBlank}
         onRetry={retry}
         onRestore={restoreUnsaved}

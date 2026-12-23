@@ -10,7 +10,6 @@
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import {
         buildRrule,
         WEEKDAY_OPTIONS,
@@ -171,8 +170,7 @@
         </label>
     </div>
 
-    <DialogActions>
-        <BusyIndicator busy={pending} label="保存中" />
+    <DialogActions busy={pending}>
         <CancelButton />
         <Button
             type="submit"

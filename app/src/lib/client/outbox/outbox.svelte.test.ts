@@ -408,4 +408,23 @@ describe("送れなかった操作", () => {
       { operation: { failure: { conflict: false } } },
     ]);
   });
+
+  it("応答の前に閉じた画面の操作を引き継いだ時だけ、書きかけを渡して通知する", async () => {
+    const world = createWorld();
+    const onAdopted = vi.fn();
+    const first = world.openPage(1, { onAdopted });
+    await vi.advanceTimersByTimeAsync(0);
+    const draft = { key: "task-add:1", value: "{}" };
+    await first.outbox.submit({ ...create(-1, "一度目"), draft });
+    expect(onAdopted).not.toHaveBeenCalled();
+    world.outcomes.push("crashBefore");
+    void first.outbox.submit({ ...create(-2, "二度目"), draft });
+    await vi.advanceTimersByTimeAsync(0);
+
+    world.openPage(1, { onAdopted });
+    await settle();
+    expect(onAdopted).toHaveBeenCalledOnce();
+    expect(onAdopted).toHaveBeenCalledWith(expect.objectContaining({ draft }));
+    expect(world.server.order).toEqual(["一度目", "二度目"]);
+  });
 });

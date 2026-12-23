@@ -2,7 +2,7 @@ import { SvelteDate, SvelteMap, SvelteSet } from "svelte/reactivity";
 import {
   SendTimeoutError,
   type Operation,
-  type OperationDraft,
+  type SubmittedOperation,
   type SendFailure,
   type StoredOperation,
 } from "./operations.ts";
@@ -26,6 +26,8 @@ export interface OutboxDependencies {
   // pyfltr: allow-comment — 送った操作の一覧を取り直し、最新の値を得られたかを返す。
   refresh: (operations: readonly Operation[]) => Promise<boolean>;
   onQueued?: () => void;
+  // pyfltr: allow-comment — 応答の前に閉じた画面の操作を、未送信として引き継いだことを伝える。
+  onAdopted?: (operation: Operation) => void;
   // pyfltr: allow-comment — 仮のIDが実際のIDに替わったことを伝える。
   onResolved?: (operation: Operation, resolved: ResolvedId) => void;
   // pyfltr: allow-comment — 保存した操作が変わったことを他のタブへ伝える。
@@ -132,6 +134,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
       ) {
         const orphan = { ...operation, state: "queued" as const };
         await store.put([orphan]);
+        if (currentUser === userId) dependencies.onAdopted?.(orphan);
         await changed();
         return orphan;
       }
@@ -281,7 +284,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
     return { queued: false, id };
   }
 
-  async function submit(draft: OperationDraft): Promise<SubmitResult> {
+  async function submit(draft: SubmittedOperation): Promise<SubmitResult> {
     const operation: Operation = {
       requestId: crypto.randomUUID(),
       ...draft,

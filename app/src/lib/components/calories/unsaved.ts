@@ -1,5 +1,5 @@
 export type UnsavedEntry<T> = {
-  key: symbol;
+  key: symbol | string;
   label: string;
   value: T;
 };
@@ -14,7 +14,7 @@ export function addUnsaved<T>(
 
 export function removeUnsaved<T>(
   entries: UnsavedEntry<T>[],
-  key: symbol,
+  key: symbol | string,
 ): UnsavedEntry<T>[] {
   return entries.filter((entry) => entry.key !== key);
 }

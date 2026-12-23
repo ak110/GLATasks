@@ -6,6 +6,7 @@ import {
   type RouterOutputs,
 } from "#lib/client/trpc.ts";
 import type { CalorieRecordBase, TaskBase } from "#lib/schemas.ts";
+import type { DraftSubmission } from "#lib/client/ui/drafts.svelte.ts";
 import type { TaskListItem } from "#lib/types.ts";
 
 export type CalorieRecordRow =
@@ -43,7 +44,10 @@ export type OperationDraft =
       view: RecordView;
     };
 
-export type Operation = OperationDraft & {
+// pyfltr: allow-comment — `draft`は、送る元になった画面の書きかけ。応答の前に画面を閉じても、送信を引き継いだ時に消せるように一緒に保存する。
+export type SubmittedOperation = OperationDraft & { draft?: DraftSubmission };
+
+export type Operation = SubmittedOperation & {
   seq?: number;
   requestId: string;
   userId: number;

@@ -1,10 +1,3 @@
-<script module lang="ts">
-    import { SvelteSet } from "svelte/reactivity";
-
-    // pyfltr: allow-comment — リストを切り替えて戻っても、応答待ちの同じ内容を二重に送らないよう、画面の外に持つ。
-    const sending = new SvelteSet<string>();
-</script>
-
 <script lang="ts">
     import { untrack } from "svelte";
     import {
@@ -25,7 +18,7 @@
         createDraft,
         keepDraftFiles,
         keptDraftFiles,
-        settleDraft,
+        submitDraft,
     } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
@@ -105,18 +98,17 @@
     async function handleSubmit(e: Event) {
         e.preventDefault();
         const submission = draft.submission();
-        const request = JSON.stringify(submission);
-        if (sending.has(request) || !text.trimEnd()) return;
-        sending.add(request);
-        const ok = await onSubmit({
-            text: text.trimEnd(),
-            tags,
-            attachments: selectedAttachments,
-            kind: isTodo ? "todo" : "normal",
-        });
-        sending.delete(request);
+        if (!text.trimEnd()) return;
+        const ok = await submitDraft(submission, () =>
+            onSubmit({
+                text: text.trimEnd(),
+                tags,
+                attachments: selectedAttachments,
+                kind: isTodo ? "todo" : "normal",
+                draft: submission,
+            }),
+        );
         if (!ok) return;
-        settleDraft(submission);
         if (!draft.dirty) formFocused = false;
     }
 
@@ -129,7 +121,8 @@
 
     function addAttachments(files: File[]) {
         selectedAttachments = [...selectedAttachments, ...files];
-        missingFiles = [];
+        const added = files.map((file) => file.name);
+        missingFiles = missingFiles.filter((name) => !added.includes(name));
     }
 
     function removeAttachment(index: number) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import {
         cardClass,
         emptyTextClass,
@@ -39,6 +40,7 @@
         removeUnsaved,
         type UnsavedEntry,
     } from "./unsaved.ts";
+    import { createFailedAdds } from "./failed-adds.svelte.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
     import {
         clearAfterSend,
@@ -89,6 +91,9 @@
         draft: DraftSubmission | undefined;
     };
     let unsaved = $state<UnsavedEntry<Submitted>[]>([]);
+    const failedAdds = createFailedAdds<Submitted>(draftKeys.failedItems);
+    let destroyed = false;
+    onDestroy(() => (destroyed = true));
     const updates = createKeyedQueue();
     const markLatest = createLatestTracker();
 
@@ -274,24 +279,36 @@
         const succeeded = await saved;
         if (succeeded && submitted.draft) settleDraft(submitted.draft);
         if (!succeeded && isLatest()) {
-            if (cleared && sameForm(cleared, formVersion())) restore(submitted);
+            if (!destroyed && cleared && sameForm(cleared, formVersion()))
+                restore(submitted);
+            else if (!submitted.item && submitted.requestId)
+                failedAdds.add(
+                    submitted.requestId,
+                    submitted.value.name,
+                    submitted,
+                );
             else unsaved = addUnsaved(unsaved, submitted.value.name, submitted);
         }
         pending--;
     }
 
-    function retry(entry: UnsavedEntry<Submitted>) {
+    function forget(entry: UnsavedEntry<Submitted>) {
         unsaved = removeUnsaved(unsaved, entry.key);
+        failedAdds.remove(entry.key);
+    }
+
+    function retry(entry: UnsavedEntry<Submitted>) {
+        forget(entry);
         void send(entry.value);
     }
 
     function restoreUnsaved(entry: UnsavedEntry<Submitted>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
+        forget(entry);
         restore(entry.value);
     }
 
     function dismiss(entry: UnsavedEntry<Submitted>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
+        forget(entry);
         if (entry.value.draft) dropDraft(entry.value.draft);
     }
 
@@ -304,7 +321,7 @@
         <BusyIndicator busy={pending > 0} label="品目を保存中" />
     </div>
     <CalorieUnsavedList
-        entries={unsaved}
+        entries={[...failedAdds.entries, ...unsaved]}
         canRestore={formBlank}
         onRetry={retry}
         onRestore={restoreUnsaved}

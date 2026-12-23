@@ -129,7 +129,10 @@ test.describe("タスクの書きかけ", () => {
         name: "タスクの編集",
       });
       await expect(otherEditor.getByLabel("内容")).toHaveValue(title);
-      await otherEditor.getByLabel("内容").fill(`${title}の別端末`);
+      const longText = "長い本文の行\n".repeat(40);
+      await otherEditor
+        .getByLabel("内容")
+        .fill(`${title}の別端末\n${longText}`);
       const saved = waitForSuccessfulMutationResponse(
         otherPage,
         "tasks.update",
@@ -148,7 +151,22 @@ test.describe("タスクの書きかけ", () => {
     await expect(editor.getByTestId("draft-choice-current")).toContainText(
       `${title}の別端末`,
     );
-    await expect(editor.getByLabel("内容")).toBeHidden();
+    await expect(editor.locator("#edit-text")).toBeHidden();
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+      { width: 320, height: 568 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const name of ["今の内容を使う", "書きかけを使う"])
+        await expect(editor.getByRole("button", { name })).toBeInViewport({
+          ratio: 1,
+        });
+      await expect(
+        editor.getByText("今の内容", { exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
     await editor.getByRole("button", { name: "書きかけを使う" }).click();
     await expect(editor.getByLabel("内容")).toBeFocused();
     const saved = waitForSuccessfulMutationResponse(page, "tasks.update");
@@ -174,6 +192,7 @@ test.describe("タスクの書きかけ", () => {
     await dialog.getByLabel("リスト名").fill(`${lists[1]}改`);
     await dialog.getByRole("button", { name: "保存" }).click();
     await expect(dialog.getByRole("button", { name: "保存" })).toBeEnabled();
+    await expect(dialog.getByLabel("リスト名")).toBeFocused();
     await expect(dialog.getByLabel("リスト名")).toHaveValue(`${lists[1]}改`);
     await page.unroute(isRename);
     await dialog.getByLabel("リスト名").fill(lists[1]);
@@ -302,4 +321,28 @@ test("翻訳の原文を、画面の移動と再読み込みの後に戻す", as
   await page.getByRole("button", { name: "書きかけを消す" }).click();
   await expect(source).toHaveValue("");
   await expect(source).toBeFocused();
+});
+
+test("定期TODOの追加を開くとタイトルを入力でき、書きかけを戻す", async ({
+  page,
+  browser,
+}) => {
+  const list = uniqueTestName("定期の書きかけ");
+  await setupTestLists(browser, [list]);
+  try {
+    await openWhenReady(page, "/");
+    const row = page.getByTestId("list-item").filter({ hasText: list });
+    await row.getByTestId("list-menu-btn").click();
+    await page.getByTestId("list-schedules-btn").click();
+    await page.getByTestId("schedule-add-btn").click();
+    const title = page.getByTestId("schedule-title-input");
+    await expect(title).toBeFocused();
+    await page.keyboard.type("weekly");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("schedule-add-btn").click();
+    await expect(title).toHaveValue("weekly");
+    await expect(title).toBeFocused();
+  } finally {
+    await cleanupTestLists(browser, [list]);
+  }
 });

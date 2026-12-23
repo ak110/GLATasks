@@ -25,7 +25,7 @@
         pad2,
         utcOffsetMinutesAt,
     } from "#lib/date-time.ts";
-    import { onMount } from "svelte";
+    import { onDestroy, onMount } from "svelte";
 
     import {
         createDraft,
@@ -48,6 +48,7 @@
         removeUnsaved,
         type UnsavedEntry,
     } from "./unsaved.ts";
+    import { createFailedAdds } from "./failed-adds.svelte.ts";
     import { createKeyedQueue } from "./keyed-queue.ts";
     import {
         clearAfterSend,
@@ -79,7 +80,11 @@
         onCreate: (input: RecordInput) => unknown;
         onUpdate: (
             input: RouterInputs["calories"]["updateRecord"],
-            previous: { record: RecordRow; openedAt: number },
+            previous: {
+                record: RecordRow;
+                openedAt: number;
+                draft?: DraftSubmission;
+            },
         ) => unknown;
         onDelete: (record: RecordRow) => void;
         addItemName?: string;
@@ -383,6 +388,9 @@
         input: RecordInput;
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
+    const failedAdds = createFailedAdds<Job>(draftKeys.failedRecords);
+    let destroyed = false;
+    onDestroy(() => (destroyed = true));
     const updates = createKeyedQueue();
     const markLatest = createLatestTracker();
 
@@ -403,7 +411,11 @@
                 : updates(record.id, () =>
                       onUpdate(
                           { recordId: record.id, ...job.input },
-                          { record, openedAt: job.openedAt },
+                          {
+                              record,
+                              openedAt: job.openedAt,
+                              draft: job.draft,
+                          },
                       ),
                   ),
         );
@@ -419,24 +431,36 @@
         const succeeded = await saved;
         if (succeeded && job.draft) settleDraft(job.draft);
         if (!succeeded && isLatest()) {
-            if (cleared && sameForm(cleared, formVersion())) restore(job);
+            if (!destroyed && cleared && sameForm(cleared, formVersion()))
+                restore(job);
+            else if (!record && job.input.requestId)
+                failedAdds.add(
+                    job.input.requestId,
+                    job.value.itemName.trim(),
+                    job,
+                );
             else unsaved = addUnsaved(unsaved, job.value.itemName.trim(), job);
         }
         pending--;
     }
 
-    function retry(entry: UnsavedEntry<Job>) {
+    function forget(entry: UnsavedEntry<Job>) {
         unsaved = removeUnsaved(unsaved, entry.key);
+        failedAdds.remove(entry.key);
+    }
+
+    function retry(entry: UnsavedEntry<Job>) {
+        forget(entry);
         void send(entry.value);
     }
 
     function restoreUnsaved(entry: UnsavedEntry<Job>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
+        forget(entry);
         restore(entry.value);
     }
 
     function dismiss(entry: UnsavedEntry<Job>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
+        forget(entry);
         if (entry.value.draft) dropDraft(entry.value.draft);
     }
 
@@ -533,7 +557,7 @@
         </div>
     </div>
     <CalorieUnsavedList
-        entries={unsaved}
+        entries={[...failedAdds.entries, ...unsaved]}
         canRestore={formBlank}
         onRetry={retry}
         onRestore={restoreUnsaved}
@@ -596,6 +620,7 @@
         <DraftNotice
             draft={addDraft}
             focus={() => addForm?.querySelector("input")}
+            discardable={false}
             class="mb-3"
         />
         <form

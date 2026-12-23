@@ -5,7 +5,7 @@ import {
   checkConnectivity,
   CONNECTIVITY_RECOVERED_EVENT,
 } from "#lib/client/sse/connection-recovery.svelte.ts";
-import { moveDraft } from "#lib/client/ui/drafts.svelte.ts";
+import { moveDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
 import { draftKeys } from "#lib/client/ui/draft-keys.ts";
 import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
@@ -54,6 +54,9 @@ export const outbox = createOutbox({
     return results.every(Boolean);
   },
   onQueued: () => void checkConnectivity(),
+  onAdopted: ({ draft }) => {
+    if (draft) settleDraft(draft);
+  },
   onResolved: ({ kind }, { localId, id }) => {
     const keyOf =
       kind === "task.create" ? draftKeys.taskEdit : draftKeys.recordEdit;

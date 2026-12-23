@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tick } from "svelte";
     import {
         errorTextClass,
         fieldLabelClass,
@@ -127,7 +128,7 @@
     let confirmDeleteTarget = $state<ScheduleInfo | null>(null);
 
     function invalidate() {
-        queryClient.invalidateQueries({
+        return queryClient.invalidateQueries({
             queryKey: queryKeys.schedules,
         });
     }
@@ -151,6 +152,11 @@
         onSuccess: invalidate,
     }));
 
+    async function focusForm() {
+        await tick();
+        titleInputEl?.focus();
+    }
+
     function openNewForm() {
         formSession++;
         formTarget = "new";
@@ -165,6 +171,7 @@
             },
             "add",
         );
+        void focusForm();
     }
 
     function openEditForm(schedule: ScheduleInfo) {
@@ -181,6 +188,7 @@
             },
             "edit",
         );
+        void focusForm();
     }
 
     function closeForm() {
@@ -289,6 +297,7 @@
             {draft}
             describe={describeForm}
             focus={() => titleInputEl}
+            focusOnOpen
         />
     {:else if formTarget !== null}
         <div data-draft>

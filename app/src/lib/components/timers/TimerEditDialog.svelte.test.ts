@@ -29,38 +29,6 @@ describe("TimerEditDialog", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("入力変更を送信と同じsnapshotの形式で通知する", async () => {
-    const onInputChange = vi.fn();
-    const onSubmit = vi.fn().mockResolvedValue(true);
-    render(TimerEditDialog, {
-      props: {
-        draftKey: "timer-edit:1",
-        open: true,
-        mode: "edit",
-        ephemeral: false,
-        name: "作業",
-        timerMode: "countdown",
-        baseSeconds: 300,
-        targetMinutes: null,
-        adjustMinutes: 1,
-        ringSeconds: 3,
-        onInputChange,
-        onSubmit,
-        onClose: vi.fn(),
-      },
-    });
-    await fireEvent.input(screen.getByTestId("timer-name-input"), {
-      target: { value: "変更した入力" },
-    });
-    await fireEvent.submit(
-      screen.getByTestId("timer-submit-btn").closest("form")!,
-    );
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "変更した入力" }),
-    );
-    expect(onInputChange).toHaveBeenLastCalledWith(onSubmit.mock.calls[0][0]);
-  });
-
   it("mode=create のとき aria-labelledby でタイトル「タイマーの追加」がアクセシブル名として取得できる", () => {
     render(TimerEditDialog, {
       props: {

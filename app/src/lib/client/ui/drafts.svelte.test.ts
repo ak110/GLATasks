@@ -6,6 +6,7 @@ import {
   moveDraft,
   setDraftUser,
   settleDraft,
+  submitDraft,
 } from "./drafts.svelte.ts";
 import { getToasts } from "./toast-store.svelte.ts";
 import { isUserBusy, saveRecoveryDrafts } from "./user-busy.ts";
@@ -162,5 +163,53 @@ describe("書きかけの保存", () => {
     expect(getToasts().map(({ message }) => message)).toEqual([
       "書きかけをこの端末に残せませんでした。閉じる前に保存してください",
     ]);
+  });
+
+  it("応答の前に書き換えた一覧から開き直しても、失敗したら書きかけに戻し、二重に送らない", async () => {
+    const first = openForm("a", "元");
+    first.write("送信");
+    const submission = first.draft.submission();
+    const response = Promise.withResolvers<boolean>();
+    const send = vi.fn(() => response.promise);
+    const sent = submitDraft(submission, send);
+    first.cleanup();
+
+    const reopened = openForm("a", "送信");
+    expect(reopened.draft.dirty).toBe(false);
+    expect(await submitDraft(reopened.draft.submission(), send)).toBe(false);
+    expect(send).toHaveBeenCalledOnce();
+    response.resolve(false);
+    expect(await sent).toBe(false);
+    flushSync();
+    expect(reopened.text).toBe("送信");
+    expect(reopened.draft.restored).toBe(true);
+    reopened.cleanup();
+    expect(openForm("a", "元").text).toBe("送信");
+  });
+
+  function removeInOtherTab(key: string) {
+    const oldValue = localStorage.getItem(key);
+    localStorage.removeItem(key);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key, oldValue, newValue: null }),
+    );
+    flushSync();
+  }
+
+  it("別のタブが同じ追加の書きかけを消したら合わせて消し、違う内容は残し直す", () => {
+    const key = "glatasks:draft:1:a";
+    const form = openForm("a", "");
+    form.draft.open({ text: "" }, "add");
+    form.write("同じ内容");
+    removeInOtherTab(key);
+    expect(form.text).toBe("");
+
+    form.write("別のタブの内容");
+    const other = localStorage.getItem(key)!;
+    form.write("この画面の内容");
+    localStorage.setItem(key, other);
+    removeInOtherTab(key);
+    expect(form.text).toBe("この画面の内容");
+    expect(localStorage.getItem(key)).toContain("この画面の内容");
   });
 });

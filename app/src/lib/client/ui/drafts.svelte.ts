@@ -1,5 +1,5 @@
 import { untrack } from "svelte";
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
 import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
 
@@ -15,7 +15,12 @@ let userId: number | undefined;
 let failureNotified = false;
 const aliases = new SvelteMap<string, string>();
 const files = new SvelteMap<string, File[]>();
-let mounted: ((key: string, submitted: string) => void)[] = [];
+// pyfltr: allow-comment — 応答を待っている送信。画面を開き直しても二重に送らず、結果が決まるまで書きかけを消さない。
+const inFlight = new SvelteSet<string>();
+type Outcome = "saved" | "failed";
+let mounted: ((key: string, submitted: string, outcome: Outcome) => void)[] =
+  [];
+let itemListeners: ((target: string) => void)[] = [];
 
 export function setDraftUser(id: number | undefined): void {
   userId = id;
@@ -37,7 +42,7 @@ function load(key: string): Stored | undefined {
   }
 }
 
-function save(key: string, draft: Stored): boolean {
+function save(key: string, draft: object): boolean {
   const target = storageKey(key);
   if (!target) return false;
   try {
@@ -73,7 +78,54 @@ export function settleDraft({ key, value }: DraftSubmission): void {
   dropIfSame(key, value);
   const rest = load(key);
   if (rest) save(key, { ...rest, base: JSON.parse(value) });
-  for (const settle of mounted) settle(key, value);
+  for (const notify of mounted) notify(key, value, "saved");
+}
+
+const requestId = ({ key, value }: DraftSubmission) => `${key}\n${value}`;
+
+// pyfltr: allow-comment — 書きかけを送り、成功したら消す。同じ内容の応答を待っている間は送らずにfalseを返す。
+export async function submitDraft(
+  submission: DraftSubmission,
+  send: () => Promise<boolean>,
+): Promise<boolean> {
+  const id = requestId(submission);
+  if (inFlight.has(id)) return false;
+  inFlight.add(id);
+  try {
+    const succeeded = await send();
+    if (succeeded) settleDraft(submission);
+    else if (submission.key !== undefined)
+      for (const notify of mounted)
+        notify(submission.key, submission.value, "failed");
+    return succeeded;
+  } finally {
+    inFlight.delete(id);
+  }
+}
+
+// pyfltr: allow-comment — 送れなかった追加のように、入力欄の外に残す内容を、同じ利用者の保存先で読み書きする。
+export function readKept<T>(key: string): T | undefined {
+  return load(key) as T | undefined;
+}
+
+export function writeKept(key: string, value: object | undefined): boolean {
+  const target = storageKey(key);
+  if (!target) return false;
+  let kept = true;
+  if (value === undefined) remove(key);
+  else kept = save(key, value);
+  for (const listener of itemListeners) listener(target);
+  return kept;
+}
+
+export function watchKept(key: string, onChange: () => void): () => void {
+  const listener = (target: string) => {
+    if (target === storageKey(key)) onChange();
+  };
+  itemListeners = [...itemListeners, listener];
+  return () => {
+    itemListeners = itemListeners.filter((other) => other !== listener);
+  };
 }
 
 export function dropDraft({ key, value }: DraftSubmission): void {
@@ -158,7 +210,8 @@ export function createDraft<T extends object>({
         value: parse(current),
       });
     else {
-      remove(session.key);
+      if (!inFlight.has(requestId({ key: session.key, value: current })))
+        remove(session.key);
       restored = false;
     }
   });
@@ -168,13 +221,24 @@ export function createDraft<T extends object>({
   });
 
   $effect(() => {
-    const settle = (settledKey: string, submitted: string) => {
+    const settle = (
+      settledKey: string,
+      submitted: string,
+      outcome: Outcome,
+    ) => {
       if (
         session?.key === undefined ||
         storageKey(session.key) !== storageKey(settledKey)
       )
         return;
-      if (session.kind === "edit") {
+      if (outcome === "failed") {
+        // pyfltr: allow-comment — 応答の前に書き換えた一覧から開くと、送った内容が元の内容になっている。保存前の内容へ戻す。
+        const stored = load(session.key);
+        if (session.kind !== "edit" || dirty || current !== submitted) return;
+        if (!stored || !sameShape(parse(current), stored.base)) return;
+        session = { ...session, initial: JSON.stringify(stored.base) };
+        restored = true;
+      } else if (session.kind === "edit") {
         session = { ...session, initial: submitted };
         if (!conflict) {
           if (!dirty) restored = false;
@@ -190,6 +254,25 @@ export function createDraft<T extends object>({
     return () => {
       mounted = mounted.filter((other) => other !== settle);
     };
+  });
+
+  // pyfltr: allow-comment — 別のタブが同じ書きかけを消した時、同じ内容なら合わせて消し、違えばこの画面の内容を残し直す。
+  $effect(() => {
+    const onStorage = ({ key: target, oldValue, newValue }: StorageEvent) => {
+      if (!session?.key || !dirty || newValue !== null || oldValue === null)
+        return;
+      if (target !== storageKey(session.key)) return;
+      const removed = JSON.stringify((JSON.parse(oldValue) as Stored).value);
+      if (session.kind === "add" && removed === current)
+        show(parse(session.initial), false);
+      else
+        persisted = save(session.key, {
+          base: parse(session.initial),
+          value: parse(current),
+        });
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   });
 
   function show(value: T, isRestored: boolean): void {

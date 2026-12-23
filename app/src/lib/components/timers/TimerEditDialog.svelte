@@ -8,9 +8,8 @@
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import ToggleButton from "#lib/components/ui/ToggleButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
-    import { createDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
+    import { createDraft, submitDraft } from "#lib/client/ui/drafts.svelte.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
     import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
@@ -42,7 +41,6 @@
         ringSeconds: number;
         onSubmit: (data: TimerFormSubmission) => Promise<boolean>;
         submitting?: boolean;
-        onInputChange?: (data: TimerFormSubmission | undefined) => void;
         onClose: () => void;
         onSaveAsDefault?: (
             preferences: RouterInputs["users"]["updatePreferences"],
@@ -63,7 +61,6 @@
         ringSeconds: initialRingSeconds,
         onSubmit,
         submitting = false,
-        onInputChange,
         onClose,
         onSaveAsDefault,
     }: Props = $props();
@@ -174,7 +171,17 @@
         const data = getSubmission();
         if (data) {
             const submission = draft.submission();
-            if (await onSubmit(data)) settleDraft(submission);
+            const openedSession = session;
+            let unchanged = false;
+            const saved = await submitDraft(submission, async () => {
+                const result = await onSubmit(data);
+                unchanged =
+                    open &&
+                    session === openedSession &&
+                    draft.submission().value === submission.value;
+                return result;
+            });
+            if (saved && unchanged) onClose();
             return;
         }
         timeError =
@@ -214,8 +221,6 @@
         bind:this={formEl}
         data-draft
         hidden={draft.conflict !== undefined}
-        oninput={() => onInputChange?.(getSubmission())}
-        onchange={() => onInputChange?.(getSubmission())}
         onsubmit={(e) => {
             e.preventDefault();
             void handleSubmit();
@@ -242,7 +247,6 @@
                 onclick={() => {
                     localTimerMode = "countdown";
                     timeError = "";
-                    onInputChange?.(getSubmission());
                 }}
                 selected={localTimerMode === "countdown"}
                 data-testid="timer-mode-countdown"
@@ -253,7 +257,6 @@
                 onclick={() => {
                     localTimerMode = "alarm";
                     timeError = "";
-                    onInputChange?.(getSubmission());
                 }}
                 selected={localTimerMode === "alarm"}
                 data-testid="timer-mode-alarm"
@@ -349,7 +352,7 @@
             />
         </div>
 
-        <DialogActions>
+        <DialogActions busy={submitting}>
             {#snippet aside()}{#if onSaveAsDefault}<Button
                         onclick={handleSaveAsDefault}
                         variant="secondary"
@@ -358,7 +361,6 @@
                     >
                         現在の値を既定として保存
                     </Button>{/if}{/snippet}
-            <BusyIndicator busy={submitting} label="保存中" />
             <CancelButton />
             <Button
                 type="submit"

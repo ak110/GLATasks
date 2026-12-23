@@ -27,6 +27,7 @@
     import { recordBase } from "#lib/client/outbox/operations.ts";
     import { createRecordRebaser } from "#lib/client/outbox/record-rebase.ts";
     import { overlayRecords } from "#lib/client/outbox/overlay.ts";
+    import type { DraftSubmission } from "#lib/client/ui/drafts.svelte.ts";
     import { createTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import { onMount, tick } from "svelte";
@@ -184,7 +185,11 @@
             previous,
         }: {
             input: RouterInputs["calories"]["updateRecord"];
-            previous: { record: RecordRow; openedAt: number };
+            previous: {
+                record: RecordRow;
+                openedAt: number;
+                draft?: DraftSubmission;
+            };
         }) =>
             outbox.submit({
                 kind: "record.update",
@@ -196,6 +201,7 @@
                     previous.openedAt,
                 ),
                 view: recordView(input),
+                draft: previous.draft,
             }),
         onSuccess: async (result, { input, previous }) => {
             await refreshUnlessQueued(result);

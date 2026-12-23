@@ -64,19 +64,26 @@ describe("タスクの追加欄の書きかけ", () => {
     expect(screen.queryByTestId("draft-missing-files")).not.toBeInTheDocument();
   });
 
-  it("再読み込みで失った添付は名前を示して付け直しを促し、付け直すと消す", async () => {
+  it("再読み込みで失った添付は名前を示して付け直しを促し、付け直した分だけ消す", async () => {
     await writeInList(1);
     const [key] = Object.keys(localStorage);
     const saved = localStorage.getItem(key)!;
     localStorage.clear();
     setDraftUser(++userId);
-    localStorage.setItem(`glatasks:draft:${userId}:task-add:1`, saved);
+    localStorage.setItem(
+      `glatasks:draft:${userId}:task-add:1`,
+      saved.replace('"files":["a.txt"]', '"files":["a.txt","b.txt"]'),
+    );
 
     open(1);
     expect(screen.getByTestId("draft-missing-files")).toHaveTextContent(
       "a.txt",
     );
     await attach("a.txt");
+    expect(screen.getByTestId("draft-missing-files")).toHaveTextContent(
+      "（b.txt）",
+    );
+    await attach("b.txt");
     expect(screen.queryByTestId("draft-missing-files")).not.toBeInTheDocument();
   });
 

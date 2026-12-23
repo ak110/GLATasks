@@ -63,8 +63,7 @@
         ringSeconds: TIMER_DEFAULT_RING_SECONDS,
     });
     let nextSession = 0;
-    let inputSnapshot = "";
-    let saving = $state.raw<{ session: number; snapshot: string }>();
+    let saving = $state.raw<{ session: number }>();
 
     type ConfirmDeleteTimerDialog =
         { open: false; timer?: TimerInfo } | { open: true; timer: TimerInfo };
@@ -230,13 +229,9 @@
         data: TimerFormSubmission,
     ): Promise<boolean> {
         if (saving?.session === dialog.session) return false;
-        const request = {
-            session: dialog.session,
-            snapshot: JSON.stringify(data),
-        };
+        const request = { session: dialog.session };
         const target = { ...dialog };
         saving = request;
-        inputSnapshot = request.snapshot;
         try {
             if (target.mode === "create") {
                 await createTimerMutation.mutateAsync({
@@ -261,11 +256,6 @@
                     ringSeconds: data.ringSeconds,
                 });
             }
-            if (
-                dialog.session === request.session &&
-                inputSnapshot === request.snapshot
-            )
-                dialog.open = false;
             return true;
         } catch {
             return false;
@@ -381,9 +371,6 @@
     ringSeconds={dialog.ringSeconds}
     onSubmit={handleDialogSubmit}
     submitting={saving?.session === dialog.session}
-    onInputChange={(data) => {
-        inputSnapshot = JSON.stringify(data) ?? "";
-    }}
     onClose={() => (dialog.open = false)}
     onSaveAsDefault={dialog.mode === "create" ? handleSaveAsDefault : undefined}
 />

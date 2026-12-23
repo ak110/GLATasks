@@ -7,7 +7,6 @@
     import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { untrack } from "svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -84,8 +83,7 @@
 
     <p class={errorTextClass}>この操作は元に戻せません。</p>
 
-    <DialogActions>
-        <BusyIndicator busy={submitting} label="統合中" />
+    <DialogActions busy={submitting} busyLabel="統合中">
         <CancelButton />
         <Button
             onclick={handleSubmit}

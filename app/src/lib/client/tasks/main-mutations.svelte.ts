@@ -14,16 +14,17 @@ import {
 } from "#lib/client/tasks/task-cache.ts";
 import { outbox } from "#lib/client/outbox/index.ts";
 import type { OperationDraft } from "#lib/client/outbox/operations.ts";
+import type { DraftSubmission } from "#lib/client/ui/drafts.svelte.ts";
 import type { MainState } from "./main-state.svelte.ts";
 
 type TaskCreateRequest = Pick<
   Extract<OperationDraft, { kind: "task.create" }>,
   "localId" | "input"
-> & { queueable: boolean };
+> & { queueable: boolean; draft: DraftSubmission };
 type TaskUpdateRequest = Pick<
   Extract<OperationDraft, { kind: "task.update" }>,
   "input" | "base"
-> & { taskId: number };
+> & { taskId: number; draft?: DraftSubmission };
 
 export function createMainMutations(
   queryClient: QueryClient,
@@ -54,9 +55,14 @@ export function createMainMutations(
 
   const createTaskMutation = createMutation(() => ({
     networkMode: "always" as const,
-    mutationFn: async ({ localId, input, queueable }: TaskCreateRequest) => {
+    mutationFn: async ({
+      localId,
+      input,
+      queueable,
+      draft,
+    }: TaskCreateRequest) => {
       if (queueable)
-        return outbox.submit({ kind: "task.create", localId, input });
+        return outbox.submit({ kind: "task.create", localId, input, draft });
       const { taskId } = await trpc.tasks.create.mutate(input);
       return { queued: false, id: taskId };
     },
@@ -100,9 +106,15 @@ export function createMainMutations(
 
   const updateTaskMutation = createMutation(() => ({
     networkMode: "always" as const,
-    mutationFn: ({ taskId, input, base }: TaskUpdateRequest) =>
+    mutationFn: ({ taskId, input, base, draft }: TaskUpdateRequest) =>
       trackTaskWrite([taskId], () =>
-        outbox.submit({ kind: "task.update", target: taskId, input, base }),
+        outbox.submit({
+          kind: "task.update",
+          target: taskId,
+          input,
+          base,
+          draft,
+        }),
       ),
     onMutate: async ({ taskId, input }: TaskUpdateRequest) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });

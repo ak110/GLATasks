@@ -5,7 +5,6 @@
         inputClass,
     } from "#lib/components/ui/styles.ts";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
-    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
@@ -64,6 +63,8 @@
             return;
         }
         const request = Symbol();
+        // pyfltr: allow-comment — 押したボタンを無効にすると、フォーカスがダイアログの外へ出る。
+        inputEl?.focus();
         submitting = request;
         try {
             await onSubmit(value);
@@ -94,6 +95,7 @@
             aria-describedby={error ? `${inputId}-error` : undefined}
             type="text"
             {placeholder}
+            readonly={submitting !== undefined}
             class="w-full {inputClass}"
         />
         {#if error}
@@ -101,8 +103,7 @@
                 {error}
             </p>
         {/if}
-        <DialogActions>
-            <BusyIndicator busy={submitting !== undefined} label="保存中" />
+        <DialogActions busy={submitting !== undefined}>
             <Button onclick={onCancel} variant="secondary" size="lg">
                 {cancelLabel}
             </Button>

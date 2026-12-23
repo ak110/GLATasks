@@ -216,6 +216,7 @@
                 localId: createTempTaskId(),
                 input: { listId, text, tags: data.tags, kind: data.kind },
                 queueable: data.attachments.length === 0,
+                draft: data.draft,
             });
             void uploadTaskAttachments(result.id, data.attachments);
             if (
@@ -305,6 +306,7 @@
                     ...statusChange,
                 },
                 base,
+                draft: data.draft,
             });
 
             if (state.dialogs.editDialog === session && session.open) {
