@@ -31,7 +31,7 @@ export const rowCardClass =
   "rounded border border-gray-200 px-3 py-2 dark:border-gray-600";
 
 export const inputClass =
-  "rounded border border-gray-300 bg-white px-2 py-1.5 text-base text-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
+  "min-h-9.5 rounded border border-gray-300 bg-white px-2 py-1.5 text-base text-gray-800 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
 export const labelTextClass =
   "cursor-pointer text-base font-medium text-gray-700 dark:text-gray-200";
 export const fieldLabelClass = `mb-1 block ${labelTextClass}`;

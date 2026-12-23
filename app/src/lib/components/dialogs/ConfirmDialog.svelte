@@ -5,7 +5,7 @@
 
     interface Props {
         open: boolean;
-        title?: string;
+        title: string;
         message: string;
         confirmLabel: string;
         cancelLabel?: string;
@@ -44,7 +44,6 @@
     widthClass="max-w-sm"
     onClose={onCancel}
     initialFocus={() => cancelButtonEl}
-    label="確認ダイアログ"
 >
     <p class="text-gray-700 dark:text-gray-200">{message}</p>
     <DialogActions>

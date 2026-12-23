@@ -176,7 +176,7 @@
         {/if}
         <div class="flex items-center gap-2">
             <Button
-                variant="secondary"
+                variant={mode === "recover" ? "primary" : "secondary"}
                 disabled={busy || !ready}
                 onclick={run}
                 data-testid="passkey-submit"

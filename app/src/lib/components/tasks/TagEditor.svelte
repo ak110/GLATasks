@@ -98,7 +98,7 @@
             </div>
         </div>
     {/if}
-    <div class="flex items-center gap-1">
+    <div class="flex items-center gap-2">
         <input
             type="text"
             bind:value={input}

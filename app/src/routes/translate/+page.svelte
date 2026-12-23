@@ -124,7 +124,7 @@
         <div class="flex min-h-64 min-w-0 flex-col gap-2 sm:min-h-0">
             <label
                 for="translate-source"
-                class="flex min-h-8 items-center {labelTextClass}"
+                class="flex min-h-9.5 items-center {labelTextClass}"
             >
                 原文
             </label>
@@ -141,7 +141,7 @@
         </div>
 
         <div class="flex min-h-64 min-w-0 flex-col gap-2 sm:min-h-0">
-            <div class="flex min-h-8 items-center justify-between gap-2">
+            <div class="flex min-h-9.5 items-center justify-between gap-2">
                 <label for="translate-target" class={labelTextClass}>
                     訳文
                 </label>

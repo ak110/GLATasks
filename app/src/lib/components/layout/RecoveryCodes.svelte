@@ -38,7 +38,7 @@
         />安全な場所に保存済み
     </label>
     <Button
-        variant="secondary"
+        variant="primary"
         disabled={savedCodes !== displayedCodes}
         onclick={onSaved}
         data-testid="codes-continue"

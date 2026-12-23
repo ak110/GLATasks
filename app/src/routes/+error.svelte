@@ -10,7 +10,9 @@
 </svelte:head>
 
 <CardPage title="エラー {page.status}">
-    <p>{page.error?.message}</p>
+    <p>
+        {page.status === 404 ? "ページが見つかりません。" : page.error?.message}
+    </p>
     {#snippet footer()}<a href={resolve("/")} class={linkClass}>
             タスク画面へ戻る
         </a>{/snippet}

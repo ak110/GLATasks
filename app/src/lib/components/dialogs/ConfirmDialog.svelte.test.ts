@@ -8,6 +8,7 @@ describe("ConfirmDialog", () => {
     render(ConfirmDialog, {
       props: {
         open: true,
+        title: "項目の削除",
         message: "本当に削除しますか？",
         confirmLabel: "削除",
         onConfirm: vi.fn(),
@@ -22,6 +23,7 @@ describe("ConfirmDialog", () => {
     render(ConfirmDialog, {
       props: {
         open: false,
+        title: "項目の削除",
         message: "本当に削除しますか？",
         confirmLabel: "削除",
         onConfirm: vi.fn(),
@@ -53,6 +55,7 @@ describe("ConfirmDialog", () => {
     render(ConfirmDialog, {
       props: {
         open: true,
+        title: "項目の削除",
         message: "確認してください。",
         confirmLabel: "はい",
         cancelLabel: "いいえ",
@@ -69,6 +72,7 @@ describe("ConfirmDialog", () => {
     // @ts-expect-error confirmLabelは必須で、汎用の語の既定値を持たない
     const props: ComponentProps<typeof ConfirmDialog> = {
       open: true,
+      title: "項目の削除",
       message: "確認してください。",
       onConfirm: vi.fn(),
       onCancel: vi.fn(),

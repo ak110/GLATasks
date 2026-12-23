@@ -191,7 +191,9 @@ test.describe("通信できない間のタスク", () => {
         failures.getByRole("listitem").filter({ hasText: `${name}自分` });
       const confirmAction = (name: string) =>
         page
-          .getByRole("dialog", { name: "確認ダイアログ" })
+          .getByRole("dialog", {
+            name: name === "上書き" ? "変更の上書き" : "変更の破棄",
+          })
           .getByRole("button", { name, exact: true });
       for (const name of ["上書き", "破棄"]) {
         await expect(taskRow(page, `${name}別端末_${stamp}`)).toHaveCount(1);

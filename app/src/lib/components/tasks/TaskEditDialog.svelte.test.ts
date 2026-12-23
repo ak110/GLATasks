@@ -196,7 +196,7 @@ describe("TaskEditDialog", () => {
       new Event("cancel", { cancelable: true, bubbles: true }),
     );
     const confirmation = await screen.findByRole("dialog", {
-      name: "変更を破棄",
+      name: "変更の破棄",
     });
     expect(editor).toHaveAttribute("open");
     expect(confirmation).toHaveAttribute("open");
@@ -205,7 +205,7 @@ describe("TaskEditDialog", () => {
       new Event("cancel", { cancelable: true, bubbles: true }),
     );
     expect(
-      screen.queryByRole("dialog", { name: "変更を破棄" }),
+      screen.queryByRole("dialog", { name: "変更の破棄" }),
     ).not.toBeInTheDocument();
     expect(props.onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("textbox", { name: "内容" })).toHaveValue("変更後");

@@ -301,7 +301,7 @@
 
 <ConfirmDialog
     open={confirmCloseOpen}
-    title="変更を破棄"
+    title="変更の破棄"
     message="未保存の変更があります。破棄して閉じますか？"
     confirmLabel="破棄して閉じる"
     variant="danger"

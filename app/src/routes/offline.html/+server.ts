@@ -69,6 +69,7 @@ const HTML = `<!doctype html>
       h1 {
         margin: 0 0 1.25rem;
         font-size: 1.25rem;
+        font-weight: 700;
         line-height: 1.4;
       }
 

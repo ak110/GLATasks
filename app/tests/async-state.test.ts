@@ -41,7 +41,7 @@ test.describe("非同期の画面状態", () => {
       await intercepted.promise;
       await editor.getByRole("button", { name: "閉じる", exact: true }).click();
       await page
-        .getByRole("dialog", { name: "変更を破棄" })
+        .getByRole("dialog", { name: "変更の破棄" })
         .getByRole("button", { name: "破棄して閉じる" })
         .click();
       await page

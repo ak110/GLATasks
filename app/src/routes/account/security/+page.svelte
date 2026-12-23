@@ -1,4 +1,7 @@
 <script lang="ts">
+    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
+    import Dialog from "#lib/components/dialogs/Dialog.svelte";
+    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import {
         actionAreaClass,
         cardClass,
@@ -266,51 +269,14 @@
     <title>アカウント設定 - GLATasks</title>
 </svelte:head>
 
-{#snippet renameForm(id: string, available: boolean)}
-    <form
-        class="space-y-2"
-        onsubmit={(e) => {
-            e.preventDefault();
-            if (available) run(() => rename(id));
-        }}
-    >
-        <label class={fieldLabelClass} for="rename-{id}">
-            パスキーの名前
-        </label>
-        <input
-            id="rename-{id}"
-            class="w-full {inputClass}"
-            bind:value={editingName}
-            bind:this={editingInput}
-            disabled={busy}
-            data-testid="passkey-name-input"
-        />
-        <div class="flex flex-wrap gap-2">
-            <Button
-                type="submit"
-                variant="primary"
-                disabled={busy || !available || !editingName.trim()}
-                data-testid="passkey-name-save"
-            >
-                保存
-            </Button>
-            <Button
-                variant="secondary"
-                disabled={busy}
-                onclick={cancelRename}
-                data-testid="passkey-name-cancel"
-            >
-                キャンセル
-            </Button>
-        </div>
-    </form>
-{/snippet}
-
 <Header page="security" isLoading={busy} />
 <PageBody title="アカウント設定">
-    <div class="max-w-2xl space-y-5">
+    <div class="max-w-3xl space-y-5">
         <div bind:this={feedback} tabindex="-1">
-            {#if error}<p role="alert" class={errorTextClass}>
+            {#if error && editingId === undefined}<p
+                    role="alert"
+                    class={errorTextClass}
+                >
                     {error}
                 </p>{/if}
             {#if message}<p role="status">{message}</p>{/if}
@@ -334,16 +300,6 @@
                         )}
                     </p>
                 </QueryError>
-            {/if}
-            {#if editingId !== undefined}
-                <div class="space-y-2 {rowCardClass}">
-                    <p role="status">
-                        {#if !editingAvailable}
-                            編集中のパスキーは削除されました。名前をコピーするか、キャンセルで編集を閉じてください。
-                        {/if}
-                    </p>
-                    {@render renameForm(editingId, editingAvailable)}
-                </div>
             {/if}
             {#if !passkeys.length}<p>登録済みのパスキーはありません。</p>{/if}
             {#each passkeys as key (key.id)}
@@ -529,6 +485,61 @@
             </div>{/if}
     </div>
 </PageBody>
+{#if editingId !== undefined}
+    {@const id = editingId}
+    <Dialog
+        title="パスキーの名前を変更"
+        widthClass="max-w-sm"
+        onClose={cancelRename}
+        initialFocus={() => editingInput}
+    >
+        <form
+            onsubmit={(e) => {
+                e.preventDefault();
+                if (editingAvailable) run(() => rename(id));
+            }}
+        >
+            <p role="status">
+                {#if !editingAvailable}
+                    編集中のパスキーは削除されました。名前をコピーするか、キャンセルで編集を閉じてください。
+                {/if}
+            </p>
+            <label class={fieldLabelClass} for="rename-{id}">名前</label>
+            <input
+                id="rename-{id}"
+                class="w-full {inputClass}"
+                bind:value={editingName}
+                bind:this={editingInput}
+                disabled={busy}
+                data-testid="passkey-name-input"
+            />
+            {#if error}
+                <p role="alert" class="mt-1 {errorTextClass}">{error}</p>
+            {/if}
+            <DialogActions>
+                <Button
+                    variant="secondary"
+                    size="lg"
+                    disabled={busy}
+                    onclick={cancelRename}
+                    data-testid="passkey-name-cancel"
+                >
+                    キャンセル
+                </Button>
+                <BusyIndicator {busy} label="保存中" />
+                <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    disabled={busy || !editingAvailable || !editingName.trim()}
+                    data-testid="passkey-name-save"
+                >
+                    保存
+                </Button>
+            </DialogActions>
+        </form>
+    </Dialog>
+{/if}
 <ConfirmDialog
     open={deleteTarget !== undefined}
     title="パスキーの削除"

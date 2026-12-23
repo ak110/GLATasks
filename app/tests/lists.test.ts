@@ -80,7 +80,7 @@ test.describe("lists", () => {
       await cycleFocus(editor);
       await editor.getByLabel("内容").fill(`${taskTitle}変更`);
       await page.keyboard.press("Escape");
-      const confirmation = page.getByRole("dialog", { name: "変更を破棄" });
+      const confirmation = page.getByRole("dialog", { name: "変更の破棄" });
       await expect(confirmation).toBeVisible();
       await cycleFocus(confirmation);
       await page.keyboard.press("Escape");
