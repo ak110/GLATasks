@@ -123,6 +123,7 @@
         const item = items.find((candidate) => candidate.name === itemName);
         const numericQuantity = Number(quantity);
         itemError = item ? "" : "品目表にある品目を選んでください。";
+        if (!item) itemInputEl?.focus();
         if (
             dispatching ||
             !item ||
@@ -170,6 +171,7 @@
     };
     let unsaved = $state<UnsavedEntry<Job>[]>([]);
     let itemError = $state("");
+    let itemInputEl = $state<HTMLInputElement>();
     let restored: { version: FormVersion; job: Job } | undefined;
 
     async function send(job: Job, clear?: () => FormVersion | undefined) {
@@ -296,6 +298,7 @@
                 </label>
                 <input
                     id="calorie-auto-item"
+                    bind:this={itemInputEl}
                     oninput={() => (itemError = "")}
                     aria-invalid={itemError ? "true" : undefined}
                     aria-describedby={itemError

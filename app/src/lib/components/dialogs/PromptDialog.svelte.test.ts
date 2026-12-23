@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import type { ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 
@@ -78,6 +78,25 @@ describe("PromptDialog", () => {
 
     expect(screen.getByRole("button", { name: "作成" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "やめる" })).toBeInTheDocument();
+  });
+
+  it("空のまま確定すると、理由を欄の下に出して欄へフォーカスを移す", async () => {
+    const onSubmit = vi.fn();
+    render(PromptDialog, {
+      props: {
+        open: true,
+        inputLabel: "リスト名",
+        submitLabel: "保存",
+        onSubmit,
+        onCancel: vi.fn(),
+      },
+    });
+    const input = screen.getByRole("textbox", { name: "リスト名" });
+    await fireEvent.input(input, { target: { value: "  " } });
+    await fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input).toHaveAccessibleDescription("リスト名を入力してください。");
+    expect(input).toHaveFocus();
   });
 
   it("確定の操作名を省くと型検査で失敗する", () => {

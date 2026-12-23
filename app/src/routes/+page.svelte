@@ -57,7 +57,7 @@
     const queryClient = useQueryClient();
 
     $effect(() => {
-        void mobileView;
+        void shownView;
         void reconcileVisibleQueryErrorToasts();
     });
 
@@ -670,7 +670,9 @@
                     }}
                 />
             {/if}
-        {:else if !listsFailed}
+        {:else if listsFailed}
+            <div class="sm:hidden">{@render listsFailure()}</div>
+        {:else}
             <div class="flex flex-1 items-center justify-center">
                 <p class={emptyTextClass}>
                     サイドバーからリストを選択してください

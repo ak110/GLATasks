@@ -94,44 +94,72 @@ test("Query通知: cached dataの再取得失敗を通知する", async ({ page 
   await expect(page.getByTestId("toast-error")).toContainText("リスト取得失敗");
 });
 
-test("Query通知: hashなし320px検索は他Queryの可視inlineで抑止しない", async ({
+test("Query通知: hashなし320px検索は失敗を結果の欄に示し、通知を重ねない", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   const failures = new Set(["lists.list", "tasks.searchPage"]);
   await routeFailures(page, failures);
   await page.goto("/");
-  await expect(
-    page.getByRole("alert").filter({ hasText: "リストを取得できませんでした" }),
-  ).toBeVisible();
+  const listsFailure = page
+    .getByRole("alert")
+    .filter({ hasText: "リストを取得できませんでした" });
+  await expect(listsFailure).toBeVisible();
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   await page.getByTestId("search-input").fill('未表示"[検索]');
-  await expect(page.locator("main")).not.toBeVisible();
-  await expect(page.getByTestId("toast-error")).toContainText("検索取得失敗");
+  await expect(
+    page.locator("main").getByText("検索結果を取得できませんでした。"),
+  ).toBeVisible();
+  await expect(listsFailure).toHaveCount(0);
+  await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  await page.getByTestId("search-input").fill("");
   failures.delete("lists.list");
-  await page
-    .getByRole("alert")
-    .filter({ hasText: "リストを取得できませんでした" })
-    .getByRole("button", { name: "再試行" })
-    .click();
-  await page.getByTestId("list-select-btn").first().click();
-  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await listsFailure.getByRole("button", { name: "再試行" }).click();
+  await expect(page.getByTestId("list-item")).toBeVisible();
+});
+
+test("Query通知: 320pxでリストのURLを直接開いても、リストの取得失敗を本文に示す", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await routeFailures(page, new Set(["lists.list"]));
+  await page.goto("/#91001");
+  await expect(
+    page.locator("main").getByText("リストを取得できませんでした。"),
+  ).toBeVisible();
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
 });
 
 test("Query通知: viewportだけの切替でも可視inlineへ通知を集約する", async ({
   page,
 }) => {
+  const gate = Promise.withResolvers<void>();
   await page.setViewportSize({ width: 320, height: 800 });
-  await routeFailures(page, new Set(["tasks.searchPage"]));
-  await page.goto("/");
-  await expect(page.getByTestId("list-item")).toBeVisible();
-  await page.getByTestId("search-input").fill("表示幅の切替");
-  await expect(page.getByTestId("toast-error")).toContainText("検索取得失敗");
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.locator("main").getByRole("alert")).toBeVisible();
-  await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  await routeFailures(page, new Set(["lists.list"]));
+  await page.route("**/api/trpc/**", async (route) => {
+    if (new URL(route.request().url()).pathname.includes("lists.list"))
+      await gate.promise;
+    await route.fallback();
+  });
+  try {
+    await page.goto("/");
+    await page.getByTestId("search-input").fill("表示幅の切替");
+    await expect(page.locator("main")).toBeVisible();
+    gate.resolve();
+    await expect(page.getByTestId("toast-error")).toContainText(
+      "リスト取得失敗",
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(
+      page.getByRole("alert").filter({
+        hasText: "リストを取得できませんでした",
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  } finally {
+    gate.resolve();
+  }
 });
 
 test("Query通知: ScheduleDialog再表示は既存observerの切替で旧通知を回収する", async ({
@@ -186,7 +214,7 @@ test("Query通知: ScheduleDialogのeditorだけを閉じても可視inlineへ�
     await page.getByTestId("list-menu-btn").first().click();
     await page.getByTestId("list-schedules-btn").click();
     await intercepted.promise;
-    const dialog = page.getByRole("dialog", { name: "定期TODO", exact: true });
+    const dialog = page.getByTestId("schedule-dialog");
     await dialog.getByTestId("schedule-add-btn").click();
     await expect(dialog.getByTestId("schedule-title-input")).toBeVisible();
     gate.resolve();

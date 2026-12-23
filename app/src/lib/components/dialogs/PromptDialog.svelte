@@ -18,7 +18,6 @@
         cancelLabel?: string;
         onSubmit: (value: string) => void | Promise<void>;
         onCancel: () => void;
-        validator?: (value: string) => string | null;
     }
 
     let {
@@ -31,19 +30,19 @@
         cancelLabel = "キャンセル",
         onSubmit,
         onCancel,
-        validator,
     }: Props = $props();
 
     const inputId = $props.id();
     let inputValue = $state("");
     let inputEl = $state<HTMLInputElement | null>(null);
 
-    const validationError = $derived(validator ? validator(inputValue) : null);
+    let error = $state("");
 
     let prevOpen = $state(false);
     $effect(() => {
         if (open && !prevOpen) {
             inputValue = defaultValue;
+            error = "";
             queueMicrotask(() => {
                 inputEl?.focus();
                 inputEl?.select();
@@ -54,8 +53,13 @@
 
     function handleSubmit(event: SubmitEvent) {
         event.preventDefault();
-        if (validationError !== null) return;
-        onSubmit(inputValue);
+        const value = inputValue.trim();
+        if (!value) {
+            error = `${inputLabel}を入力してください。`;
+            inputEl?.focus();
+            return;
+        }
+        onSubmit(value);
     }
 </script>
 
@@ -75,25 +79,23 @@
             id={inputId}
             bind:this={inputEl}
             bind:value={inputValue}
+            oninput={() => (error = "")}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={error ? `${inputId}-error` : undefined}
             type="text"
             {placeholder}
             class="w-full {inputClass}"
         />
-        {#if validationError}
-            <p class="mt-1 {errorTextClass}">
-                {validationError}
+        {#if error}
+            <p id="{inputId}-error" role="alert" class="mt-1 {errorTextClass}">
+                {error}
             </p>
         {/if}
         <DialogActions>
             <Button onclick={onCancel} variant="secondary" size="lg">
                 {cancelLabel}
             </Button>
-            <Button
-                type="submit"
-                disabled={validationError !== null}
-                variant="primary"
-                size="lg"
-            >
+            <Button type="submit" variant="primary" size="lg">
                 {submitLabel}
             </Button>
         </DialogActions>

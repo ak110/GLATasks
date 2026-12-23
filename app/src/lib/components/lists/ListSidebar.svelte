@@ -1,5 +1,9 @@
 <script lang="ts">
-    import { emptyTextClass, inputClass } from "#lib/components/ui/styles.ts";
+    import {
+        emptyTextClass,
+        errorTextClass,
+        inputClass,
+    } from "#lib/components/ui/styles.ts";
     import type { Snippet } from "svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import type { ListInfo } from "#lib/types.ts";
@@ -45,12 +49,18 @@
         onAddList,
     }: Props = $props();
 
+    let addError = $state("");
+    let addInputEl = $state<HTMLInputElement>();
+
     function handleAddList(e: Event) {
         e.preventDefault();
         const title = addListTitle.trim();
-        if (title) {
-            onAddList(title);
+        if (!title) {
+            addError = "リスト名を入力してください。";
+            addInputEl?.focus();
+            return;
         }
+        onAddList(title);
     }
 </script>
 
@@ -88,10 +98,21 @@
             <input
                 type="text"
                 bind:value={addListTitle}
+                bind:this={addInputEl}
+                oninput={() => (addError = "")}
+                aria-invalid={addError ? "true" : undefined}
+                aria-describedby={addError ? "add-list-error" : undefined}
                 placeholder="新しいリスト"
                 class="min-w-0 flex-1 {inputClass}"
             />
             <Button type="submit" variant="primary">追加</Button>
         </form>
+        {#if addError}<p
+                id="add-list-error"
+                role="alert"
+                class="mt-1 {errorTextClass}"
+            >
+                {addError}
+            </p>{/if}
     </div>
 </aside>

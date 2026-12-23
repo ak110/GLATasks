@@ -79,14 +79,29 @@
     let localRingSeconds = $state(TIMER_DEFAULT_RING_SECONDS);
     let timeError = $state("");
     let timeInputEl = $state<HTMLInputElement | null>(null);
+    let savedDefaults = $state("");
+    const settings = $derived(
+        JSON.stringify([
+            localTimerMode,
+            localBaseTime,
+            localAdjustMinutes,
+            localRingSeconds,
+        ]),
+    );
+    const initialSettings = $derived(
+        JSON.stringify([
+            initialTimerMode,
+            formatTime(initialBaseSeconds),
+            initialAdjustMinutes,
+            initialRingSeconds,
+        ]),
+    );
+    // pyfltr: allow-comment — 既定値として保存した設定は、閉じても失われないので変更に数えない。
     const draft = $derived(
         JSON.stringify([
             localName,
-            localTimerMode,
-            localBaseTime,
             localTargetTime,
-            localAdjustMinutes,
-            localRingSeconds,
+            settings === savedDefaults ? initialSettings : settings,
         ]),
     );
     let nameInputEl = $state<HTMLInputElement | null>(null);
@@ -96,6 +111,7 @@
         void session;
         if (open) {
             timeError = "";
+            savedDefaults = "";
             localName = initialName;
             localTimerMode = initialTimerMode;
             localBaseTime = formatTime(initialBaseSeconds);
@@ -159,6 +175,7 @@
             localTimerMode === "countdown"
                 ? (parseTimeInput(localBaseTime) ?? undefined)
                 : undefined;
+        if (mode === "create") savedDefaults = settings;
         onSaveAsDefault({
             ringSeconds: localRingSeconds,
             baseSeconds: baseSeconds,

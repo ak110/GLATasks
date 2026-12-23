@@ -8,6 +8,11 @@ import {
   type Request,
 } from "@playwright/test";
 
+async function discardTimerDialog(page: Page) {
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "破棄して閉じる" }).click();
+}
+
 async function deleteTimerCard(page: Page, card: Locator, skipConfirm = false) {
   await card.locator('[data-testid="timer-delete-btn"]').click();
   if (!skipConfirm) {
@@ -263,7 +268,7 @@ test.describe("timers", () => {
     } finally {
       release();
       await page.unroute("**/api/trpc/**");
-      await page.keyboard.press("Escape");
+      await discardTimerDialog(page);
       if (await card.count()) await deleteTimerCard(page, card);
     }
   });
@@ -724,7 +729,7 @@ test.describe("timers", () => {
       page.off("request", countTrpcMutation);
     }
 
-    await page.keyboard.press("Escape");
+    await discardTimerDialog(page);
     await expect(dialogTitle).not.toBeVisible();
     await expect(
       page.locator('[data-testid="timer-card"]').filter({ hasText: timerName }),

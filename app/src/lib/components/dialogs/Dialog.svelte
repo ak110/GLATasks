@@ -119,6 +119,17 @@
         const dialog = event.currentTarget as HTMLDialogElement;
         if (openDialogs.at(-1)?.dialog !== dialog) return;
         onkeydown?.(event);
+        // pyfltr: allow-comment — ブラウザーの既定の処理は、続けて押すとcancelを省いてdialogを閉じる。
+        if (
+            event.key === "Escape" &&
+            !event.defaultPrevented &&
+            !event.isComposing
+        ) {
+            event.preventDefault();
+            event.stopPropagation();
+            requestClose();
+            return;
+        }
         if (
             event.defaultPrevented ||
             event.key !== "Tab" ||
@@ -166,7 +177,12 @@
     function cancel(event: Event) {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        requestClose();
+    }
+
+    function closedByBrowser(event: Event) {
+        if (openDialogs.some(({ dialog }) => dialog === event.currentTarget))
+            onClose();
     }
 </script>
 
@@ -180,6 +196,7 @@
         aria-label={title ? undefined : label}
         data-testid={testId}
         oncancel={cancel}
+        onclose={closedByBrowser}
         onclick={(event) => {
             if (lightbox && event.target === event.currentTarget)
                 requestClose();
@@ -226,7 +243,7 @@
         {:else}
             <div
                 class={[
-                    "min-h-0 overflow-y-auto px-6 pb-6",
+                    "min-h-0 scroll-pb-20 overflow-y-auto px-6 pb-6",
                     title ? "pt-1" : "pt-6",
                 ]}
             >

@@ -332,6 +332,7 @@
                 min="1"
                 bind:value={count}
                 disabled={endCondition !== "count"}
+                required
                 class="w-16 {inputClass}"
             />
             回
@@ -348,6 +349,7 @@
                 type="date"
                 bind:value={untilDateStr}
                 disabled={endCondition !== "until"}
+                required
                 class={inputClass}
             />
         </label>

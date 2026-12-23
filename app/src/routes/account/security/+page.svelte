@@ -506,7 +506,13 @@
         <form
             onsubmit={(e) => {
                 e.preventDefault();
-                if (editingAvailable) run(() => rename(id));
+                if (!editingAvailable) return;
+                if (!editingName.trim()) {
+                    error = "名前を入力してください。";
+                    editingInput?.focus();
+                    return;
+                }
+                run(() => rename(id));
             }}
         >
             <p role="status">
@@ -536,7 +542,7 @@
                     type="submit"
                     variant="primary"
                     size="lg"
-                    disabled={busy || !editingAvailable || !editingName.trim()}
+                    disabled={busy || !editingAvailable}
                     data-testid="passkey-name-save"
                 >
                     保存
