@@ -9,6 +9,7 @@
     } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
+    import { tick } from "svelte";
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
 
     import type { RouterInputs } from "#lib/client/trpc.ts";
@@ -63,6 +64,7 @@
 
     let editing = $state(false);
     let editValue = $state("");
+    let editButton = $state<HTMLButtonElement>();
 
     function calcRemaining(): number {
         if (
@@ -138,13 +140,20 @@
         editing = false;
     }
 
+    async function returnFocus() {
+        await tick();
+        editButton?.focus();
+    }
+
     function handleEditKeydown(e: KeyboardEvent) {
         if (e.key === "Enter") {
             e.preventDefault();
             commitEdit();
+            void returnFocus();
         } else if (e.key === "Escape") {
             e.preventDefault();
             cancelEdit();
+            void returnFocus();
         }
     }
 </script>
@@ -216,12 +225,13 @@
                     {@attach focusEdit}
                     onblur={commitEdit}
                     onkeydown={handleEditKeydown}
-                    class="text-center {inputClass}"
+                    class="-my-[7px] text-center {inputClass}"
                     data-testid="timer-time-input"
                 />
             </div>
         {:else if !timer.running}
             <button
+                bind:this={editButton}
                 class="text-sub mb-1 flex w-full cursor-pointer items-center justify-center gap-1.5 bg-transparent text-base"
                 onclick={startEditing}
                 data-testid="timer-target-display"
@@ -264,6 +274,7 @@
                 </span>
             {:else}
                 <button
+                    bind:this={editButton}
                     class="cursor-pointer bg-transparent {isExpired
                         ? 'text-danger'
                         : 'text-body'}"

@@ -73,11 +73,13 @@ describe("TimerCard", () => {
 
     const canceled = await open();
     await fireEvent.keyDown(canceled, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "00:30:00" })).toHaveFocus();
     await fireEvent.blur(canceled);
     expect(props.onSetTime).not.toHaveBeenCalled();
 
     const saved = await open();
     await fireEvent.keyDown(saved, { key: "Enter" });
+    expect(screen.getByRole("button", { name: "00:30:00" })).toHaveFocus();
     await fireEvent.blur(saved);
     expect(props.onSetTime).toHaveBeenCalledExactlyOnceWith(1, 300);
   });

@@ -137,7 +137,13 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 Tailwindの既定の色・文字の大きさ・角丸・影は消してあるので、`bg-blue-600`・`text-lg`・`rounded`・`shadow`を書いても何も付かない。
 色を指定しない文字、チェックボックスの色、フォーカスの枠も`app.css`の`@layer base`で表の値にしてある。
 名前が明暗の両方の値を持つので、`dark:`で色を書き分けない。
-`app/src/lib/components/ui/theme-table.test.ts`は、Tailwindの既定の名前（`bg-blue-600`など）、`bg-[#…]`のような色の直書き、`.svelte`に書いた絵文字と主な記号、3か所の写しのずれ、`textPairs`に並べた組の対比の不足を見つける。
+`app/src/lib/components/ui/theme-table.test.ts`は、次のものを見つける。
+
+- Tailwindの既定の名前（`bg-blue-600`など）と、`bg-[#…]`のような色の直書き
+- `.svelte`に書いた絵文字と主な記号
+- 値の写しに残った、表のどこにもない色
+- `textPairs`に並べた組の対比の不足
+
 名前の綴り違い、`text-[12px]`のような大きさの直書き、並べていない組の対比は見つけない。
 文字と面の新しい組を使う時は`textPairs`に足す。
 
