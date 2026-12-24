@@ -87,7 +87,7 @@
         {/if}
         {#if page === item.key}
             <span
-                class="rounded-control bg-primary-quiet text-primary flex items-center gap-1.5 px-0.5 py-1 text-base font-medium sm:px-2"
+                class="border-primary text-primary flex items-center gap-1.5 border-b-2 px-0.5 py-1 text-base font-medium sm:px-2"
                 data-testid={"header-nav-" + item.key}
                 aria-current="page"
                 aria-label={item.label}
@@ -100,7 +100,7 @@
         {:else}
             <a
                 href={resolve(item.path)}
-                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-0.5 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-0.5 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
                 data-testid={"header-nav-" + item.key}
                 aria-label={item.label}
                 title={item.label}
@@ -145,7 +145,7 @@
         {#if themeCtx}
             <button
                 onclick={themeCtx.changeTheme}
-                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-1 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-0.5 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
                 title="テーマ切替"
                 aria-label="テーマ切替"
                 data-testid="theme-toggle"
@@ -162,7 +162,7 @@
         >
             <button
                 type="button"
-                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-1 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-0.5 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
                 onclick={() => (accountOpen = !accountOpen)}
                 disabled={!menuReady}
                 data-testid="account-menu-toggle"

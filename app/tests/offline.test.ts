@@ -393,6 +393,7 @@ test.describe("入力中の応答の横取り", () => {
         await expect(input).toHaveValue(typed);
       }
       await search.blur();
+      await expect(page).toHaveURL(searching ? /#\d+\?q=/ : /#\d+$/);
       const original = page.url();
       await page.route("**/healthcheck**", (route) =>
         route.fulfill({

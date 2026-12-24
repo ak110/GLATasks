@@ -11,6 +11,11 @@
     import { createMainMutations } from "#lib/client/tasks/main-mutations.svelte.ts";
     import { createMainQueries } from "#lib/client/tasks/main-queries.svelte.ts";
     import { createMainState } from "#lib/client/tasks/main-state.svelte.ts";
+    import { parseMainHash } from "#lib/client/tasks/main-url.ts";
+    import { browser } from "$app/environment";
+    import { goto } from "$app/navigation";
+    import { resolve } from "$app/paths";
+    import { page } from "$app/state";
 
     import { useQueryClient } from "@tanstack/svelte-query";
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
@@ -48,7 +53,9 @@
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import PromptDialog from "#lib/components/dialogs/PromptDialog.svelte";
 
-    const state = createMainState();
+    const state = createMainState(
+        browser ? parseMainHash(window.location.hash) : undefined,
+    );
     const mobileView = $derived(
         state.hasHash ? ("tasks" as const) : ("lists" as const),
     );
@@ -194,11 +201,16 @@
         return groupSearchResultsByList(searchResults, state.selectedListId);
     });
 
-    const { selectList, changeShowType } = createMainNavigation(
+    const { selectList, backToLists, changeShowType } = createMainNavigation(
         queryClient,
         state,
         () => lists,
         () => listsQuery.isSuccess,
+        (hash) =>
+            goto(resolve(`/${hash as "" | `#${string}`}`), {
+                shallow: true,
+                state: page.state,
+            }),
     );
 
     async function addList() {
@@ -519,11 +531,6 @@
         state.debouncedQuery = "";
         selectList(listId);
         if (state.selectedListId === listId) state.archivePage = page;
-    }
-
-    function backToLists() {
-        history.pushState(null, "", window.location.pathname);
-        state.hasHash = false;
     }
 </script>
 

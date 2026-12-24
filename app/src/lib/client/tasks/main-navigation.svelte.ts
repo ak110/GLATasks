@@ -1,27 +1,28 @@
 import { SvelteURLSearchParams } from "svelte/reactivity";
 import { queryKeys } from "#lib/client/query-options.ts";
+import type { ShowType } from "#lib/schemas.ts";
 import type { QueryClient } from "@tanstack/svelte-query";
 import type { RouterOutputs } from "#lib/client/trpc.ts";
 import type { MainState } from "./main-state.svelte.ts";
+import { formatMainHash, parseMainHash } from "./main-url.ts";
 
 export function createMainNavigation(
   queryClient: QueryClient,
   state: MainState,
   getLists: () => RouterOutputs["lists"]["list"],
   isListsReady: () => boolean,
+  // pyfltr: allow-comment — SvelteKitの印がない履歴は、ほかの画面から「戻る」とURLだけが変わって画面が移らないため、`goto`で足す。
+  pushUrl: (hash: string) => Promise<void>,
 ) {
-  let initialized = false;
+  let initialized = $state(false);
+  let pushing = $state(0);
+  let pathname = "";
 
   function clearSelection() {
     state.selectedListId = null;
     state.hasHash = false;
     state.updatedTaskIds.clear();
     localStorage.removeItem("selectedList");
-    history.replaceState(
-      {},
-      "",
-      window.location.pathname + window.location.search,
-    );
   }
 
   function normalize() {
@@ -33,22 +34,47 @@ export function createMainNavigation(
       clearSelection();
     }
   }
-  function parseHashListId(): number | null {
-    const hash = window.location.hash;
-    if (!hash || hash === "#") return null;
-    const id = parseInt(hash.substring(1));
-    return isNaN(id) ? null : id;
+
+  function selectInitialList() {
+    const lists = getLists();
+    const isListed = (listId: number) => lists.some(({ id }) => id === listId);
+    const { listId } = parseMainHash(location.hash);
+    if (listId !== null) {
+      if (isListed(listId)) openList(listId);
+      else clearSelection();
+      return;
+    }
+    const urlListId = Number(
+      new SvelteURLSearchParams(location.search).get("list"),
+    );
+    if (urlListId && isListed(urlListId)) {
+      openList(urlListId);
+      return;
+    }
+    const savedId = Number(localStorage.getItem("selectedList"));
+    const initial = lists.find(({ id }) => id === savedId) ?? lists[0];
+    if (!initial) {
+      clearSelection();
+      return;
+    }
+    state.selectedListId = initial.id;
+    localStorage.setItem("selectedList", String(initial.id));
+  }
+
+  function openList(listId: number) {
+    state.selectedListId = listId;
+    state.hasHash = true;
+    localStorage.setItem("selectedList", String(listId));
   }
 
   $effect(() => {
+    pathname = location.pathname;
     function onHashChange() {
-      const hashId = parseHashListId();
-      state.hasHash = hashId !== null;
-      if (hashId !== null) {
-        state.selectedListId = hashId;
-        localStorage.setItem("selectedList", String(hashId));
+      const view = parseMainHash(location.hash);
+      state.showView(view);
+      if (view.listId !== null) {
+        localStorage.setItem("selectedList", String(view.listId));
       }
-      normalize();
     }
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -57,69 +83,51 @@ export function createMainNavigation(
   $effect(() => {
     if (!isListsReady()) return;
     if (!initialized) {
+      const { page } = parseMainHash(location.hash);
+      selectInitialList();
+      if (state.view.page !== page) state.showView({ ...state.view, page });
       initialized = true;
-      const hashId = parseHashListId();
-      if (getLists().length === 0) {
-        clearSelection();
-        return;
-      }
-      if (hashId !== null && !getLists().some((list) => list.id === hashId)) {
-        clearSelection();
-        return;
-      }
-      if (hashId && getLists().some((l) => l.id === hashId)) {
-        state.selectedListId = hashId;
-        state.hasHash = true;
-        localStorage.setItem("selectedList", String(hashId));
-        return;
-      }
-
-      const urlListId = Number(
-        new SvelteURLSearchParams(window.location.search).get("list"),
-      );
-      if (urlListId && getLists().some((l) => l.id === urlListId)) {
-        state.selectedListId = urlListId;
-        localStorage.setItem("selectedList", String(urlListId));
-        history.replaceState(
-          {},
-          "",
-          window.location.pathname + "#" + urlListId,
-        );
-        state.hasHash = true;
-        return;
-      }
-
-      const saved = localStorage.getItem("selectedList");
-      const savedId = saved ? parseInt(saved) : null;
-      const initial = getLists().find((l) => l.id === savedId) ?? getLists()[0];
-      if (initial) {
-        state.selectedListId = initial.id;
-        localStorage.setItem("selectedList", String(initial.id));
-      }
-    }
-
-    if (state.hasHash) {
-      const hashId = parseHashListId();
-      if (hashId && !getLists().some((l) => l.id === hashId)) {
-        clearSelection();
-      }
     }
     normalize();
   });
 
-  function selectList(listId: number) {
-    if (!getLists().some((list) => list.id === listId)) return;
-    state.selectedListId = listId;
-    state.updatedTaskIds.clear();
-    location.hash = "#" + listId;
+  $effect(() => {
+    const hash = formatMainHash(state.view);
+    if (!initialized || pushing > 0) return;
+    // pyfltr: allow-comment — 別の画面へ移り始めた後に、移り先のURLを書き換えない。
+    if (location.pathname !== pathname || location.hash === hash) return;
+    history.replaceState(history.state, "", pathname + hash);
+  });
+
+  async function push() {
+    const hash = formatMainHash(state.view);
+    if (location.hash === hash) return;
+    pushing++;
+    try {
+      await pushUrl(hash);
+    } finally {
+      pushing--;
+    }
   }
 
-  async function changeShowType(type: "active" | "archived" | "all") {
+  function selectList(listId: number) {
+    if (!getLists().some((list) => list.id === listId)) return;
+    openList(listId);
+    state.updatedTaskIds.clear();
+    void push();
+  }
+
+  function backToLists() {
+    state.hasHash = false;
+    void push();
+  }
+
+  async function changeShowType(type: ShowType) {
     state.showType = type;
     state.updatedTaskIds.clear();
     await queryClient.invalidateQueries({ queryKey: queryKeys.lists });
     normalize();
   }
 
-  return { selectList, changeShowType };
+  return { selectList, backToLists, changeShowType };
 }

@@ -1,9 +1,11 @@
 import { createMainDialogs } from "./main-dialogs.svelte.ts";
 import { SvelteSet } from "svelte/reactivity";
+import type { ShowType } from "#lib/schemas.ts";
+import type { MainView } from "./main-url.ts";
 
-export function createMainState() {
+export function createMainState(initial?: MainView) {
   let selectedListId = $state<number | null>(null);
-  let showType = $state<"active" | "archived" | "all">("active");
+  let showType = $state<ShowType>(initial?.showType ?? "active");
   let updatedTaskIds = new SvelteSet<number>();
   let addListTitle = $state("");
   let hasAddTaskText = $state(false);
@@ -12,14 +14,40 @@ export function createMainState() {
   let hasHash = $state(false);
   let archivePage = $state(0);
   let searchPage = $state(0);
-  let searchQuery = $state("");
-  let debouncedQuery = $state("");
+  let searchQuery = $state(initial?.query ?? "");
+  let debouncedQuery = $state(initial?.query ?? "");
+  setShownPage(initial?.page ?? 0);
   let taskList = $state<{ scrollToTop: () => void }>();
 
   const dialogs = createMainDialogs();
 
+  function setShownPage(page: number) {
+    searchPage = debouncedQuery ? page : 0;
+    archivePage = !debouncedQuery && showType === "archived" ? page : 0;
+  }
+
   return {
     dialogs,
+    get view(): MainView {
+      return {
+        listId: hasHash ? selectedListId : null,
+        showType,
+        query: debouncedQuery,
+        page: debouncedQuery
+          ? searchPage
+          : showType === "archived"
+            ? archivePage
+            : 0,
+      };
+    },
+    showView(view: MainView) {
+      if (view.listId !== null) selectedListId = view.listId;
+      hasHash = view.listId !== null;
+      showType = view.showType;
+      searchQuery = view.query;
+      debouncedQuery = view.query;
+      setShownPage(view.page);
+    },
     get selectedListId() {
       return selectedListId;
     },
