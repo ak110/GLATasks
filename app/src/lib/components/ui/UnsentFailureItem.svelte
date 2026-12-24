@@ -1,5 +1,9 @@
 <script lang="ts">
-    import { comparedTextClass } from "#lib/components/ui/styles.ts";
+    import { tick } from "svelte";
+    import {
+        comparedTextClass,
+        errorTextClass,
+    } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { createQuery, hashKey } from "@tanstack/svelte-query";
     import {
@@ -11,6 +15,11 @@
         describeRecord,
         describeTask,
     } from "#lib/client/outbox/overlay.ts";
+
+    import {
+        COPY_FAILED_MESSAGE,
+        copyToClipboard,
+    } from "#lib/client/ui/clipboard.ts";
 
     interface Props {
         operation: StoredOperation;
@@ -45,8 +54,15 @@
     const name = $derived(content.split("\n", 1)[0]);
 
     let copied = $state(false);
+    let copyFailed = $state(false);
     async function copy() {
-        await navigator.clipboard.writeText(content);
+        // pyfltr: allow-comment — 続けて失敗した時も、表示し直して読み上げに伝える。
+        copyFailed = false;
+        await tick();
+        if (!(await copyToClipboard(content))) {
+            copyFailed = true;
+            return;
+        }
         copied = true;
         setTimeout(() => (copied = false), 2000);
     }
@@ -80,6 +96,9 @@
         {/if}
     </div>
     {#if !conflict}<p>{operation.failure?.message}</p>{/if}
+    {#if copyFailed}
+        <p role="alert" class={errorTextClass}>{COPY_FAILED_MESSAGE}</p>
+    {/if}
     <div class="flex flex-wrap gap-2">
         {#if conflict}
             <Button

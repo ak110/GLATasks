@@ -1,4 +1,9 @@
 import { untrack } from "svelte";
+import {
+  COPY_FAILED_MESSAGE,
+  copyToClipboard,
+} from "#lib/client/ui/clipboard.ts";
+import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
 import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
 import {
   getStoredTranslateSettings,
@@ -503,12 +508,9 @@ export function createTranslationController() {
 
   async function copyTranslation(): Promise<void> {
     if (!targetText) return;
-    try {
-      await navigator.clipboard.writeText(targetText);
-      statusMessage = "訳文をコピーしました";
-    } catch (error) {
-      statusMessage = extractErrorMessage(error);
-    }
+    const copied = await copyToClipboard(targetText);
+    statusMessage = copied ? "訳文をコピーしました" : "";
+    if (!copied) showErrorToast(COPY_FAILED_MESSAGE);
   }
 
   $effect(() => {

@@ -283,3 +283,15 @@ export async function cleanupTestLists(
     await ctx.close();
   }
 }
+
+export async function failClipboardWrite(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () =>
+      Promise.reject(
+        new DOMException("Write permission denied.", "NotAllowedError"),
+      );
+  });
+}
+
+export const COPY_FAILED_TEXT =
+  "コピーできませんでした。もう一度お試しください";

@@ -21,6 +21,10 @@
     import { isImageAttachment } from "#lib/client/attachments/attachment-utils.ts";
     import { createTaskThumbnails } from "#lib/client/attachments/task-attachments.svelte.ts";
     import ImageLightbox from "#lib/components/dialogs/ImageLightbox.svelte";
+    import {
+        COPY_FAILED_MESSAGE,
+        copyToClipboard,
+    } from "#lib/client/ui/clipboard.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
 
@@ -66,10 +70,14 @@
     const notesColorClass = $derived(taskTextColor(task.status, true));
 
     async function copyText(value: string) {
-        await navigator.clipboard.writeText(value);
+        const copied = await copyToClipboard(value);
+        copyMenuOpen = false;
+        if (!copied) {
+            showErrorToast(COPY_FAILED_MESSAGE);
+            return;
+        }
         copyMessage = "コピーしました";
         setTimeout(() => (copyMessage = ""), 2000);
-        copyMenuOpen = false;
     }
 
     function copyAll() {

@@ -1,6 +1,8 @@
 import { expectButtonContrast } from "./helpers/empty-state-contrast";
 import {
   addTask,
+  COPY_FAILED_TEXT,
+  failClipboardWrite,
   isTrpcUrl,
   uniqueTestName,
   cleanupTestList,
@@ -343,6 +345,14 @@ test.describe("tasks", () => {
 
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toBe(title);
+
+    await failClipboardWrite(page);
+    await taskRow.getByTestId("task-copy-btn").click();
+    await taskRow.getByTestId("task-copy-title").click();
+    await expect(page.getByTestId("toast-error")).toContainText(
+      COPY_FAILED_TEXT,
+    );
+    await expect(taskRow.getByTestId("task-copy-menu")).toHaveCount(0);
   });
 
   test("コピーメニューで全体をコピーするとタイトルとボディが空行で区切られる", async ({

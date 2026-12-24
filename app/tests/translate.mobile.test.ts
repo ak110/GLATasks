@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { COPY_FAILED_TEXT, failClipboardWrite } from "./helpers/common";
 import { getState, openStubbedPage } from "./helpers/translate-page";
 
 test.describe("translate mobile", () => {
@@ -24,6 +25,14 @@ test.describe("translate mobile", () => {
       .grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.getByTestId("translate-copy-btn").click();
     await expect(page.getByTestId("translate-status")).toContainText(
+      "訳文をコピーしました",
+    );
+    await failClipboardWrite(page);
+    await page.getByTestId("translate-copy-btn").click();
+    const toast = page.getByTestId("toast-error");
+    await expect(toast).toContainText(COPY_FAILED_TEXT);
+    await expect(toast).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("translate-status")).not.toContainText(
       "訳文をコピーしました",
     );
   });
