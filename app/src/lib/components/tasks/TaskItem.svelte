@@ -220,72 +220,67 @@
             </div>
         {/if}
     </div>
-    <div class="flex shrink-0 flex-col items-end gap-1">
-        <div class="flex items-center gap-1">
-            {#if isUnsent}
-                <UnsentIcon />
-            {/if}
+    <div class="flex shrink-0 flex-col gap-1">
+        <IconButton
+            onclick={isLocked ? undefined : () => onEdit(task)}
+            data-testid="task-edit-btn"
+            aria-label="タスクを編集"
+            disabled={isLocked}
+            title="編集"
+        >
+            ✏️
+        </IconButton>
+        <div
+            class="relative"
+            use:menuBehavior={{
+                open: copyMenuOpen,
+                onClose: () => (copyMenuOpen = false),
+            }}
+        >
             <IconButton
-                onclick={isLocked ? undefined : () => onEdit(task)}
-                data-testid="task-edit-btn"
-                aria-label="タスクを編集"
-                disabled={isLocked}
-                title="編集"
+                onclick={() => (copyMenuOpen = !copyMenuOpen)}
+                data-testid="task-copy-btn"
+                aria-label="タスクをコピー"
+                title="コピー"
             >
-                ✏️
+                📋
             </IconButton>
-            <div
-                class="relative"
-                use:menuBehavior={{
-                    open: copyMenuOpen,
-                    onClose: () => (copyMenuOpen = false),
-                }}
-            >
-                <IconButton
-                    onclick={() => (copyMenuOpen = !copyMenuOpen)}
-                    data-testid="task-copy-btn"
-                    aria-label="タスクをコピー"
-                    title="コピー"
+            {#if copyMenuOpen}
+                <div
+                    class={menuFrameClass}
+                    data-menu-frame
+                    role="menu"
+                    data-testid="task-copy-menu"
                 >
-                    📋
-                </IconButton>
-                {#if copyMenuOpen}
-                    <div
-                        class={menuFrameClass}
-                        data-menu-frame
-                        role="menu"
-                        data-testid="task-copy-menu"
+                    <button
+                        class={menuItemClass}
+                        onclick={copyAll}
+                        disabled={!task.title && !task.notes}
+                        data-testid="task-copy-all"
+                        role="menuitem"
                     >
-                        <button
-                            class={menuItemClass}
-                            onclick={copyAll}
-                            disabled={!task.title && !task.notes}
-                            data-testid="task-copy-all"
-                            role="menuitem"
-                        >
-                            全体をコピー
-                        </button>
-                        <button
-                            class={menuItemClass}
-                            onclick={copyTitle}
-                            disabled={!task.title}
-                            data-testid="task-copy-title"
-                            role="menuitem"
-                        >
-                            タイトルのみ
-                        </button>
-                        <button
-                            class={menuItemClass}
-                            onclick={copyNotes}
-                            disabled={!task.notes}
-                            data-testid="task-copy-notes"
-                            role="menuitem"
-                        >
-                            内容のみ
-                        </button>
-                    </div>
-                {/if}
-            </div>
+                        全体をコピー
+                    </button>
+                    <button
+                        class={menuItemClass}
+                        onclick={copyTitle}
+                        disabled={!task.title}
+                        data-testid="task-copy-title"
+                        role="menuitem"
+                    >
+                        タイトルのみ
+                    </button>
+                    <button
+                        class={menuItemClass}
+                        onclick={copyNotes}
+                        disabled={!task.notes}
+                        data-testid="task-copy-notes"
+                        role="menuitem"
+                    >
+                        内容のみ
+                    </button>
+                </div>
+            {/if}
         </div>
         {#if notesClamped || notesExpanded}
             <NotesExpandButton
@@ -294,7 +289,7 @@
             />
         {/if}
     </div>
-    {#if onDragStart || isRemoteUpdated}
+    {#if onDragStart || isUnsent || isRemoteUpdated}
         <div class="flex flex-col items-center gap-1">
             {#if onDragStart}
                 <span
@@ -314,6 +309,9 @@
                 >
                     ⠿
                 </span>
+            {/if}
+            {#if isUnsent}
+                <span class="-mx-1 flex"><UnsentIcon /></span>
             {/if}
             {#if isRemoteUpdated}
                 <span

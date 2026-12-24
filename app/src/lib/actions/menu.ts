@@ -4,7 +4,10 @@ type MenuState = { open: boolean; onClose: () => void };
 
 export function menuBehavior(node: HTMLElement, initial: MenuState) {
   let state = initial;
+  let shown = false;
   function update(next: MenuState) {
+    const opening = next.open && !shown;
+    shown = next.open;
     state = next;
     const trigger = node.querySelector("button");
     trigger?.setAttribute("aria-haspopup", "menu");
@@ -14,6 +17,7 @@ export function menuBehavior(node: HTMLElement, initial: MenuState) {
       menu?.setAttribute("role", "menu");
       for (const button of menu?.querySelectorAll("button, a[href]") ?? [])
         button.setAttribute("role", "menuitem");
+      if (opening) menu?.scrollIntoView({ block: "nearest" });
     });
   }
   function outside(event: MouseEvent) {

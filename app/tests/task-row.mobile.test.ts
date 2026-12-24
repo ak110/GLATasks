@@ -49,13 +49,29 @@ for (const width of [320, 1280]) {
       await expect(long.getByTestId("task-attachment-icon")).toBeVisible();
 
       const lineHeight = 24;
-      const rowMaxHeight = 3.5 * lineHeight;
+      const rowMaxHeight = 4 * lineHeight;
       const shortText = await requireBoundingBox(
         short.getByTestId("task-text"),
       );
       expect(shortText.height).toBeGreaterThanOrEqual(2 * lineHeight);
       expect((await requireBoundingBox(short)).height).toBeLessThan(
         rowMaxHeight,
+      );
+
+      const edit = await requireBoundingBox(long.getByTestId("task-edit-btn"));
+      const copy = await requireBoundingBox(long.getByTestId("task-copy-btn"));
+      const expand = await requireBoundingBox(
+        long.getByRole("button", { name: "notesを展開" }),
+      );
+      expect(copy.y).toBeGreaterThanOrEqual(edit.y + edit.height);
+      expect(expand.y).toBeGreaterThanOrEqual(copy.y + copy.height);
+      const longText = await requireBoundingBox(long.getByTestId("task-text"));
+      const handle = await requireBoundingBox(
+        long.getByTestId("task-drag-handle"),
+      );
+      const columnGap = 12;
+      expect(handle.x - (longText.x + longText.width)).toBeLessThanOrEqual(
+        edit.width + 2 * columnGap + 1,
       );
 
       const list = page.getByTestId("task-list-scroll");
@@ -83,6 +99,16 @@ for (const width of [320, 1280]) {
       await expect(page.getByTestId("task-item").last()).toContainText(
         "長い本文",
       );
+
+      await page.setViewportSize({ width, height: 420 });
+      const last = page.getByTestId("task-item").last();
+      await last.getByTestId("task-copy-btn").scrollIntoViewIfNeeded();
+      await last.getByTestId("task-copy-btn").click();
+      await expect(last.getByTestId("task-copy-notes")).toBeInViewport({
+        ratio: 1,
+      });
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width, height: 800 });
 
       const checkbox = short.getByRole("checkbox");
       await toggleTaskAndWaitForUpdate(page, checkbox);

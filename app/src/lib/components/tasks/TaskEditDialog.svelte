@@ -2,7 +2,6 @@
     import {
         choiceInputClass,
         choiceLabelClass,
-        fieldLabelClass,
         inputClass,
         rowCardClass,
     } from "#lib/components/ui/styles.ts";
@@ -358,18 +357,16 @@
             </label>
         </div>
         <div class="mb-4">
-            <label class={fieldLabelClass} for="edit-text">内容</label>
             <textarea
                 id="edit-text"
                 rows={10}
                 bind:value={localText}
                 bind:this={textareaEl}
                 onpaste={attachmentInput.onpaste}
-                class="w-full max-sm:h-[clamp(5rem,calc(100dvh-36rem),16rem)] {inputClass}"
-            ></textarea>
+                aria-label="内容"
+                class="block w-full {inputClass}"></textarea>
         </div>
-        <div class="mb-4" role="group" aria-labelledby="edit-tags-label">
-            <p id="edit-tags-label" class={fieldLabelClass}>タグ</p>
+        <div class="mb-4" role="group" aria-label="タグ">
             <TagEditor
                 bind:tags={localTags}
                 bind:input={localTagInput}
@@ -436,10 +433,10 @@
             <AttachmentPicker onAdd={handleAddAttachments} />
         </div>
         <div class="mb-4">
-            <label class={fieldLabelClass} for="edit-move-to">リスト</label>
             <select
                 id="edit-move-to"
                 bind:value={localMoveTo}
+                aria-label="リスト"
                 class="w-full {inputClass}"
             >
                 {#each lists as l (l.id)}

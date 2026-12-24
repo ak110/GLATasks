@@ -368,7 +368,7 @@ test.describe("狭い画面の長い名前", () => {
     }
   });
 
-  test("360x740でタスクの編集を開くと、確定までの全部の操作がスクロールせずに見える", async ({
+  test("360x740でタスクの編集を開くと、確定までの全部の操作がスクロールせずに見え、低い画面でも内容欄は10行ある", async ({
     page,
     browser,
   }) => {
@@ -388,6 +388,18 @@ test.describe("狭い画面の長い名前", () => {
       ]) {
         await expect(target).toBeInViewport({ ratio: 1 });
       }
+      for (const name of ["内容", "タグ", "リスト"]) {
+        await expect(dialog.getByText(name, { exact: true })).toHaveCount(0);
+      }
+      await page.setViewportSize({ width: 360, height: 640 });
+      const lineHeight = 24;
+      expect(
+        (await requireBoundingBox(dialog.getByLabel("内容"))).height,
+      ).toBeGreaterThanOrEqual(10 * lineHeight);
+      await expectReachable(
+        page,
+        dialog.getByRole("button", { name: "保存して閉じる" }),
+      );
       await page.keyboard.press("Escape");
     } finally {
       await cleanupTestList(browser, listName);
