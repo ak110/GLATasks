@@ -71,7 +71,7 @@ describe("TaskItem", () => {
     expect(screen.getByText("重要")).toBeInTheDocument();
   });
 
-  it("添付ファイルがあるとき📎アイコンが表示される", () => {
+  it("添付ファイルがあるとき添付アイコンが表示される", () => {
     render(TaskItem, {
       props: {
         task: makeTask({
