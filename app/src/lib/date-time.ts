@@ -1,8 +1,13 @@
 export const SCHEDULE_TIMEZONE = "Asia/Tokyo";
 export const SCHEDULE_UTC_OFFSET_MS = 9 * 3600 * 1000;
 
+// pyfltr: allow-comment — 単項マイナスはUTCで-0を返し、JSONに保存して読み直した0と一致しなくなるため、0から引く。
+function utcOffsetMinutesOf(date: Date): number {
+  return 0 - date.getTimezoneOffset();
+}
+
 export function getUtcOffsetMinutes(): number {
-  return -new Date().getTimezoneOffset();
+  return utcOffsetMinutesOf(new Date());
 }
 
 export function getDeviceTimeZone() {
@@ -19,7 +24,7 @@ export function utcOffsetMinutesAt(localMinute: string, near: Date): number {
     .split(/[/ :]/)
     .map(Number);
   const wall = Date.UTC(year, month - 1, day, hour, minute);
-  const nearOffset = -near.getTimezoneOffset();
+  const nearOffset = utcOffsetMinutesOf(near);
   const candidate = wall - nearOffset * 60_000;
   if (
     Math.abs(candidate - near.getTime()) < 24 * 3600_000 &&
@@ -40,7 +45,7 @@ export function formatLocalMinute(value: Date | string): string {
 }
 
 export function formatLocalIso(date: Date): string {
-  const offset = -date.getTimezoneOffset();
+  const offset = utcOffsetMinutesOf(date);
   const minutes = Math.abs(offset);
   const zone = `${offset < 0 ? "-" : "+"}${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`;
   const local = new Date(date.getTime() + offset * 60_000);
