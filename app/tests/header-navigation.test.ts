@@ -37,6 +37,24 @@ test.describe("ヘッダーのナビゲーション", () => {
     }
   });
 
+  test("ブラウザーが描く部品も、選んだ配色に切り替えた直後からそろう", async ({
+    page,
+  }) => {
+    const html = page.locator("html");
+    const toggle = page.getByTestId("theme-toggle");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await openPage(page, "tasks");
+    await expect(html).toHaveCSS("color-scheme", "dark");
+    await toggle.click();
+    await expect(html).toHaveCSS("color-scheme", "light");
+    await toggle.click();
+    await expect(html).toHaveCSS("color-scheme", "dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(html).toHaveCSS("color-scheme", "dark");
+    await toggle.click();
+    await expect(html).toHaveCSS("color-scheme", "light");
+  });
+
   test("現在の画面の項目だけをリンクにしない", async ({ page }) => {
     for (const currentPage of PAGE_NAMES) {
       await openPage(page, currentPage);
