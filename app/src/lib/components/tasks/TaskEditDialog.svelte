@@ -451,7 +451,7 @@
             <CancelButton />
             <Button
                 onclick={() => handleSubmit(false)}
-                disabled={!!saving}
+                busy={!!saving}
                 variant="secondary"
                 size="lg"
                 data-testid="task-edit-save-btn"
@@ -461,7 +461,7 @@
             </Button>
             <Button
                 onclick={() => handleSubmit(true)}
-                disabled={!!saving}
+                busy={!!saving}
                 variant="primary"
                 size="lg"
                 data-testid="task-edit-save-close-btn"

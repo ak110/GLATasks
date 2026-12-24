@@ -1025,5 +1025,37 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         expect(screen.queryByTestId("calorie-unsaved")).not.toBeInTheDocument();
       },
     );
+
+    it("端末に保存できない時も、続けて失敗した内容を画面を移っても残し、送り直せる", async () => {
+      const onCreate = vi.fn<() => Promise<void>>().mockResolvedValue();
+      const failedCount = () =>
+        screen.queryAllByRole("button", { name: /を再送信$/ }).length;
+      const setItem = vi
+        .spyOn(Storage.prototype, "setItem")
+        .mockImplementation(() => {
+          throw new Error("容量不足");
+        });
+      try {
+        const view = open(onCreate);
+        for (const count of [1, 2]) {
+          const save = Promise.withResolvers<void>();
+          onCreate.mockReturnValueOnce(save.promise);
+          await send();
+          await fireEvent.input(name(), { target: { value: "飲料" } });
+          save.reject(new Error("失敗"));
+          await waitFor(() => expect(failedCount()).toBe(count));
+        }
+        view.unmount();
+        open(onCreate);
+        for (const count of [1, 0]) {
+          await fireEvent.click(
+            screen.getAllByRole("button", { name: /を再送信$/ })[0],
+          );
+          await waitFor(() => expect(failedCount()).toBe(count));
+        }
+      } finally {
+        setItem.mockRestore();
+      }
+    });
   });
 });

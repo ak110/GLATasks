@@ -364,7 +364,7 @@
             <CancelButton />
             <Button
                 type="submit"
-                disabled={submitting}
+                busy={submitting}
                 variant="primary"
                 size="lg"
                 data-testid="timer-submit-btn"

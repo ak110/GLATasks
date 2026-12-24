@@ -66,6 +66,8 @@
     let formTagInput = $state("");
     let startDate = $state.raw(startDateOf(undefined));
     let formSession = 0;
+    let listEl = $state<HTMLElement>();
+    let addButtonEl = $state<HTMLButtonElement | null>(null);
     let pending = $state(false);
 
     const draft = createDraft({
@@ -192,9 +194,22 @@
     }
 
     function closeForm() {
+        const edited =
+            formTarget === null || formTarget === "new"
+                ? undefined
+                : formTarget.id;
         formSession++;
         draft.close();
         formTarget = null;
+        void focusList(edited);
+    }
+
+    async function focusList(edited: ScheduleInfo["id"] | undefined) {
+        await tick();
+        const editButton = listEl?.querySelector<HTMLElement>(
+            `[data-schedule-id="${edited}"] button`,
+        );
+        (editButton ?? addButtonEl)?.focus();
     }
 
     async function handleRecurrenceSubmit(rrule: string) {
@@ -355,15 +370,18 @@
                 onRetry={() => schedulesQuery.refetch()}
             />
         {:else if !schedulesQuery.isPending}
-            <ScheduleList
-                {schedules}
-                onEdit={openEditForm}
-                onToggle={handleToggle}
-                onDelete={requestDelete}
-            />
+            <div bind:this={listEl}>
+                <ScheduleList
+                    {schedules}
+                    onEdit={openEditForm}
+                    onToggle={handleToggle}
+                    onDelete={requestDelete}
+                />
+            </div>
         {/if}
         <Button
             onclick={openNewForm}
+            bind:element={addButtonEl}
             variant="primary"
             class="mt-4 w-full"
             data-testid="schedule-add-btn"

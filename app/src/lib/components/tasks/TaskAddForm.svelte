@@ -41,7 +41,10 @@
     let tagInput = $state("");
     let missingFiles = $state<string[]>([]);
     let textareaEl = $state<HTMLTextAreaElement>();
+    let formEl = $state<HTMLFormElement>();
     let formFocused = $state(false);
+    let pointerDown = false;
+    let leaving = false;
     let tags = $state<TagInfo[]>([]);
     let selectedAttachments = $state<File[]>([]);
     let isTodo = $state(false);
@@ -92,7 +95,22 @@
         ) {
             return;
         }
-        formFocused = false;
+        leaving = true;
+        if (!pointerDown) collapseAfterClick();
+    }
+
+    // pyfltr: allow-comment — 押している間に欄が縮むと、押した先の位置がずれてクリックが外れる。
+    function collapseAfterClick() {
+        setTimeout(() => {
+            if (!leaving) return;
+            leaving = false;
+            if (!formEl?.contains(document.activeElement)) formFocused = false;
+        });
+    }
+
+    function handlePointerEnd() {
+        pointerDown = false;
+        if (leaving) collapseAfterClick();
     }
 
     async function handleSubmit(e: Event) {
@@ -130,6 +148,12 @@
     }
 </script>
 
+<svelte:window
+    onpointerdowncapture={() => (pointerDown = true)}
+    onpointerupcapture={handlePointerEnd}
+    onpointercancelcapture={handlePointerEnd}
+/>
+
 <div
     class="max-h-[calc(100%-16rem)] shrink-0 overflow-y-auto px-3 pb-3 sm:[scrollbar-gutter:stable] sm:px-4 sm:pb-4 {attachmentInput.isDragOver
         ? FILE_DROP_HIGHLIGHT_CLASSES
@@ -143,6 +167,7 @@
 >
     <!-- eslint-disable-next-line glatasks/shared-ui -- 入力欄と添付・TODOの指定を1つの枠で囲み、枠の余白を入力欄に持たせる -->
     <form
+        bind:this={formEl}
         data-draft
         onsubmit={handleSubmit}
         class="flex flex-col gap-2 rounded border border-gray-300 bg-white focus-within:border-blue-500 dark:border-gray-600 dark:bg-gray-800"

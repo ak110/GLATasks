@@ -34,5 +34,5 @@ export function buttonClass(
   variant: ButtonVariant,
   size: ButtonSize = "md",
 ): string {
-  return `cursor-pointer rounded border text-base disabled:cursor-not-allowed disabled:opacity-50 ${sizeClasses[size]} ${variantClasses[variant]}`;
+  return `cursor-pointer rounded border text-base disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${sizeClasses[size]} ${variantClasses[variant]}`;
 }

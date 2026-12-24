@@ -1,4 +1,10 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import {
   addItem,
   openCalories,
@@ -27,6 +33,12 @@ async function openWhenReady(page: Page, path: string) {
 async function selectList(page: Page, name: string) {
   await page.getByTestId("list-select-btn").filter({ hasText: name }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+}
+
+async function openSchedules(page: Page, list: string) {
+  const row = page.getByTestId("list-item").filter({ hasText: list });
+  await row.getByTestId("list-menu-btn").click();
+  await page.getByTestId("list-schedules-btn").click();
 }
 
 const addBody = (page: Page) =>
@@ -179,6 +191,79 @@ test.describe("タスクの書きかけ", () => {
     await expect(editor.getByText(NOTICE)).toHaveCount(0);
   });
 
+  test("空の追加欄を開いたまま、一覧の編集を1回押すと開く", async ({
+    page,
+  }) => {
+    const title = uniqueTestName("すぐ開く");
+    const form = page.getByTestId("task-add-form");
+    const row = page.getByTestId("task-item").filter({ hasText: title });
+    await openWhenReady(page, "/");
+    await selectList(page, lists[0]);
+    await addTask(page, title);
+    await addBody(page).click();
+    await expect(form.getByTestId("task-add-todo-checkbox")).toBeVisible();
+    await row.getByTestId("task-edit-btn").click();
+    await expect(
+      page.getByRole("dialog", { name: "タスクの編集" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(form.getByTestId("task-add-todo-checkbox")).toHaveCount(0);
+    await addBody(page).click();
+    await expect(form.getByTestId("task-add-todo-checkbox")).toBeVisible();
+    await page.keyboard.press("Shift+Tab");
+    await expect(form.getByTestId("task-add-todo-checkbox")).toHaveCount(0);
+  });
+
+  test("保存を待つ間も失敗した後も、押したボタンにフォーカスが残り、送り直せる", async ({
+    page,
+  }) => {
+    const title = uniqueTestName("フォーカス");
+    await openWhenReady(page, "/");
+    await selectList(page, lists[0]);
+    await addTask(page, title);
+
+    async function failThenRetry(procedure: string, button: Locator) {
+      let respond = () => {};
+      const held = new Promise<void>((resolve) => (respond = resolve));
+      const matches = (url: URL) => isTrpcUrl(url.toString(), procedure);
+      await page.route(matches, async (route) => {
+        await held;
+        await route.fulfill({ status: 500 });
+      });
+      await button.click();
+      await expect(button).toBeDisabled();
+      await expect(button).toBeFocused();
+      respond();
+      await expect(button).toBeEnabled();
+      await expect(button).toBeFocused();
+      await page.unroute(matches);
+      const saved = waitForSuccessfulMutationResponse(page, procedure);
+      await page.keyboard.press("Enter");
+      await saved;
+    }
+
+    const row = page.getByTestId("task-item").filter({ hasText: title });
+    await row.getByTestId("task-edit-btn").click();
+    await page.locator("#edit-text").fill(`${title}の変更`);
+    await failThenRetry("tasks.update", page.getByTestId("task-edit-save-btn"));
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await openSchedules(page, lists[0]);
+    const dialog = page.getByTestId("schedule-dialog");
+    await dialog.getByTestId("schedule-add-btn").click();
+    await dialog.getByTestId("schedule-title-input").fill(title);
+    await failThenRetry(
+      "schedules.create",
+      dialog.getByTestId("recur-submit-btn"),
+    );
+    await expect(dialog.getByTestId("schedule-add-btn")).toBeFocused();
+    await dialog.getByTestId("schedule-edit-btn").click();
+    await expect(dialog.getByTestId("schedule-title-input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog.getByTestId("schedule-edit-btn")).toBeFocused();
+  });
+
   test("リスト名の変更に失敗しても、入力した名前を残して送り直せる", async ({
     page,
   }) => {
@@ -192,7 +277,7 @@ test.describe("タスクの書きかけ", () => {
     await dialog.getByLabel("リスト名").fill(`${lists[1]}改`);
     await dialog.getByRole("button", { name: "保存" }).click();
     await expect(dialog.getByRole("button", { name: "保存" })).toBeEnabled();
-    await expect(dialog.getByLabel("リスト名")).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "保存" })).toBeFocused();
     await expect(dialog.getByLabel("リスト名")).toHaveValue(`${lists[1]}改`);
     await page.unroute(isRename);
     await dialog.getByLabel("リスト名").fill(lists[1]);
@@ -331,9 +416,7 @@ test("定期TODOの追加を開くとタイトルを入力でき、書きかけ�
   await setupTestLists(browser, [list]);
   try {
     await openWhenReady(page, "/");
-    const row = page.getByTestId("list-item").filter({ hasText: list });
-    await row.getByTestId("list-menu-btn").click();
-    await page.getByTestId("list-schedules-btn").click();
+    await openSchedules(page, list);
     await page.getByTestId("schedule-add-btn").click();
     const title = page.getByTestId("schedule-title-input");
     await expect(title).toBeFocused();

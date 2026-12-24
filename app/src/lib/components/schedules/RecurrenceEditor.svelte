@@ -174,7 +174,7 @@
         <CancelButton />
         <Button
             type="submit"
-            disabled={pending}
+            busy={pending}
             variant="primary"
             size="lg"
             data-testid="recur-submit-btn"

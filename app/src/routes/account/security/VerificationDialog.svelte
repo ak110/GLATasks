@@ -44,6 +44,7 @@
 
     async function submit(event: SubmitEvent) {
         event.preventDefault();
+        if (busy) return;
         busy = true;
         error = "";
         try {
@@ -112,7 +113,7 @@
                 class="w-full {inputClass}"
                 autocomplete="current-password"
                 bind:value={password}
-                disabled={busy}
+                readonly={busy}
                 data-testid="current-password"
             />
         {:else if !(passwordEnabled && hasPasskeys)}
@@ -125,7 +126,8 @@
                 type="submit"
                 variant="primary"
                 size="lg"
-                disabled={busy || (usePassword && !password)}
+                disabled={usePassword && !password}
+                {busy}
                 data-testid="verification-submit"
             >
                 確認して続ける

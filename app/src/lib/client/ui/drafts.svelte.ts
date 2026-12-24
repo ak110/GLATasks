@@ -15,6 +15,8 @@ let userId: number | undefined;
 let failureNotified = false;
 const aliases = new SvelteMap<string, string>();
 const files = new SvelteMap<string, File[]>();
+// pyfltr: allow-comment — 端末に保存できなかった内容。再読み込みするまでは、画面を移っても失わない。
+const unsaved = new SvelteMap<string, object>();
 // pyfltr: allow-comment — 応答を待っている送信。画面を開き直しても二重に送らず、結果が決まるまで書きかけを消さない。
 const inFlight = new SvelteSet<string>();
 type Outcome = "saved" | "failed";
@@ -105,17 +107,17 @@ export async function submitDraft(
 
 // pyfltr: allow-comment — 送れなかった追加のように、入力欄の外に残す内容を、同じ利用者の保存先で読み書きする。
 export function readKept<T>(key: string): T | undefined {
-  return load(key) as T | undefined;
+  const target = storageKey(key);
+  return ((target && unsaved.get(target)) ?? load(key)) as T | undefined;
 }
 
-export function writeKept(key: string, value: object | undefined): boolean {
+export function writeKept(key: string, value: object | undefined): void {
   const target = storageKey(key);
-  if (!target) return false;
-  let kept = true;
+  if (!target) return;
+  unsaved.delete(target);
   if (value === undefined) remove(key);
-  else kept = save(key, value);
+  else if (!save(key, value)) unsaved.set(target, value);
   for (const listener of itemListeners) listener(target);
-  return kept;
 }
 
 export function watchKept(key: string, onChange: () => void): () => void {

@@ -126,7 +126,7 @@ describe("PromptDialog", () => {
     await fireEvent.input(field, { target: { value: "新しい名前" } });
     const button = screen.getByRole("button", { name: "保存" });
     await fireEvent.click(button);
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     await fireEvent.submit(field.closest("form")!);
     expect(onSubmit).toHaveBeenCalledOnce();
     save.resolve();

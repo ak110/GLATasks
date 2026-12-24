@@ -24,7 +24,9 @@ describe("TimerEditDialog", () => {
       },
     });
     const submit = screen.getByTestId("timer-submit-btn");
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    submit.focus();
+    expect(submit).toHaveFocus();
     await fireEvent.submit(submit.closest("form")!);
     expect(onSubmit).not.toHaveBeenCalled();
   });

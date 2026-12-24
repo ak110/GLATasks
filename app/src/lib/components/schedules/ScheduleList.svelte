@@ -24,6 +24,7 @@
         <li
             class="flex items-center justify-between gap-2 {rowCardClass}"
             data-testid="schedule-item"
+            data-schedule-id={schedule.id}
             class:opacity-50={!schedule.enabled}
         >
             <div class="min-w-0 flex-1">

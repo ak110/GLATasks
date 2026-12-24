@@ -240,6 +240,7 @@ test.describe("timers", () => {
       await page.getByTestId("timer-submit-btn").click();
       await started;
       await expect(page.getByTestId("timer-submit-btn")).toBeDisabled();
+      await expect(page.getByTestId("timer-submit-btn")).toBeFocused();
       await page.getByTestId("timer-name-input").fill("保存完了前の新入力");
       await page
         .getByTestId("timer-submit-btn")

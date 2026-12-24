@@ -87,7 +87,8 @@
         <CancelButton />
         <Button
             onclick={handleSubmit}
-            disabled={!selectedTargetId || submitting}
+            disabled={!selectedTargetId}
+            busy={submitting}
             variant="danger"
             size="lg"
         >

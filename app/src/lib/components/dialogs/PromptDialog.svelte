@@ -63,8 +63,6 @@
             return;
         }
         const request = Symbol();
-        // pyfltr: allow-comment — 押したボタンを無効にすると、フォーカスがダイアログの外へ出る。
-        inputEl?.focus();
         submitting = request;
         try {
             await onSubmit(value);
@@ -109,7 +107,7 @@
             </Button>
             <Button
                 type="submit"
-                disabled={submitting !== undefined}
+                busy={submitting !== undefined}
                 variant="primary"
                 size="lg"
             >
