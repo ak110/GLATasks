@@ -96,6 +96,11 @@ test.describe("通信できない間のタスク", () => {
     await edited.getByRole("checkbox").click();
     await edited.getByRole("checkbox").click();
     await expect(edited.getByRole("checkbox")).toBeChecked();
+    const editor = page.getByRole("dialog", { name: "タスクの編集" });
+    await edited.getByTestId("task-edit-btn").click();
+    await editor.getByLabel("内容").fill(`書きかけ_${stamp}`);
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
     await editTask(page, `既存_${stamp}`, `既存の変更_${stamp}`);
     await expect(
       taskRow(page, `既存の変更_${stamp}`).getByTestId("unsent-icon"),
@@ -105,6 +110,9 @@ test.describe("通信できない間のタスク", () => {
     await context.setOffline(false);
     await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
     await expect(page.getByTestId("unsent-failures")).toHaveCount(0);
+    await edited.getByTestId("task-edit-btn").click();
+    await expect(editor.getByLabel("内容")).toHaveValue(`書きかけ_${stamp}`);
+    await page.keyboard.press("Escape");
 
     const other = await openOtherDevice(browser);
     try {
@@ -152,6 +160,41 @@ test.describe("通信できない間のタスク", () => {
     await reopened.reload();
     await expect(taskRow(reopened, `閉じる前の変更_${stamp}`)).toHaveCount(1);
     await expect(taskRow(reopened, stamp)).toHaveCount(1);
+  });
+
+  test("追加の応答を待つ間に閉じても、開き直した画面が追加を送り直す", async ({
+    page,
+    context,
+  }) => {
+    const text = `応答待ち_${uniqueTestName("e2e")}`;
+    await openList(page, listName);
+    const requested = page.waitForRequest((request) =>
+      isTrpcUrl(request.url(), "tasks.create"),
+    );
+    await context.route("**/api/trpc/**", async (route) => {
+      if (!isTrpcUrl(route.request().url(), "tasks.create"))
+        await route.continue();
+    });
+    const form = page.getByTestId("task-add-form");
+    await form.locator("textarea").fill(text);
+    await form.locator('button[type="submit"]').click();
+    await requested;
+    await page.close();
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+
+    const reopened = await context.newPage();
+    const resent = reopened.waitForRequest((request) =>
+      isTrpcUrl(request.url(), "tasks.create"),
+    );
+    await openList(reopened, listName);
+    await resent;
+    await expect(taskRow(reopened, text)).toHaveCount(1, SENT_TIMEOUT);
+    await expect(reopened.getByTestId("unsent-icon")).toHaveCount(
+      0,
+      SENT_TIMEOUT,
+    );
+    await reopened.reload();
+    await expect(taskRow(reopened, text)).toHaveCount(1);
   });
 
   test("別の端末も同じ本文を変えていたら両方を残して知らせ、上書きか破棄を選べる", async ({

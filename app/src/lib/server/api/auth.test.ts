@@ -48,7 +48,10 @@ describeDb("利用者の登録と認証", () => {
   it("ユーザーIDの大文字・小文字や末尾の空白を変えても、同じアカウントの失敗として数える", async () => {
     const name = `auth${randomUUID().replaceAll("-", "").slice(0, 24)}`;
     userIds.push((await registerUser(name, "password-1")).id);
-    const admit = createLoginThrottle();
+    const throttle = createLoginThrottle();
+    // pyfltr: allow-comment — 照合が遅い時に1秒の待ちが過ぎて結果が変わらないよう、時刻を止める。
+    const admit: typeof throttle = (source, account) =>
+      throttle(source, account, 0);
     const variants = [name, name.toUpperCase(), `${name} `, name, `${name}  `];
     for (const [index, user] of variants.entries())
       expect(

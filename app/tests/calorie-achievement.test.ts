@@ -5,6 +5,7 @@ import {
   openCaloriesAsNewUser,
   confirmedDay,
   bulkCreate,
+  bulkCreateBetween,
   addRecordNow,
 } from "./helpers/calorie-page";
 test.describe("calories achievement", () => {
@@ -107,6 +108,41 @@ test.describe("calories achievement", () => {
       await expect(
         page.getByTestId("calorie-achievement-day").nth(0),
       ).toHaveAttribute("data-status", "missed");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("日本時間の端末では、日本時間の午前4時からの記録だけを今日の分に数える", async ({
+    browser,
+  }) => {
+    const { context, page } = await openCaloriesAsNewUser(browser, {
+      timezoneId: "Asia/Tokyo",
+    });
+    try {
+      const today = Date.now() + (9 - 4) * 3_600_000;
+      const [yesterdayDate, todayDate] = [today - 86_400_000, today].map(
+        (millis) => new Date(millis).toISOString().slice(0, 10),
+      );
+      await addItem(page, "昨日の夜食", "1000");
+      await addItem(page, "今日の朝食", "100");
+      await bulkCreateBetween(
+        page,
+        "昨日の夜食",
+        yesterdayDate,
+        yesterdayDate,
+        "23:00",
+      );
+      await bulkCreateBetween(
+        page,
+        "今日の朝食",
+        todayDate,
+        todayDate,
+        "04:00",
+      );
+      await expect(
+        page.getByTestId("calorie-achievement-remaining"),
+      ).toHaveText("あと 1,515 kcal");
     } finally {
       await context.close();
     }

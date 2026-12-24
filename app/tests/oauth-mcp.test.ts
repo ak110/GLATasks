@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { BASE_URL } from "./helpers/common";
+import { BASE_URL, cleanupTestList, uniqueTestName } from "./helpers/common";
 
 test("OAuth登録から認可とトークン交換を経てMCPへ接続できる", async ({
   page,
+  browser,
 }) => {
   const unauthenticated = await page.request.post("/mcp", { data: {} });
   expect(unauthenticated.status()).toBe(401);
@@ -89,12 +90,13 @@ test("OAuth登録から認可とトークン交換を経てMCPへ接続できる
   expect(token.token_type).toBe("Bearer");
   expect(token.access_token).toBeTruthy();
 
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token.access_token}`,
+    Accept: "application/json, text/event-stream",
+    "Content-Type": "application/json",
+  };
   const initialized = await page.request.post("/mcp", {
-    headers: {
-      Authorization: `Bearer ${token.access_token}`,
-      Accept: "application/json, text/event-stream",
-      "Content-Type": "application/json",
-    },
+    headers,
     data: {
       jsonrpc: "2.0",
       id: 1,
@@ -108,6 +110,46 @@ test("OAuth登録から認可とトークン交換を経てMCPへ接続できる
   });
   expect(initialized.ok()).toBe(true);
   expect(await initialized.text()).toContain("result");
+  headers["mcp-session-id"] = initialized.headers()["mcp-session-id"];
+  await page.request.post("/mcp", {
+    headers,
+    data: { jsonrpc: "2.0", method: "notifications/initialized" },
+  });
+
+  const callTool = async (name: string, args: object) => {
+    const response = await page.request.post("/mcp", {
+      headers,
+      data: {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name, arguments: args },
+      },
+    });
+    const data = /^data: (\{.*)$/m.exec(await response.text())?.[1];
+    const { result } = JSON.parse(data ?? "{}");
+    expect(result?.isError ?? false).toBe(false);
+    return JSON.parse(result.content[0].text);
+  };
+  const listName = uniqueTestName("MCPのリスト");
+  const { listId } = await callTool("lists.create", { title: listName });
+  try {
+    await callTool("tasks.create", {
+      listId,
+      text: "MCPから追加\n備考",
+      tags: [{ name: "外部", color: "red" }],
+      kind: "todo",
+    });
+    await page.goto(`/#${listId}`);
+    const row = page
+      .getByTestId("task-item")
+      .filter({ hasText: "MCPから追加" });
+    await expect(row).toContainText("備考");
+    await expect(row.getByTestId("task-tags")).toContainText("外部");
+    await expect(row).toContainText("TODO");
+  } finally {
+    await cleanupTestList(browser, listName);
+  }
 });
 
 async function authorizationRequest(

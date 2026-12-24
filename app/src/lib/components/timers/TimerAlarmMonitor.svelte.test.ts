@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
         startedAt: "2026-01-01T00:00:00.000Z",
         running: true,
         remainingSeconds: 2,
-        ringSeconds: 1,
+        ringSeconds: 2,
       },
     ],
   },
@@ -37,14 +37,25 @@ vi.mock("#lib/client/sse/sse-subscribe.ts", () => ({
 vi.mock("#lib/client/ui/notification-layer.ts", () => ({
   notificationLayer: vi.fn(),
 }));
-vi.mock("#lib/client/timers/beep.ts", () => ({
-  startLoopBeep: vi.fn(),
-  stopLoopBeep: vi.fn(),
-}));
+const silence = vi.fn(async () => undefined);
+const sound = vi.fn();
+class FakeAudioContext {
+  currentTime = 0;
+  destination = {};
+  close = silence;
+  createOscillator = () => ({
+    frequency: { value: 0 },
+    connect: vi.fn(),
+    start: sound,
+    stop: vi.fn(),
+  });
+  createGain = () => ({ gain: { value: 0 }, connect: vi.fn() });
+}
 
-it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知する", async () => {
+it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知し、設定した秒数だけ鳴らす", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+  vi.stubGlobal("AudioContext", FakeAudioContext);
   setServerOffset(100);
   mocks.refetch.mockImplementation(async () => setServerOffset(0));
   try {
@@ -54,11 +65,21 @@ it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知�
     expect(mocks.stop).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(screen.getByText("作業 完了")).toBeInTheDocument();
-    expect(mocks.stop).toHaveBeenCalledOnce();
+    expect(mocks.stop).toHaveBeenCalledExactlyOnceWith({
+      timerId: 1,
+      startedAt: "2026-01-01T00:00:00.000Z",
+    });
     expect(mocks.refetch).toHaveBeenCalledTimes(2);
+    await vi.dynamicImportSettled();
+    expect(sound).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(silence).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(silence).toHaveBeenCalledOnce();
     unmount();
   } finally {
     setServerOffset(0);
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   }
 });

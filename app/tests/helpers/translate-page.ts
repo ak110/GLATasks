@@ -366,8 +366,12 @@ export async function installAiStubs(
 
       static async create(options: {
         expectedInputs?: { languages: string[] }[];
+        initialPrompts?: { role: string; content: string }[];
         monitor?: unknown;
       }) {
+        // pyfltr: allow-comment — 指示のないモデルは翻訳せずに返事をする。
+        if (!options.initialPrompts?.some(({ content }) => content))
+          throw new Error("missing translation instruction");
         state.promptCreateCount += 1;
         state.promptCreateActivationIds.push(activeActivationId);
         if (

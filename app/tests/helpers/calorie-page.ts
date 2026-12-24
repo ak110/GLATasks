@@ -7,6 +7,7 @@ import {
 import {
   expect,
   type Browser,
+  type BrowserContextOptions,
   type Locator,
   type Page,
 } from "@playwright/test";
@@ -103,9 +104,15 @@ export async function createContext(browser: Browser) {
   return browser.newContext(makeContextOptions());
 }
 
-export async function openCaloriesAsNewUser(browser: Browser) {
+export async function openCaloriesAsNewUser(
+  browser: Browser,
+  options: BrowserContextOptions = {},
+) {
   const context = await browser.newContext(
-    makeContextOptions({ storageState: { cookies: [], origins: [] } }),
+    makeContextOptions({
+      storageState: { cookies: [], origins: [] },
+      ...options,
+    }),
   );
   const page = await context.newPage();
   const userId = `cal${uniqueTestName("e2e").replaceAll("_", "")}${Math.random().toString(36).slice(2, 6)}`;
@@ -133,10 +140,26 @@ export async function bulkCreate(
   fromDaysAgo: number,
   toDaysAgo: number,
 ): Promise<void> {
+  await bulkCreateBetween(
+    page,
+    itemName,
+    confirmedDay(fromDaysAgo),
+    confirmedDay(toDaysAgo),
+    "12:00",
+  );
+}
+
+export async function bulkCreateBetween(
+  page: Page,
+  itemName: string,
+  startDate: string,
+  endDate: string,
+  time: string,
+): Promise<void> {
   const createForm = page.getByTestId("calorie-bulk-create-form");
-  await createForm.getByLabel("開始日").fill(confirmedDay(fromDaysAgo));
-  await createForm.getByLabel("終了日").fill(confirmedDay(toDaysAgo));
-  await createForm.getByLabel("時刻").fill("12:00");
+  await createForm.getByLabel("開始日").fill(startDate);
+  await createForm.getByLabel("終了日").fill(endDate);
+  await createForm.getByLabel("時刻").fill(time);
   await createForm.getByLabel("品目").fill(itemName);
   const response = waitForSuccessfulMutationResponse(
     page,

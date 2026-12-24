@@ -15,6 +15,7 @@ async function insertSchedule(params: {
   rrule: string;
   created: Date;
   lastFired?: Date | null;
+  tags?: string;
 }): Promise<number> {
   const db = getDb();
   const now = new Date();
@@ -23,7 +24,7 @@ async function insertSchedule(params: {
     .values({
       list_id: params.listId,
       title: "定期TODOテスト",
-      tags: "[]",
+      tags: params.tags ?? "[]",
       rrule: params.rrule,
       last_fired: params.lastFired ?? null,
       enabled: 1,
@@ -62,21 +63,28 @@ describeDb("processSchedules", () => {
     await cleanupFixtures(createdUserIds);
   });
 
-  it("フィルフォワードで未発火分がまとめて生成される", async () => {
+  it("フィルフォワードで未発火分が、予定のタグを付けたTODOとしてまとめて生成される", async () => {
     const { userId, listId } = await createFixtureList();
     createdUserIds.push(userId);
 
     const rrule =
       "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY;INTERVAL=1";
+    const tags = '[{"name":"毎日","color":"red"}]';
     await insertSchedule({
       listId,
       rrule,
+      tags,
       created: new Date("2026-01-01T00:00:00.000Z"),
     });
 
     await processSchedules(new Date("2026-01-05T00:00:00.000Z"));
 
-    expect(await countTodoTasks(listId)).toBe(5);
+    expect(
+      await getDb()
+        .select({ text: tasks.text, kind: tasks.kind, tags: tasks.tags })
+        .from(tasks)
+        .where(eq(tasks.list_id, listId)),
+    ).toEqual(Array(5).fill({ text: "定期TODOテスト", kind: "todo", tags }));
   });
 
   it("フィルフォワード上限30件を超える分はスキップされ、last_fired が実際の最終発火予定まで進む", async () => {

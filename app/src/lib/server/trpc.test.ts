@@ -39,20 +39,6 @@ vi.mock("#lib/server/api/calories-crud.ts", async (importOriginal) => {
   };
 });
 
-vi.mock("#lib/server/api/calories-summary.ts", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("#lib/server/api/calories-summary.ts")
-    >();
-  return {
-    ...actual,
-    getCalorieSummary: vi.fn().mockResolvedValue({
-      goalKcal: 1615,
-      periods: [],
-    }),
-  };
-});
-
 vi.mock("#lib/server/sse.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#lib/server/sse.ts")>();
   return {
@@ -74,8 +60,6 @@ const { createAttachment, deleteAttachment } =
   await import("#lib/server/api/attachments.ts");
 const { createCalorieItem, getCalorieRecords } =
   await import("#lib/server/api/calories-crud.ts");
-const { getCalorieSummary } =
-  await import("#lib/server/api/calories-summary.ts");
 const { sendEvent } = await import("#lib/server/sse.ts");
 const { encryptObject } = await import("#lib/server/crypto.ts");
 
@@ -261,14 +245,6 @@ describe("caloriesルーター", () => {
       SSE_EVENTS.caloriesUpdated,
       "tab-calorie",
     );
-  });
-
-  it("集計の入力の時差をAPIへ渡す", async () => {
-    const caller = appRouter.createCaller(makeCtx(42, null));
-
-    await caller.calories.summary({ tzOffsetMinutes: 540 });
-
-    expect(getCalorieSummary).toHaveBeenCalledWith(42, 540);
   });
 
   it("品目名衝突をBAD_REQUESTへ変換する", async () => {

@@ -9,6 +9,7 @@ import {
   setupTestList,
   cleanupTestList,
 } from "./helpers/common";
+import { contextMenuPath, popupPath } from "./helpers/chrome-extension";
 import { test, expect, type Page } from "@playwright/test";
 
 const LIST_NAME = `000_shareテスト_${uniqueTestName("e2e")}`;
@@ -30,23 +31,26 @@ async function addTaggedTask(page: Page, ...tags: string[]) {
 }
 
 async function openShare(page: Page, entry: string, title: string) {
-  const params = new URLSearchParams(
-    entry === "Android共有"
-      ? { text: title }
-      : { title, url: "https://example.com/article" },
-  );
+  const url = "https://example.com/article";
   if (entry === "Android共有") {
     await page.setViewportSize({ width: 360, height: 740 });
   }
   if (entry === "ポップアップ") {
-    params.set("in_popup", "1");
+    const path = await popupPath({ title, url });
     await page.goto("/auth/login");
     await page.setContent(
-      `<iframe title="取り込み" width="500" height="500" src="/share/ingest?${params}"></iframe>`,
+      `<iframe title="取り込み" width="500" height="500" src="${path.replaceAll("&", "&amp;")}"></iframe>`,
     );
     return page.frameLocator("iframe").locator("form");
   }
-  await page.goto("/share/ingest?" + params.toString());
+  await page.goto(
+    entry === "右クリック"
+      ? contextMenuPath(
+          { linkUrl: url, selectionText: title },
+          { title: "リンクのあるページ", url: "https://example.com/" },
+        )
+      : "/share/ingest?" + new URLSearchParams({ text: title }).toString(),
+  );
   return page.locator("form");
 }
 

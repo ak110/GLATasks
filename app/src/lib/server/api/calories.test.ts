@@ -506,6 +506,9 @@ describeDb("カロリー計算API", () => {
     await processCalorieAutoRecords(new Date("2026-08-08T23:00:00.000Z"));
     expect((await consumedAts()).at(-1)).toBe("2026-08-08T23:00:00.000Z");
     expect(await consumedAts()).toHaveLength(5);
+    expect(
+      (await getAllCalorieRecords(userId)).map(({ quantity }) => quantity),
+    ).toEqual(Array(5).fill(2));
 
     await deleteCalorieAutoRecord(userId, autoRecord.id);
     expect(await getCalorieAutoRecords(userId)).toEqual([]);
