@@ -162,7 +162,7 @@
     "Zodの文面は引用符と改行を含みerror_descriptionの文字種に収まらないため、項目名だけを返す": 1
   },
   "app/src/routes/offline.html/+server.ts": {
-    "* * @fileoverview オフライン画面の配信エンドポイント * * 接続判定と検出契機の正本は connectivity-check.js に置き、?raw でインライン展開する。 * Service Worker がオフライン時に追加のスクリプトを取得できないため、キャッシュ対象を増やさない。": 1
+    "* * @fileoverview オフライン画面の配信エンドポイント * * 接続の判定と、それを始めるきっかけを変える時は、`app/src/lib/client/sse/connectivity-check.js`を編集する。 * このファイルが中身を`?raw`で読み込み、配信するHTMLの`<script>`に埋め込む。 * Service Worker がオフライン時に追加のスクリプトを取得できないため、キャッシュ対象を増やさない。": 1
   },
   "app/tests/csrf-framing.test.ts": {
     "* SSEは応答の本文が終わらず、応答全体を受け取るAPIでは取得できないため、埋め込みヘッダーの確認から外す": 1

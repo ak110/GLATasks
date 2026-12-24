@@ -1,7 +1,8 @@
 /**
  * @fileoverview オフライン画面の配信エンドポイント
  *
- * 接続判定と検出契機の正本は connectivity-check.js に置き、?raw でインライン展開する。
+ * 接続の判定と、それを始めるきっかけを変える時は、`app/src/lib/client/sse/connectivity-check.js`を編集する。
+ * このファイルが中身を`?raw`で読み込み、配信するHTMLの`<script>`に埋め込む。
  * Service Worker がオフライン時に追加のスクリプトを取得できないため、キャッシュ対象を増やさない。
  */
 
