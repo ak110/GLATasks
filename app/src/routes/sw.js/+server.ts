@@ -1,7 +1,14 @@
+import { createHash } from "node:crypto";
+import { _OFFLINE_HTML } from "../offline.html/+server.ts";
+
+// pyfltr: allow-comment — 画面の内容が変わるとこのスクリプトも変わり、端末に残る古いオフライン画面が入れ替わる。
+const OFFLINE_VERSION = createHash("sha256")
+  .update(_OFFLINE_HTML)
+  .digest("hex")
+  .slice(0, 16);
+
 const SW_SCRIPT = `\
-// offline.html/+server.ts または connectivity-check.js を変更したら更新する。
-const OFFLINE_VERSION = 8;
-const CACHE_NAME = "offline-v" + OFFLINE_VERSION;
+const CACHE_NAME = "offline-${OFFLINE_VERSION}";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {

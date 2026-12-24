@@ -8,7 +8,7 @@
 import connectivityCheckSource from "#lib/client/sse/connectivity-check.js?raw";
 import faviconDataUrl from "../../../static/img/favicon-32.png?inline";
 
-const HTML = `<!doctype html>
+export const _OFFLINE_HTML = `<!doctype html>
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
@@ -135,7 +135,7 @@ const HTML = `<!doctype html>
 </html>`;
 
 export function GET() {
-  return new Response(HTML, {
+  return new Response(_OFFLINE_HTML, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-cache",
