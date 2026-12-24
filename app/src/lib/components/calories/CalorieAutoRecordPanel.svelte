@@ -9,7 +9,7 @@
         inputClass,
         labelTextClass,
         leadTextClass,
-        menuBlueItemClass,
+        menuItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
@@ -481,7 +481,10 @@
             {#each autoRecords as autoRecord (autoRecord.id)}
                 <tr class={tableRowClass} data-testid="calorie-auto-record-row">
                     <td class="p-2">{autoRecord.timeOfDay}</td>
-                    <td class="truncate p-2" title={autoRecord.itemName}>
+                    <td
+                        class="p-2 wrap-anywhere sm:truncate"
+                        title={autoRecord.itemName}
+                    >
                         {autoRecord.itemName}
                     </td>
                     <td class="p-2 text-right">{autoRecord.quantity}</td>
@@ -527,7 +530,7 @@
                                     <button
                                         type="button"
                                         onclick={() => edit(autoRecord)}
-                                        class={menuBlueItemClass}
+                                        class={menuItemClass}
                                         role="menuitem"
                                     >
                                         編集

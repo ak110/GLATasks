@@ -8,7 +8,6 @@
 部品は`app/src/lib/components/`、`〜Class`の定義は`app/src/lib/components/ui/styles.ts`、文字・色・角丸・影の値の表は`app/src/app.css`の`@theme`にある。
 `showErrorToast()`は`app/src/lib/client/ui/toast-store.svelte.ts`、`isSubmitKey()`は`app/src/lib/client/ui/submit-key.ts`にある。
 合うものがなければ、画面に直接書かず、役割の名前で部品か定義を足して、この表にも載せる。
-アイコンは`ui/Icon.svelte`だけを使い、絵文字・記号の文字・別の体系の図形で代用しない。
 ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄・見出し・枠・表などの見た目を見つける。
 文字の色、タグの印、`ui/`と`layout/`の中、位置と動きは調べないので、検査に通っても表と見比べる。
 理由があって直接書く所だけ、抑止コメントに理由を書く。
@@ -22,26 +21,26 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 | 区画                                                | `cardClass`と`sectionTitleClass`の見出し        | 区画どうしは20px（`gap-5`・`space-y-5`）、見出しと中身は12px（`mb-3`）空ける                       |
 | 区画の中の小見出し                                  | `subsectionTitleClass`                          |                                                                                                    |
 | 枠に入れる一覧の行                                  | `rowCardClass`                                  |                                                                                                    |
-| 表                                                  | `tableClass`・`tableHeadClass`・`tableRowClass` | セルは`p-2`、数値は右寄せ、行の操作は右端の`⋯`メニューに置く                                       |
+| 表                                                  | `tableClass`・`tableHeadClass`・`tableRowClass` | セルは`p-2`、数値は右寄せ、行の操作は右端の`menu`のアイコンのメニューに置く                        |
 
 ### ボタン
 
-| 役割                                                  | 使うもの                                                                                                                                             |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 主な操作（追加・保存・ログインなど）                  | `ui/Button.svelte`の`variant="primary"`。1つのフォームか操作の群に1つだけ置く                                                                        |
-| 補助の操作（キャンセル・再試行・表示の切り替えなど）  | `variant="secondary"`                                                                                                                                |
-| 元に戻せない操作、影響の大きい操作                    | `variant="danger"`。確認ダイアログを通す                                                                                                             |
-| 青い帯の上の操作                                      | `variant="banner"`、帯に2つ並ぶ時の従の操作は`bannerSecondary`                                                                                       |
-| タイマーの開始・一時停止・時間の増減                  | `variant="timerStart"`・`timerPause`・`timerAdjust`                                                                                                  |
-| アイコンだけの操作                                    | `ui/IconButton.svelte`。`aria-label`と`title`を付ける。削除は`tone="danger"`、色の付いた面の上は`tone="inherit"`                                     |
-| アイコン                                              | `ui/Icon.svelte`。ボタンの中だけなら標準の大きさ、文字と並べる時は`size="text"`。形は`ui/icons.ts`に役割の名前で足し、Tabler Iconsの線の図形から選ぶ |
-| 選んだ状態を保つ切り替え                              | `ui/ToggleButton.svelte`                                                                                                                             |
-| ファイルを選ぶ`<label>`など、`<button>`にできない要素 | `ui/button.ts`の`buttonClass()`                                                                                                                      |
+| 役割                                                  | 使うもの                                                                                                             |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 主な操作（追加・保存・ログインなど）                  | `ui/Button.svelte`の`variant="primary"`                                                                              |
+| 補助の操作（キャンセル・再試行・表示の切り替えなど）  | `variant="secondary"`                                                                                                |
+| 元に戻せない操作、影響の大きい操作                    | `variant="danger"`。確認ダイアログを通す                                                                             |
+| 青い帯の上の操作                                      | `variant="banner"`、帯に2つ並ぶ時の従の操作は`bannerSecondary`                                                       |
+| タイマーの開始・一時停止・時間の増減                  | `variant="timerStart"`・`timerPause`・`timerAdjust`                                                                  |
+| アイコンだけの操作                                    | `ui/IconButton.svelte`。`aria-label`と`title`を付ける。削除は`tone="danger"`、色の付いた面の上は`tone="inherit"`     |
+| アイコン                                              | `ui/Icon.svelte`。ボタンの中だけなら標準の大きさ、文字と並べる時は`size="text"`。形は`ui/icons.ts`に役割の名前で足す |
+| 選んだ状態を保つ切り替え                              | `ui/ToggleButton.svelte`                                                                                             |
+| ファイルを選ぶ`<label>`など、`<button>`にできない要素 | `ui/button.ts`の`buttonClass()`                                                                                      |
 
 - 大きさは標準の`md`を使う。`size="lg"`は、ダイアログや`CardPage`の用件を終える確定と取り消しだけに使い、押しやすくする
 - `IconButton`の`size="touch"`は、スマートフォンで押す一覧の行の操作に使い、44px以上を確保する
 - `class`には、余白・幅・表示条件など置く場所の指定だけを書く
-- メニューは、`⋯`のボタンと一覧を囲む要素に`app/src/lib/actions/menu.ts`の`menuBehavior`を付け、一覧に`menuFrameClass`と`data-menu-frame`を付ける。`data-menu-frame`がないと、矢印キーとフォーカスの復帰が働かない。項目は`menuItemClass`・`menuBlueItemClass`・`menuDangerItemClass`を使う
+- メニューは、開くボタン（アイコンは表の行が`menu`、リストが`menuVertical`）と一覧を囲む要素に`app/src/lib/actions/menu.ts`の`menuBehavior`を付け、一覧に`menuFrameClass`と`data-menu-frame`を付ける。`data-menu-frame`がないと、矢印キーとフォーカスの復帰が働かない。項目は`menuItemClass`・`menuDangerItemClass`を使う
 
 ### 入力と文字
 
@@ -92,7 +91,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 | カロリーの記録・品目・自動記録の編集    | 幅があればラベルを欄の左に置く（`sideFieldsClass`・`sideFieldClass`）                        | 利用者の指定。値が入った欄でも意味が分かり、縦に長くしない                                  |
 | 翻訳画面                                | `PageBody`の`wide`で本文を1280pxまで広げる                                                   | 利用者の指定。長い文章を広い欄で読み書きする                                                |
 | タスクの編集                            | 「内容」「タグ」「リスト」のラベルを`aria-label`だけにし、内容欄は狭い幅でも10行のままにする | 利用者の指定（`20261224-131848-525.md`）                                                    |
-| タスク一覧の行の編集・コピー・▼         | どの幅でも縦1列に並べ、ほかの印を同じ列に入れない                                            | 利用者の指定（`20261224-131848-525.md`）。長文の行で、ボタンの下の余白を広げない            |
+| タスク一覧の行の編集・コピー・開閉      | どの幅でも縦1列に並べ、ほかの印を同じ列に入れない                                            | 利用者の指定（`20261224-131848-525.md`）。長文の行で、ボタンの下の余白を広げない            |
 
 ## Tailwind CSSの規約
 
@@ -105,7 +104,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
   - 通常のモバイル幅（360・390・412px）の通常状態では、検索・表示切替を含む主要操作を1行に収める。PCのナビラベルも保つ
   - 320pxなど幅が足りない状態や、検索フォーカス・読み込み表示で必要な幅が増える状態では、操作への到達性を優先する。右側の操作群を必要に応じて折り返し、高さは内容に合わせて増やす。通常状態の1行と限界時の到達性を分けて検証する
   - 折り返しで本文が欠けないよう、呼び出し元はルートレイアウトの縦flexに残りの高さの配分を任せる
-  - 今の画面の項目は、リンクにせず`text-primary`と`border-primary`の下線で示す。ほかの項目は`text-sub`と透明の下線とし、選んでも幅と高さを変えない
+  - 今の画面の項目は、リンクにせず`text-primary`と`border-b-2 border-primary`を付ける。ほかの項目は`text-sub`と`border-b-2 border-transparent`とする
 - スクロールバーの有無でヘッダー右側の操作が横へずれないよう、本文内でスクロールさせる
   - ルートレイアウト（`+layout.svelte`）は`flex h-screen flex-col`とし、バナーの領域と各ページの描画内容を縦に並べる
   - 各ページは最上位に`Header.svelte`とページ本体（`PageBody.svelte`など）を兄弟として置く。両者はルートレイアウトの縦flexの直接の子となり、ページ本体がヘッダーの実高さを除いた残りの高さを占める
@@ -127,11 +126,20 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 
 ## 文字・色・角丸の値
 
-手本と強弱の付け方は`docs/DESIGN.md`に従う。
-値は`app/src/app.css`の`@theme`（明）と`:root.dark`（暗）の1枚の表だけに書き、画面と部品は名前で選ぶ。
+手本、強弱の付け方、アイコンの選び方、文字の大きさの下限は`docs/DESIGN.md`に従う。
+値は`app/src/app.css`の`@theme`（明）と`:root.dark`（暗）の1枚の表に書き、画面と部品は名前で選ぶ。
+共通のCSSを使えない次の3か所には値の写しがあるので、表を変えたら合わせて直す。
+
+- `routes/offline.html/+server.ts`
+- `static/manifest.webmanifest`の`background_color`
+- `ui/styles.ts`の`FAVICON_BADGE_COLOR`
+
 Tailwindの既定の色・文字の大きさ・角丸・影は消してあるので、`bg-blue-600`・`text-lg`・`rounded`・`shadow`を書いても何も付かない。
+色を指定しない文字、チェックボックスの色、フォーカスの枠も`app.css`の`@layer base`で表の値にしてある。
 名前が明暗の両方の値を持つので、`dark:`で色を書き分けない。
-`app/src/lib/components/ui/theme-table.test.ts`が、表にない名前、文字のアイコン、文字の対比の不足を見つける。
+`app/src/lib/components/ui/theme-table.test.ts`は、Tailwindの既定の名前（`bg-blue-600`など）、`bg-[#…]`のような色の直書き、`.svelte`に書いた絵文字と主な記号、3か所の写しのずれ、`textPairs`に並べた組の対比の不足を見つける。
+名前の綴り違い、`text-[12px]`のような大きさの直書き、並べていない組の対比は見つけない。
+文字と面の新しい組を使う時は`textPairs`に足す。
 
 | 名前                                            | 用途                                                                      |
 | ----------------------------------------------- | ------------------------------------------------------------------------- |
@@ -145,8 +153,8 @@ Tailwindの既定の色・文字の大きさ・角丸・影は消してあるの
 | `danger-fill`・`on-danger`                      | 危険な操作の確定・件数の印・完了の通知の面／その上の文字                  |
 | `success`・`warning`（淡い面は`〜-quiet`）      | 目標内・開始／注意・一時停止・未送信                                      |
 | `focus`・`backdrop`                             | フォーカスの輪／ダイアログの後ろ                                          |
-| `text-sm`・`text-base`                          | 補足14px／本文と操作16px。これより小さくしない                            |
+| `text-sm`・`text-base`                          | 補足14px／本文と操作16px                                                  |
 | `text-xl`・`text-2xl`                           | 区画の見出し20px／画面の題名24px                                          |
 | `text-3xl`・`text-4xl`                          | 残り時間と残りkcalの数値だけ                                              |
 | `rounded-chip`・`-control`・`-block`・`-dialog` | 印4px／ボタンと入力欄6px／区画とメニュー8px／ダイアログ12px               |
-| `shadow-overlay`                                | メニュー・ダイアログ・通知など、上に重なるものだけ                        |
+| `shadow-overlay`                                | メニュー・ダイアログ・通知の影                                            |

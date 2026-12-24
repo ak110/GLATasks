@@ -112,6 +112,8 @@
     }
 
     function commitEdit() {
+        // pyfltr: allow-comment — 欄を消す時にもblurが届き、取り消した値の保存や二重の保存になるのを防ぐ。
+        if (!editing) return;
         editing = false;
         if (timer.mode === "alarm") {
             const target = parseTargetTime(editValue);
@@ -125,6 +127,11 @@
                 onSetTime(timer.id, seconds);
             }
         }
+    }
+
+    function focusEdit(input: HTMLInputElement) {
+        input.focus();
+        input.select();
     }
 
     function cancelEdit() {
@@ -206,6 +213,7 @@
                 <Icon name="alarm" size="text" /><input
                     type="time"
                     bind:value={editValue}
+                    {@attach focusEdit}
                     onblur={commitEdit}
                     onkeydown={handleEditKeydown}
                     class="text-center {inputClass}"
@@ -244,9 +252,10 @@
                 <input
                     type={timer.mode === "alarm" ? "time" : "text"}
                     bind:value={editValue}
+                    {@attach focusEdit}
                     onblur={commitEdit}
                     onkeydown={handleEditKeydown}
-                    class="rounded-control border-control bg-surface text-body focus:border-primary w-full border px-2 py-1 text-center font-mono text-3xl font-bold focus:outline-none sm:text-4xl"
+                    class="rounded-control border-control bg-surface text-body focus:border-primary -my-[5px] w-full border px-2 py-1 text-center font-mono text-3xl font-bold focus:outline-none sm:text-4xl"
                     data-testid="timer-time-input"
                 />
             {:else if timer.running}

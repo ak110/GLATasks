@@ -10,11 +10,9 @@ export const FAVICON_BADGE_COLOR = "#c9372c";
 
 export const menuFrameClass = `absolute top-full right-0 min-w-max rounded-block border border-line bg-surface py-1 text-left text-body shadow-overlay ${UI_LAYERS.menu}`;
 export const menuItemClass =
-  "block w-full cursor-pointer px-4 py-1.5 text-left hover:bg-hover disabled:cursor-not-allowed disabled:text-hint";
-export const menuBlueItemClass =
-  "block w-full cursor-pointer px-4 py-1.5 text-left text-primary hover:bg-hover";
+  "block w-full cursor-pointer px-4 py-1.5 text-left hover:bg-hover focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:text-hint";
 export const menuDangerItemClass =
-  "block w-full cursor-pointer px-4 py-1.5 text-left text-danger hover:bg-danger-quiet disabled:cursor-default disabled:text-hint disabled:hover:bg-transparent";
+  "block w-full cursor-pointer px-4 py-1.5 text-left text-danger hover:bg-danger-quiet focus-visible:-outline-offset-2 disabled:cursor-default disabled:text-hint disabled:hover:bg-transparent";
 
 export const nameAreaClass = "min-w-0 flex-1 wrap-anywhere";
 export const actionAreaClass = "shrink-0";

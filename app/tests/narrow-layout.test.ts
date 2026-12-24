@@ -121,6 +121,39 @@ test.describe("狭い画面の共通ヘッダー", () => {
         .toBeLessThanOrEqual(0);
     }
   });
+  test("右端の2つのボタンは、1行に収まらない幅390px未満のタスク画面のほかでは狭めない", async ({
+    page,
+  }) => {
+    for (const [name, width] of [
+      ["tasks", 390],
+      ["tasks", 412],
+      ["timers", 360],
+      ["calories", 320],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await openPage(page, name);
+      const [navigation, theme, account] = await Promise.all(
+        [`header-nav-${name}`, "theme-toggle", "account-menu-toggle"].map(
+          (id) => requireBoundingBox(page.getByTestId(id)),
+        ),
+      );
+      const label = `${name} ${width}px`;
+      expect.soft(theme.width, label).toBeGreaterThanOrEqual(36);
+      expect.soft(account.width, label).toBeGreaterThanOrEqual(36);
+      expect
+        .soft(
+          Math.abs(
+            navigation.y +
+              navigation.height / 2 -
+              account.y -
+              account.height / 2,
+          ),
+          label,
+        )
+        .toBeLessThan(2);
+    }
+  });
+
   test("全画面でナビゲーション・テーマ・ログアウトが画面内で操作でき、本文がヘッダーの下にある", async ({
     page,
   }) => {

@@ -7,7 +7,7 @@
         inputClass,
         labelTextClass,
         leadTextClass,
-        menuBlueItemClass,
+        menuItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
@@ -542,7 +542,7 @@
             >
                 {period.startDate}〜{period.endDate}
             </span>
-            <div class="flex gap-1">
+            <div class="flex gap-2">
                 <Button
                     disabled={windowOffset === MAX_CALORIE_WINDOW_OFFSET}
                     onclick={() => onWindowChange(windowOffset + 1)}
@@ -641,7 +641,7 @@
                 {quantityLabel}
             </label>
             {@render quantityInput()}
-            <div class="flex gap-1">
+            <div class="flex gap-2">
                 <Button type="submit" variant="primary">追加</Button>
                 <Button onclick={addDraft.discard} variant="secondary">
                     取消
@@ -825,7 +825,9 @@
                     </td>
                     <td class="p-2" title={record.itemName}>
                         <span class="flex items-center gap-1">
-                            <span class="truncate">{record.itemName}</span>
+                            <span class="min-w-0 wrap-anywhere sm:truncate">
+                                {record.itemName}
+                            </span>
                             {#if unsentIds?.has(record.id)}
                                 <UnsentIcon />
                             {/if}
@@ -872,7 +874,7 @@
                                     <button
                                         type="button"
                                         onclick={() => copy(record)}
-                                        class={menuBlueItemClass}
+                                        class={menuItemClass}
                                         data-testid="calorie-record-copy"
                                         role="menuitem"
                                     >
@@ -881,7 +883,7 @@
                                     <button
                                         type="button"
                                         onclick={() => edit(record)}
-                                        class={menuBlueItemClass}
+                                        class={menuItemClass}
                                         role="menuitem"
                                     >
                                         編集

@@ -2,6 +2,7 @@ import { readFileSync, globSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { TAG_COLOR_KEYS } from "#lib/tag-palette.ts";
+import { FAVICON_BADGE_COLOR } from "./styles.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const css = readFileSync(path.join(root, "app.css"), "utf8");
@@ -81,7 +82,7 @@ describe("値の表", () => {
     expect(found).toEqual([]);
   });
 
-  it("共通のCSSを読み込めないオフライン画面とマニフェストも、表の色だけを使う", () => {
+  it("共通のCSSを使えないオフライン画面・マニフェスト・ファビコンの印も、表の色だけを使う", () => {
     const copied = [
       "routes/offline.html/+server.ts",
       "../static/manifest.webmanifest",
@@ -93,6 +94,7 @@ describe("値の表", () => {
     );
     const table = [...Object.values(light), ...Object.values(dark)];
     expect(copied.length).toBeGreaterThan(0);
+    expect(FAVICON_BADGE_COLOR).toBe(light["danger-fill"]);
     expect(copied.filter((color) => !table.includes(color))).toEqual([]);
   });
 });

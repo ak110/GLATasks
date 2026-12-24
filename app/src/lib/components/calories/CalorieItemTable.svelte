@@ -6,7 +6,7 @@
         emptyTextClass,
         inputClass,
         labelTextClass,
-        menuBlueItemClass,
+        menuItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
@@ -382,7 +382,7 @@
             {@render kcalInput()}
             <label class="sr-only" for="calorie-item-note">備考</label>
             {@render noteInput()}
-            <div class="flex gap-1">
+            <div class="flex gap-2">
                 <Button type="submit" variant="primary">追加</Button>
             </div>
         </form>
@@ -456,9 +456,14 @@
         <tbody>
             {#each visibleItems as item (item.id)}
                 <tr class={tableRowClass} data-testid="calorie-item-row">
-                    <td class="truncate p-2" title={item.name}>{item.name}</td>
+                    <td class="p-2 wrap-anywhere sm:truncate" title={item.name}>
+                        {item.name}
+                    </td>
                     <td class="p-2 text-right">{item.kcal}</td>
-                    <td class="text-sub truncate p-2" title={item.note}>
+                    <td
+                        class="text-sub p-2 wrap-anywhere sm:truncate"
+                        title={item.note}
+                    >
                         {item.note}
                     </td>
                     <td class="p-2 text-right">
@@ -494,7 +499,7 @@
                                     <button
                                         type="button"
                                         onclick={() => edit(item)}
-                                        class={menuBlueItemClass}
+                                        class={menuItemClass}
                                         role="menuitem"
                                     >
                                         編集

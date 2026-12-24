@@ -123,7 +123,7 @@
                 value={searchQuery ?? ""}
                 oninput={(e) => onSearchChange(e.currentTarget.value)}
                 placeholder="検索..."
-                class="rounded-control border-control bg-surface text-body placeholder:text-hint focus-visible:outline-focus w-16 border px-2 py-0.5 text-base focus-visible:outline-2 focus-visible:-outline-offset-1 sm:w-28 sm:focus:w-40"
+                class="rounded-control border-control bg-surface text-body placeholder:text-hint focus-visible:outline-focus h-7.5 w-16 border px-2 py-0.5 text-base focus-visible:outline-2 focus-visible:-outline-offset-1 sm:w-28 sm:focus:w-40"
                 data-testid="search-input"
             />
         {/if}
@@ -135,7 +135,7 @@
                     onChangeShowType(
                         e.currentTarget.value as "active" | "archived" | "all",
                     )}
-                class="rounded-control border-control bg-surface text-body focus-visible:outline-focus field-sizing-content max-w-full cursor-pointer border px-1.5 py-0.5 text-base focus-visible:outline-2 focus-visible:outline-offset-2 sm:field-sizing-fixed"
+                class="rounded-control border-control bg-surface text-body focus-visible:outline-focus field-sizing-content h-7.5 max-w-full cursor-pointer border px-1.5 py-0.5 text-base focus-visible:outline-2 focus-visible:outline-offset-2 sm:field-sizing-fixed"
             >
                 <option value="active">表示中</option>
                 <option value="archived">アーカイブ</option>
@@ -145,7 +145,10 @@
         {#if themeCtx}
             <button
                 onclick={themeCtx.changeTheme}
-                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-0.5 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 py-1 text-base font-medium focus-visible:outline-2 {page ===
+                'tasks'
+                    ? 'px-0.5 min-[390px]:px-2'
+                    : 'px-2'}"
                 title="テーマ切替"
                 aria-label="テーマ切替"
                 data-testid="theme-toggle"
@@ -162,7 +165,10 @@
         >
             <button
                 type="button"
-                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-0.5 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 py-1 text-base font-medium focus-visible:outline-2 {page ===
+                'tasks'
+                    ? 'px-0.5 min-[390px]:px-2'
+                    : 'px-2'}"
                 onclick={() => (accountOpen = !accountOpen)}
                 disabled={!menuReady}
                 data-testid="account-menu-toggle"

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TimerInfo } from "#lib/types.ts";
@@ -58,5 +58,27 @@ describe("TimerCard", () => {
     });
     expect(screen.getByTestId("timer-pause-btn")).toBeInTheDocument();
     expect(screen.queryByTestId("timer-start-btn")).not.toBeInTheDocument();
+  });
+
+  it("残り時間を押すとすぐ入力でき、Enterで1回だけ保存し、Escapeでは保存しない", async () => {
+    const props = makeDefaultProps();
+    render(TimerCard, { props });
+    const open = async () => {
+      await fireEvent.click(screen.getByRole("button", { name: "00:30:00" }));
+      const input = screen.getByTestId("timer-time-input");
+      expect(input).toHaveFocus();
+      await fireEvent.input(input, { target: { value: "00:05:00" } });
+      return input;
+    };
+
+    const canceled = await open();
+    await fireEvent.keyDown(canceled, { key: "Escape" });
+    await fireEvent.blur(canceled);
+    expect(props.onSetTime).not.toHaveBeenCalled();
+
+    const saved = await open();
+    await fireEvent.keyDown(saved, { key: "Enter" });
+    await fireEvent.blur(saved);
+    expect(props.onSetTime).toHaveBeenCalledExactlyOnceWith(1, 300);
   });
 });
