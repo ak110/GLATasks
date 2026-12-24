@@ -20,8 +20,6 @@
     } from "@tanstack/svelte-query";
     import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
     import type { TagInfo, ScheduleInfo } from "#lib/types.ts";
-    import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
-    import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
     import TagEditor from "#lib/components/tasks/TagEditor.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import RecurrenceEditor from "./RecurrenceEditor.svelte";
@@ -251,8 +249,7 @@
                 unchanged
             )
                 closeForm();
-        } catch (error) {
-            showErrorToast(extractErrorMessage(error));
+        } catch {
         } finally {
             pending = false;
         }
@@ -264,9 +261,7 @@
                 scheduleId: schedule.id,
                 enabled: !schedule.enabled,
             });
-        } catch (error) {
-            showErrorToast(extractErrorMessage(error));
-        }
+        } catch {}
     }
 
     function requestDelete(schedule: ScheduleInfo) {
@@ -279,9 +274,7 @@
         if (!target) return;
         try {
             await deleteMut.mutateAsync(target.id);
-        } catch (error) {
-            showErrorToast(extractErrorMessage(error));
-        }
+        } catch {}
     }
 </script>
 
