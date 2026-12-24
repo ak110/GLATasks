@@ -581,9 +581,7 @@
     />
 
     <main
-        class="flex-1 flex-col sm:flex {isSearching
-            ? 'bg-white dark:bg-gray-800'
-            : 'bg-gray-100 dark:bg-gray-900'}"
+        class="flex-1 flex-col sm:flex {isSearching ? 'bg-surface' : 'bg-page'}"
         class:flex={shownView === "tasks"}
         class:hidden={shownView !== "tasks"}
         class:min-h-0={!isSearching}

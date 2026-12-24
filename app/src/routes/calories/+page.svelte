@@ -444,7 +444,7 @@
     {#if summaryQuery.data}
         {#if recordOverlay.unsentIds.size > 0}
             <p
-                class="mb-2 flex items-center gap-1 text-base text-gray-600 dark:text-gray-300"
+                class="text-sub mb-2 flex items-center gap-1 text-base"
                 data-testid="calorie-unsent-notice"
             >
                 <UnsentIcon />

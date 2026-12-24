@@ -225,7 +225,7 @@
     {#if data.logged_in}
         <TimerAlarmMonitor />
     {/if}
-    <div class="flex h-screen flex-col bg-gray-50 dark:bg-gray-900">
+    <div class="bg-page flex h-screen flex-col">
         <div class="relative shrink-0 {UI_LAYERS.banner}">
             <UpdateBanner />
             <ConnectivityRecoveryBanner />

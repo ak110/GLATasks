@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         actionAreaClass,
         nameAreaClass,
@@ -26,19 +27,7 @@
             aria-label="リスト一覧に戻る"
             title="戻る"
         >
-            <svg
-                class="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M15 19l-7-7 7-7"
-                />
-            </svg>
+            <Icon name="back" />
         </IconButton>
         <h2 class="{nameAreaClass} {sectionTitleClass}">
             {title}

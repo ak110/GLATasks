@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { chipClass, inputClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import type { TagInfo, TagColorKey } from "#lib/types.ts";
@@ -61,11 +62,11 @@
                     <button
                         type="button"
                         onclick={() => removeTag(tag.name)}
-                        class="cursor-pointer text-base opacity-70 hover:opacity-100"
+                        class="rounded-chip -mr-1 grid size-6 cursor-pointer place-items-center opacity-70 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-current"
                         aria-label="タグ {tag.name} を外す"
                         title="外す"
                     >
-                        ✕
+                        <Icon name="close" size="text" />
                     </button>
                 </span>
             {/each}
@@ -73,9 +74,7 @@
     {/if}
     {#if availableCandidates.length > 0}
         <div class="flex flex-col gap-1">
-            <span class="text-sm text-gray-500 dark:text-gray-400">
-                候補:
-            </span>
+            <span class="text-hint text-sm"> 候補: </span>
             <div
                 class="max-h-32 overflow-y-auto"
                 data-testid="tag-editor-candidates-list"
@@ -86,12 +85,12 @@
                             type="button"
                             onclick={() =>
                                 addTag(candidate.name, candidate.color)}
-                            class="inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-base leading-tight hover:underline {getTagColorClass(
+                            class="rounded-chip inline-flex cursor-pointer items-center gap-0.5 px-1.5 py-0.5 text-base leading-tight hover:underline {getTagColorClass(
                                 candidate.color,
                             )}"
                             data-testid="tag-editor-candidate"
                         >
-                            + {candidate.name}
+                            <Icon name="add" size="text" />{candidate.name}
                         </button>
                     {/each}
                 </div>

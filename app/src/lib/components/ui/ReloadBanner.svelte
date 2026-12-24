@@ -21,7 +21,7 @@
 </script>
 
 <div
-    class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-blue-600 px-4 py-2 text-base text-white shadow-md dark:bg-blue-700"
+    class="bg-primary text-on-primary flex flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 py-2 text-base"
     role="status"
     data-testid={testId}
 >

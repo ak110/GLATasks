@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         choiceInputClass,
         choiceLabelClass,
@@ -29,15 +30,12 @@
         >
             <div class="min-w-0 flex-1">
                 <p
-                    class="truncate font-medium text-gray-800 dark:text-gray-100"
+                    class="text-body truncate font-medium"
                     data-testid="schedule-title"
                 >
                     {schedule.title}
                 </p>
-                <p
-                    class="text-sm text-gray-500 dark:text-gray-400"
-                    data-testid="schedule-summary"
-                >
+                <p class="text-hint text-sm" data-testid="schedule-summary">
                     {describeSchedule(schedule.rrule)}
                 </p>
             </div>
@@ -58,7 +56,7 @@
                     title="編集"
                     data-testid="schedule-edit-btn"
                 >
-                    ✏️
+                    <Icon name="edit" />
                 </IconButton>
                 <IconButton
                     onclick={() => onDelete(schedule)}
@@ -67,7 +65,7 @@
                     title="削除"
                     data-testid="schedule-delete-btn"
                 >
-                    🗑️
+                    <Icon name="delete" />
                 </IconButton>
             </div>
         </li>

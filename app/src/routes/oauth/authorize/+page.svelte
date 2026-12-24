@@ -25,12 +25,12 @@
 </svelte:head>
 
 {#if data.error}<CardPage title="認可リクエストエラー">
-        <p class="text-gray-700 dark:text-gray-200">
+        <p class="text-body">
             {errorReasons[data.error] ?? "認可リクエストの内容が不正です。"}
             MCPクライアントから接続をやり直してください。
         </p>
     </CardPage>{:else if data.params}<CardPage title="アクセスを許可しますか？">
-        <p class="mb-4 text-gray-700 dark:text-gray-200">
+        <p class="text-body mb-4">
             <strong>{data.clientName}</strong>
             が GLATasks のあなたのデータへアクセスしようとしています。
         </p>

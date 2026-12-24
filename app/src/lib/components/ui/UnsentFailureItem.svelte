@@ -73,10 +73,7 @@
     }
 </script>
 
-<li
-    bind:this={listItem}
-    class="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-600"
->
+<li bind:this={listItem} class="border-line space-y-2 border-t pt-3">
     <div class="grid gap-2 sm:grid-cols-2">
         <div class="min-w-0">
             <p class="font-semibold">この端末の内容</p>

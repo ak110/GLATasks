@@ -50,11 +50,9 @@
     const AVERAGE_MARGIN_KCAL = MEAL_KCAL / 7;
 
     const toneClasses = {
-        good: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-100",
-        neutral:
-            "border-gray-200 bg-white text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100",
-        caution:
-            "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100",
+        good: "border-success/40 bg-success-quiet text-body",
+        neutral: "border-line bg-surface text-body",
+        caution: "border-warning/40 bg-warning-quiet text-body",
     } as const;
 
     function paceColorClass(dailyKcal: number): string {
@@ -91,7 +89,7 @@
                 step="1"
                 value={goalKcal}
                 data-clean-value={goalKcal}
-                class="w-28 text-right {inputClass}"
+                class="w-24 text-right {inputClass}"
             />
             <span class={leadTextClass}>kcal</span>
             <Button type="submit" variant="secondary">保存</Button>
@@ -101,7 +99,7 @@
     <div class="grid gap-3 md:grid-cols-2">
         {#if dailyPeriod && remaining}
             <article
-                class={`flex items-center gap-4 rounded border p-4 ${paceColorClass(dailyPeriod.dailyKcal)}`}
+                class={`rounded-block flex items-center gap-4 border p-4 ${paceColorClass(dailyPeriod.dailyKcal)}`}
                 data-testid="calorie-summary-1"
             >
                 <svg
@@ -166,7 +164,7 @@
         <div class="grid content-center gap-3">
             {#each averagePeriods as period (period.days)}
                 <article
-                    class={`flex flex-wrap items-baseline justify-between gap-2 rounded border p-4 ${averageColorClass(period.dailyKcal)}`}
+                    class={`rounded-block flex flex-wrap items-baseline justify-between gap-2 border p-4 ${averageColorClass(period.dailyKcal)}`}
                     data-testid={`calorie-summary-${period.days}`}
                 >
                     <h3 class={subsectionTitleClass}>

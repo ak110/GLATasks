@@ -100,7 +100,7 @@ describe("linkify", () => {
   it("URL単体（前後テキストなし）を処理できる", () => {
     const result = linkify("https://example.com");
     expect(result).toBe(
-      '<a href="https://example.com" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline dark:text-blue-400">https://example.com</a>',
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer" class="text-primary underline">https://example.com</a>',
     );
   });
 

@@ -19,18 +19,18 @@
 
     const toneClasses = {
         default:
-            "rounded text-gray-600 hover:bg-gray-200 hover:text-gray-700 focus-visible:outline-blue-500 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-gray-200",
-        danger: "rounded text-gray-600 hover:bg-red-50 hover:text-red-600 focus-visible:outline-blue-500 dark:text-gray-300 dark:hover:bg-red-900/30 dark:hover:text-red-400",
+            "rounded-control text-sub hover:bg-button-hover hover:text-body focus-visible:outline-focus",
+        danger: "rounded-control text-sub hover:bg-danger-quiet hover:text-danger focus-visible:outline-focus",
         dangerActive:
-            "rounded bg-red-100 text-red-600 ring-2 ring-red-400 hover:bg-red-200 focus-visible:outline-blue-500 dark:bg-red-900 dark:text-red-300 dark:ring-red-500 dark:hover:bg-red-800",
+            "rounded-control bg-danger-quiet text-danger ring-2 ring-danger hover:bg-danger/20 focus-visible:outline-focus",
         inherit:
-            "rounded hover:bg-black/10 focus-visible:outline-current dark:hover:bg-white/10",
+            "rounded-control hover:bg-current/15 focus-visible:outline-current",
         overlay:
-            "rounded-full bg-gray-800 text-white shadow hover:bg-gray-700 focus-visible:outline-white",
+            "rounded-full bg-body text-surface shadow-overlay hover:bg-sub focus-visible:outline-focus",
     };
     const sizeClasses = {
-        md: "min-w-8 p-1",
-        touch: "min-w-11 px-2 py-2.5 focus-visible:-outline-offset-2 sm:min-w-6",
+        md: "min-h-8 min-w-8 p-1",
+        touch: "min-h-11 min-w-11 focus-visible:-outline-offset-2 sm:min-w-6",
     };
 </script>
 
@@ -38,7 +38,7 @@
     {...rest}
     {type}
     class={[
-        "cursor-pointer text-base focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-grid cursor-pointer place-items-center align-middle text-base focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50",
         toneClasses[tone],
         tone === "overlay" ? "p-2" : sizeClasses[size],
         className,

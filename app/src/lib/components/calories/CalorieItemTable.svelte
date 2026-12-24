@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { onDestroy } from "svelte";
     import {
         cardClass,
@@ -457,10 +458,7 @@
                 <tr class={tableRowClass} data-testid="calorie-item-row">
                     <td class="truncate p-2" title={item.name}>{item.name}</td>
                     <td class="p-2 text-right">{item.kcal}</td>
-                    <td
-                        class="truncate p-2 text-gray-600 dark:text-gray-300"
-                        title={item.note}
-                    >
+                    <td class="text-sub truncate p-2" title={item.note}>
                         {item.note}
                     </td>
                     <td class="p-2 text-right">
@@ -483,7 +481,7 @@
                                 aria-label="品目の操作"
                                 title="操作"
                             >
-                                ⋯
+                                <Icon name="menu" />
                             </IconButton>
                             {#if openMenuId === item.id}
                                 {@const inUse = usageText(item)}

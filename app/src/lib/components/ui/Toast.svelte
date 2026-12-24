@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { UI_LAYERS, errorToneClass } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import {
@@ -26,7 +27,7 @@
     >
         {#each toasts as toast (toast.id)}
             <div
-                class="flex items-center gap-2 rounded border shadow-lg {errorToneClass}"
+                class="rounded-block shadow-overlay flex items-center gap-2 border {errorToneClass}"
                 role="alert"
                 data-testid="toast-error"
             >
@@ -38,7 +39,7 @@
                     title="エラー通知を閉じる"
                     onclick={() => close(toast.message)}
                 >
-                    ✕
+                    <Icon name="close" />
                 </IconButton>
             </div>
         {/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         choiceInputClass,
         choiceLabelClass,
@@ -398,21 +399,21 @@
                                         <img
                                             src={imageUrl}
                                             alt={attachment.filename}
-                                            class="h-12 w-12 rounded object-cover"
+                                            class="rounded-control h-12 w-12 object-cover"
                                         />
                                     </button>
                                 {:catch}
                                     <span
-                                        class="shrink-0 text-sm text-gray-400"
+                                        class="text-hint shrink-0 text-sm"
                                         title={attachment.filename}
                                         aria-label={`${attachment.filename}の画像取得に失敗`}
                                     >
-                                        ⚠️
+                                        <Icon name="warning" />
                                     </span>
                                 {/await}
                             {/if}
                             <span
-                                class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200"
+                                class="text-body min-w-0 flex-1 truncate"
                                 title={attachment.filename}
                             >
                                 {attachment.filename}
@@ -424,7 +425,7 @@
                                 aria-label={`${attachment.filename}を削除`}
                                 title="削除"
                             >
-                                🗑️
+                                <Icon name="delete" />
                             </IconButton>
                         </li>
                     {/each}

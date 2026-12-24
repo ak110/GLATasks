@@ -44,11 +44,11 @@ describe("resolveTagColor", () => {
 describe("getTagColorClass", () => {
   it("パレットの各色を背景色へ反映する", () => {
     for (const color of TAG_COLOR_KEYS) {
-      expect(getTagColorClass(color), color).toContain(`bg-${color}-`);
+      expect(getTagColorClass(color), color).toContain(`bg-tag-${color} `);
     }
   });
 
   it("未知の色キーはslateフォールバックを返す", () => {
-    expect(getTagColorClass("unknown" as string)).toMatch(/bg-slate-/);
+    expect(getTagColorClass("unknown" as string)).toMatch(/bg-tag-slate /);
   });
 });

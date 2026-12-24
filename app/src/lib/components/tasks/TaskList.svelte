@@ -91,7 +91,7 @@
         <p class={emptyTextClass}>タスクはありません</p>
     {:else if !isLoading}
         <div
-            class="border-y border-gray-200 bg-white sm:mx-4 sm:mb-4 sm:rounded sm:border-x dark:border-gray-700 dark:bg-gray-800"
+            class="border-line bg-surface sm:rounded-block border-y sm:mx-4 sm:mb-4 sm:border-x"
         >
             {#each tasks as task (task._key)}
                 <TaskItem
@@ -112,7 +112,7 @@
                 />
                 {#if archivePageActions}
                     <div
-                        class="flex flex-wrap gap-2 border-b border-gray-200 px-3 pt-1 pb-4 last:border-b-0 sm:px-4 dark:border-gray-700"
+                        class="border-line flex flex-wrap gap-2 border-b px-3 pt-1 pb-4 last:border-b-0 sm:px-4"
                     >
                         <Button
                             variant="secondary"

@@ -64,7 +64,7 @@
 </script>
 
 <Dialog {open} title="リストの統合" widthClass="max-w-md" {onClose}>
-    <p class="mb-4 text-gray-700 dark:text-gray-200">
+    <p class="text-body mb-4">
         「{sourceList.title}」の{taskCount}件のタスクを別のリストに移動し、このリストを削除します。
     </p>
 

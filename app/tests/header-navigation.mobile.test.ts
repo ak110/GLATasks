@@ -16,10 +16,10 @@ test.describe("狭い画面のヘッダーナビゲーション", () => {
   });
 
   test("狭い画面ではナビゲーションのラベルを隠す", async ({ page }) => {
-    const icons = ["📋", "⏱", "🌐", "🍴"];
-    for (const [index, item] of PAGE_NAMES.entries()) {
-      const text = await page.getByTestId(`header-nav-${item}`).innerText();
-      expect(text).toBe(icons[index]);
+    for (const item of PAGE_NAMES) {
+      const link = page.getByTestId(`header-nav-${item}`);
+      await expect(link.locator("svg")).toBeVisible();
+      expect((await link.innerText()).trim()).toBe("");
     }
   });
 });

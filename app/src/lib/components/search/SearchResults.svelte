@@ -55,9 +55,7 @@
     }
 </script>
 
-<div
-    class="border-b border-gray-200 bg-blue-50 px-4 py-3 dark:border-gray-700 dark:bg-blue-900/30"
->
+<div class="border-line bg-primary-quiet border-b px-4 py-3">
     <h2 class={sectionTitleClass}>
         検索結果: "{query}"
     </h2>
@@ -78,11 +76,9 @@
     <p class={emptyTextClass}>該当するタスクはありません</p>
 {:else if !isLoading}
     {#each [...searchResultsByList] as [listId, group] (listId)}
-        <div
-            class="border-b border-gray-200 bg-gray-50 px-4 py-2 dark:border-gray-700 dark:bg-gray-900"
-        >
+        <div class="border-line bg-page border-b px-4 py-2">
             <button
-                class="cursor-pointer text-base font-medium text-blue-600 hover:underline dark:text-blue-400"
+                class="text-primary cursor-pointer text-base font-medium hover:underline"
                 onclick={() => onGoToResult(listId)}
             >
                 {group.title}
@@ -90,14 +86,14 @@
         </div>
         {#each group.tasks as task (task.id)}
             <div
-                class="flex items-start gap-3 border-b border-gray-200 px-3 py-3 hover:bg-gray-50 sm:px-4 dark:border-gray-700 dark:hover:bg-gray-700"
+                class="border-line hover:bg-hover flex items-start gap-3 border-b px-3 py-3 sm:px-4"
             >
                 <div class="min-w-0 flex-1 wrap-break-word break-all">
                     {#if !task.title && task.notes}
                         <button
                             class="cursor-pointer text-left leading-tight {taskTextColor(
                                 task.status,
-                            )} hover:text-blue-600 dark:hover:text-blue-300"
+                            )} hover:text-primary"
                             class:line-through={task.status === "completed"}
                             class:line-clamp-5={!expandedNotes.has(task.id)}
                             onclick={() => onGoToResult(listId, task.id)}
@@ -110,7 +106,7 @@
                         <button
                             class="cursor-pointer text-left leading-tight {taskTextColor(
                                 task.status,
-                            )} hover:text-blue-600 dark:hover:text-blue-300"
+                            )} hover:text-primary"
                             class:line-through={task.status === "completed"}
                             onclick={() => onGoToResult(listId, task.id)}
                         >

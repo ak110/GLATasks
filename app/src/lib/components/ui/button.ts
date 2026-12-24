@@ -10,19 +10,19 @@ export type ButtonVariant =
 export type ButtonSize = "md" | "lg";
 
 const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const bannerFocusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-primary";
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: `border-transparent bg-blue-600 text-white hover:bg-blue-700 ${focusRing}`,
-  secondary: `border-gray-300 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 ${focusRing}`,
-  danger: `border-transparent bg-red-600 text-white hover:bg-red-700 ${focusRing}`,
-  banner: `border-white bg-white text-blue-700 hover:bg-blue-50 dark:bg-blue-100 dark:hover:bg-white ${bannerFocusRing}`,
-  bannerSecondary: `border-white text-white hover:bg-blue-700 dark:hover:bg-blue-800 ${bannerFocusRing}`,
-  timerStart: `border-transparent bg-green-100 text-green-700 hover:bg-green-200 ${focusRing}`,
-  timerPause: `border-transparent bg-yellow-100 text-yellow-700 hover:bg-yellow-200 ${focusRing}`,
-  timerAdjust: `border-transparent bg-blue-50 text-blue-600 hover:bg-blue-100 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 dark:hover:text-blue-400 ${focusRing}`,
+  primary: `border-transparent bg-primary text-on-primary hover:bg-primary-hover ${focusRing}`,
+  secondary: `border-transparent bg-button text-body hover:bg-button-hover ${focusRing}`,
+  danger: `border-transparent bg-danger-fill text-on-danger hover:bg-danger-fill-hover ${focusRing}`,
+  banner: `border-transparent bg-surface text-primary hover:bg-primary-quiet ${bannerFocusRing}`,
+  bannerSecondary: `border-current text-on-primary hover:bg-primary-hover ${bannerFocusRing}`,
+  timerStart: `border-transparent bg-success-quiet text-success hover:bg-success/15 ${focusRing}`,
+  timerPause: `border-transparent bg-warning-quiet text-warning hover:bg-warning/15 ${focusRing}`,
+  timerAdjust: `border-transparent bg-primary-quiet text-primary hover:bg-primary/15 ${focusRing}`,
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -34,5 +34,5 @@ export function buttonClass(
   variant: ButtonVariant,
   size: ButtonSize = "md",
 ): string {
-  return `cursor-pointer rounded border text-base disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${sizeClasses[size]} ${variantClasses[variant]}`;
+  return `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control border text-base font-medium disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${sizeClasses[size]} ${variantClasses[variant]}`;
 }

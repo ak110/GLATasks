@@ -81,8 +81,8 @@ test.describe("share/ingest", () => {
       const form = page.getByTestId("task-add-form");
       await form.locator("textarea").focus();
       await expect(form.getByTestId("tag-editor-candidate")).toHaveText([
-        "+ 確認",
-        "+ 資料",
+        "確認",
+        "資料",
       ]);
     } finally {
       await page.close();
@@ -160,18 +160,18 @@ test.describe("share/ingest", () => {
         const list = form.getByLabel("リスト");
         const candidates = form.getByTestId("tag-editor-candidate");
         await expect(list.locator("option:checked")).toHaveText(LIST_NAME);
-        await expect(candidates).toHaveText(["+ 確認", "+ 資料"]);
+        await expect(candidates).toHaveText(["確認", "資料"]);
         await list.selectOption({ label: OTHER_LIST });
-        await expect(candidates).toHaveText(["+ 旅行"]);
+        await expect(candidates).toHaveText(["旅行"]);
         await list.selectOption({ label: LIST_NAME });
-        await expect(candidates).toHaveText(["+ 確認", "+ 資料"]);
+        await expect(candidates).toHaveText(["確認", "資料"]);
         const id = await list.inputValue();
         const candidate = candidates.filter({ hasText: "資料" });
         const color = await candidate.evaluate(
           (el) => getComputedStyle(el).backgroundColor,
         );
         await candidate.click();
-        await expect(candidates).toHaveText(["+ 確認"]);
+        await expect(candidates).toHaveText(["確認"]);
         await form.getByRole("button", { name: "タグ 資料 を外す" }).click();
         await expect(candidate).toBeVisible();
         await candidate.click();
@@ -282,8 +282,8 @@ test.describe("share/ingest", () => {
     fail = false;
     await alert.getByRole("button", { name: "再試行" }).click();
     await expect(form.getByTestId("tag-editor-candidate")).toHaveText([
-      "+ 確認",
-      "+ 資料",
+      "確認",
+      "資料",
     ]);
     await expect(alert).toHaveCount(0);
     await expect(input).toHaveValue("手入力");

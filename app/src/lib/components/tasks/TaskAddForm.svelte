@@ -170,7 +170,7 @@
         bind:this={formEl}
         data-draft
         onsubmit={handleSubmit}
-        class="flex flex-col gap-2 rounded border border-gray-300 bg-white focus-within:border-blue-500 dark:border-gray-600 dark:bg-gray-800"
+        class="rounded-block border-control bg-surface focus-within:border-primary flex flex-col gap-2 border"
         class:pb-3={expanded}
     >
         <div
@@ -188,7 +188,7 @@
                 onblur={handleBlur}
                 onkeydown={handleKeydown}
                 onpaste={attachmentInput.onpaste}
-                class="min-w-0 flex-1 resize-none rounded bg-transparent px-3 py-2.5 text-base focus:outline-none sm:px-4 dark:text-gray-100"
+                class="rounded-block placeholder:text-hint min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-base focus:outline-none sm:px-4"
             ></textarea>
             {#if expanded}
                 <Button

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { getContext, onMount } from "svelte";
     import { resolve } from "$app/paths";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -23,10 +24,10 @@
 
     const themeIcon = $derived(
         themeCtx?.theme === "light"
-            ? "☀"
+            ? "light"
             : themeCtx?.theme === "dark"
-              ? "🌙"
-              : "💻",
+              ? "dark"
+              : "system",
     );
 
     interface Props {
@@ -51,63 +52,67 @@
         {
             key: "tasks",
             path: "/",
-            icon: "📋",
+            icon: "tasks",
             label: "タスク",
         },
         {
             key: "timers",
             path: "/timers",
-            icon: "⏱",
+            icon: "timer",
             label: "タイマー",
         },
         {
             key: "translate",
             path: "/translate",
-            icon: "🌐",
+            icon: "translate",
             label: "翻訳",
         },
         {
             key: "calories",
             path: "/calories",
-            icon: "🍴",
+            icon: "calories",
             label: "カロリー",
         },
     ] as const;
 </script>
 
 <header
-    class="{UI_LAYERS.header} flex min-h-12 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 bg-gray-800 px-1.5 py-1.5 text-white shadow sm:gap-x-2 sm:px-4 dark:bg-gray-950"
+    class="{UI_LAYERS.header} border-line bg-surface text-body flex min-h-12 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b px-1.5 py-1.5 sm:gap-x-2 sm:px-4"
 >
     {#each navigationItems as item (item.key)}
         {#if item.key !== "tasks"}
-            <span class="text-gray-400" data-testid="header-nav-separator">
+            <span class="text-control" data-testid="header-nav-separator">
                 |
             </span>
         {/if}
         {#if page === item.key}
             <span
-                class="text-base font-semibold text-gray-200"
+                class="rounded-control bg-primary-quiet text-primary flex items-center gap-1.5 px-0.5 py-1 text-base font-medium sm:px-2"
                 data-testid={"header-nav-" + item.key}
                 aria-current="page"
                 aria-label={item.label}
                 title={item.label}
             >
-                {item.icon}<span class="hidden sm:inline">{item.label}</span>
+                <Icon name={item.icon} /><span class="hidden sm:inline">
+                    {item.label}
+                </span>
             </span>
         {:else}
             <a
                 href={resolve(item.path)}
-                class="cursor-pointer rounded text-base text-gray-300 hover:bg-gray-700 hover:text-white"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-0.5 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
                 data-testid={"header-nav-" + item.key}
                 aria-label={item.label}
                 title={item.label}
             >
-                {item.icon}<span class="hidden sm:inline">{item.label}</span>
+                <Icon name={item.icon} /><span class="hidden sm:inline">
+                    {item.label}
+                </span>
             </a>
         {/if}
     {/each}
     <div class="relative flex size-4 shrink-0 items-center">
-        <BusyIndicator busy={isLoading} label="読み込み中" onDarkBackground />
+        <BusyIndicator busy={isLoading} label="読み込み中" />
     </div>
     <div
         class="ml-auto flex flex-wrap items-center justify-end gap-x-0.5 gap-y-1 sm:gap-2"
@@ -118,7 +123,7 @@
                 value={searchQuery ?? ""}
                 oninput={(e) => onSearchChange(e.currentTarget.value)}
                 placeholder="検索..."
-                class="w-16 rounded bg-gray-700 px-2 py-0.5 text-base text-white placeholder-gray-400 focus:ring-1 focus:ring-blue-400 focus:outline-none sm:w-28 sm:focus:w-40"
+                class="rounded-control border-control bg-surface text-body placeholder:text-hint focus-visible:outline-focus w-16 border px-2 py-0.5 text-base focus-visible:outline-2 focus-visible:-outline-offset-1 sm:w-28 sm:focus:w-40"
                 data-testid="search-input"
             />
         {/if}
@@ -130,7 +135,7 @@
                     onChangeShowType(
                         e.currentTarget.value as "active" | "archived" | "all",
                     )}
-                class="field-sizing-content max-w-full cursor-pointer rounded bg-gray-700 px-1.5 py-0.5 text-base text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:field-sizing-fixed"
+                class="rounded-control border-control bg-surface text-body focus-visible:outline-focus field-sizing-content max-w-full cursor-pointer border px-1.5 py-0.5 text-base focus-visible:outline-2 focus-visible:outline-offset-2 sm:field-sizing-fixed"
             >
                 <option value="active">表示中</option>
                 <option value="archived">アーカイブ</option>
@@ -140,12 +145,12 @@
         {#if themeCtx}
             <button
                 onclick={themeCtx.changeTheme}
-                class="cursor-pointer rounded px-2 py-1 text-base text-gray-300 hover:bg-gray-700 hover:text-white"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-1 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
                 title="テーマ切替"
                 aria-label="テーマ切替"
                 data-testid="theme-toggle"
             >
-                {themeIcon}
+                <Icon name={themeIcon} />
             </button>
         {/if}
         <div
@@ -157,23 +162,23 @@
         >
             <button
                 type="button"
-                class="cursor-pointer rounded px-2 py-1 text-base text-gray-300 hover:bg-gray-700 hover:text-white"
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 px-1 py-1 text-base font-medium focus-visible:outline-2 sm:px-2"
                 onclick={() => (accountOpen = !accountOpen)}
                 disabled={!menuReady}
                 data-testid="account-menu-toggle"
                 aria-label="アカウント"
                 title="アカウント"
             >
-                <span aria-hidden="true">👤</span><span
-                    class="hidden sm:inline"
-                >
+                <Icon name="account" /><span class="hidden sm:inline">
                     アカウント
                 </span>
-                <span aria-hidden="true" class="hidden sm:inline">▾</span>
+                <span class="hidden sm:inline">
+                    <Icon name="expand" size="text" />
+                </span>
             </button>
             {#if accountOpen}
                 <div
-                    class="{menuFrameClass} text-base text-gray-800"
+                    class="{menuFrameClass} text-base"
                     data-menu-frame
                     role="menu"
                     data-testid="account-menu"

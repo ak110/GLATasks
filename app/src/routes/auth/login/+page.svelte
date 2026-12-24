@@ -56,7 +56,7 @@
     <a href="{resolve('/auth/recover')}{registerQuery}" class={linkClass}>
         パスキーを失った場合の復旧
     </a>
-    <div class="my-5 border-t border-gray-200 dark:border-gray-700"></div>
+    <div class="border-line my-5 border-t"></div>
     <h2 class="mb-3 {sectionTitleClass}">パスワードでログイン</h2>
     <form method="POST">
         <div class="mb-4">
@@ -84,7 +84,7 @@
         </div>
         {#if retryAfterSeconds}
             <p
-                class="mb-3 text-gray-700 dark:text-gray-200"
+                class="text-body mb-3"
                 aria-hidden={counting}
                 data-testid="login-wait"
             >

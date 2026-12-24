@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { onDestroy } from "svelte";
     import {
         cardClass,
@@ -514,7 +515,7 @@
                                 aria-label="自動記録の操作"
                                 title="操作"
                             >
-                                ⋯
+                                <Icon name="menu" />
                             </IconButton>
                             {#if openMenuId === autoRecord.id}
                                 <div

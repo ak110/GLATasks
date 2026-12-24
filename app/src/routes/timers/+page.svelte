@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { emptyTextClass } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import PageBody from "#lib/components/layout/PageBody.svelte";
@@ -293,7 +294,7 @@
             variant="primary"
             data-testid="timer-add-btn"
         >
-            + 追加
+            <Icon name="add" size="text" />追加
         </Button>
         <Button
             onclick={() => openCreateDialog(true)}
@@ -301,7 +302,7 @@
             title="満了後に確認なしで削除できる使い切りタイマー"
             data-testid="timer-add-ephemeral-btn"
         >
-            + 一時追加
+            <Icon name="add" size="text" />一時追加
         </Button>
     {/snippet}
 

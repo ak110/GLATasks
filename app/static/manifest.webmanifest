@@ -21,7 +21,7 @@
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
-    "background_color": "#f8f9fa",
+    "background_color": "#f0f1f2",
     "orientation": "portrait",
     "share_target": {
         "action": "/share/ingest",

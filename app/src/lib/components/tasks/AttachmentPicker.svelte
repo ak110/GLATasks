@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { rowCardClass } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     interface Props {
@@ -30,7 +31,7 @@
         {#each attachments as file, i (i)}
             <li class="flex items-center justify-between gap-2 {rowCardClass}">
                 <span
-                    class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200"
+                    class="text-body min-w-0 flex-1 truncate"
                     title={file.name}
                 >
                     {file.name}
@@ -41,7 +42,7 @@
                     aria-label={`${file.name}を削除`}
                     title="削除"
                 >
-                    🗑️
+                    <Icon name="delete" />
                 </IconButton>
             </li>
         {/each}
@@ -51,5 +52,5 @@
     type="file"
     multiple
     onchange={handleFileChange}
-    class="block w-full text-base text-gray-700 file:mr-3 file:cursor-pointer file:rounded file:border file:border-solid file:border-gray-300 file:bg-white file:px-3 file:py-1.5 file:text-gray-600 hover:file:bg-gray-50 dark:text-gray-200 dark:file:border-gray-600 dark:file:bg-gray-800 dark:file:text-gray-300 dark:hover:file:bg-gray-700"
+    class="text-body file:rounded-control file:bg-button file:text-body hover:file:bg-button-hover block w-full text-base file:mr-3 file:cursor-pointer file:border file:border-solid file:border-transparent file:px-3 file:py-1.5 file:font-medium"
 />

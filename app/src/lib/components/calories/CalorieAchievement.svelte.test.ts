@@ -61,7 +61,7 @@ describe("CalorieAchievement", () => {
 
     const block = getByTestId("calorie-achievement");
     expect(block).toHaveAttribute("data-achieved", "true");
-    expect(block).toHaveClass("bg-emerald-50");
+    expect(block).toHaveClass("bg-success-quiet");
     expect(getByTestId("calorie-achievement-streak")).toHaveTextContent(
       "3日連続で目標内",
     );
@@ -87,7 +87,7 @@ describe("CalorieAchievement", () => {
 
     const block = getByTestId("calorie-achievement");
     expect(block).toHaveAttribute("data-achieved", "false");
-    expect(block).not.toHaveClass("bg-emerald-50");
+    expect(block).not.toHaveClass("bg-success-quiet");
     expect(queryByTestId("calorie-achievement-streak")).not.toBeInTheDocument();
   });
 

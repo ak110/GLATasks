@@ -19,7 +19,7 @@
     <ul class="mb-3 space-y-1" data-testid="calorie-unsaved">
         {#each entries as entry (entry.key)}
             <li
-                class="flex items-center gap-2 rounded border px-2 py-1 text-base {errorToneClass}"
+                class="rounded-control flex items-center gap-2 border px-2 py-1 text-base {errorToneClass}"
             >
                 <svg
                     aria-hidden="true"

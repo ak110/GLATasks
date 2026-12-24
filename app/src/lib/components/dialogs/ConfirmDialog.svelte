@@ -45,7 +45,7 @@
     onClose={onCancel}
     initialFocus={() => cancelButtonEl}
 >
-    <p class="text-gray-700 dark:text-gray-200">{message}</p>
+    <p class="text-body">{message}</p>
     <DialogActions>
         <Button
             bind:element={cancelButtonEl}

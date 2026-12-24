@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         chipClass,
         choiceInputClass,
@@ -112,9 +113,9 @@
 </script>
 
 <div
-    class="relative flex items-start gap-3 border-gray-200 px-3 pt-3 first:rounded-t hover:bg-gray-50 sm:px-4 dark:border-gray-700 dark:hover:bg-gray-700 {hasActionsBelow
+    class="border-line first:rounded-t-block hover:bg-hover relative flex items-start gap-3 px-3 pt-3 sm:px-4 {hasActionsBelow
         ? ''
-        : 'border-b pb-3 last:rounded-b last:border-b-0'}"
+        : 'last:rounded-b-block border-b pb-3 last:border-b-0'}"
     class:opacity-50={isDragging}
     data-status={task.status}
     data-testid="task-item"
@@ -123,7 +124,7 @@
 >
     {#if dropIndicator}
         <div
-            class="pointer-events-none absolute inset-x-0 h-0.5 bg-blue-500 {dropIndicator ===
+            class="bg-primary pointer-events-none absolute inset-x-0 h-0.5 {dropIndicator ===
             'before'
                 ? '-top-px'
                 : '-bottom-px'}"
@@ -146,14 +147,14 @@
     >
         {#if task.kind === "todo"}
             <span
-                class="mb-0.5 {chipClass} bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400"
+                class="mb-0.5 {chipClass} bg-danger-quiet text-danger"
                 data-testid="task-kind-todo"
             >
                 TODO
             </span>
         {/if}
         {#if task.title}
-            <p class="leading-tight {titleColorClass}">
+            <p class="leading-tight font-medium {titleColorClass}">
                 <!-- eslint-disable-next-line svelte/no-at-html-tags -- linkify()が自前でHTMLエスケープ済み -->
                 {@html linkify(task.title)}
             </p>
@@ -169,9 +170,7 @@
             </p>
         {/if}
         {#if !task.title && !task.notes}
-            <p class="leading-tight text-gray-400 dark:text-gray-500">
-                （空のタスク）
-            </p>
+            <p class="text-hint leading-tight">（空のタスク）</p>
         {/if}
         {#if task.attachments.length > 0 || task.tags.length > 0}
             <div class="mt-1 flex flex-wrap items-center gap-1">
@@ -181,7 +180,7 @@
                             <button
                                 type="button"
                                 onclick={() => thumbnails.open(attachment.id)}
-                                class="shrink-0 cursor-pointer rounded p-0.5"
+                                class="rounded-control shrink-0 cursor-pointer p-0.5"
                                 data-testid="task-attachment-thumbnail"
                                 title={attachment.filename}
                                 aria-label={`${attachment.filename}を拡大表示`}
@@ -189,16 +188,16 @@
                                 <img
                                     src={imageUrl}
                                     alt={attachment.filename}
-                                    class="h-8 w-8 rounded object-cover"
+                                    class="rounded-chip h-8 w-8 object-cover"
                                 />
                             </button>
                         {:catch}
                             <span
-                                class="text-sm text-gray-400"
+                                class="text-hint text-sm"
                                 title={attachment.filename}
                                 aria-label={`${attachment.filename}の画像取得に失敗`}
                             >
-                                ⚠️
+                                <Icon name="warning" />
                             </span>
                         {/await}
                     {:else}
@@ -208,7 +207,7 @@
                             title={attachment.filename}
                             aria-label={`${attachment.filename}をダウンロード`}
                         >
-                            📎
+                            <Icon name="attachment" />
                         </IconButton>
                     {/if}
                 {/each}
@@ -236,7 +235,7 @@
             disabled={isLocked}
             title="編集"
         >
-            ✏️
+            <Icon name="edit" />
         </IconButton>
         <div
             class="relative"
@@ -251,7 +250,7 @@
                 aria-label="タスクをコピー"
                 title="コピー"
             >
-                📋
+                <Icon name="copy" />
             </IconButton>
             {#if copyMenuOpen}
                 <div
@@ -301,7 +300,7 @@
         <div class="flex flex-col items-center gap-1">
             {#if onDragStart}
                 <span
-                    class="mt-1 touch-none text-gray-400 select-none dark:text-gray-500"
+                    class="text-hint -mx-1 mt-1 touch-none select-none"
                     class:cursor-grab={!isTempTask}
                     class:cursor-grabbing={!isTempTask && isDragging}
                     class:cursor-not-allowed={isTempTask}
@@ -315,7 +314,7 @@
                         ? undefined
                         : (e) => onDragStart(task.id, e)}
                 >
-                    ⠿
+                    <Icon name="drag" />
                 </span>
             {/if}
             {#if isUnsent}
@@ -323,7 +322,7 @@
             {/if}
             {#if isRemoteUpdated}
                 <span
-                    class="inline-block size-2 rounded-full bg-blue-500 dark:bg-blue-400"
+                    class="bg-primary inline-block size-2 rounded-full"
                     title="他の端末で更新されました"
                 ></span>
             {/if}
@@ -331,7 +330,7 @@
     {/if}
     {#if copyMessage}
         <div
-            class="absolute top-1 right-2 rounded bg-gray-800 px-2 py-1 text-sm text-white shadow"
+            class="rounded-control bg-body text-surface shadow-overlay absolute top-1 right-2 px-2 py-1 text-sm"
         >
             {copyMessage}
         </div>

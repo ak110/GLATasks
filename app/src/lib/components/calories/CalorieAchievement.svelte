@@ -21,9 +21,9 @@
     };
 
     const dotClasses: Record<Status, string> = {
-        achieved: "bg-emerald-500 dark:bg-emerald-400",
-        missed: "border border-gray-400 dark:border-gray-500",
-        unrated: "border border-dashed border-gray-300 dark:border-gray-600",
+        achieved: "bg-success",
+        missed: "border border-control",
+        unrated: "border border-dashed border-control",
     };
 
     const achieved = $derived(achievement.streakDays > 0);
@@ -49,7 +49,7 @@
 <section
     aria-labelledby="calorie-achievement-title"
     class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 {achieved
-        ? 'rounded border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-100'
+        ? 'rounded-block border-success/40 bg-success-quiet text-body border p-4'
         : cardClass}"
     data-testid="calorie-achievement"
     data-achieved={achieved}
@@ -76,7 +76,7 @@
     {/if}
     <div class="ml-auto max-w-full min-w-0">
         <p
-            class="mb-1 text-right text-sm text-gray-600 dark:text-gray-300"
+            class="text-sub mb-1 text-right text-sm"
             data-testid="calorie-achievement-order"
         >
             昨日 → 28日前<span class="sm:hidden">（横にスクロール）</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         menuDangerItemClass,
         menuFrameClass,
@@ -41,10 +42,10 @@
 </script>
 
 <div
-    class="group flex items-center border-b border-gray-200 dark:border-gray-700 dark:text-gray-100 {isSelected
-        ? 'bg-blue-50 dark:bg-blue-900/30'
+    class="group border-line flex items-center border-b {isSelected
+        ? 'bg-primary-quiet'
         : ''} {isDragOver
-        ? 'bg-blue-50 ring-2 ring-blue-400 ring-inset dark:bg-blue-900/30 dark:ring-blue-500'
+        ? 'bg-primary-quiet ring-primary ring-2 ring-inset'
         : ''}"
     data-testid="list-item"
     data-task-drop-list-id={isSelected ? undefined : list.id}
@@ -59,7 +60,7 @@
         <span class="min-w-0 flex-1 truncate">{list.title}</span>
         {#if list.todoCount > 0}
             <span
-                class="inline-flex shrink-0 items-center rounded-full bg-red-600 px-1.5 py-0.5 text-sm text-white"
+                class="bg-danger-fill text-on-danger inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-sm"
                 data-testid="todo-badge"
             >
                 {list.todoCount}
@@ -84,7 +85,7 @@
             aria-label="操作メニュー"
             data-testid="list-menu-btn"
         >
-            ⋮
+            <Icon name="menuVertical" />
         </IconButton>
         {#if openMenuId === list.id}
             <div class={menuFrameClass} data-menu-frame>
@@ -139,7 +140,7 @@
                 >
                     定期TODO
                 </button>
-                <hr class="my-1 border-gray-200 dark:border-gray-600" />
+                <hr class="border-line my-1" />
                 <button
                     class={menuDangerItemClass}
                     data-testid="list-delete-btn"

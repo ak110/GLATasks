@@ -5,16 +5,14 @@ export { TAG_COLOR_KEYS };
 export type { TagColorKey };
 
 const COLOR_CLASS_MAP: Record<TagColorKey, string> = {
-  amber: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200",
-  sky: "bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-200",
-  emerald:
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200",
-  yellow:
-    "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200",
-  blue: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200",
-  red: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-200",
-  pink: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-200",
-  slate: "bg-slate-100 text-slate-800 dark:bg-slate-800/40 dark:text-slate-200",
+  amber: "bg-tag-amber text-tag-amber-text",
+  sky: "bg-tag-sky text-tag-sky-text",
+  emerald: "bg-tag-emerald text-tag-emerald-text",
+  yellow: "bg-tag-yellow text-tag-yellow-text",
+  blue: "bg-tag-blue text-tag-blue-text",
+  red: "bg-tag-red text-tag-red-text",
+  pink: "bg-tag-pink text-tag-pink-text",
+  slate: "bg-tag-slate text-tag-slate-text",
 };
 
 export function getTagColorClass(color: string): string {

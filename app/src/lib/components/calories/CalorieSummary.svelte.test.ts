@@ -5,13 +5,13 @@ import CalorieSummary from "./CalorieSummary.svelte";
 
 describe("CalorieSummary", () => {
   it.each([
-    [1515, "bg-emerald-50"],
-    [1516, "bg-emerald-50"],
-    [1614, "bg-emerald-50"],
-    [1615, "bg-emerald-50"],
-    [1616, "bg-white"],
-    [1714, "bg-white"],
-    [1715, "bg-amber-50"],
+    [1515, "bg-success-quiet"],
+    [1516, "bg-success-quiet"],
+    [1614, "bg-success-quiet"],
+    [1615, "bg-success-quiet"],
+    [1616, "bg-surface"],
+    [1714, "bg-surface"],
+    [1715, "bg-warning-quiet"],
   ] as const)(
     "平均 %s kcal は目標以下なら緑、100 kcal以上の超過なら注意色にする",
     (dailyKcal, color) => {
@@ -29,10 +29,10 @@ describe("CalorieSummary", () => {
   );
 
   it.each([
-    [915, "bg-emerald-50"],
-    [916, "bg-white"],
-    [1615, "bg-white"],
-    [2000, "bg-white"],
+    [915, "bg-success-quiet"],
+    [916, "bg-surface"],
+    [1615, "bg-surface"],
+    [2000, "bg-surface"],
   ] as const)(
     "1日当たりペース %s kcal は目標までの残りが1食分以上の場合だけ緑系にする",
     (dailyKcal, color) => {

@@ -50,7 +50,7 @@ async function spokenText(page: Page): Promise<string> {
 async function expectUsable(page: Page, dialogs: number) {
   const toast = page.getByTestId("toast-error");
   await expect(toast).toHaveCount(1);
-  const message = (await toast.textContent())!.replace("✕", "").trim();
+  const message = (await toast.textContent())!.trim();
   expect(await spokenText(page)).toContain(message);
   await toast.getByText(message).click();
   await expect(page.locator("dialog[open]")).toHaveCount(dialogs);

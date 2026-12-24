@@ -23,7 +23,7 @@
         再表示できません。安全な場所に保存してください。各コードは1回だけ使えます。
     </p>
     <pre
-        class="overflow-x-auto rounded bg-gray-100 p-3 text-base dark:bg-gray-700">{displayedCodes}</pre>
+        class="rounded-control bg-page overflow-x-auto p-3 text-base">{displayedCodes}</pre>
     <label class={choiceLabelClass}>
         <input
             class={choiceInputClass}

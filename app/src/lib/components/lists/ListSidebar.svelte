@@ -65,7 +65,7 @@
 </script>
 
 <aside
-    class="flex-col border-r border-gray-200 bg-white sm:flex sm:w-56 sm:shrink-0 dark:border-gray-700 dark:bg-gray-800"
+    class="border-line bg-surface flex-col border-r sm:flex sm:w-56 sm:shrink-0"
     class:flex={mobileView === "lists"}
     class:w-full={mobileView === "lists"}
     class:hidden={mobileView !== "lists"}
@@ -93,7 +93,7 @@
             <p class={emptyTextClass}>リストはありません</p>
         {/if}
     </div>
-    <div class="border-t border-gray-200 p-3 dark:border-gray-700">
+    <div class="border-line border-t p-3">
         <form onsubmit={handleAddList} class="flex gap-2">
             <label class="sr-only" for="add-list-title">新しいリスト</label>
             <input

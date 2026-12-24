@@ -2,10 +2,9 @@
     interface Props {
         busy: boolean;
         label: string;
-        onDarkBackground?: boolean;
     }
 
-    let { busy, label, onDarkBackground = false }: Props = $props();
+    let { busy, label }: Props = $props();
 </script>
 
 <span
@@ -17,9 +16,7 @@
         <svg
             aria-hidden="true"
             data-testid="busy-indicator"
-            class="size-4 motion-safe:animate-spin {onDarkBackground
-                ? 'text-gray-300'
-                : 'text-gray-500 dark:text-gray-400'}"
+            class="text-hint size-4 motion-safe:animate-spin"
             viewBox="0 0 24 24"
             fill="none"
         >

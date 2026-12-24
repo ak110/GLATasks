@@ -19,9 +19,7 @@
 
 <PageScrollArea>
     <div class="flex flex-1 items-center justify-center p-3 sm:p-4">
-        <main
-            class="w-full max-w-md min-w-0 text-gray-800 sm:p-6 dark:text-gray-100 {cardClass}"
-        >
+        <main class="text-body w-full max-w-md min-w-0 sm:p-6 {cardClass}">
             <h1 class="mb-5 {pageTitleClass}">{title}</h1>
             {#if error}
                 <p role="alert" class="mb-4 {errorBoxClass}">{error}</p>

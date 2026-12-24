@@ -28,7 +28,7 @@
 <PageScrollArea>
     <main
         class={[
-            "mx-auto w-full min-w-0 px-3 py-4 text-gray-800 sm:px-4 sm:py-6 dark:text-gray-100",
+            "text-body mx-auto w-full min-w-0 px-3 py-4 sm:px-4 sm:py-6",
             wide ? "max-w-7xl" : "xl:max-w-285",
             fill && "flex flex-1 flex-col",
         ]}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         FAVICON_BADGE_COLOR,
         UI_LAYERS,
@@ -293,7 +294,7 @@
     >
         {#each alarms as alarm (alarm.timerId)}
             <div
-                class="flex items-center gap-2 rounded bg-red-600 text-white shadow-lg"
+                class="rounded-block bg-danger-fill text-on-danger shadow-overlay flex items-center gap-2"
             >
                 <a
                     href={resolve("/timers")}
@@ -310,7 +311,7 @@
                     title="タイマー完了の通知を閉じる"
                     onclick={() => dismissAlarm(alarm)}
                 >
-                    ✕
+                    <Icon name="close" />
                 </IconButton>
             </div>
         {/each}

@@ -30,7 +30,7 @@ export function linkify(text: string): string {
     }
 
     parts.push(
-      `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline dark:text-blue-400">${escapeHtml(url)}</a>`,
+      `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-primary underline">${escapeHtml(url)}</a>`,
     );
 
     lastIndex = end;

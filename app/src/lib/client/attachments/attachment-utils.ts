@@ -2,7 +2,7 @@ import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
 import { trackPendingWrite } from "#lib/client/ui/pending-writes.ts";
 
 export const FILE_DROP_HIGHLIGHT_CLASSES =
-  "bg-blue-50 ring-2 ring-blue-400 ring-inset dark:bg-blue-900/30 dark:ring-blue-500";
+  "bg-primary-quiet ring-2 ring-primary ring-inset";
 
 export function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

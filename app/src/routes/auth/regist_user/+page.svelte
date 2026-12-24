@@ -33,7 +33,7 @@
 
 <CardPage title="GLATasksに登録" error={form?.error}>
     <PasskeyAuth mode="register" />
-    <div class="my-5 border-t border-gray-200 dark:border-gray-700"></div>
+    <div class="border-line my-5 border-t"></div>
     <h2 class="mb-3 {sectionTitleClass}">パスワードで登録</h2>
     <form method="POST">
         <div class="mb-4">

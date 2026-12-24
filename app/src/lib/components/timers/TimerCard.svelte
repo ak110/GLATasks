@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         actionAreaClass,
         cardClass,
@@ -145,9 +146,9 @@
     class={cardClass}
     class:opacity-50={isDragging}
     class:border-t-2={dropIndicator === "before"}
-    class:border-t-blue-500={dropIndicator === "before"}
+    class:border-t-primary={dropIndicator === "before"}
     class:border-b-2={dropIndicator === "after"}
-    class:border-b-blue-500={dropIndicator === "after"}
+    class:border-b-primary={dropIndicator === "after"}
     data-testid="timer-card"
     data-reorder-id={timer.id}
     role="listitem"
@@ -155,7 +156,7 @@
     <div class="mb-3 flex items-center justify-between gap-2">
         {#if onDragStart}
             <span
-                class="shrink-0 cursor-grab touch-none text-gray-400 select-none dark:text-gray-500"
+                class="text-hint -ml-1 shrink-0 cursor-grab touch-none select-none"
                 class:cursor-grabbing={isDragging}
                 role="button"
                 tabindex="-1"
@@ -164,7 +165,7 @@
                 title="ドラッグして並び替え"
                 onpointerdown={(e) => onDragStart(timer.id, e)}
             >
-                ⠿
+                <Icon name="drag" />
             </span>
         {/if}
         {#if timer.name}
@@ -182,7 +183,7 @@
                 aria-label="タイマーを編集"
                 data-testid="timer-edit-btn"
             >
-                ✏️
+                <Icon name="edit" />
             </IconButton>
             <IconButton
                 onclick={() => onDelete(timer, showEphemeralDeleteEmphasis)}
@@ -191,7 +192,7 @@
                 aria-label="タイマーを削除"
                 data-testid="timer-delete-btn"
             >
-                🗑
+                <Icon name="delete" />
             </IconButton>
         </div>
     </div>
@@ -199,10 +200,10 @@
     {#if timer.mode === "alarm" && timer.targetMinutes !== null}
         {#if editing}
             <div
-                class="mb-1 text-center text-base"
+                class="mb-1 flex items-center justify-center gap-1.5 text-base"
                 data-testid="timer-target-display"
             >
-                🔔 <input
+                <Icon name="alarm" size="text" /><input
                     type="time"
                     bind:value={editValue}
                     onblur={commitEdit}
@@ -213,18 +214,22 @@
             </div>
         {:else if !timer.running}
             <button
-                class="mb-1 w-full cursor-pointer bg-transparent text-center text-base text-gray-500 dark:text-gray-400"
+                class="text-sub mb-1 flex w-full cursor-pointer items-center justify-center gap-1.5 bg-transparent text-base"
                 onclick={startEditing}
                 data-testid="timer-target-display"
             >
-                🔔 {formatTargetTime(timer.targetMinutes)}
+                <Icon name="alarm" size="text" />{formatTargetTime(
+                    timer.targetMinutes,
+                )}
             </button>
         {:else}
             <div
-                class="mb-1 text-center text-sm text-gray-500 dark:text-gray-400"
+                class="text-hint mb-1 flex items-center justify-center gap-1.5 text-sm"
                 data-testid="timer-target-display"
             >
-                🔔 {formatTargetTime(timer.targetMinutes)}
+                <Icon name="alarm" size="text" />{formatTargetTime(
+                    timer.targetMinutes,
+                )}
             </div>
         {/if}
     {/if}
@@ -241,18 +246,18 @@
                     bind:value={editValue}
                     onblur={commitEdit}
                     onkeydown={handleEditKeydown}
-                    class="w-full rounded border border-gray-300 bg-white px-2 py-1 text-center font-mono text-3xl font-bold text-gray-800 focus:border-blue-400 focus:outline-none sm:text-4xl dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                    class="rounded-control border-control bg-surface text-body focus:border-primary w-full border px-2 py-1 text-center font-mono text-3xl font-bold focus:outline-none sm:text-4xl"
                     data-testid="timer-time-input"
                 />
             {:else if timer.running}
-                <span class="text-blue-600 dark:text-blue-400">
+                <span class="text-primary">
                     {formatTime(displaySeconds)}
                 </span>
             {:else}
                 <button
                     class="cursor-pointer bg-transparent {isExpired
-                        ? 'text-red-500'
-                        : 'text-gray-800 dark:text-gray-100'}"
+                        ? 'text-danger'
+                        : 'text-body'}"
                     onclick={startEditing}
                 >
                     {formatTime(displaySeconds)}
@@ -270,7 +275,7 @@
                         variant="timerPause"
                         data-testid="timer-pause-btn"
                     >
-                        ⏸ 一時停止
+                        <Icon name="pause" size="text" />一時停止
                     </Button>
                 {/if}
             {:else}
@@ -280,7 +285,7 @@
                     variant="timerStart"
                     data-testid="timer-start-btn"
                 >
-                    ▶ 開始
+                    <Icon name="start" size="text" />開始
                 </Button>
             {/if}
             <Button
@@ -288,7 +293,7 @@
                 variant="secondary"
                 data-testid="timer-reset-btn"
             >
-                🔄 リセット
+                <Icon name="reset" size="text" />リセット
             </Button>
         </div>
         <div class="flex flex-nowrap items-center gap-2">

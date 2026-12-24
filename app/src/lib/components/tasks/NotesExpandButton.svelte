@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     interface Props {
         expanded: boolean;
@@ -13,5 +14,5 @@
     aria-label={expanded ? "notesを折りたたむ" : "notesを展開"}
     title={expanded ? "折りたたむ" : "展開"}
 >
-    {expanded ? "▲" : "▼"}
+    <Icon name={expanded ? "collapse" : "expand"} />
 </IconButton>

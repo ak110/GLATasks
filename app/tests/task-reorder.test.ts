@@ -165,7 +165,7 @@ test.describe("task-reorder", () => {
         isTrpcUrl(response.url(), "tasks.update"),
       );
       await page.mouse.move(targetX, targetY, { steps: 10 });
-      await expect(targetList).toHaveClass(/ring-blue-400/, {
+      await expect(targetList).toHaveClass(/ring-primary/, {
         timeout: 5000,
       });
       await page.mouse.up();

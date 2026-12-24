@@ -26,22 +26,30 @@ export const _OFFLINE_HTML = `<!doctype html>
         document.documentElement.classList.add("dark");
     </script>
 
-    <!-- 共通の部品を読み込めないため、CardPageとButtonの見た目をここに書き写す -->
+    <!-- 共通の部品を読み込めないため、CardPageとButtonの見た目と、app.cssの表の値をここに書き写す -->
     <style>
       :root {
         color-scheme: light;
-        --page: #f9fafb;
-        --card: #fff;
-        --line: #e5e7eb;
-        --text: #1f2937;
+        --page: #f0f1f2;
+        --card: #ffffff;
+        --line: #dddee1;
+        --text: #292a2e;
+        --primary: #1868db;
+        --primary-hover: #1558bc;
+        --on-primary: #ffffff;
+        --focus: #1868db;
       }
 
       :root.dark {
         color-scheme: dark;
-        --page: #111827;
-        --card: #1f2937;
-        --line: #374151;
-        --text: #f3f4f6;
+        --page: #18191a;
+        --card: #242528;
+        --line: #3b3c40;
+        --text: #e2e3e6;
+        --primary: #669df1;
+        --primary-hover: #8fb8f6;
+        --on-primary: #1f1f21;
+        --focus: #8fb8f6;
       }
 
       body {
@@ -63,15 +71,15 @@ export const _OFFLINE_HTML = `<!doctype html>
         max-width: 28rem;
         padding: 1rem;
         border: 1px solid var(--line);
-        border-radius: 0.25rem;
+        border-radius: 0.5rem;
         background: var(--card);
       }
 
       h1 {
         margin: 0 0 1.25rem;
-        font-size: 1.25rem;
+        font-size: 1.5rem;
         font-weight: 700;
-        line-height: 1.4;
+        line-height: 1.35;
       }
 
       p {
@@ -81,19 +89,20 @@ export const _OFFLINE_HTML = `<!doctype html>
       button {
         padding: 0.5rem 1.5rem;
         border: 1px solid transparent;
-        border-radius: 0.25rem;
-        background: #155dfc;
-        color: #fff;
+        border-radius: 0.375rem;
+        background: var(--primary);
+        color: var(--on-primary);
         font: inherit;
+        font-weight: 500;
         cursor: pointer;
       }
 
       button:hover {
-        background: #1447e6;
+        background: var(--primary-hover);
       }
 
       button:focus-visible {
-        outline: 2px solid #2b7fff;
+        outline: 2px solid var(--focus);
         outline-offset: 2px;
       }
 

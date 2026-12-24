@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { UI_LAYERS, sectionTitleClass } from "#lib/components/ui/styles.ts";
     import { provideDialogClose } from "./dialog-context.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
@@ -181,8 +182,8 @@
         }}
         onkeydown={handleKeydown}
         class={lightbox
-            ? `m-auto max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] overflow-visible bg-transparent p-0 backdrop:bg-black/70 ${UI_LAYERS.dialog}`
-            : `m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded bg-white p-0 text-gray-800 shadow-xl backdrop:bg-black/50 open:flex dark:bg-gray-800 dark:text-gray-100 ${widthClass} ${UI_LAYERS.dialog}`}
+            ? `backdrop:bg-backdrop m-auto max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] overflow-visible bg-transparent p-0 ${UI_LAYERS.dialog}`
+            : `rounded-dialog bg-surface text-body shadow-overlay backdrop:bg-backdrop m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden p-0 open:flex ${widthClass} ${UI_LAYERS.dialog}`}
     >
         {#if title}
             <div
@@ -201,7 +202,7 @@
                     title="閉じる"
                     data-testid={closeTestId}
                 >
-                    ✕
+                    <Icon name="close" />
                 </IconButton>
             </div>
         {:else if lightbox}
@@ -213,7 +214,7 @@
                 tone="overlay"
                 class="absolute -top-3 -right-3"
             >
-                ✕
+                <Icon name="close" />
             </IconButton>
         {/if}
         {#if lightbox}

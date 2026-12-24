@@ -122,7 +122,7 @@ describe("TaskItem", () => {
     expect(checkbox).not.toBeChecked();
     const taskText = screen.getByTestId("task-text");
     expect(taskText).not.toHaveClass("line-through");
-    expect(screen.getByText("テストタスク")).not.toHaveClass("text-gray-400");
+    expect(screen.getByText("テストタスク")).not.toHaveClass("text-hint");
   });
 
   it("active 状態のチェック操作は running へ遷移させる", async () => {

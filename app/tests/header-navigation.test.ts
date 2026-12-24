@@ -3,13 +3,13 @@ import { expect, test } from "@playwright/test";
 import { openPage, PAGE_NAMES } from "./helpers/page-scroll";
 
 const navigationElements = [
-  { testId: "header-nav-tasks", text: "📋タスク" },
+  { testId: "header-nav-tasks", text: "タスク" },
   { testId: "header-nav-separator", text: "|" },
-  { testId: "header-nav-timers", text: "⏱タイマー" },
+  { testId: "header-nav-timers", text: "タイマー" },
   { testId: "header-nav-separator", text: "|" },
-  { testId: "header-nav-translate", text: "🌐翻訳" },
+  { testId: "header-nav-translate", text: "翻訳" },
   { testId: "header-nav-separator", text: "|" },
-  { testId: "header-nav-calories", text: "🍴カロリー" },
+  { testId: "header-nav-calories", text: "カロリー" },
 ] as const;
 
 test.describe("ヘッダーのナビゲーション", () => {

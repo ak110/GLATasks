@@ -182,7 +182,7 @@
     <div class="mt-3 flex min-h-9 shrink-0 flex-wrap items-center gap-3">
         <div class="flex items-center gap-2">
             <p
-                class="text-sm text-gray-500 dark:text-gray-400"
+                class="text-hint text-sm"
                 aria-live="polite"
                 data-testid="translate-status"
             >

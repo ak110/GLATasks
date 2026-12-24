@@ -22,27 +22,27 @@ describe("glatasks/shared-ui", () => {
   it.each([
     [
       "色付きのボタン",
-      '<button class="rounded bg-blue-600">追加</button>',
+      '<button class="rounded-control bg-primary">追加</button>',
       "Button.svelte",
     ],
     [
       "条件で色を付けたボタン",
-      "<button class=\"p-1 {true ? 'bg-red-600' : ''}\">削除</button>",
+      "<button class=\"p-1 {true ? 'bg-danger-fill' : ''}\">削除</button>",
       "Button.svelte",
     ],
     [
       "class指令で色を付けたボタン",
-      "<button class:bg-red-600={true}>削除</button>",
+      "<button class:bg-danger-fill={true}>削除</button>",
       "Button.svelte",
     ],
     [
       "ボタンに見せたリンク",
-      '<a href="/" class="bg-blue-600">開く</a>',
+      '<a href="/" class="bg-primary">開く</a>',
       "buttonClass()",
     ],
     [
       "枠を付けた入力欄",
-      '<input class="w-full rounded border" />',
+      '<input class="w-full rounded-control border" />',
       "inputClass",
     ],
     [
@@ -53,12 +53,12 @@ describe("glatasks/shared-ui", () => {
     ["画面の題名", "<h1>題名</h1>", "PageBody.svelte"],
     [
       "文字を指定した見出し",
-      '<h2 class="text-lg">見出し</h2>',
+      '<h2 class="text-xl">見出し</h2>',
       "sectionTitleClass",
     ],
     [
       "直接書いた枠",
-      '<div class="rounded border bg-white">中身</div>',
+      '<div class="rounded-block border bg-surface">中身</div>',
       "cardClass",
     ],
     [
@@ -73,7 +73,7 @@ describe("glatasks/shared-ui", () => {
     ],
     [
       "見た目を足した共通のボタン",
-      '<Button class="bg-green-600">追加</Button>',
+      '<Button class="bg-success">追加</Button>',
       "役割で選ぶ",
     ],
   ])("%sを見つけ、使う部品を示す", async (_, markup, component) => {
@@ -84,16 +84,13 @@ describe("glatasks/shared-ui", () => {
     expect(
       await lint(
         "<button class={look}>追加</button>",
-        'const look = "rounded bg-blue-600";',
+        'const look = "rounded-control bg-primary";',
       ),
     ).toHaveLength(1);
   });
 
   it.each([
-    [
-      "一覧の行",
-      '<button class="flex w-full px-4 hover:bg-gray-100">行</button>',
-    ],
+    ["一覧の行", '<button class="flex w-full px-4 hover:bg-hover">行</button>'],
     [
       "置く場所だけを指定した共通のボタン",
       '<Button class="mt-2 w-full">追加</Button>',

@@ -143,7 +143,11 @@ export default {
           return;
         }
         const has = (token) => tokens.includes(token);
-        if (has("rounded") && has("border") && has("bg-white"))
+        if (
+          has("border") &&
+          has("bg-surface") &&
+          tokens.some((token) => /^rounded(?:-|$)/.test(token))
+        )
           report("枠は`cardClass`を使う。");
         else if (
           has("mx-auto") &&

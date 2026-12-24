@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import { leadTextClass } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     interface Props {
@@ -23,7 +24,7 @@
             aria-label="検索を解除"
             title="検索を解除"
         >
-            ×
+            <Icon name="close" />
         </IconButton>
     </div>
 {/if}

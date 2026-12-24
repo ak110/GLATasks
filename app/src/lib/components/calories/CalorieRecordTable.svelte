@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         cardClass,
         emptyTextClass,
@@ -536,7 +537,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <span
-                class="text-sm whitespace-nowrap text-gray-600 dark:text-gray-300"
+                class="text-sub text-sm whitespace-nowrap"
                 data-testid="calorie-record-period"
             >
                 {period.startDate}〜{period.endDate}
@@ -700,9 +701,7 @@
                 {#if temporary}
                     <div class="mt-3">{@render temporaryNotice(true)}</div>
                     {#if fields.keepTemporary && !matchedItem}
-                        <p
-                            class="mt-2 text-base text-gray-600 dark:text-gray-300"
-                        >
+                        <p class="text-sub mt-2 text-base">
                             通常項目に変換するには、品目表にある名前を選択してください。
                         </p>
                     {/if}
@@ -745,7 +744,7 @@
             {#if regularConversion}
                 <Dialog title="通常項目への変換" onClose={cancelConversion}>
                     <form onsubmit={confirmRegularConversion}>
-                        <p class="mb-4 text-gray-700 dark:text-gray-200">
+                        <p class="text-body mb-4">
                             「{regularConversion.item
                                 .name}」は1個当たり{regularConversion.item.kcal}
                             kcal。変換後は品目のkcalの変更が、この記録にも反映されます。
@@ -765,7 +764,7 @@
                             bind:value={regularConversion.quantity}
                             class={inputClass}
                         />
-                        <p class="mt-4 text-gray-700 dark:text-gray-200">
+                        <p class="text-body mt-4">
                             {regularConversion.previousKcal} kcal → {regularConversion
                                 .item.kcal * (regularConversion.quantity ?? 0)} kcal
                         </p>
@@ -861,7 +860,7 @@
                                 aria-label="記録の操作"
                                 title="操作"
                             >
-                                ⋯
+                                <Icon name="menu" />
                             </IconButton>
                             {#if openMenuId === record.id}
                                 <div

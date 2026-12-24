@@ -24,7 +24,7 @@
 
     // pyfltr: allow-comment — 長い本文でも、両方の見出しと選ぶボタンが画面に収まる高さにし、続きは枠の中で読む。
     const textClass =
-        "max-h-[clamp(4rem,calc((100dvh-24rem)/2),20rem)] overflow-y-auto focus-visible:outline-2 focus-visible:outline-blue-500 sm:max-h-[max(6rem,calc(100dvh-20rem))]";
+        "max-h-[clamp(4rem,calc((100dvh-24rem)/2),20rem)] overflow-y-auto focus-visible:outline-2 focus-visible:outline-focus sm:max-h-[max(6rem,calc(100dvh-20rem))]";
 
     async function choose(use: () => void) {
         use();

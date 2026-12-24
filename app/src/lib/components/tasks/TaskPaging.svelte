@@ -30,7 +30,7 @@
 {#if pageCount > 1}
     <nav
         aria-label="ページ切り替え"
-        class="flex shrink-0 flex-wrap items-center justify-center gap-3 p-2 text-gray-800 dark:text-gray-100"
+        class="text-body flex shrink-0 flex-wrap items-center justify-center gap-3 p-2"
     >
         <Button
             variant="secondary"
