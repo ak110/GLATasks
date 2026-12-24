@@ -374,11 +374,13 @@
                 candidates={listTagCandidates}
             />
         </div>
-        <div class="mb-4" role="group" aria-label="添付ファイル">
-            <BusyIndicator
-                busy={attachmentOperations > 0}
-                label="添付ファイルを更新中"
-            />
+        <div class="relative mb-4" role="group" aria-label="添付ファイル">
+            <div class="absolute -top-4 right-0 flex">
+                <BusyIndicator
+                    busy={attachmentOperations > 0}
+                    label="添付ファイルを更新中"
+                />
+            </div>
             {#if localAttachments.length > 0}
                 <ul class="mb-2 flex flex-col gap-1">
                     {#each localAttachments as attachment (attachment.id)}

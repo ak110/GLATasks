@@ -45,7 +45,7 @@
     onClose={onCancel}
     initialFocus={() => cancelButtonEl}
 >
-    <p class="text-body">{message}</p>
+    <p class="text-body wrap-anywhere">{message}</p>
     <DialogActions>
         <Button
             bind:element={cancelButtonEl}

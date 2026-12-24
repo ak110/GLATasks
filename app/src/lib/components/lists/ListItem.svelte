@@ -42,7 +42,7 @@
 </script>
 
 <div
-    class="group flex items-center border-b {isSelected
+    class="flex items-center border-b {isSelected
         ? 'border-primary bg-primary-quiet'
         : 'border-line'} {isDragOver
         ? 'bg-primary-quiet ring-primary ring-2 ring-inset'
@@ -75,7 +75,6 @@
     >
         <IconButton
             size="touch"
-            class="sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             onclick={(e) => {
                 e.stopPropagation();
                 onToggleMenu(list.id);

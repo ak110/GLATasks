@@ -55,7 +55,7 @@
     }
 </script>
 
-<div class="border-line bg-primary-quiet border-b px-4 py-3">
+<div class="border-line bg-surface border-b px-4 py-3">
     <h2 class={sectionTitleClass}>
         検索結果: "{query}"
     </h2>
@@ -86,14 +86,15 @@
         </div>
         {#each group.tasks as task (task.id)}
             <div
-                class="border-line hover:bg-hover flex items-start gap-3 border-b px-3 py-3 sm:px-4"
+                class="border-line flex items-start gap-3 border-b px-3 py-3 sm:px-4"
             >
                 <div class="min-w-0 flex-1 wrap-break-word break-all">
                     {#if !task.title && task.notes}
                         <button
-                            class="cursor-pointer text-left leading-tight {taskTextColor(
-                                task.status,
-                            )} hover:text-primary"
+                            class="cursor-pointer text-left leading-tight {task.status ===
+                            'active'
+                                ? 'text-primary'
+                                : taskTextColor(task.status)} hover:underline"
                             class:line-through={task.status === "completed"}
                             class:line-clamp-5={!expandedNotes.has(task.id)}
                             onclick={() => onGoToResult(listId, task.id)}
@@ -104,9 +105,10 @@
                         </button>
                     {:else}
                         <button
-                            class="cursor-pointer text-left leading-tight {taskTextColor(
-                                task.status,
-                            )} hover:text-primary"
+                            class="cursor-pointer text-left leading-tight {task.status ===
+                            'active'
+                                ? 'text-primary'
+                                : taskTextColor(task.status)} hover:underline"
                             class:line-through={task.status === "completed"}
                             onclick={() => onGoToResult(listId, task.id)}
                         >

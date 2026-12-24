@@ -281,7 +281,9 @@
 <ConfirmDialog
     open={confirmDeleteTarget !== null}
     title="定期TODOの削除"
-    message="この定期TODOを削除しますか？"
+    message={confirmDeleteTarget
+        ? `「${confirmDeleteTarget.title}」を削除しますか？`
+        : ""}
     confirmLabel="削除"
     variant="danger"
     onConfirm={confirmDelete}

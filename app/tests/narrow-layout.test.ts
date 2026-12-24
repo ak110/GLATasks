@@ -357,7 +357,10 @@ test.describe("狭い画面の長い名前", () => {
         page,
         page.getByRole("button", { name: "リスト一覧に戻る" }),
       );
-      await expectReachable(page, page.getByRole("button", { name: "非表示" }));
+      await expectReachable(
+        page,
+        page.getByRole("button", { name: "完了を非表示" }),
+      );
     } finally {
       await cleanupTestList(browser, listName);
       await page.setViewportSize(DESKTOP);

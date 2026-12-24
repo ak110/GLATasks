@@ -463,20 +463,22 @@
                 </Button>
             </form>
             {#if data.passwordEnabled}
-                <p>
-                    無効化すると、パスキーでのみログインできます。新しい復旧コードの保存が必要です。
-                </p>
-                <Button
-                    variant="danger"
-                    disabled={busy || !data.passkeys.length}
-                    onclick={() => run(disablePassword)}
-                    data-testid="password-disable"
-                >
-                    パスワードを無効化
-                </Button>
-                {#if !passkeys.length}<p class="text-base">
-                        先にパスキーを追加してください。
-                    </p>{/if}
+                <div class="space-y-3 pt-2">
+                    <p>
+                        無効化すると、パスキーでのみログインできます。新しい復旧コードの保存が必要です。
+                    </p>
+                    <Button
+                        variant="danger"
+                        disabled={busy || !data.passkeys.length}
+                        onclick={() => run(disablePassword)}
+                        data-testid="password-disable"
+                    >
+                        パスワードを無効化
+                    </Button>
+                    {#if !passkeys.length}<p class="text-base">
+                            先にパスキーを追加してください。
+                        </p>{/if}
+                </div>
             {/if}
         </section>
         <section class="space-y-3 {cardClass}" aria-labelledby="codes-heading">

@@ -142,18 +142,6 @@
                 autocomplete="off"
                 data-testid="recovery-code"
             />
-            <p class="text-base">
-                このブラウザーで本人確認済みなら、15分以内は登録を再開できます。
-            </p>
-            <Button
-                variant="secondary"
-                disabled={!ready}
-                onclick={() => {
-                    recovering = true;
-                }}
-            >
-                本人確認済みの登録を再開
-            </Button>
         {/if}
         {#if recovering && verified}<p>
                 本人確認が完了しました。15分以内に登録してください。
@@ -191,6 +179,20 @@
             </Button>
             <BusyIndicator {busy} label="認証中" />
         </div>
+        {#if mode === "recover" && !recovering}
+            <p class="text-base">
+                このブラウザーで本人確認済みなら、15分以内は登録を再開できます。
+            </p>
+            <Button
+                variant="secondary"
+                disabled={!ready}
+                onclick={() => {
+                    recovering = true;
+                }}
+            >
+                本人確認済みの登録を再開
+            </Button>
+        {/if}
     {/if}
     {#if error}<p role="alert" class={errorTextClass}>
             {error}

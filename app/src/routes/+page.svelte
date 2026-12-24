@@ -159,9 +159,18 @@
     );
     const isSearching = $derived(state.searchQuery.length > 0);
     const shownView = $derived(isSearching ? "tasks" : mobileView);
-    const listsFailed = $derived(
-        listsQuery.isError && listsQuery.data === undefined,
-    );
+    // pyfltr: allow-comment — 通信できない間は取得が保留になり、読み込み中にも失敗にもならない。空の表示にすると、ないと誤解させる。
+    function hasNoData(query: {
+        data: unknown;
+        isError: boolean;
+        isPaused: boolean;
+    }) {
+        return query.data === undefined && (query.isError || query.isPaused);
+    }
+    function listTitle(listId: number) {
+        return lists.find(({ id }) => id === listId)?.title ?? "";
+    }
+    const listsFailed = $derived(hasNoData(listsQuery));
     const waitingForSearch = $derived(
         state.searchQuery !== state.debouncedQuery,
     );
@@ -618,9 +627,7 @@
                 ]}
                 isFetching={searchResultsQuery.isFetching}
                 isLoading={waitingForSearch || searchResultsQuery.isLoading}
-                error={!waitingForSearch &&
-                searchResultsQuery.isError &&
-                searchResultsQuery.data === undefined
+                error={!waitingForSearch && hasNoData(searchResultsQuery)
                     ? "検索結果を取得できませんでした。"
                     : undefined}
                 onRetry={() => void searchResultsQuery.refetch()}
@@ -659,8 +666,7 @@
                     : queryKeys.activeTasks}
                 isFetching={displayedTasksQuery.isFetching}
                 isLoading={displayedTasksQuery.isLoading}
-                error={displayedTasksQuery.isError &&
-                displayedTasksQuery.data === undefined
+                error={hasNoData(displayedTasksQuery)
                     ? "タスクを取得できませんでした。"
                     : undefined}
                 onRetry={() => void displayedTasksQuery.refetch()}
@@ -684,7 +690,7 @@
             {/if}
         {:else if listsFailed}
             <div class="sm:hidden">{@render listsFailure()}</div>
-        {:else}
+        {:else if listsQuery.isSuccess}
             <div class="flex flex-1 items-center justify-center">
                 <p class={emptyTextClass}>
                     サイドバーからリストを選択してください
@@ -734,7 +740,7 @@
 <ConfirmDialog
     open={state.dialogs.confirmDeleteListDialog.open}
     title="リストの削除"
-    message="このリストと全てのタスクを削除しますか？"
+    message={`「${listTitle(state.dialogs.confirmDeleteListDialog.listId)}」と全てのタスクを削除しますか？`}
     confirmLabel="削除"
     variant="danger"
     onConfirm={submitDeleteList}
@@ -744,7 +750,7 @@
 <ConfirmDialog
     open={state.dialogs.confirmArchiveListDialog.open}
     title="リストのアーカイブ"
-    message="このリストをアーカイブしますか？"
+    message={`「${listTitle(state.dialogs.confirmArchiveListDialog.listId)}」をアーカイブしますか？`}
     confirmLabel="アーカイブ"
     onConfirm={submitArchiveList}
     onCancel={() => (state.dialogs.confirmArchiveListDialog.open = false)}

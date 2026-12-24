@@ -178,13 +178,9 @@ test.describe("lists", () => {
       .filter({ hasText: originalName });
     const menuButton = listRow.getByTestId("list-menu-btn");
     await page.mouse.move(0, 0);
+    await expect(menuButton).toHaveCSS("opacity", "1");
     await listRow.getByTestId("list-select-btn").press("Tab");
     await expect(menuButton).toBeFocused();
-    await expect(menuButton).toHaveCSS("opacity", "1");
-    await page.keyboard.press("Shift+Tab");
-    await expect(menuButton).toHaveCSS("opacity", "0");
-    await listRow.hover();
-    await expect(menuButton).toHaveCSS("opacity", "1");
     await menuButton.click();
     await page.click('button:has-text("名前変更")');
     const dialogInput = page.locator('[role="dialog"] input[type="text"]');

@@ -77,3 +77,27 @@ test("表示の種類・検索語・リストが、再読み込み・別のタ�
     await cleanupTestLists(browser, [first, second]);
   }
 });
+
+test("通信できない間の検索は、「ない」でなく取得できなかったことを示す", async ({
+  page,
+  context,
+}) => {
+  await Promise.all([
+    page.goto("/"),
+    page.waitForResponse((res) => res.url().includes("/api/trpc")),
+  ]);
+  const search = page.getByTestId("search-input");
+  await expect(search).toBeEditable();
+  await context.setOffline(true);
+  try {
+    await search.fill("通信できない間の検索");
+    await expect(
+      page.getByText("検索結果を取得できませんでした。"),
+    ).toBeVisible();
+    await expect(page.getByText("該当するタスクはありません")).toHaveCount(0);
+    await context.setOffline(false);
+    await expect(page.getByText("該当するタスクはありません")).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});

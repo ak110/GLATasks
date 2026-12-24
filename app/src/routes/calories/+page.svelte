@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatLocalMinute } from "#lib/date-time.ts";
     import { leadTextClass } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import PageBody from "#lib/components/layout/PageBody.svelte";
@@ -550,7 +551,9 @@
 <ConfirmDialog
     open={deleteTarget !== undefined}
     title="記録の削除"
-    message="この記録を削除しますか？"
+    message={deleteTarget
+        ? `${formatLocalMinute(new Date(deleteTarget.consumedAt))}の「${deleteTarget.itemName}」を削除しますか？`
+        : ""}
     confirmLabel="削除"
     variant="danger"
     confirmDisabled={deleting !== undefined}

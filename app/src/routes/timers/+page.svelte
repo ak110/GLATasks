@@ -379,7 +379,9 @@
 <ConfirmDialog
     open={confirmDeleteTimerDialog.open}
     title="タイマーの削除"
-    message="このタイマーを削除しますか？"
+    message={confirmDeleteTimerDialog.timer?.name
+        ? `「${confirmDeleteTimerDialog.timer.name}」を削除しますか？`
+        : "このタイマーを削除しますか？"}
     confirmLabel="削除"
     variant="danger"
     onConfirm={() => {
