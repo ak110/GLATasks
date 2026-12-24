@@ -10,7 +10,7 @@ import {
   expectCalorieRecordPeriod,
   openCalories,
   addItem,
-  expectLabelAbove,
+  expectLabelPlacement,
   openRecordMenu,
   openItemMenu,
   createContext,
@@ -378,6 +378,7 @@ test.describe("calories", () => {
       await row.getByTestId("calorie-auto-record-menu-btn").click();
       await row.getByRole("menuitem", { name: "編集" }).click();
       const dialog = page.getByRole("dialog", { name: "自動記録の編集" });
+      await expectLabelPlacement(dialog, "品目", true);
       await dialog.getByLabel("数量").fill(quantity);
       await dialog.getByRole("button", { name: "保存", exact: true }).click();
       await expect(dialog).toHaveCount(0);
@@ -670,8 +671,9 @@ test.describe("calories", () => {
       await recordRow.getByRole("menuitem", { name: "編集" }).click();
       const recordDialog = page.getByRole("dialog", { name: "記録の編集" });
       await expect(recordDialog).toBeVisible();
+      const sideBySide = width === 1280;
       for (const label of ["日時", "品目", "数量"]) {
-        await expectLabelAbove(recordDialog, label);
+        await expectLabelPlacement(recordDialog, label, sideBySide);
       }
       const dialogBox = await requireBoundingBox(recordDialog);
       const convertBox = await requireBoundingBox(
@@ -721,7 +723,7 @@ test.describe("calories", () => {
       const itemDialog = page.getByRole("dialog", { name: "品目の編集" });
       await expect(itemDialog).toBeVisible();
       for (const label of ["品目名", "kcal", "備考"]) {
-        await expectLabelAbove(itemDialog, label);
+        await expectLabelPlacement(itemDialog, label, sideBySide);
       }
       await expect(itemDialog.getByLabel("品目名")).toHaveValue(itemName);
       await expect(itemDialog.getByLabel("kcal", { exact: true })).toHaveValue(

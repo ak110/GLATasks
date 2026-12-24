@@ -9,6 +9,7 @@ Dialogがフォーカスの移動、Tabの循環、背景の操作抑止、閉�
 各ドメインのダイアログは内容と確定操作を担当する。
 
 - `globalThis.confirm`、`globalThis.prompt`、`globalThis.alert`の代わりに`ConfirmDialog`と`PromptDialog`を使う
+- ✕とEscapeはダイアログ全体を閉じる。定期TODOのように一覧と入力を1つのダイアログで切り替える時は、キャンセルだけが一覧へ戻る（`CancelButton`の`onclick`）
 - 確認・入力ダイアログは`onCancel`、`onConfirm`、`onSubmit`を使い、汎用ダイアログの`onClose`とは区別する
 - ダイアログはタイトルと✕ボタンを持つ。確定の操作があるダイアログは、押しやすい大きさのキャンセルも確定の隣に置く（`CancelButton.svelte`）
 - 入力は確かめずに閉じ、次に開いた時に戻す。画面へ直接置くフォームも同じ手順で残す。`app/src/lib/client/ui/drafts.svelte.ts`の`createDraft`を使い、キーは`draft-keys.ts`に足す

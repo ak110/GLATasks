@@ -5,13 +5,15 @@
         choiceInputClass,
         emptyTextClass,
         errorTextClass,
-        fieldLabelClass,
         inputClass,
+        labelTextClass,
         leadTextClass,
         menuBlueItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
+        sideFieldClass,
+        sideFieldsClass,
         tableClass,
         tableHeadClass,
         tableRowClass,
@@ -347,75 +349,87 @@
             data-draft
             class={editing === undefined
                 ? "mb-4 grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"
-                : "grid gap-3"}
+                : "@container"}
             onsubmit={submit}
         >
-            <div class="min-w-0">
-                <label
-                    class={editing === undefined ? "sr-only" : fieldLabelClass}
-                    for="calorie-auto-time"
-                >
-                    時刻
-                </label>
-                <input
-                    id="calorie-auto-time"
-                    bind:value={fields.timeOfDay}
-                    type="time"
-                    required
-                    class="w-full {inputClass}"
-                />
-            </div>
-            <div class="min-w-0">
-                <label
-                    class={editing === undefined ? "sr-only" : fieldLabelClass}
-                    for="calorie-auto-item"
-                >
-                    品目
-                </label>
-                <input
-                    id="calorie-auto-item"
-                    bind:this={itemInputEl}
-                    oninput={() => (itemError = "")}
-                    aria-invalid={itemError ? "true" : undefined}
-                    aria-describedby={itemError
-                        ? "calorie-auto-item-error"
-                        : undefined}
-                    bind:value={fields.itemName}
-                    list="calorie-auto-item-options"
-                    required
-                    placeholder="品目"
-                    autocomplete="off"
-                    class="w-full {inputClass}"
-                />
-                {#if itemError}<p
-                        id="calorie-auto-item-error"
-                        role="alert"
-                        class="mt-1 {errorTextClass}"
+            <div class={editing === undefined ? "contents" : sideFieldsClass}>
+                <div class={editing === undefined ? "min-w-0" : sideFieldClass}>
+                    <label
+                        class={editing === undefined
+                            ? "sr-only"
+                            : labelTextClass}
+                        for="calorie-auto-time"
                     >
-                        {itemError}
-                    </p>{/if}
-            </div>
-            <datalist id="calorie-auto-item-options">
-                {#each items as item (item.id)}<option value={item.name}
-                    ></option>{/each}
-            </datalist>
-            <div class="min-w-0">
-                <label
-                    class={editing === undefined ? "sr-only" : fieldLabelClass}
-                    for="calorie-auto-quantity"
-                >
-                    数量
-                </label>
-                <input
-                    id="calorie-auto-quantity"
-                    bind:value={fields.quantity}
-                    required
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder="数量"
-                    class="w-full {inputClass}"
-                />
+                        時刻
+                    </label>
+                    <input
+                        id="calorie-auto-time"
+                        bind:value={fields.timeOfDay}
+                        type="time"
+                        required
+                        class="w-full {inputClass}"
+                    />
+                </div>
+                <div class={editing === undefined ? "min-w-0" : sideFieldClass}>
+                    <label
+                        class={editing === undefined
+                            ? "sr-only"
+                            : labelTextClass}
+                        for="calorie-auto-item"
+                    >
+                        品目
+                    </label>
+                    <div class="min-w-0">
+                        <input
+                            id="calorie-auto-item"
+                            bind:this={itemInputEl}
+                            oninput={() => (itemError = "")}
+                            aria-invalid={itemError ? "true" : undefined}
+                            aria-describedby={itemError
+                                ? "calorie-auto-item-error"
+                                : undefined}
+                            bind:value={fields.itemName}
+                            list="calorie-auto-item-options"
+                            required
+                            placeholder={editing === undefined
+                                ? "品目"
+                                : undefined}
+                            autocomplete="off"
+                            class="w-full {inputClass}"
+                        />
+                        {#if itemError}<p
+                                id="calorie-auto-item-error"
+                                role="alert"
+                                class="mt-1 {errorTextClass}"
+                            >
+                                {itemError}
+                            </p>{/if}
+                    </div>
+                </div>
+                <datalist id="calorie-auto-item-options">
+                    {#each items as item (item.id)}<option value={item.name}
+                        ></option>{/each}
+                </datalist>
+                <div class={editing === undefined ? "min-w-0" : sideFieldClass}>
+                    <label
+                        class={editing === undefined
+                            ? "sr-only"
+                            : labelTextClass}
+                        for="calorie-auto-quantity"
+                    >
+                        数量
+                    </label>
+                    <input
+                        id="calorie-auto-quantity"
+                        bind:value={fields.quantity}
+                        required
+                        type="number"
+                        min="0"
+                        step="1"
+                        placeholder={editing === undefined ? "数量" : undefined}
+                        class="w-full {inputClass}"
+                    />
+                </div>
             </div>
             {#if editing === undefined}<div>
                     <Button type="submit" variant="primary">追加</Button>

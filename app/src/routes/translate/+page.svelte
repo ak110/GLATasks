@@ -87,6 +87,7 @@
     title="翻訳"
     description="入力を止めると、ブラウザ内蔵AIで自動的に翻訳します。"
     fill
+    wide
 >
     <div class="mb-4 grid shrink-0 gap-3 sm:grid-cols-2">
         <label class="grid gap-1 {labelTextClass}">

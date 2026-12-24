@@ -303,7 +303,7 @@
           ? "定期TODOの追加"
           : "定期TODOの編集"}
     widthClass="max-w-lg"
-    onClose={formTarget === null ? onClose : closeForm}
+    {onClose}
     initialFocus={() => titleInputEl}
     testId="schedule-dialog"
 >
@@ -355,6 +355,7 @@
                 {startDate}
                 submitLabel={formTarget === "new" ? "追加" : "保存"}
                 onSubmit={handleRecurrenceSubmit}
+                onCancel={closeForm}
                 bind:fields={recurrence}
             />
         </div>

@@ -23,6 +23,7 @@
         submitLabel: string;
         pending?: boolean;
         onSubmit: (rrule: string) => void;
+        onCancel: () => void;
     }
 
     let {
@@ -31,6 +32,7 @@
         submitLabel,
         pending = false,
         onSubmit,
+        onCancel,
     }: Props = $props();
 
     function toggleWeekday(code: string) {
@@ -171,7 +173,7 @@
     </div>
 
     <DialogActions busy={pending}>
-        <CancelButton />
+        <CancelButton onclick={onCancel} />
         <Button
             type="submit"
             busy={pending}

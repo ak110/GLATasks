@@ -5,11 +5,12 @@
     interface Props {
         label?: string;
         disabled?: boolean;
+        onclick?: () => void;
         "data-testid"?: string;
     }
 
-    let { label = "キャンセル", ...rest }: Props = $props();
     const close = useDialogClose();
+    let { label = "キャンセル", onclick = close, ...rest }: Props = $props();
 </script>
 
-<Button {...rest} variant="secondary" size="lg" onclick={close}>{label}</Button>
+<Button {...rest} variant="secondary" size="lg" {onclick}>{label}</Button>

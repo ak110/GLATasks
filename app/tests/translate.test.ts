@@ -724,7 +724,7 @@ test.describe("translate", () => {
     expect(sourceBox).not.toBeNull();
     expect(targetBox).not.toBeNull();
     if (!gridBox || !sourceBox || !targetBox) return;
-    expect(gridBox.width).toBeGreaterThan(1100);
+    expect(gridBox.width).toBeGreaterThan(1150);
     expect(Math.abs(sourceBox.y - targetBox.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(sourceBox.height - targetBox.height)).toBeLessThanOrEqual(
       1,

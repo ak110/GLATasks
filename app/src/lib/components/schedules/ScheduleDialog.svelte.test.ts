@@ -87,13 +87,18 @@ describe("ScheduleDialogの非同期応答", () => {
     setDraftUser(1);
     mocks.create.mockResolvedValue({});
     try {
-      render(ScheduleDialog, { open: true, listId: 1, onClose: vi.fn() });
+      const onClose = vi.fn();
+      const props = { open: true, listId: 1, onClose };
+      const { rerender } = render(ScheduleDialog, props);
       await fireEvent.click(screen.getByTestId("schedule-add-btn"));
       await fireEvent.input(screen.getByLabelText("タイトル"), {
         target: { value: "書きかけ" },
       });
       await fireEvent.click(screen.getByRole("button", { name: "水" }));
       await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+      expect(onClose).toHaveBeenCalledOnce();
+      await rerender({ ...props, open: false });
+      await rerender(props);
       await fireEvent.click(screen.getByTestId("schedule-add-btn"));
       expect(screen.getByLabelText("タイトル")).toHaveValue("書きかけ");
       expect(screen.getByText("書きかけを戻しました。")).toBeInTheDocument();

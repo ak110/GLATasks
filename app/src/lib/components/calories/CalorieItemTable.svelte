@@ -3,12 +3,14 @@
     import {
         cardClass,
         emptyTextClass,
-        fieldLabelClass,
         inputClass,
+        labelTextClass,
         menuBlueItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
+        sideFieldClass,
+        sideFieldsClass,
         tableClass,
         tableHeadClass,
         tableRowClass,
@@ -335,7 +337,7 @@
             maxlength="255"
             pattern=".*\S.*"
             title="空白以外の文字を入力してください"
-            placeholder="品目名"
+            placeholder={editing ? undefined : "品目名"}
             class={inputClass}
         />
     {/snippet}
@@ -347,7 +349,7 @@
             type="number"
             min="1"
             step="1"
-            placeholder="kcal"
+            placeholder={editing ? undefined : "kcal"}
             class={inputClass}
         />
     {/snippet}
@@ -356,7 +358,7 @@
             id="calorie-item-note"
             bind:value={fields.note}
             maxlength="10000"
-            placeholder="備考"
+            placeholder={editing ? undefined : "備考"}
             class={inputClass}
         />
     {/snippet}
@@ -393,6 +395,7 @@
             <form
                 bind:this={editForm}
                 data-draft
+                class="@container"
                 hidden={editDraft.conflict !== undefined}
                 onsubmit={submit}
             >
@@ -401,21 +404,21 @@
                     focus={() => editForm?.querySelector("input")}
                     class="mb-3"
                 />
-                <div class="grid gap-3">
-                    <div class="grid">
-                        <label for="calorie-item-name" class={fieldLabelClass}>
+                <div class={sideFieldsClass}>
+                    <div class={sideFieldClass}>
+                        <label for="calorie-item-name" class={labelTextClass}>
                             品目名
                         </label>
                         {@render nameInput()}
                     </div>
-                    <div class="grid">
-                        <label for="calorie-item-kcal" class={fieldLabelClass}>
+                    <div class={sideFieldClass}>
+                        <label for="calorie-item-kcal" class={labelTextClass}>
                             kcal
                         </label>
                         {@render kcalInput()}
                     </div>
-                    <div class="grid">
-                        <label for="calorie-item-note" class={fieldLabelClass}>
+                    <div class={sideFieldClass}>
+                        <label for="calorie-item-note" class={labelTextClass}>
                             備考
                         </label>
                         {@render noteInput()}

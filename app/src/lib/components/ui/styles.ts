@@ -38,6 +38,9 @@ export const inputClass =
 export const labelTextClass =
   "cursor-pointer text-base font-medium text-gray-700 dark:text-gray-200";
 export const fieldLabelClass = `mb-1 block ${labelTextClass}`;
+export const sideFieldsClass =
+  "grid gap-3 @sm:grid-cols-[4rem_minmax(0,1fr)] @sm:items-center";
+export const sideFieldClass = "grid gap-1 @sm:contents";
 export const choiceLabelClass =
   "flex cursor-pointer items-center gap-2 text-base text-gray-700 dark:text-gray-200";
 export const choiceInputClass =

@@ -4,11 +4,14 @@
         emptyTextClass,
         fieldLabelClass,
         inputClass,
+        labelTextClass,
         leadTextClass,
         menuBlueItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
+        sideFieldClass,
+        sideFieldsClass,
         tableClass,
         tableHeadClass,
         tableRowClass,
@@ -587,7 +590,7 @@
             list="calorie-item-options"
             required
             maxlength="255"
-            placeholder="品目"
+            placeholder={editing ? undefined : "品目"}
             autocomplete="off"
             class={inputClass}
         />
@@ -604,7 +607,7 @@
             type="number"
             min="0"
             step="1"
-            placeholder={quantityLabel}
+            placeholder={editing ? undefined : quantityLabel}
             class={inputClass}
         />
     {/snippet}
@@ -659,6 +662,7 @@
             <form
                 bind:this={editForm}
                 data-draft
+                class="@container"
                 hidden={editDraft.conflict !== undefined}
                 onsubmit={submit}
             >
@@ -667,29 +671,26 @@
                     focus={() => editForm?.querySelector("input")}
                     class="mb-3"
                 />
-                <div class="grid gap-3">
-                    <div class="grid">
+                <div class={sideFieldsClass}>
+                    <div class={sideFieldClass}>
                         <label
                             for="calorie-record-datetime"
-                            class={fieldLabelClass}
+                            class={labelTextClass}
                         >
                             日時
                         </label>
                         {@render datetimeInput()}
                     </div>
-                    <div class="grid">
-                        <label
-                            for="calorie-record-item"
-                            class={fieldLabelClass}
-                        >
+                    <div class={sideFieldClass}>
+                        <label for="calorie-record-item" class={labelTextClass}>
                             品目
                         </label>
                         {@render itemInput()}
                     </div>
-                    <div class="grid">
+                    <div class={sideFieldClass}>
                         <label
                             for="calorie-record-quantity"
-                            class={fieldLabelClass}
+                            class={labelTextClass}
                         >
                             {quantityLabel}
                         </label>

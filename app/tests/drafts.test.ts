@@ -260,8 +260,12 @@ test.describe("タスクの書きかけ", () => {
     await expect(dialog.getByTestId("schedule-add-btn")).toBeFocused();
     await dialog.getByTestId("schedule-edit-btn").click();
     await expect(dialog.getByTestId("schedule-title-input")).toBeFocused();
-    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "キャンセル" }).click();
     await expect(dialog.getByTestId("schedule-edit-btn")).toBeFocused();
+    await dialog.getByTestId("schedule-edit-btn").click();
+    await expect(dialog.getByTestId("schedule-title-input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
   });
 
   test("リスト名の変更に失敗しても、入力した名前を残して送り直せる", async ({
@@ -422,6 +426,8 @@ test("定期TODOの追加を開くとタイトルを入力でき、書きかけ�
     await expect(title).toBeFocused();
     await page.keyboard.type("weekly");
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("schedule-dialog")).toHaveCount(0);
+    await openSchedules(page, list);
     await page.getByTestId("schedule-add-btn").click();
     await expect(title).toHaveValue("weekly");
     await expect(title).toBeFocused();

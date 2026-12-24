@@ -11,6 +11,7 @@
         description?: string;
         actions?: Snippet;
         fill?: boolean;
+        wide?: boolean;
         children: Snippet;
     }
 
@@ -19,6 +20,7 @@
         description,
         actions,
         fill = false,
+        wide = false,
         children,
     }: Props = $props();
 </script>
@@ -26,7 +28,8 @@
 <PageScrollArea>
     <main
         class={[
-            "mx-auto w-full min-w-0 px-3 py-4 text-gray-800 sm:px-4 sm:py-6 xl:max-w-285 dark:text-gray-100",
+            "mx-auto w-full min-w-0 px-3 py-4 text-gray-800 sm:px-4 sm:py-6 dark:text-gray-100",
+            wide ? "max-w-7xl" : "xl:max-w-285",
             fill && "flex flex-1 flex-col",
         ]}
     >

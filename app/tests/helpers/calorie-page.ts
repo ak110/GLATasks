@@ -68,9 +68,10 @@ export async function addItem(
   ).toBeVisible();
 }
 
-export async function expectLabelAbove(
+export async function expectLabelPlacement(
   dialog: Locator,
   label: string,
+  sideBySide: boolean,
 ): Promise<void> {
   const labelBox = await requireBoundingBox(
     dialog.locator("label", { hasText: new RegExp(`^${label}$`) }),
@@ -78,7 +79,14 @@ export async function expectLabelAbove(
   const inputBox = await requireBoundingBox(
     dialog.getByLabel(label, { exact: true }),
   );
-  expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(inputBox.y);
+  if (sideBySide) {
+    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(inputBox.x);
+    const labelCenterY = labelBox.y + labelBox.height / 2;
+    expect(labelCenterY).toBeGreaterThan(inputBox.y);
+    expect(labelCenterY).toBeLessThan(inputBox.y + inputBox.height);
+  } else {
+    expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(inputBox.y);
+  }
 }
 
 export async function openRecordMenu(row: Locator): Promise<void> {
