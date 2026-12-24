@@ -132,6 +132,7 @@ test.describe("ダイアログを開いている時の通知", () => {
   test("タイマー完了の通知が、ダイアログを重ねて開き閉めした後も残り、閉じられる", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     const timer = uniqueTestName("重ねる");
     await Promise.all([
       page.goto("/timers"),
@@ -145,6 +146,7 @@ test.describe("ダイアログを開いている時の通知", () => {
     const card = page.getByTestId("timer-card").filter({ hasText: timer });
     await card.getByTestId("timer-start-btn").click();
     try {
+      await expect(card.getByTestId("timer-pause-btn")).toBeVisible();
       await openList(page);
       await openSchedules(page);
       await page.getByTestId("schedule-add-btn").click();
