@@ -41,6 +41,12 @@ describe("現地の日時での時差", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   const summer = "2026-07-15T12:00:00Z";
+  it("UTCでは、保存して読み直しても変わらない0にする", () => {
+    vi.stubEnv("TZ", "UTC");
+    expect(getUtcOffsetMinutes()).toBe(0);
+    expect(utcOffsetMinutesAt("2026/07/15 12:00", new Date(summer))).toBe(0);
+  });
+
   it.each([
     [
       "今が夏時間でも、冬の日時は冬の時差にする",
