@@ -347,12 +347,22 @@ test.describe("tasks", () => {
     expect(copied).toBe(title);
 
     await failClipboardWrite(page);
-    await taskRow.getByTestId("task-copy-btn").click();
-    await taskRow.getByTestId("task-copy-title").click();
-    await expect(page.getByTestId("toast-error")).toContainText(
-      COPY_FAILED_TEXT,
+    await page.setViewportSize({ width: 393, height: 851 });
+    const toast = page.getByTestId("toast-error");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await taskRow.getByTestId("task-copy-btn").click();
+      await taskRow.getByTestId("task-copy-title").click();
+      await expect(toast).toHaveCount(1);
+      await expect(toast).toContainText(COPY_FAILED_TEXT);
+      await expect(taskRow.getByTestId("task-copy-menu")).toHaveCount(0);
+    }
+    await page.route("**/api/trpc/**", (route) =>
+      isTrpcUrl(route.request().url(), "tasks.update")
+        ? route.fulfill({ status: 500, body: "{}" })
+        : route.continue(),
     );
-    await expect(taskRow.getByTestId("task-copy-menu")).toHaveCount(0);
+    await taskRow.getByRole("checkbox").click();
+    await expect(toast).toHaveCount(2);
   });
 
   test("コピーメニューで全体をコピーするとタイトルとボディが空行で区切られる", async ({

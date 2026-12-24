@@ -7,7 +7,15 @@
     } from "#lib/client/ui/toast-store.svelte.ts";
     import { notificationLayer } from "#lib/client/ui/notification-layer.ts";
 
-    const toasts = $derived(getToasts());
+    // pyfltr: allow-comment — 同じ失敗を続けた時に積み重なると、押し直すボタンを隠す。文が同じ通知は最後の1件だけを出す。
+    const toasts = $derived([
+        ...new Map(getToasts().map((toast) => [toast.message, toast])).values(),
+    ]);
+
+    function close(message: string) {
+        for (const toast of getToasts())
+            if (toast.message === message) dismissToast(toast.id);
+    }
 </script>
 
 {#if toasts.length > 0}
@@ -28,7 +36,7 @@
                     class="mr-2"
                     aria-label="エラー通知を閉じる"
                     title="エラー通知を閉じる"
-                    onclick={() => dismissToast(toast.id)}
+                    onclick={() => close(toast.message)}
                 >
                     ✕
                 </IconButton>

@@ -8,11 +8,11 @@ import {
 import {
   addTask,
   cleanupTestList,
-  COPY_FAILED_TEXT,
   failClipboardWrite,
   createListFromPage,
   isTrpcUrl,
   makeContextOptions,
+  requireBoundingBox,
   setupTestList,
   toggleTaskAndWaitForUpdate,
   uniqueTestName,
@@ -220,15 +220,24 @@ test.describe("通信できない間のタスク", () => {
         await expect(page.locator(":focus")).toHaveAccessibleName(name);
       }
       await failClipboardWrite(page);
-      await failure("破棄")
-        .getByRole("button", { name: /^コピー/ })
-        .click();
+      const copyButton = failure("破棄").getByRole("button", {
+        name: /^コピー/,
+      });
+      await page.setViewportSize({ width: 393, height: 851 });
+      await copyButton.evaluate((button) =>
+        button.scrollIntoView({ block: "end" }),
+      );
+      const before = await requireBoundingBox(copyButton);
       const copyError = failure("破棄").getByRole("alert");
-      await expect(copyError).toHaveText(COPY_FAILED_TEXT);
-      await expect(copyError).toBeInViewport({ ratio: 1 });
-      await expect(
-        failure("破棄").getByRole("button", { name: /^コピー/ }),
-      ).toBeFocused();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await copyButton.click();
+        await expect(copyError).toHaveText("コピーできませんでした");
+        await expect(copyError).toBeInViewport({ ratio: 1 });
+        const after = await requireBoundingBox(copyButton);
+        expect(Math.abs(after.y - before.y)).toBeLessThan(before.height / 2);
+      }
+      await expect(copyButton).toBeFocused();
+      await page.setViewportSize({ width: 1280, height: 720 });
       await failure("破棄").getByRole("button", { name: /^破棄/ }).dblclick();
       await expect(failures.getByRole("listitem")).toHaveCount(2);
       await confirmAction("破棄").click();

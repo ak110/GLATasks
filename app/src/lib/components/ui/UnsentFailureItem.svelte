@@ -16,10 +16,7 @@
         describeTask,
     } from "#lib/client/outbox/overlay.ts";
 
-    import {
-        COPY_FAILED_MESSAGE,
-        copyToClipboard,
-    } from "#lib/client/ui/clipboard.ts";
+    import { COPY_FAILED, copyToClipboard } from "#lib/client/ui/clipboard.ts";
 
     interface Props {
         operation: StoredOperation;
@@ -54,21 +51,32 @@
     const name = $derived(content.split("\n", 1)[0]);
 
     let copied = $state(false);
-    let copyFailed = $state(false);
+    let copyFailures = $state(0);
+    let listItem = $state<HTMLLIElement>();
+    let copyButton = $state<HTMLButtonElement | null>(null);
     async function copy() {
-        // pyfltr: allow-comment — 続けて失敗した時も、表示し直して読み上げに伝える。
-        copyFailed = false;
+        const succeeded = await copyToClipboard(content);
+        const top = copyButton?.getBoundingClientRect().top ?? 0;
+        copyFailures = succeeded ? 0 : copyFailures + 1;
         await tick();
-        if (!(await copyToClipboard(content))) {
-            copyFailed = true;
-            return;
-        }
+        // pyfltr: allow-comment — 失敗の文の高さだけボタンが動くと、同じ所を押し直せない。動いた分をスクロールで戻す。
+        if (copyButton)
+            listItem
+                ?.closest("ul")
+                ?.parentElement?.scrollBy(
+                    0,
+                    copyButton.getBoundingClientRect().top - top,
+                );
+        if (!succeeded) return;
         copied = true;
         setTimeout(() => (copied = false), 2000);
     }
 </script>
 
-<li class="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-600">
+<li
+    bind:this={listItem}
+    class="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-600"
+>
     <div class="grid gap-2 sm:grid-cols-2">
         <div class="min-w-0">
             <p class="font-semibold">この端末の内容</p>
@@ -96,9 +104,12 @@
         {/if}
     </div>
     {#if !conflict}<p>{operation.failure?.message}</p>{/if}
-    {#if copyFailed}
-        <p role="alert" class={errorTextClass}>{COPY_FAILED_MESSAGE}</p>
-    {/if}
+    <!-- pyfltr: allow-comment — 続けて失敗した時も、表示し直して読み上げに伝える。 -->
+    {#key copyFailures}
+        {#if copyFailures > 0}
+            <p role="alert" class={errorTextClass}>{COPY_FAILED}</p>
+        {/if}
+    {/key}
     <div class="flex flex-wrap gap-2">
         {#if conflict}
             <Button
@@ -121,6 +132,7 @@
         <Button
             variant="secondary"
             aria-label="{copied ? 'コピーしました' : 'コピー'}: {name}"
+            bind:element={copyButton}
             onclick={copy}
         >
             {copied ? "コピーしました" : "コピー"}

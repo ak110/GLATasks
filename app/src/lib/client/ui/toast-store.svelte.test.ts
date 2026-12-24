@@ -48,6 +48,46 @@ describe("showErrorToast", () => {
     await tick();
     expect(screen.queryByTestId("toast-error")).not.toBeInTheDocument();
   });
+  it("同じ文の通知は1つにまとめ、最後の失敗から数えて消す", async () => {
+    vi.useFakeTimers();
+    render(Toast);
+    showErrorToast("保存失敗");
+    await tick();
+    const first = screen.getByTestId("toast-error");
+    vi.advanceTimersByTime(4000);
+    showErrorToast("保存失敗");
+    await tick();
+    expect(screen.getAllByTestId("toast-error")).toHaveLength(1);
+    expect(screen.getByTestId("toast-error")).not.toBe(first);
+    vi.advanceTimersByTime(4999);
+    await tick();
+    expect(screen.getByTestId("toast-error")).toBeVisible();
+    vi.advanceTimersByTime(1);
+    await tick();
+    expect(screen.queryByTestId("toast-error")).not.toBeInTheDocument();
+  });
+  it("同じ文の通知は✕で全部閉じ、文の違う通知は残す", async () => {
+    render(Toast);
+    showErrorToast("保存失敗");
+    showErrorToast("取得失敗");
+    showErrorToast("保存失敗");
+    await tick();
+    const saved = screen.getByText("保存失敗").closest('[role="alert"]')!;
+    saved.querySelector("button")!.click();
+    await tick();
+    expect(screen.queryByText("保存失敗")).not.toBeInTheDocument();
+    expect(screen.getByText("取得失敗")).toBeVisible();
+  });
+  it.each(["先", "後"])(
+    "%sに出た取得の失敗を取り消しても、同じ文の操作の失敗は残す",
+    async (order) => {
+      render(Toast);
+      const ids = [showErrorToast("通信失敗"), showErrorToast("通信失敗")];
+      dismissToast(ids[order === "先" ? 0 : 1]);
+      await tick();
+      expect(screen.getAllByText("通信失敗")).toHaveLength(1);
+    },
+  );
   it("長い文面は5秒を過ぎても表示を保ち、文面に応じた時間で消える", () => {
     vi.useFakeTimers();
     const message = "あ".repeat(100);

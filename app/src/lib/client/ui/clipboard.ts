@@ -1,5 +1,5 @@
-export const COPY_FAILED_MESSAGE =
-  "コピーできませんでした。もう一度お試しください";
+export const COPY_FAILED = "コピーできませんでした";
+export const COPY_FAILED_MESSAGE = `${COPY_FAILED}。もう一度お試しください`;
 
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
