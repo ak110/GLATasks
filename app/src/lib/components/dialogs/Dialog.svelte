@@ -12,7 +12,7 @@
     import { provideDialogClose } from "./dialog-context.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import { tick, type Snippet } from "svelte";
-    import { DIALOG_OPENED_EVENT } from "#lib/client/ui/notification-layer.ts";
+    import { setTopDialog } from "#lib/client/ui/notification-layer.ts";
 
     interface Props {
         open?: boolean;
@@ -57,7 +57,7 @@
         };
         dialog.showModal();
         openDialogs.push(entry);
-        document.dispatchEvent(new Event(DIALOG_OPENED_EVENT));
+        setTopDialog(dialog);
         void tick().then(() => {
             if (!dialog.open || openDialogs.at(-1)?.dialog !== dialog) return;
             const target =
@@ -72,6 +72,7 @@
             if (index !== -1) openDialogs.splice(index, 1);
             dialog.close();
             if (!wasTop) return;
+            setTopDialog(openDialogs.at(-1)?.dialog);
             // attachmentの後始末では既にDOMが外れているため、更新後に起点へ戻す。
             void tick().then(() => {
                 let target = entry.previousFocus;

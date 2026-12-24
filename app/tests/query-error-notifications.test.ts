@@ -233,7 +233,7 @@ test("Query通知: ScheduleDialogのeditorだけを閉じても可視inlineへ�
     await expect(toast).toBeVisible();
     await dialog
       .getByRole("button", { name: "キャンセル", exact: true })
-      .click();
+      .press("Enter");
     await expect(dialog.getByRole("alert")).toBeVisible();
     await expect(toast).toHaveCount(0);
   } finally {
