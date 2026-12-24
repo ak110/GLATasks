@@ -131,6 +131,13 @@ jobs:
         if: matrix.shard == null
         run: make test-migrations
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.shard == null
+
+      - name: Run e2e slot test
+        if: matrix.shard == null
+        run: make test-e2e-slot
+
       - name: Playwrightイメージを取得
         shell: bash
         run: |

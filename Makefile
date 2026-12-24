@@ -181,6 +181,7 @@ format:  # 整形 + 軽量lint
 
 test:  # 全チェック実行（これを通過すればコミット可能）
 	uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run
+	$(MAKE) test-e2e-slot
 	$(MAKE) test-backup
 	$(MAKE) test-migrations
 	$(MAKE) test-db
@@ -199,6 +200,9 @@ db-studio:  # 開発用のDrizzle Studio起動（make startのあとに実行す
 
 test-backup:  # バックアップ機能の隔離復元テスト（Dockerが利用できること）
 	@DB_APP_USER= DB_APP_PASSWORD= DB_CREDENTIAL=glatasks-test bash db/test-backup.sh
+
+test-e2e-slot:  # make test-e2eが実行枠を待つことの試験（一時領域の枠と偽のdockerを使い、ホストの枠とDockerには触れない）
+	bash scripts/test-run-in-slot.sh
 
 test-migrations:  # 0018（索引・外部キーの統一と孤児行の除去）を新規DBと旧DBへ適用・再適用する回帰試験（Dockerが利用できること）。他のマイグレーションはtest-dbが全件適用して確かめる
 	@DB_CREDENTIAL=glatasks-test bash db/test-migrations.sh
@@ -229,6 +233,10 @@ E2E_LOCK = .cache/test-e2e.lock
 # 失敗時の診断用ログ。終了時に試験用の資源を回収するため、回収の前にここへ保存する
 E2E_FAILURE_LOG = $(CURDIR)/.cache/test-e2e-failure.log
 E2E_COMPOSE_RUN ?= docker compose
+# ホスト全体で同時に動く重い検証の数を抑えるため、pyfltrと共有する実行枠を取ってからコマンドを実行する。
+# 作業ツリーごとのロックと組み合わせる時は、枠を持ったまま同じ作業ツリーの実行を待たないよう、ロックを先に取る。
+# そのflockには--no-forkを付け、中断のシグナルを待機中のプロセスまで届ける。
+RUN_IN_SLOT = uvx --exclude-newer-package pyfltr2=false --from pyfltr2 python scripts/run_in_slot.py
 
 # E2E_GREPの値に`$`や`"`を含む場合は`sql`ターゲットと同じ制約が生じる
 test-e2e:  # E2Eテスト（E2E_GREP=... 指定で対象限定実行）。ローカルでは毎回空の試験用DBで実行する
@@ -237,15 +245,18 @@ ifeq ($(CI),true)
 else
 	bash scripts/check-e2e-prerequisites.sh $(E2E_PROJECT) $(CURDIR)
 	mkdir -p $(dir $(E2E_LOCK))
-	flock $(E2E_LOCK) $(MAKE) --no-print-directory test-e2e-isolated
+	flock --no-fork $(E2E_LOCK) $(RUN_IN_SLOT) test-e2e $(MAKE) --no-print-directory test-e2e-isolated
 endif
 
-# test-e2eがロックを取得した後に実行する本体。直接呼ぶと同時実行の直列化を経ない
+# test-e2eがロックと実行枠を取得した後に実行する本体。直接呼ぶと同時実行の直列化と枠の待機を経ない
+# 前提の確認は、枠を待つ間に同名の作業ツリーが試験を始めた場合に備えて、ここでも行う。
+# 中断のシグナルではシェルを終わらせず、資源の回収を終えるまで実行枠を持つ
 test-e2e-isolated:
+	bash scripts/check-e2e-prerequisites.sh $(E2E_PROJECT) $(CURDIR)
 	$(E2E_COMPOSE) down --volumes --remove-orphans
 	rm -rf "$(E2E_DATA_DIR)" "$(E2E_FAILURE_LOG)"
 	mkdir -p "$(E2E_DATA_DIR)"
-	@status=0; \
+	@status=0; trap 'status=143' HUP INT TERM; \
 	{ $(E2E_COMPOSE) up --detach --wait web && \
 		$(MAKE) --no-print-directory healthcheck-e2e && \
 		$(if $(filter 1,$(E2E_VERIFY)),.claude/skills/verify/inspect.sh before env $(E2E_COMPOSE) &&) \
@@ -331,4 +342,4 @@ test-db-locked:
 			TZ=Asia/Tokyo pnpm run test:unit --project node\
 		'
 
-.PHONY: help setup sync backup deploy build start stop update-images install-auto-update uninstall-auto-update restart-app logs ps healthcheck shell node-shell update update-actions format test test-unit test-backup test-migrations test-db test-db-locked test-e2e test-e2e-isolated healthcheck-e2e test-e2e-run start-app logs-app migrate db-studio sql docs docs-dev
+.PHONY: help setup sync backup deploy build start stop update-images install-auto-update uninstall-auto-update restart-app logs ps healthcheck shell node-shell update update-actions format test test-unit test-backup test-migrations test-db test-db-locked test-e2e test-e2e-slot test-e2e-isolated healthcheck-e2e test-e2e-run start-app logs-app migrate db-studio sql docs docs-dev
