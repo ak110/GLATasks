@@ -12,6 +12,8 @@ import {
   overlayRecords,
   overlayTasks,
 } from "./overlay.ts";
+import type { OutboxEntry } from "./outbox.svelte.ts";
+import { confirmTaskCreate } from "#lib/client/tasks/task-cache.ts";
 
 const operation = (
   draft: OperationDraft,
@@ -91,6 +93,121 @@ describe("overlayTasks", () => {
     );
     expect(rows.map(({ id }) => id)).toEqual([1, 9]);
     expect(unsentIds.size).toBe(0);
+  });
+
+  describe("追加の後に届いた同じ内容の行", () => {
+    const waiting = (id: number): TaskListItem => ({
+      ...task,
+      _key: id,
+      id,
+      title: "牛乳",
+      _added: { afterId: 1, listId: 1, title: "牛乳", notes: "" },
+    });
+    const arrived = (
+      id: number,
+      change: Partial<TaskListItem> = {},
+    ): TaskListItem => ({
+      ...task,
+      _key: id,
+      id,
+      title: "牛乳",
+      ...change,
+    });
+    const ids = (tasks: TaskListItem[]) =>
+      overlayTasks(tasks, []).rows.map(({ id }) => id);
+
+    it("仮の行1つにつき1行だけ隠し、どちらの追加が先に届いても仮の行を残す", () => {
+      expect(ids([waiting(-5), waiting(-6), arrived(8)])).toEqual([-5, -6]);
+      expect(ids([waiting(-5), arrived(8), arrived(9)])).toEqual([-5, 9]);
+    });
+
+    it("応答で仮の行が確定すると、別の端末の同じ内容の行も見せる", () => {
+      const confirmed = confirmTaskCreate([waiting(-5), arrived(7)], -5, 8);
+      expect(ids(confirmed)).toEqual([8, 7]);
+    });
+
+    it.each([
+      ["追加の前からある行", { id: 1 }],
+      ["アーカイブ済みの行", { status: "archived" }],
+      ["別のリストの行", { listId: 2 }],
+      ["メモが違う行", { notes: "低脂肪" }],
+    ] satisfies [string, Partial<TaskListItem>][])(
+      "%sは隠さない",
+      (_name, change) => {
+        const other = arrived(7, change);
+        expect(ids([other, waiting(-5)])).toEqual([other.id, -5]);
+      },
+    );
+
+    const queue = (localId: number) => ({
+      operation: operation({
+        kind: "task.create",
+        localId,
+        afterId: 1,
+        input: { listId: 1, text: "牛乳" },
+      }),
+    });
+
+    it("同じ内容を続けて追加しても、この端末の追加として確定した行を隠さない", () => {
+      const confirmed = confirmTaskCreate(
+        [waiting(-5), waiting(-6), arrived(8)],
+        -5,
+        8,
+      );
+      expect(ids(confirmed)).toEqual([8, -6]);
+
+      const rows = (
+        tasks: TaskListItem[],
+        entries: OutboxEntry[],
+        created: [number, number][],
+      ) =>
+        overlayTasks(tasks, entries, new Map(created)).rows.map(({ id }) => id);
+      const [first, second] = [queue(-5), queue(-6)];
+      const sent = { ...first, sentId: 8 };
+      expect(rows([], [first, second], [])).toEqual([-5, -6]);
+      expect(rows([], [sent, second], [[8, -5]])).toEqual([8, -6]);
+      expect(rows([arrived(8)], [first], [[8, -5]])).toEqual([-5]);
+      expect(rows([arrived(8)], [second], [[8, -5]])).toEqual([8, -6]);
+      expect(rows([arrived(8), arrived(9)], [second], [[8, -5]])).toEqual([
+        8, -6,
+      ]);
+      expect(
+        rows(
+          [arrived(8), arrived(9)],
+          [{ ...second, sentId: 9 }],
+          [
+            [8, -5],
+            [9, -6],
+          ],
+        ),
+      ).toEqual([8, 9]);
+    });
+
+    it("未送信の追加を編集しても、追加した時の内容で届いた行を隠す", () => {
+      const edit = {
+        operation: operation({
+          kind: "task.update",
+          target: -5,
+          input: { listId: 1, text: "牛乳2本\n\n低脂肪", moveTo: 2 },
+          base,
+        }),
+      };
+      const { rows, unsentIds } = overlayTasks([arrived(8)], [queue(-5), edit]);
+      expect(rows).toMatchObject([
+        { id: -5, listId: 2, title: "牛乳2本", notes: "低脂肪" },
+      ]);
+      expect([...unsentIds]).toEqual([-5]);
+    });
+
+    it("未送信に回った追加は、届いた行を隠して未送信の印を残す", () => {
+      const entry = queue(-5);
+      const tasks = [task, arrived(7)];
+      const queued = overlayTasks(tasks, [entry]);
+      expect(queued.rows.map(({ id }) => id)).toEqual([1, -5]);
+      expect([...queued.unsentIds]).toEqual([-5]);
+      const sent = overlayTasks(tasks, [{ ...entry, sentId: 7 }]);
+      expect(sent.rows.map(({ id }) => id)).toEqual([1, 7]);
+    });
   });
 
   it("送れなかった変更は、サーバーの今の内容を隠さない", () => {

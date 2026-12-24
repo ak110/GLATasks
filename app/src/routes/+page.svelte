@@ -94,7 +94,11 @@
 
     const lists = $derived(listsQuery.data ?? []);
     const taskOverlay = $derived(
-        overlayTasks(tasksQuery.data?.tasks ?? [], outbox.entries),
+        overlayTasks(
+            tasksQuery.data?.tasks ?? [],
+            outbox.entries,
+            outbox.createdTasks,
+        ),
     );
     const tasks = $derived.by((): TaskListItem[] => {
         if (state.showType === "archived") {
@@ -214,6 +218,10 @@
         try {
             const result = await createTaskMutation.mutateAsync({
                 localId: createTempTaskId(),
+                afterId: Math.max(
+                    0,
+                    ...(tasksQuery.data?.tasks ?? []).map(({ id }) => id),
+                ),
                 input: { listId, text, tags: data.tags, kind: data.kind },
                 queueable: data.attachments.length === 0,
                 draft: data.draft,

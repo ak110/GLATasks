@@ -19,7 +19,7 @@ import type { MainState } from "./main-state.svelte.ts";
 
 type TaskCreateRequest = Pick<
   Extract<OperationDraft, { kind: "task.create" }>,
-  "localId" | "input"
+  "localId" | "afterId" | "input"
 > & { queueable: boolean; draft: DraftSubmission };
 type TaskUpdateRequest = Pick<
   Extract<OperationDraft, { kind: "task.update" }>,
@@ -57,21 +57,31 @@ export function createMainMutations(
     networkMode: "always" as const,
     mutationFn: async ({
       localId,
+      afterId,
       input,
       queueable,
       draft,
     }: TaskCreateRequest) => {
       if (queueable)
-        return outbox.submit({ kind: "task.create", localId, input, draft });
+        return outbox.submit({
+          kind: "task.create",
+          localId,
+          afterId,
+          input,
+          draft,
+        });
       const { taskId } = await trpc.tasks.create.mutate(input);
       return { queued: false, id: taskId };
     },
-    onMutate: async ({ localId, input }: TaskCreateRequest) => {
+    onMutate: async ({ localId, afterId, input }: TaskCreateRequest) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
       queryClient.setQueryData<ActiveTasksCache>(
         queryKeys.activeTasks,
         (old) =>
-          old && { ...old, tasks: applyTaskCreate(old.tasks, input, localId) },
+          old && {
+            ...old,
+            tasks: applyTaskCreate(old.tasks, input, localId, localId, afterId),
+          },
       );
     },
     onError: (_error, { localId }) => removeTask(localId),

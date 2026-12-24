@@ -175,6 +175,59 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
     }
   });
 
+  test("追加の応答より先に別の端末の変更で取り直しても、追加したタスクは1行のまま", async ({
+    browser,
+  }) => {
+    const listName = `追加中の取り直し_${STAMP}`;
+    await setupTestList(browser, listName);
+    const ctx = await browser.newContext(makeContextOptions());
+    const otherCtx = await browser.newContext(makeContextOptions());
+    try {
+      const page = await ctx.newPage();
+      const otherPage = await otherCtx.newPage();
+      for (const target of [page, otherPage]) {
+        await target.goto("/");
+        await target.click(
+          `[data-testid="list-select-btn"]:has-text("${listName}")`,
+        );
+        await target.getByTestId("task-add-form").waitFor();
+      }
+
+      const created = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      await page.route("**/api/trpc/**", async (route) => {
+        if (!isTrpcUrl(route.request().url(), "tasks.create")) {
+          await route.continue();
+          return;
+        }
+        const response = await route.fetch();
+        created.resolve();
+        await released.promise;
+        await route.fulfill({ response });
+      });
+      const title = `応答待ち_${STAMP}`;
+      const otherTitle = `別の端末_${STAMP}`;
+      const form = page.getByTestId("task-add-form");
+      await form.locator("textarea").fill(title);
+      await form.locator('button[type="submit"]').click();
+      await created.promise;
+      await addTask(otherPage, otherTitle);
+
+      const rows = page.getByTestId("task-item");
+      await expect(rows.filter({ hasText: otherTitle })).toBeVisible();
+      expect(await rows.filter({ hasText: title }).count()).toBe(1);
+
+      released.resolve();
+      await waitForPersistedTask(rows.filter({ hasText: title }));
+      await expect(form.locator("textarea")).toHaveValue("");
+      await expect(rows).toHaveCount(2);
+    } finally {
+      await ctx.close();
+      await otherCtx.close();
+      await cleanupTestList(browser, listName);
+    }
+  });
+
   test("タスク編集（completed化）が2秒遅延下でも500ms以内に打ち消し線が表示される", async ({
     browser,
   }) => {

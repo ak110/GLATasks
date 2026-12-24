@@ -86,6 +86,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let retryDelay = RETRY_BASE_MS;
   const resolvedIds = new SvelteMap<number, number>();
+  const createdTasks = new SvelteMap<number, number>();
   const directByTarget = new SvelteMap<number, Promise<unknown>>();
 
   const resolveId = (id: number) => resolvedIds.get(id) ?? id;
@@ -184,6 +185,8 @@ export function createOutbox(dependencies: OutboxDependencies) {
       });
       return true;
     }
+    if (operation.kind === "task.create")
+      createdTasks.set(id, operation.localId);
     const resolved =
       "localId" in operation ? { localId: operation.localId, id } : undefined;
     if (resolved) {
@@ -280,6 +283,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
       await store.remove([added.seq]);
       throw error;
     }
+    if (added.kind === "task.create") createdTasks.set(id, added.localId);
     await store.remove([added.seq]).catch(() => undefined);
     return { queued: false, id };
   }
@@ -330,6 +334,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
     get entries() {
       return entries;
     },
+    createdTasks,
     get failures() {
       const failed = stored.filter(({ state }) => state === "failed");
       const grouped = failed.flatMap(dependentsOf);

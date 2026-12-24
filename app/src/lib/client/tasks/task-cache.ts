@@ -113,15 +113,16 @@ export function applyTaskCreate(
   { listId, text, tags, kind }: RouterInputs["tasks"]["create"],
   id: number,
   key = id,
+  afterId?: number,
 ): TaskListItem[] {
+  const content = { listId, title: splitTitle(text), notes: splitNotes(text) };
   return [
     ...tasks,
     {
       _key: key,
+      ...(afterId !== undefined && { _added: { afterId, ...content } }),
       id,
-      listId,
-      title: splitTitle(text),
-      notes: splitNotes(text),
+      ...content,
       status: "active",
       kind: kind ?? "normal",
       tags: tags ?? [],
@@ -130,6 +131,32 @@ export function applyTaskCreate(
       attachments: [],
     },
   ];
+}
+
+// pyfltr: allow-comment — 追加の応答より先に、取り直しが同じタスクを届けることがある。仮の行がある間は、追加の後にできた同じ内容の行を隠して1行に見せる。
+// pyfltr: allow-comment — 届いた行が自分の追加か、別の端末の同じ内容の追加かは応答まで分からないため、仮の行は置き換えない。
+// pyfltr: allow-comment — `createdBy`（この端末の追加で決まった実際のIDから、その仮のIDへの対応）で別の仮の行の追加と分かる行は、同じ内容でも隠さない。
+export function hideUnconfirmedDuplicates(
+  tasks: readonly TaskListItem[],
+  createdBy: ReadonlyMap<number, number> = new Map(),
+): TaskListItem[] {
+  const hidden = new Set<TaskListItem>();
+  for (const { id, _added: added } of tasks) {
+    if (!isTempTaskId(id) || !added) continue;
+    const duplicate = tasks.find(
+      (task) =>
+        task.id > added.afterId &&
+        !isTempTaskId(task._key) &&
+        (createdBy.get(task.id) ?? id) === id &&
+        !hidden.has(task) &&
+        task.status !== "archived" &&
+        task.listId === added.listId &&
+        task.title === added.title &&
+        task.notes === added.notes,
+    );
+    if (duplicate) hidden.add(duplicate);
+  }
+  return tasks.filter((task) => !hidden.has(task));
 }
 
 // pyfltr: allow-comment — 追加の応答より先に、別の取り直しが同じタスクを届けることがある。仮の行と届いた行を1行にまとめる。

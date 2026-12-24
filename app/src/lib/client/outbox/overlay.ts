@@ -3,6 +3,7 @@ import { recordTotalKcal } from "#lib/calorie-summary.ts";
 import {
   applyTaskCreate,
   applyTaskUpdate,
+  hideUnconfirmedDuplicates,
 } from "#lib/client/tasks/task-cache.ts";
 import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { formatLocalMinute } from "#lib/date-time.ts";
@@ -24,23 +25,24 @@ function visibleEntries(entries: readonly OutboxEntry[]): OutboxEntry[] {
 export function overlayTasks(
   tasks: readonly TaskListItem[],
   entries: readonly OutboxEntry[],
+  createdBy?: ReadonlyMap<number, number>,
 ): Overlay<TaskListItem> {
   const unsentIds = new Set<number>();
   let rows = [...tasks];
   for (const { operation, sentId } of visibleEntries(entries)) {
     let id: number;
     if (operation.kind === "task.create") {
-      const { localId } = operation;
+      const { localId, afterId } = operation;
       id = sentId ?? localId;
       if (!rows.some((task) => task.id === id || task._key === localId))
-        rows = applyTaskCreate(rows, operation.input, id, localId);
+        rows = applyTaskCreate(rows, operation.input, id, localId, afterId);
     } else if (operation.kind === "task.update") {
       id = operation.target;
       rows = applyTaskUpdate(rows, { ...operation.input, taskId: id });
     } else continue;
     if (sentId === undefined) unsentIds.add(id);
   }
-  return { rows, unsentIds };
+  return { rows: hideUnconfirmedDuplicates(rows, createdBy), unsentIds };
 }
 
 type RecordOperation = Extract<

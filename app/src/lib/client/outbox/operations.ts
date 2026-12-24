@@ -18,6 +18,7 @@ export type OperationDraft =
   | {
       kind: "task.create";
       localId: number;
+      afterId?: number;
       input: Omit<RouterInputs["tasks"]["create"], SendFields>;
     }
   | {
