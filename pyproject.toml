@@ -16,6 +16,8 @@ javascript = true
 # JS 系ツールは package.json で管理するため pnpm runner を使う。
 # node_modules/.bin の実行ファイルを pnpm exec 経由で呼び出す。
 js-runner = "pnpm"
+# 値を文書の冒頭に書く形式の検査。このプロジェクトは値を`app/src/app.css`だけに書き、`docs/DESIGN.md`には方針を書く。
+designmd = false
 # mise.tomlのsymlink_binsでPATHへ公開したactionlint本体を直接実行する。
 # mise runnerへ戻すと、CIコンテナ内の旧shimを解決して実体を見つけられない。
 actionlint-runner = "direct"

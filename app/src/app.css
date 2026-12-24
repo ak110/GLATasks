@@ -2,10 +2,9 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* 文字・色・角丸・影の値の表。Atlassianのデザイン体系の値を手本にし、画面は値を直に書かずここの名前から選ぶ。
+/* 文字・色・角丸・影の値の表。方針は`docs/DESIGN.md`にあり、画面は値を直に書かずここの名前から選ぶ。
    Tailwindの既定の色・文字の大きさ・角丸・影は消してあり、表にない名前（`bg-blue-600`や`rounded`など）を書いても何も付かない。
-   役割ごとの組み合わせは`lib/components/ui/styles.ts`、アイコンは`lib/components/ui/Icon.svelte`にある。
-   地の色は、手本の値だと白い面との差が小さいため濃くした。文字は本文と操作16px以上、補足14px。 pyfltr: allow-comment(判断の理由) */
+   役割ごとの組み合わせは`lib/components/ui/styles.ts`、アイコンは`lib/components/ui/Icon.svelte`にある。 pyfltr: allow-comment(判断の理由) */
 @theme {
   --color-*: initial;
   --color-page: #f0f1f2;

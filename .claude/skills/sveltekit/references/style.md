@@ -127,7 +127,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 
 ## 文字・色・角丸の値
 
-手本はAtlassianのデザイン体系である。
+手本と強弱の付け方は`docs/DESIGN.md`に従う。
 値は`app/src/app.css`の`@theme`（明）と`:root.dark`（暗）の1枚の表だけに書き、画面と部品は名前で選ぶ。
 Tailwindの既定の色・文字の大きさ・角丸・影は消してあるので、`bg-blue-600`・`text-lg`・`rounded`・`shadow`を書いても何も付かない。
 名前が明暗の両方の値を持つので、`dark:`で色を書き分けない。
