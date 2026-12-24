@@ -23,22 +23,30 @@ test("表示の種類・検索語・リストが、再読み込み・別のタ�
       page.goto("/"),
       page.waitForResponse((res) => res.url().includes("/api/trpc")),
     ]);
-    await createListFromPage(page, first, false);
-    await createListFromPage(page, second, false);
-    await addTask(page, "りんごを買う");
-
     const showType = page.getByLabel("表示範囲");
     const heading = (name: string) =>
       page.locator("main").getByRole("heading", { name });
+    await createListFromPage(page, first, false);
+    await expect(heading(first)).toBeVisible();
+    await createListFromPage(page, second, false);
+    await expect(heading(second)).toBeVisible();
+    await addTask(page, "りんごを買う");
+
     await showType.selectOption({ label: "すべて" });
     await expect(page).toHaveURL(/#\d+\?show=all$/);
 
-    await page.reload();
+    await Promise.all([
+      page.reload(),
+      page.waitForResponse((res) => res.url().includes("/api/trpc")),
+    ]);
     await expect(showType).toHaveValue("all");
     await expect(heading(second)).toBeVisible();
 
     const other = await context.newPage();
-    await other.goto(page.url());
+    await Promise.all([
+      other.goto(page.url()),
+      other.waitForResponse((res) => res.url().includes("/api/trpc")),
+    ]);
     await expect(other.getByLabel("表示範囲")).toHaveValue("all");
     await expect(
       other.locator("main").getByRole("heading", { name: second }),
@@ -66,7 +74,10 @@ test("表示の種類・検索語・リストが、再読み込み・別のタ�
       .poll(() => new URLSearchParams(page.url().split("?")[1]).get("q"))
       .toBe("りんご");
     await expect(search).toBeFocused();
-    await page.reload();
+    await Promise.all([
+      page.reload(),
+      page.waitForResponse((res) => res.url().includes("/api/trpc")),
+    ]);
     await expect(search).toHaveValue("りんご");
     await expect(page.locator("main").getByText("りんごを買う")).toBeVisible();
     await search.fill("");

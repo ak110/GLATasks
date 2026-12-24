@@ -75,19 +75,23 @@ export function createMainDialogs() {
   type ConfirmDeleteListDialog = {
     open: boolean;
     listId: number;
+    title: string;
   };
   let confirmDeleteListDialog = $state<ConfirmDeleteListDialog>({
     open: false,
     listId: 0,
+    title: "",
   });
 
   type ConfirmArchiveListDialog = {
     open: boolean;
     listId: number;
+    title: string;
   };
   let confirmArchiveListDialog = $state<ConfirmArchiveListDialog>({
     open: false,
     listId: 0,
+    title: "",
   });
 
   type RenameListDialog = {

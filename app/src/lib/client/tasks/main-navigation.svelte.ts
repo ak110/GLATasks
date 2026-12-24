@@ -13,6 +13,7 @@ export function createMainNavigation(
   isListsReady: () => boolean,
   // pyfltr: allow-comment — SvelteKitの印がない履歴は、ほかの画面から「戻る」とURLだけが変わって画面が移らないため、`goto`で足す。
   pushUrl: (hash: string) => Promise<void>,
+  isLeaving: () => boolean,
 ) {
   let initialized = $state(false);
   let pushing = $state(0);
@@ -77,15 +78,20 @@ export function createMainNavigation(
       }
     }
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      pathname = "";
+    };
   });
 
   $effect(() => {
     if (!isListsReady()) return;
     if (!initialized) {
-      const { page } = parseMainHash(location.hash);
+      // pyfltr: allow-comment — 一覧を待つ間に変えた検索語とページを、最初のリストの選択で失わせない。
+      const { archivePage, searchPage } = state;
       selectInitialList();
-      if (state.view.page !== page) state.showView({ ...state.view, page });
+      state.archivePage = archivePage;
+      state.searchPage = searchPage;
       initialized = true;
     }
     normalize();
@@ -100,6 +106,8 @@ export function createMainNavigation(
   });
 
   async function push() {
+    // pyfltr: allow-comment — 応答を待つ間に別の画面へ移り始めていたら、移り先のURLを変えず、移動も止めない。
+    if (isLeaving() || location.pathname !== pathname) return;
     const hash = formatMainHash(state.view);
     if (location.hash === hash) return;
     pushing++;

@@ -22,7 +22,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   bannerSecondary: `border-current text-on-primary hover:bg-primary-hover ${bannerFocusRing}`,
   timerStart: `border-transparent bg-success-quiet text-success hover:bg-success/15 ${focusRing}`,
   timerPause: `border-transparent bg-warning-quiet text-warning hover:bg-warning/15 ${focusRing}`,
-  timerAdjust: `border-transparent bg-primary-quiet text-primary hover:bg-primary/15 ${focusRing}`,
+  timerAdjust: `border-transparent bg-primary-quiet text-primary hover:bg-primary/15 hover:text-primary-hover ${focusRing}`,
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

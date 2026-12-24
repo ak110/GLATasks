@@ -38,6 +38,7 @@ describe("タスク画面の表示とURLの同期", () => {
       await Promise.resolve();
       history.pushState({}, "", location.pathname + hash);
     });
+    const leaving = { value: false };
     let navigation!: ReturnType<typeof createMainNavigation>;
     cleanup = $effect.root(() => {
       navigation = createMainNavigation(
@@ -46,10 +47,11 @@ describe("タスク画面の表示とURLの同期", () => {
         () => lists.get("data") ?? [],
         () => lists.has("data"),
         pushUrl,
+        () => leaving.value,
       );
     });
     flushSync();
-    return { lists, state, navigation, pushUrl };
+    return { lists, state, navigation, pushUrl, leaving };
   }
 
   it("選択中のリストが空一覧への更新で消えたら、選択・hash・保存値を解除する", () => {
@@ -128,5 +130,46 @@ describe("タスク画面の表示とURLの同期", () => {
     state.showType = "all";
     flushSync();
     expect(location.pathname + location.hash).toBe("/timers");
+  });
+
+  it("別の画面へ移った後と移る途中に届いた選択は、履歴を足さない", () => {
+    const { navigation, pushUrl, leaving } = open("/#1", [
+      list(1),
+      list(2),
+      list(3),
+    ]);
+    leaving.value = true;
+    navigation.selectList(2);
+    expect(pushUrl).not.toHaveBeenCalled();
+    leaving.value = false;
+    history.replaceState({}, "", "/timers");
+    navigation.selectList(3);
+    expect(pushUrl).not.toHaveBeenCalled();
+    expect(location.pathname + location.hash).toBe("/timers");
+  });
+
+  it("画面が破棄された後に同じパスへ戻っていても、古い選択で履歴を足さない", () => {
+    const { navigation, pushUrl } = open("/#1", [list(1), list(2)]);
+    cleanup?.();
+    cleanup = undefined;
+    navigation.selectList(2);
+    expect(pushUrl).not.toHaveBeenCalled();
+  });
+
+  it("リストの一覧を待つ間に書き換えた検索語とページを、一覧が届いた後も保つ", () => {
+    const typed = open("/#?q=apple&page=2", undefined);
+    typed.state.searchQuery = "banana";
+    typed.lists.set("data", [list(1)]);
+    flushSync();
+    expect(typed.state.searchQuery).toBe("banana");
+    expect(typed.state.searchPage).toBe(0);
+    cleanup?.();
+
+    const paged = open("/#?q=apple&page=2", undefined);
+    paged.state.searchPage = 2;
+    paged.lists.set("data", [list(1)]);
+    flushSync();
+    expect(paged.state.searchPage).toBe(2);
+    expect(location.hash).toBe("#?q=apple&page=3");
   });
 });

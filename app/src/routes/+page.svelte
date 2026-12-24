@@ -15,7 +15,7 @@
     import { browser } from "$app/environment";
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
-    import { page } from "$app/state";
+    import { navigating, page } from "$app/state";
 
     import { useQueryClient } from "@tanstack/svelte-query";
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
@@ -220,6 +220,9 @@
                 shallow: true,
                 state: page.state,
             }),
+        () =>
+            navigating.to !== null &&
+            navigating.to.url.pathname !== window.location.pathname,
     );
 
     async function addList() {
@@ -390,7 +393,11 @@
     }
 
     function deleteList(listId: number) {
-        state.dialogs.confirmDeleteListDialog = { open: true, listId };
+        state.dialogs.confirmDeleteListDialog = {
+            open: true,
+            listId,
+            title: listTitle(listId),
+        };
     }
 
     async function submitDeleteList() {
@@ -407,7 +414,11 @@
     }
 
     function archiveList(listId: number) {
-        state.dialogs.confirmArchiveListDialog = { open: true, listId };
+        state.dialogs.confirmArchiveListDialog = {
+            open: true,
+            listId,
+            title: listTitle(listId),
+        };
     }
 
     async function submitArchiveList() {
@@ -740,7 +751,7 @@
 <ConfirmDialog
     open={state.dialogs.confirmDeleteListDialog.open}
     title="リストの削除"
-    message={`「${listTitle(state.dialogs.confirmDeleteListDialog.listId)}」と全てのタスクを削除しますか？`}
+    message={`「${state.dialogs.confirmDeleteListDialog.title}」と全てのタスクを削除しますか？`}
     confirmLabel="削除"
     variant="danger"
     onConfirm={submitDeleteList}
@@ -750,7 +761,7 @@
 <ConfirmDialog
     open={state.dialogs.confirmArchiveListDialog.open}
     title="リストのアーカイブ"
-    message={`「${listTitle(state.dialogs.confirmArchiveListDialog.listId)}」をアーカイブしますか？`}
+    message={`「${state.dialogs.confirmArchiveListDialog.title}」をアーカイブしますか？`}
     confirmLabel="アーカイブ"
     onConfirm={submitArchiveList}
     onCancel={() => (state.dialogs.confirmArchiveListDialog.open = false)}

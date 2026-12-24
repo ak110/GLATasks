@@ -218,6 +218,28 @@ test.describe("lists", () => {
     ).not.toBeVisible({ timeout: 15000 });
   });
 
+  test("削除の確認中に別の端末でリストが消えても、確認の文にリスト名を残す", async ({
+    page,
+    browser,
+  }) => {
+    const listName = `削除の確認_${uniqueTestName("e2e")}`;
+    await createListFromPage(page, listName);
+    const row = page.getByTestId("list-item").filter({ hasText: listName });
+    let removed = false;
+    try {
+      await row.getByTestId("list-menu-btn").click();
+      await page.getByTestId("list-delete-btn").click();
+      const dialog = page.getByRole("dialog", { name: "リストの削除" });
+      await expect(dialog).toContainText(`「${listName}」と全てのタスク`);
+      await cleanupTestLists(browser, [listName]);
+      removed = true;
+      await expect(row).toHaveCount(0, { timeout: 15000 });
+      await expect(dialog).toContainText(`「${listName}」と全てのタスク`);
+    } finally {
+      if (!removed) await cleanupTestLists(browser, [listName]);
+    }
+  });
+
   test("リスト統合後もタスクを追加して完了できる", async ({
     page,
     browser,
