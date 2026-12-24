@@ -216,7 +216,7 @@
     {#if timer.mode === "alarm" && timer.targetMinutes !== null}
         {#if editing}
             <div
-                class="mb-1 flex items-center justify-center gap-1.5 text-base"
+                class="mb-4 flex items-center justify-center gap-1.5 text-base"
                 data-testid="timer-target-display"
             >
                 <Icon name="alarm" size="text" /><input
@@ -232,7 +232,7 @@
         {:else if !timer.running}
             <button
                 bind:this={editButton}
-                class="text-sub mb-1 flex w-full cursor-pointer items-center justify-center gap-1.5 bg-transparent text-base"
+                class="text-sub mb-4 flex w-full cursor-pointer items-center justify-center gap-1.5 bg-transparent text-base"
                 onclick={startEditing}
                 data-testid="timer-target-display"
             >
