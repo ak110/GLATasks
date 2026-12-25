@@ -25,7 +25,12 @@
         <span class="min-w-0 truncate">
             {keywords.map((keyword) => `「${keyword}」`).join("")}で検索中
         </span>
-        <IconButton onclick={clear} aria-label="検索を解除" title="検索を解除">
+        <IconButton
+            onclick={clear}
+            class="shrink-0"
+            aria-label="検索を解除"
+            title="検索を解除"
+        >
             <Icon name="close" />
         </IconButton>
     </div>

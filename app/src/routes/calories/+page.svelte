@@ -474,7 +474,11 @@
         <CalorieAchievement achievement={summaryQuery.data.achievement} />
     {/if}
     <div class="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <div bind:this={recordsArea} onfocusin={rememberRecordsControl}>
+        <div
+            bind:this={recordsArea}
+            class="min-w-0"
+            onfocusin={rememberRecordsControl}
+        >
             {@render queryStatus(
                 "記録",
                 recordsQuery,
@@ -505,7 +509,7 @@
                 />
             {/if}
         </div>
-        <div bind:this={itemsArea}>
+        <div bind:this={itemsArea} class="min-w-0">
             {@render queryStatus("品目", itemsQuery, queryKeys.calorieItems)}
             {#if itemsView.current}
                 <CalorieItemTable

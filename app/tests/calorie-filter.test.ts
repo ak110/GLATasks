@@ -100,4 +100,32 @@ test.describe("calories filter", () => {
       await context.close();
     }
   });
+
+  test("長い検索語を入れても検索を解除ボタンが画面内に収まる", async ({
+    browser,
+  }) => {
+    const { context, page } = await openCaloriesAsNewUser(browser);
+    try {
+      await page.setViewportSize({ width: 390, height: 800 });
+      const recordInput = page.locator("#calorie-record-item");
+      await recordInput.fill("あ".repeat(40));
+      const statuses = page.getByTestId("calorie-filter-status");
+      await expect(statuses).toHaveCount(2);
+
+      for (const status of await statuses.all()) {
+        const button = status.getByRole("button", { name: "検索を解除" });
+        const box = await button.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+      }
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(false);
+    } finally {
+      await context.close();
+    }
+  });
 });
