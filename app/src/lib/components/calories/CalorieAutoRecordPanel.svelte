@@ -316,9 +316,9 @@
         deleting = request;
         try {
             await onDelete(target.id);
-            if (deleteTarget === target) {
-                deleteTarget = undefined;
-                await tick();
+            if (deleteTarget === target) deleteTarget = undefined;
+            await tick();
+            if (!deleteTarget && document.activeElement === document.body) {
                 formEl
                     ?.querySelector<HTMLButtonElement>('button[type="submit"]')
                     ?.focus();

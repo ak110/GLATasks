@@ -274,12 +274,30 @@ test.describe("calories", () => {
       page,
       "calories.deleteRecord",
     );
+    const pendingDelete = page.waitForEvent("request", (request) =>
+      isTrpcUrl(request.url(), "calories.deleteRecord"),
+    );
+    const { promise, resolve: release } = Promise.withResolvers<void>();
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.deleteRecord"),
+      async (route) => {
+        await promise;
+        await route.continue();
+      },
+    );
     await openRecordMenu(recordRow);
     await recordRow.getByRole("menuitem", { name: "削除" }).click();
-    await page
-      .getByRole("dialog", { name: "記録の削除" })
-      .getByRole("button", { name: "削除", exact: true })
-      .click();
+    const dialog = page.getByRole("dialog", { name: "記録の削除" });
+    try {
+      await dialog.getByRole("button", { name: "削除", exact: true }).click();
+      await pendingDelete;
+      await dialog.getByRole("button", { name: "キャンセル" }).press("Enter");
+      await expect(
+        recordRow.getByTestId("calorie-record-menu-btn"),
+      ).toBeFocused();
+    } finally {
+      release();
+    }
     await deleted;
     await expect(recordRow).toHaveCount(0);
     await expect(

@@ -395,9 +395,9 @@
         deleting = request;
         try {
             await deleteRecordMutation.mutateAsync(target.id);
-            if (deleteTarget === target) {
-                deleteTarget = undefined;
-                await tick();
+            if (deleteTarget === target) deleteTarget = undefined;
+            await tick();
+            if (!deleteTarget && document.activeElement === document.body) {
                 recordsArea
                     ?.querySelector<HTMLButtonElement>('button[type="submit"]')
                     ?.focus();
