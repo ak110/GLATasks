@@ -13,7 +13,7 @@
     import { createMainQueries } from "#lib/client/tasks/main-queries.svelte.ts";
     import { createMainState } from "#lib/client/tasks/main-state.svelte.ts";
     import { parseMainHash } from "#lib/client/tasks/main-url.ts";
-    import { browser } from "$app/environment";
+    import { browser } from "$app/env";
     import { goto } from "$app/navigation";
     import { resolve } from "$app/paths";
     import { navigating, page } from "$app/state";
