@@ -18,6 +18,7 @@
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
     import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
+    import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
 
     import type { AttachmentMeta, TagInfo } from "#lib/types.ts";
     import type { TaskEditSubmission } from "#lib/client/tasks/task-form-types.ts";
@@ -94,6 +95,7 @@
         closeAfter: boolean;
     }>();
     let attachmentOperations = $state(0);
+    let deleteTarget = $state<AttachmentMeta>();
     const attachmentInput = createAttachmentInput(handleAddAttachments);
 
     const draft = createDraft({
@@ -169,9 +171,13 @@
             );
             saving = undefined;
             attachmentOperations = 0;
+            deleteTarget = undefined;
             thumbnails.close();
             queueMicrotask(() => textareaEl?.focus());
-        } else if (!open) draft.close();
+        } else if (!open) {
+            draft.close();
+            deleteTarget = undefined;
+        }
         prevOpen = open;
         prevSessionId = sessionId;
         prevTaskId = taskId;
@@ -265,6 +271,12 @@
 
     function handleAddAttachments(files: File[]) {
         void uploadFiles(files);
+    }
+
+    function confirmDeleteAttachment() {
+        const target = deleteTarget;
+        deleteTarget = undefined;
+        if (target) void handleDeleteAttachment(target.id);
     }
 
     async function handleDeleteAttachment(
@@ -421,8 +433,7 @@
                                 {attachment.filename}
                             </span>
                             <IconButton
-                                onclick={() =>
-                                    handleDeleteAttachment(attachment.id)}
+                                onclick={() => (deleteTarget = attachment)}
                                 tone="danger"
                                 aria-label={`${attachment.filename}を削除`}
                                 title="削除"
@@ -472,6 +483,16 @@
         </DialogActions>
     </div>
 </Dialog>
+
+<ConfirmDialog
+    open={deleteTarget !== undefined}
+    title="添付ファイルの削除"
+    message={`「${deleteTarget?.filename}」を削除しますか？`}
+    confirmLabel="削除"
+    variant="danger"
+    onConfirm={confirmDeleteAttachment}
+    onCancel={() => (deleteTarget = undefined)}
+/>
 
 {#if thumbnails.lightboxImageUrl}
     <ImageLightbox

@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/svelte";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
 
@@ -285,7 +291,7 @@ describe("TaskEditDialog", () => {
     });
   });
 
-  it("既存添付の削除ボタンでattachments.deleteのmutateが発火しonAttachmentChangeが呼ばれる", async () => {
+  it("既存添付の削除は確認で削除を選んだ時だけattachments.deleteを呼び、onAttachmentChangeで反映する", async () => {
     const props = {
       ...makeDefaultProps(),
       attachments: [
@@ -299,11 +305,32 @@ describe("TaskEditDialog", () => {
       ],
     };
     render(TaskEditDialog, { props });
+    const deleteButton = screen.getByRole("button", {
+      name: "既存資料.pdfを削除",
+    });
+    const confirmDialog = () =>
+      screen.queryByRole("dialog", { name: "添付ファイルの削除" });
 
-    await fireEvent.click(
-      screen.getByRole("button", { name: "既存資料.pdfを削除" }),
+    await fireEvent.click(deleteButton);
+    expect(confirmDialog()).toHaveTextContent(
+      "「既存資料.pdf」を削除しますか？",
     );
+    await fireEvent.click(
+      within(confirmDialog()!).getByRole("button", { name: "キャンセル" }),
+    );
+    expect(confirmDialog()).not.toBeInTheDocument();
+    expect(deleteMutateMock).not.toHaveBeenCalled();
 
+    await fireEvent.click(deleteButton);
+    await fireEvent.keyDown(confirmDialog()!, { key: "Escape" });
+    expect(confirmDialog()).not.toBeInTheDocument();
+    expect(deleteMutateMock).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    await fireEvent.click(deleteButton);
+    await fireEvent.click(
+      within(confirmDialog()!).getByRole("button", { name: "削除" }),
+    );
     await waitFor(() => {
       expect(deleteMutateMock).toHaveBeenCalledWith({ attachmentId: 7 });
     });

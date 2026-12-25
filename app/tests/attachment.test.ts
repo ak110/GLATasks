@@ -249,11 +249,28 @@ test.describe("attachments", () => {
       "ok",
     );
 
-    await attachmentItem
-      .locator(`button[aria-label="${filename}を削除"]`)
-      .click();
-    await expect(attachmentItem).toHaveCount(0, { timeout: 15000 });
+    const deleteButton = attachmentItem.locator(
+      `button[aria-label="${filename}を削除"]`,
+    );
+    const confirmDialog = page.getByRole("dialog", {
+      name: "添付ファイルの削除",
+    });
+    const content = page
+      .getByRole("dialog", { name: "タスクの編集" })
+      .getByRole("textbox", { name: "内容" });
+    await content.fill(`${title}\n入力中の内容`);
+
+    await deleteButton.click();
+    await expect(confirmDialog).toContainText(filename);
     await page.keyboard.press("Escape");
+    await expect(confirmDialog).toHaveCount(0);
+    await expect(attachmentItem).toHaveCount(1);
+    await expect(content).toHaveValue(`${title}\n入力中の内容`);
+
+    await deleteButton.click();
+    await confirmDialog.getByRole("button", { name: "削除" }).click();
+    await expect(attachmentItem).toHaveCount(0, { timeout: 15000 });
+    await content.press("Escape");
     await expect(
       taskRow.locator('[data-testid="task-attachment-icon"]'),
     ).toHaveCount(0, { timeout: 15000 });
