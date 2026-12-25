@@ -10,6 +10,7 @@ import {
   addTask,
   cleanupTestList,
   createListFromPage,
+  expectReachable,
   makeContextOptions,
   requireBoundingBox,
   uniqueTestName,
@@ -26,38 +27,6 @@ const DESKTOP = { width: 1280, height: 800 };
 
 function longName(prefix: string): string {
   return `${uniqueTestName(prefix)}_${"W".repeat(60)}`;
-}
-
-async function expectReachable(
-  page: Page,
-  target: Locator,
-  { focusable = true }: { focusable?: boolean } = {},
-): Promise<void> {
-  await target.scrollIntoViewIfNeeded();
-  await expect(target).toBeVisible();
-  const scrolledHorizontally = await target.evaluate((element) => {
-    for (let node = element.parentElement; node; node = node.parentElement) {
-      if (node.scrollLeft !== 0) return true;
-    }
-    return false;
-  });
-  expect(scrolledHorizontally).toBe(false);
-  const viewport = page.viewportSize();
-  if (!viewport) throw new Error("表示幅を取得できません");
-  const box = await requireBoundingBox(target);
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-  const hit = await target.evaluate(
-    (element, [x, y]) => {
-      const found = document.elementFromPoint(x, y);
-      return found !== null && (found === element || element.contains(found));
-    },
-    [box.x + box.width / 2, box.y + box.height / 2],
-  );
-  expect(hit).toBe(true);
-  if (!focusable) return;
-  await target.focus();
-  await expect(target).toBeFocused();
 }
 
 async function expectFullName(name: Locator, container: Locator) {

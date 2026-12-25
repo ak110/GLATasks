@@ -1,6 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { BASE_URL, cleanupTestList, uniqueTestName } from "./helpers/common";
+import {
+  BASE_URL,
+  cleanupTestList,
+  expectMainActionReachable,
+  uniqueTestName,
+} from "./helpers/common";
 
 test("OAuth登録から認可とトークン交換を経てMCPへ接続できる", async ({
   page,
@@ -63,6 +68,10 @@ test("OAuth登録から認可とトークン交換を経てMCPへ接続できる
   ).toBeVisible();
   await expect(page.getByText("E2E MCP client")).toBeVisible();
   await expect(page).toHaveTitle("アクセスの許可 - GLATasks");
+  await expectMainActionReachable(
+    page,
+    page.getByRole("button", { name: "許可", exact: true }),
+  );
   const consent = await page.request.post(`/oauth/authorize?${query}`, {
     form: { decision: "allow" },
     maxRedirects: 0,

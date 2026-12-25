@@ -1,5 +1,6 @@
 import {
   expect,
+  test,
   type Browser,
   type BrowserContextOptions,
   type Locator,
@@ -118,6 +119,60 @@ export async function requireBoundingBox(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error("要素の境界ボックスを取得できません");
   return box;
+}
+
+export async function expectReachable(
+  page: Page,
+  target: Locator,
+  { focusable = true }: { focusable?: boolean } = {},
+): Promise<void> {
+  await expect(target).toBeVisible();
+  await target.scrollIntoViewIfNeeded();
+  // pyfltr: allow-comment — toBeVisibleは、透明な要素も見えていると判定する。
+  await expect
+    .poll(() =>
+      target.evaluate((element) =>
+        element.checkVisibility({ opacityProperty: true }),
+      ),
+    )
+    .toBe(true);
+  const scrolledHorizontally = await target.evaluate((element) => {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      if (node.scrollLeft !== 0) return true;
+    }
+    return false;
+  });
+  expect(scrolledHorizontally).toBe(false);
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("表示幅を取得できません");
+  const box = await requireBoundingBox(target);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  const hit = await target.evaluate(
+    (element, [x, y]) => {
+      const found = document.elementFromPoint(x, y);
+      return found !== null && (found === element || element.contains(found));
+    },
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(hit).toBe(true);
+  if (!focusable) return;
+  await target.focus();
+  await expect(target).toBeFocused();
+}
+
+export async function expectMainActionReachable(
+  page: Page,
+  action: Locator,
+): Promise<void> {
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 393, height: 851 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await test.step(`幅${viewport.width}pxで主な操作が見えて押せる`, () =>
+      expectReachable(page, action));
+  }
 }
 
 export async function createListFromPage(
