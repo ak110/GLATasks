@@ -41,9 +41,7 @@
                 >
                     <Icon name="warning" />
                     <span role="alert" class="min-w-0 flex-1 wrap-anywhere">
-                        {entry.label}<span class="sr-only">
-                            を保存できませんでした
-                        </span>
+                        {entry.label}を保存できませんでした
                     </span>
                     <IconButton
                         tone="inherit"
