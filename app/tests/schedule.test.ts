@@ -141,6 +141,7 @@ test.describe("schedule", () => {
       .click();
 
     await expect(item).not.toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("schedule-add-btn")).toBeFocused();
   });
 
   test("定期TODOダイアログが aria-labelledby でアクセシブル名を持つ", async ({

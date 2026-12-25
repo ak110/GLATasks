@@ -5,7 +5,7 @@
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
-    import { onMount } from "svelte";
+    import { onMount, tick } from "svelte";
     import {
         timersOptions,
         preferencesOptions,
@@ -273,10 +273,14 @@
         confirmDeleteTimerDialog = { open: true, timer };
     }
 
+    let addButtonEl = $state<HTMLButtonElement | null>(null);
+
     async function submitDeleteTimer(timerId: number) {
         confirmDeleteTimerDialog.open = false;
         try {
             await deleteTimerMutation.mutateAsync(timerId);
+            await tick();
+            if (document.activeElement === document.body) addButtonEl?.focus();
         } catch {}
     }
 </script>
@@ -292,6 +296,7 @@
         <Button
             onclick={() => openCreateDialog(false)}
             variant="primary"
+            bind:element={addButtonEl}
             data-testid="timer-add-btn"
         >
             <Icon name="add" size="text" />追加

@@ -194,29 +194,81 @@ test.describe("lists", () => {
     await deleteListFromMenu(page, newName);
   });
 
-  test("⋮ メニューから削除できる", async ({ page }) => {
-    const listName = `削除テスト_${uniqueTestName("e2e")}`;
+  for (const width of [390, 1280]) {
+    test(`⋮ メニューから削除できる（幅${width}）`, async ({ page }) => {
+      const listName = `削除テスト_${uniqueTestName("e2e")}`;
 
-    await createListFromPage(page, listName, false);
-    await expect(
-      page.locator(`[data-testid="list-select-btn"]:has-text("${listName}")`),
-    ).toBeVisible({ timeout: 15000 });
+      await createListFromPage(page, listName);
+      await page.setViewportSize({ width, height: 800 });
+      const back = page.getByRole("button", { name: "リスト一覧に戻る" });
+      if (width === 390) await back.press("Enter");
 
-    const listRow = page
-      .locator('[data-testid="list-item"]')
-      .filter({ hasText: listName });
-    await listRow.hover();
-    await listRow.locator('[data-testid="list-menu-btn"]').click();
-    await page.click('[data-testid="list-delete-btn"]');
-    await page
-      .locator('[role="dialog"] button:has-text("削除")')
-      .last()
-      .click();
+      const listRow = page
+        .locator('[data-testid="list-item"]')
+        .filter({ hasText: listName });
+      const menu = listRow.getByTestId("list-menu-btn");
+      const dialog = page.getByRole("dialog", { name: "リストの削除" });
+      await menu.press("Enter");
+      await page.keyboard.press("End");
+      await expect(page.getByTestId("list-delete-btn")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeFocused();
 
-    await expect(
-      page.locator(`[data-testid="list-select-btn"]:has-text("${listName}")`),
-    ).not.toBeVisible({ timeout: 15000 });
-  });
+      await menu.press("Enter");
+      await page.keyboard.press("End");
+      await expect(page.getByTestId("list-delete-btn")).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(
+        dialog.getByRole("button", { name: "キャンセル" }),
+      ).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(dialog.getByRole("button", { name: "削除" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(listRow).toHaveCount(0);
+      const remaining = page.getByTestId("list-select-btn");
+      const target = (await back.isVisible())
+        ? back
+        : (await remaining.count())
+          ? remaining.first()
+          : page.getByLabel("新しいリスト");
+      await expect(target).toBeFocused();
+      await expect(target).toBeInViewport();
+    });
+
+    test(`非選択リストを削除しても選択中のリストから操作を続けられる（幅${width}）`, async ({
+      page,
+      browser,
+    }) => {
+      const removed = uniqueTestName("削除元");
+      const kept = uniqueTestName("選択中");
+      try {
+        await createListFromPage(page, removed);
+        await createListFromPage(page, kept);
+        await page.setViewportSize({ width, height: 800 });
+        if (width === 390)
+          await page
+            .getByRole("button", { name: "リスト一覧に戻る" })
+            .press("Enter");
+        const row = page.getByTestId("list-item").filter({ hasText: removed });
+        await row.getByTestId("list-menu-btn").press("Enter");
+        await page.getByTestId("list-delete-btn").press("Enter");
+        await page
+          .getByRole("dialog", { name: "リストの削除" })
+          .getByRole("button", { name: "削除" })
+          .press("Enter");
+        await expect(row).toHaveCount(0);
+        const selected = page
+          .getByTestId("list-select-btn")
+          .filter({ hasText: kept });
+        await expect(selected).toBeFocused();
+        await expect(selected).toBeInViewport();
+      } finally {
+        await cleanupTestLists(browser, [removed, kept]);
+      }
+    });
+  }
 
   test("削除の確認中に別の端末でリストが消えても、確認の文にリスト名を残す", async ({
     page,
@@ -285,6 +337,7 @@ test.describe("lists", () => {
       await mergeResponsePromise;
 
       await expect(sourceList).toHaveCount(0, { timeout: 15000 });
+      await expect(targetList.getByTestId("list-select-btn")).toBeFocused();
       await expect(
         page.getByTestId("task-item").filter({ hasText: sourceTaskTitle }),
       ).toBeVisible({ timeout: 15000 });

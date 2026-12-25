@@ -130,6 +130,11 @@ test.describe("calories", () => {
           .click();
         await deleteItemResponse;
         await expect(itemRow).toHaveCount(0);
+        await expect(
+          page
+            .getByRole("region", { name: "品目", exact: true })
+            .getByRole("button", { name: "追加", exact: true }),
+        ).toBeFocused();
       }
     }
   });
@@ -277,6 +282,11 @@ test.describe("calories", () => {
       .click();
     await deleted;
     await expect(recordRow).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("region", { name: "記録", exact: true })
+        .getByRole("button", { name: "追加", exact: true }),
+    ).toBeFocused();
     await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
   });
 
@@ -553,6 +563,11 @@ test.describe("calories", () => {
       .click();
     await deleteResponse;
     await expect(row).toHaveCount(0);
+    await expect(
+      page
+        .getByRole("region", { name: "自動記録", exact: true })
+        .getByRole("button", { name: "追加", exact: true }),
+    ).toBeFocused();
   });
 
   test("幅320でも記録と自動記録の表の見出しと値が各列の幅に収まる", async ({

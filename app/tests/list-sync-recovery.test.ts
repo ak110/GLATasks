@@ -51,6 +51,9 @@ async function archiveList(page: Page, name: string) {
     .click();
   await response;
   await expect(listRow(page, name)).toHaveCount(0);
+  await expect(
+    page.getByTestId("list-select-btn").and(page.locator(":focus")),
+  ).toBeVisible();
 }
 
 async function unarchiveList(page: Page, name: string) {

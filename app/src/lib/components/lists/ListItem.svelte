@@ -54,6 +54,7 @@
     <button
         class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 truncate px-4 py-2.5 text-left focus-visible:-outline-offset-2"
         data-testid="list-select-btn"
+        data-list-id={list.id}
         onclick={() => onSelect(list.id)}
     >
         <span class="min-w-0 flex-1 truncate">{list.title}</span>

@@ -601,6 +601,7 @@ test.describe("timers", () => {
 
     await card.locator('[data-testid="timer-delete-btn"]').click();
     await expect(card).not.toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("timer-add-btn")).toBeFocused();
   });
 
   test("鳴らす時間の秒数指定と既定値保存が機能する", async ({ page }) => {
@@ -762,5 +763,6 @@ test.describe("timers", () => {
     await expect(confirmDialog).toBeVisible({ timeout: 5000 });
     await confirmDialog.locator('button:has-text("削除")').last().click();
     await expect(card).not.toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("timer-add-btn")).toBeFocused();
   });
 });

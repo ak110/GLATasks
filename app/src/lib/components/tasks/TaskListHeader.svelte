@@ -23,6 +23,7 @@
     <div class="flex min-w-0 flex-1 items-center gap-1">
         <IconButton
             onclick={onBack}
+            data-back-to-lists
             class="shrink-0 sm:hidden"
             aria-label="リスト一覧に戻る"
             title="戻る"

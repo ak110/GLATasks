@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { untrack } from "svelte";
+    import { tick, untrack } from "svelte";
     import { emptyTextClass } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import { handleMainKeyboard } from "#lib/client/tasks/main-keyboard.svelte.ts";
@@ -410,6 +410,25 @@
         };
     }
 
+    let listArea: HTMLElement;
+
+    async function focusAfterListRemoval() {
+        await tick();
+        if (!listArea?.isConnected || document.activeElement !== document.body)
+            return;
+        const selected = listArea.querySelector<HTMLElement>(
+            `[data-list-id="${state.selectedListId}"]`,
+        );
+        const target =
+            selected ??
+            listArea.querySelector<HTMLElement>(
+                "[data-list-id], #add-list-title",
+            );
+        target?.focus();
+        if (document.activeElement === document.body)
+            mainEl?.querySelector<HTMLElement>("[data-back-to-lists]")?.focus();
+    }
+
     async function submitDeleteList() {
         const { listId } = state.dialogs.confirmDeleteListDialog;
         state.dialogs.confirmDeleteListDialog.open = false;
@@ -420,6 +439,7 @@
                 if (first) selectList(first.id);
                 else state.selectedListId = null;
             }
+            await focusAfterListRemoval();
         } catch {}
     }
 
@@ -441,6 +461,7 @@
                 if (first) selectList(first.id);
                 else state.selectedListId = null;
             }
+            await focusAfterListRemoval();
         } catch {}
     }
 
@@ -479,6 +500,7 @@
         } finally {
             if (state.dialogs.finishMerge(submission, succeeded)) {
                 selectList(targetListId);
+                await focusAfterListRemoval();
             }
         }
     }
@@ -593,7 +615,10 @@
 {/snippet}
 
 <!-- eslint-disable-next-line glatasks/shared-ui -- リストとタスクを並べ、それぞれをスクロールさせるため、PageBodyの1列の本文にしない -->
-<div class="mx-auto flex min-h-0 w-full flex-1 xl:max-w-285">
+<div
+    bind:this={listArea}
+    class="mx-auto flex min-h-0 w-full flex-1 xl:max-w-285"
+>
     <ListSidebar
         {lists}
         selectedListId={state.selectedListId}

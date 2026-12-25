@@ -280,6 +280,8 @@
         if (!target) return;
         try {
             await deleteMut.mutateAsync(target.id);
+            await tick();
+            if (document.activeElement === document.body) addButtonEl?.focus();
         } catch {}
     }
 </script>

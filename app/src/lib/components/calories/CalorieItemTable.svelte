@@ -1,6 +1,6 @@
 <script lang="ts">
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import {
         cardClass,
         emptyTextClass,
@@ -133,7 +133,13 @@
         deleting = request;
         try {
             await onDelete(target.id);
-            if (deleteTarget === target) deleteTarget = undefined;
+            if (deleteTarget === target) {
+                deleteTarget = undefined;
+                await tick();
+                addForm
+                    ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+                    ?.focus();
+            }
         } finally {
             if (deleting === request) deleting = undefined;
         }
