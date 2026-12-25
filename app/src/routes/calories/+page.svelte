@@ -31,7 +31,7 @@
     import type { DraftSubmission } from "#lib/client/ui/drafts.svelte.ts";
     import { createTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
-    import { onMount, tick } from "svelte";
+    import { onMount, tick, untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
     import {
         createMutation,
@@ -309,6 +309,20 @@
             autoRecordsQuery.isLoading,
     );
 
+    let itemsArea = $state<HTMLElement>();
+    // pyfltr: allow-comment — 狭い画面では、品目名で絞り込むと上にある記録の一覧も伸び縮みする。入力中の欄が画面の外へ動かないよう、動いた分だけスクロールする。
+    $effect.pre(() => {
+        void filterKeywords;
+        const area = untrack(() => itemsArea);
+        if (!area?.contains(document.activeElement)) return;
+        const before = area.getBoundingClientRect().top;
+        void tick().then(() =>
+            area
+                .closest('[data-testid="page-scroll-area"]')
+                ?.scrollBy(0, area.getBoundingClientRect().top - before),
+        );
+    });
+
     let recordsArea = $state<HTMLElement>();
     let lastRecordsControl: { id: string; label: string } | undefined;
     const RECORDS_CONTROL_SELECTOR =
@@ -491,7 +505,7 @@
                 />
             {/if}
         </div>
-        <div>
+        <div bind:this={itemsArea}>
             {@render queryStatus("品目", itemsQuery, queryKeys.calorieItems)}
             {#if itemsView.current}
                 <CalorieItemTable

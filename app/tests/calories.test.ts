@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import {
   expectCalorieRecordPeriod,
   openCalories,
+  openCaloriesAsNewUser,
   addItem,
   expectLabelPlacement,
   openRecordMenu,
@@ -1201,3 +1202,49 @@ test.describe("calories", () => {
     }
   });
 });
+
+for (const width of [390, 320]) {
+  test(`品目名の入力で記録の一覧が縮んでも、入力中の欄が動かない（幅${width}）`, async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const { context, page } = await openCaloriesAsNewUser(browser, {
+      viewport: { width, height: 844 },
+    });
+    try {
+      await addItem(page, "ごはん", "120");
+      await bulkCreate(page, "ごはん", 25, 1);
+      const name = page.locator("#calorie-item-name");
+      const top = async () => Math.round((await requireBoundingBox(name)).y);
+      const expectTop = (expected: number) =>
+        expect
+          .poll(async () => Math.abs((await top()) - expected))
+          .toBeLessThanOrEqual(1);
+      const rows = page.getByTestId("calorie-record-row");
+      await expect(rows).toHaveCount(25);
+      await name.click();
+      const before = await top();
+      await page.keyboard.type("卵");
+      await expect(rows).toHaveCount(0);
+      await expectTop(before);
+      await page
+        .getByRole("region", { name: "品目", exact: true })
+        .getByRole("button", { name: "検索を解除" })
+        .click();
+      await expect(rows).toHaveCount(25);
+      await expectTop(before);
+
+      await name.fill("卵");
+      await openCalories(page);
+      await expect(rows).toHaveCount(25);
+      const restore = restoreDraftButton(page);
+      await restore.scrollIntoViewIfNeeded();
+      const offered = await top();
+      await restore.click();
+      await expect(rows).toHaveCount(0);
+      await expectTop(offered);
+    } finally {
+      await context.close();
+    }
+  });
+}
