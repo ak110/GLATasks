@@ -107,12 +107,18 @@ export const authChallenges = mysqlTable(
   (t) => ({ expires_idx: index("auth_challenge_expires_idx").on(t.expires) }),
 );
 
+// pyfltr: allow-comment — 品目名の同一性はアプリが完全一致で判定するため、DBも大文字小文字・濁点・末尾の空白を区別する。
+const calorieItemName = customType<{ data: string }>({
+  dataType: () =>
+    "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin",
+});
+
 export const calorieItems = mysqlTable(
   "calorie_item",
   {
     id: int("id").primaryKey().autoincrement(),
     user_id: int("user_id").notNull(),
-    name: varchar("name", { length: 255 }).notNull(),
+    name: calorieItemName("name").notNull(),
     kcal: int("kcal").notNull(),
     note: mediumtext("note").notNull().default(""),
     request_id: varchar("request_id", { length: 36 }),

@@ -108,6 +108,39 @@ describeDb("カロリー計算API", () => {
     expect(await getCalorieItems(userId)).toHaveLength(1);
   });
 
+  it("文字が少しでも違う品目名は別の品目として追加とCSVの取り込みができ、表は大文字小文字や濁点を区別しない順に並ぶ", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    for (const name of ["banana", "Apple", "はは", "Cherry"])
+      await createCalorieItem(userId, { name, kcal: 100, note: "" });
+
+    await createCalorieItem(userId, { name: "ぱぱ", kcal: 200, note: "" });
+    expect(
+      await importCalorieItems(userId, [
+        { name: "apple", kcal: 300, note: "" },
+        { name: "Apple ", kcal: 400, note: "" },
+        { name: "ハハ", kcal: 500, note: "" },
+      ]),
+    ).toEqual({ added: 3, updated: 0 });
+
+    const items = await getCalorieItems(userId);
+    const kcalByName = new Map(items.map((item) => [item.name, item.kcal]));
+    expect(kcalByName.get("Apple")).toBe(100);
+    expect(kcalByName.get("はは")).toBe(100);
+    expect(kcalByName.size).toBe(8);
+    // pyfltr: allow-comment — 照合順序`utf8mb4_uca1400_ai_ci`で同順位になる名前の組の中は、順を問わない。
+    const rank = (name: string) =>
+      [
+        ["Apple", "apple", "Apple "],
+        ["banana"],
+        ["Cherry"],
+        ["はは", "ぱぱ", "ハハ"],
+      ].findIndex((group) => group.includes(name));
+    expect(items.map((item) => rank(item.name))).toEqual([
+      0, 0, 0, 1, 2, 3, 3, 3,
+    ]);
+  });
+
   it("品目名変更後も記録が同じ品目を参照する", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);

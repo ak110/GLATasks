@@ -176,6 +176,13 @@
       "when": 1798048490612,
       "tag": "0024_calorie_auto_record_time_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1798213572344,
+      "tag": "0025_calorie_item_name_collation",
+      "breakpoints": true
     }
   ]
 }

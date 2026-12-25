@@ -79,7 +79,11 @@ export async function getCalorieItems(userId: number) {
     })
     .from(calorieItems)
     .where(eq(calorieItems.user_id, userId))
-    .orderBy(calorieItems.name);
+    // pyfltr: allow-comment — 列は完全一致の照合順序のため、表の並びは大文字小文字などを区別しない順を指定する。
+    .orderBy(
+      sql`${calorieItems.name} COLLATE utf8mb4_uca1400_ai_ci`,
+      calorieItems.name,
+    );
   return rows;
 }
 
