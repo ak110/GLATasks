@@ -54,11 +54,13 @@ describeDb("fixture回収と同時更新", () => {
   it("REPEATABLE READでは回収中の予定の更新で削除が失敗し、既定の回収は成功する", async () => {
     const before = await createFixtureWithSchedule();
     leftovers.push(before.userId);
+    // pyfltr: allow-comment — 回収の開始後に別の問い合わせを待つと、先に起きた回収の失敗が受け取り手のない失敗になるため、設定は開始前に読む。
+    const snapshotIsolation = await snapshotIsolationEnabled();
     const repeatable = cleanupFixtures([before.userId], {
       isolationLevel: "repeatable read",
       afterFirstRead: () => updateScheduleConcurrently(before.scheduleId),
     });
-    if (await snapshotIsolationEnabled()) {
+    if (snapshotIsolation) {
       await expect(repeatable).rejects.toMatchObject({
         cause: expect.objectContaining({ code: "ER_CHECKREAD" }),
       });
