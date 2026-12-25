@@ -142,7 +142,7 @@ test.describe("calories achievement", () => {
       );
       await expect(
         page.getByTestId("calorie-achievement-remaining"),
-      ).toHaveText("あと 1,515 kcal");
+      ).toHaveText("今日はあと 1,515 kcal");
     } finally {
       await context.close();
     }
@@ -152,20 +152,20 @@ test.describe("calories achievement", () => {
     const { context, page } = await openCaloriesAsNewUser(browser);
     try {
       const remaining = page.getByTestId("calorie-achievement-remaining");
-      await expect(remaining).toHaveText("あと 1,615 kcal");
+      await expect(remaining).toHaveText("今日はあと 1,615 kcal");
       await addItem(page, "前の週", "1500");
       await addItem(page, "直近の週", "1000");
       await bulkCreate(page, "前の週", 14, 8);
       await bulkCreate(page, "直近の週", 7, 1);
 
-      await expect(remaining).toHaveText("あと 1,615 kcal");
+      await expect(remaining).toHaveText("今日はあと 1,615 kcal");
       await expect(page.getByText(/先週より/)).toHaveCount(0);
       await expect(
         page.getByText("翌朝4時まで・7日平均の目標に基づく"),
       ).toHaveCount(0);
       await page.locator("#calorie-record-quantity").fill("2");
       await addRecordNow(page, "直近の週");
-      await expect(remaining).toHaveText("あと -385 kcal");
+      await expect(remaining).toHaveText("今日はあと -385 kcal");
 
       await page.locator("#calorie-goal").fill("1000");
       const goalResponse = waitForSuccessfulMutationResponse(
@@ -178,9 +178,9 @@ test.describe("calories achievement", () => {
         .getByRole("button", { name: "保存" })
         .click();
       await goalResponse;
-      await expect(remaining).toHaveText("あと -1,000 kcal");
+      await expect(remaining).toHaveText("今日はあと -1,000 kcal");
       await page.reload();
-      await expect(remaining).toHaveText("あと -1,000 kcal");
+      await expect(remaining).toHaveText("今日はあと -1,000 kcal");
 
       await page.locator("#calorie-goal").fill("2500");
       const secondGoalResponse = waitForSuccessfulMutationResponse(
@@ -193,10 +193,10 @@ test.describe("calories achievement", () => {
         .getByRole("button", { name: "保存" })
         .click();
       await secondGoalResponse;
-      await expect(remaining).toHaveText("あと 500 kcal");
+      await expect(remaining).toHaveText("今日はあと 500 kcal");
       await page.locator("#calorie-record-quantity").fill("500");
       await addRecordNow(page, "一時の食事");
-      await expect(remaining).toHaveText("あと 0 kcal");
+      await expect(remaining).toHaveText("今日はあと 0 kcal");
       await page.setViewportSize({ width: 320, height: 800 });
       await expect(remaining).toBeInViewport();
     } finally {

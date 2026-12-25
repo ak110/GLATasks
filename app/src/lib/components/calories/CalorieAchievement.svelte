@@ -69,7 +69,7 @@
     {/if}
     {#if achievement.todayRemainingKcal !== null}
         <p class="text-base" data-testid="calorie-achievement-remaining">
-            あと <span class="text-xl font-bold tabular-nums">
+            今日はあと <span class="text-xl font-bold tabular-nums">
                 {formatKcal(achievement.todayRemainingKcal)}
             </span> kcal
         </p>

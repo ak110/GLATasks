@@ -110,9 +110,9 @@ describe("CalorieAchievement", () => {
   });
 
   it.each([
-    [120, "あと 120 kcal"],
-    [0, "あと 0 kcal"],
-    [-80, "あと -80 kcal"],
+    [120, "今日はあと 120 kcal"],
+    [0, "今日はあと 0 kcal"],
+    [-80, "今日はあと -80 kcal"],
     [null, undefined],
   ] as const)("今日の残量 %s を表示する", (remaining, text) => {
     const { queryByTestId } = render(CalorieAchievement, {
