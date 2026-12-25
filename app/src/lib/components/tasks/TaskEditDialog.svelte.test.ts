@@ -327,8 +327,8 @@ describe("TaskEditDialog", () => {
     expect(deleteMutateMock).not.toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
 
-    await fireEvent.click(deleteButton);
     deleteButton.focus();
+    await fireEvent.click(deleteButton);
     await fireEvent.click(
       within(confirmDialog()!).getByRole("button", { name: "削除" }),
     );
