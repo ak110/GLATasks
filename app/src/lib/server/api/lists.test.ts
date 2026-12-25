@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, expect, it } from "vitest";
 
 import { ApiError } from "../api-errors";
 import {
@@ -25,8 +25,6 @@ import {
 } from "./tasks";
 
 const rrule = "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY";
-
-vi.setConfig({ testTimeout: 30_000 });
 
 describeDb("リストの更新・削除・統合", () => {
   const userIds: number[] = [];

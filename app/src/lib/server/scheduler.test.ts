@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, expect, it } from "vitest";
 
 import {
   createFixtureList,
@@ -56,8 +56,6 @@ async function countTodoTasks(listId: number): Promise<number> {
 
 describeDb("processSchedules", () => {
   const createdUserIds: number[] = [];
-
-  vi.setConfig({ testTimeout: 20_000 });
 
   afterAll(async () => {
     await cleanupFixtures(createdUserIds);

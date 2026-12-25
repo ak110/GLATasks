@@ -16,6 +16,8 @@ export default defineConfig({
           name: "node",
           root: import.meta.dirname,
           environment: "node",
+          // pyfltr: allow-comment — 既定の5秒は、ホストの負荷が高い時に、パスワードのハッシュや操作列の全件検査が超えて失敗する。
+          testTimeout: 30_000,
           globals: true,
           include: ["src/**/*.test.{js,ts}", "scripts/**/*.test.ts"],
           exclude: [

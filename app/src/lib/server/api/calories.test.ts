@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, expect, it } from "vitest";
 
 import { processCalorieAutoRecords } from "../calorie-scheduler";
 import { getDb } from "../db";
@@ -40,8 +40,6 @@ async function createFixtureItem(userId: number, name: string) {
   if (!item) throw new Error("品目を作成できません");
   return item;
 }
-
-vi.setConfig({ testTimeout: 30_000 });
 
 describeDb("カロリー計算API", () => {
   const userIds: number[] = [];

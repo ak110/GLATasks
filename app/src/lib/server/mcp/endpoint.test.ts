@@ -68,7 +68,7 @@ async function initializeSession(route: Route): Promise<string> {
   return sessionId!;
 }
 
-describe("MCP sessionのHTTP応答", { timeout: 30_000 }, () => {
+describe("MCP sessionのHTTP応答", () => {
   afterEach(async () => {
     const { ownMcpSessions } = await import("./sessions");
     await ownMcpSessions().stop();

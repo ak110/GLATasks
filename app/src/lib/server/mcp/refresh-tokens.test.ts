@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, expect, it } from "vitest";
 
 import {
   cleanupFixtures,
@@ -34,8 +34,6 @@ async function familyRows(familyId: string) {
     .from(mcpRefreshTokens)
     .where(eq(mcpRefreshTokens.family_id, familyId));
 }
-
-vi.setConfig({ testTimeout: 30_000 });
 
 describeDb("MCPのrefresh tokenの保存", () => {
   const userIds: number[] = [];

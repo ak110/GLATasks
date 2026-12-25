@@ -88,68 +88,64 @@ afterAll(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-describe(
-  "認可コードのモジュール再評価をまたぐ消費",
-  { timeout: 30_000 },
-  () => {
-    afterEach(() => {
-      vi.useRealTimers();
-      forgetProcessState("oauth.codes", "oauth.clients");
+describe("認可コードのモジュール再評価をまたぐ消費", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    forgetProcessState("oauth.codes", "oauth.clients");
+  });
+
+  it("再評価前に発行した未失効のコードを再評価後に一度だけ消費できる", async () => {
+    const before = await loadStore();
+    const clientId = await registerPublicClient(before);
+    const code = issue(before, clientId);
+
+    const route = await loadTokenRoute();
+    const granted = await exchange(route, { code, client_id: clientId });
+    expect(granted.status).toBe(200);
+    expect(await granted.json()).toMatchObject({
+      token_type: "Bearer",
+      scope: "mcp",
     });
 
-    it("再評価前に発行した未失効のコードを再評価後に一度だけ消費できる", async () => {
-      const before = await loadStore();
-      const clientId = await registerPublicClient(before);
-      const code = issue(before, clientId);
+    const reused = await exchange(route, { code, client_id: clientId });
+    expect(reused.status).toBe(400);
+    expect(await reused.json()).toMatchObject({ error: "invalid_grant" });
+  });
 
-      const route = await loadTokenRoute();
-      const granted = await exchange(route, { code, client_id: clientId });
-      expect(granted.status).toBe(200);
-      expect(await granted.json()).toMatchObject({
-        token_type: "Bearer",
-        scope: "mcp",
-      });
-
-      const reused = await exchange(route, { code, client_id: clientId });
-      expect(reused.status).toBe(400);
-      expect(await reused.json()).toMatchObject({ error: "invalid_grant" });
-    });
-
-    it("再評価後も期限切れ・クライアント・戻り先・PKCEの不一致を拒否する", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-      const before = await loadStore();
-      const clientId = await registerPublicClient(before);
-      const otherClientId = await registerPublicClient(before);
-      const expiredCode = issue(before, clientId);
-      const cases: Record<string, string>[] = [
-        { code: issue(before, clientId), client_id: otherClientId },
-        {
-          code: issue(before, clientId),
-          client_id: clientId,
-          redirect_uri: "https://client.example/other",
-        },
-        {
-          code: issue(before, clientId),
-          client_id: clientId,
-          code_verifier: "w".repeat(43),
-        },
-      ];
-
-      const route = await loadTokenRoute();
-      for (const params of cases) {
-        const response = await exchange(route, params);
-        expect(response.status).toBe(400);
-        expect(await response.json()).toMatchObject({ error: "invalid_grant" });
-      }
-
-      vi.setSystemTime(new Date("2026-01-01T00:10:01Z"));
-      const expired = await exchange(route, {
-        code: expiredCode,
+  it("再評価後も期限切れ・クライアント・戻り先・PKCEの不一致を拒否する", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const before = await loadStore();
+    const clientId = await registerPublicClient(before);
+    const otherClientId = await registerPublicClient(before);
+    const expiredCode = issue(before, clientId);
+    const cases: Record<string, string>[] = [
+      { code: issue(before, clientId), client_id: otherClientId },
+      {
+        code: issue(before, clientId),
         client_id: clientId,
-      });
-      expect(expired.status).toBe(400);
-      expect(await expired.json()).toMatchObject({ error: "invalid_grant" });
+        redirect_uri: "https://client.example/other",
+      },
+      {
+        code: issue(before, clientId),
+        client_id: clientId,
+        code_verifier: "w".repeat(43),
+      },
+    ];
+
+    const route = await loadTokenRoute();
+    for (const params of cases) {
+      const response = await exchange(route, params);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "invalid_grant" });
+    }
+
+    vi.setSystemTime(new Date("2026-01-01T00:10:01Z"));
+    const expired = await exchange(route, {
+      code: expiredCode,
+      client_id: clientId,
     });
-  },
-);
+    expect(expired.status).toBe(400);
+    expect(await expired.json()).toMatchObject({ error: "invalid_grant" });
+  });
+});

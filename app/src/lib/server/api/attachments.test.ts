@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it, vi } from "vitest";
+import { afterAll, expect, it } from "vitest";
 
 import {
   MAX_ATTACHMENT_BYTES,
@@ -39,8 +39,6 @@ async function seedAttachments(taskId: number, count: number): Promise<void> {
       })),
     );
 }
-
-vi.setConfig({ testTimeout: 30_000 });
 
 describeDb("createAttachment", () => {
   const createdUserIds: number[] = [];
