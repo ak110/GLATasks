@@ -53,28 +53,32 @@
     class="flex flex-col gap-3"
     data-testid="recurrence-editor"
 >
-    <div class="flex items-center gap-2">
-        <label class={labelTextClass} for="recur-freq"> 頻度 </label>
-        <select
-            id="recur-freq"
-            bind:value={fields.freq}
-            class={inputClass}
-            data-testid="recur-freq-select"
-        >
-            <option value="DAILY">毎日</option>
-            <option value="WEEKLY">毎週</option>
-            <option value="MONTHLY">毎月</option>
-            <option value="YEARLY">毎年</option>
-        </select>
-        <label class={labelTextClass} for="recur-interval"> 間隔 </label>
-        <input
-            id="recur-interval"
-            type="number"
-            min="1"
-            bind:value={fields.interval}
-            class="w-16 {inputClass}"
-        />
-        <span class={leadTextClass}>回ごと</span>
+    <div class="flex flex-wrap items-center gap-2 whitespace-nowrap">
+        <div class="flex items-center gap-2">
+            <label class={labelTextClass} for="recur-freq"> 頻度 </label>
+            <select
+                id="recur-freq"
+                bind:value={fields.freq}
+                class={inputClass}
+                data-testid="recur-freq-select"
+            >
+                <option value="DAILY">毎日</option>
+                <option value="WEEKLY">毎週</option>
+                <option value="MONTHLY">毎月</option>
+                <option value="YEARLY">毎年</option>
+            </select>
+        </div>
+        <div class="flex items-center gap-2">
+            <label class={labelTextClass} for="recur-interval"> 間隔 </label>
+            <input
+                id="recur-interval"
+                type="number"
+                min="1"
+                bind:value={fields.interval}
+                class="w-16 {inputClass}"
+            />
+            <span class={leadTextClass}>回ごと</span>
+        </div>
     </div>
 
     {#if fields.freq === "WEEKLY"}
