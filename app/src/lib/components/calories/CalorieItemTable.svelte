@@ -202,6 +202,7 @@
         const { item, value } = submitted;
         if (item) {
             edit(item);
+            if (submitted.draft?.untouched) return;
             editDraft.restore();
             if (editing && !editDraft.conflict) Object.assign(editing, value);
         } else {

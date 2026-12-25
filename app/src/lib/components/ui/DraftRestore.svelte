@@ -19,8 +19,12 @@
     }
 </script>
 
-{#if draft.offered}
-    <div class={className} data-testid="draft-restore">
+{#if draft.reserved}
+    <div
+        class={className}
+        style:visibility={draft.offered ? undefined : "hidden"}
+        data-testid="draft-restore"
+    >
         <Button variant="secondary" onclick={restore}>
             前回の書きかけを戻す
         </Button>

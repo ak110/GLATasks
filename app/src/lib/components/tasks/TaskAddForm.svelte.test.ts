@@ -64,7 +64,7 @@ describe("タスクの追加欄の書きかけ", () => {
     await restore();
     expect(body()).toHaveValue("書きかけ");
     await waitFor(() => expect(body()).toHaveFocus());
-    expect(screen.queryByTestId("draft-restore")).not.toBeInTheDocument();
+    expect(screen.getByTestId("draft-restore")).not.toBeVisible();
     expect(screen.getByTestId("task-add-todo-checkbox")).toBeChecked();
     expect(screen.getByTestId("tag-editor-current")).toHaveTextContent(
       "買い物",
@@ -116,15 +116,30 @@ describe("タスクの追加欄の書きかけ", () => {
     view.unmount();
 
     open(1, onSubmit);
-    await restore();
     expect(body()).toHaveValue("送信中");
+    expect(screen.queryByTestId("draft-restore")).not.toBeInTheDocument();
     await fireEvent.submit(body().closest("form")!);
     expect(onSubmit).toHaveBeenCalledOnce();
     save.resolve(true);
     await waitFor(() => expect(body()).toHaveValue(""));
     expect(localStorage).toHaveLength(0);
-    body().blur();
     expect(isUserBusy()).toBe(false);
+  });
+
+  it("応答を待つ間に開き直した欄は、失敗しても送った内容と添付を残す", async () => {
+    const save = Promise.withResolvers<boolean>();
+    const view = open(1, vi.fn().mockReturnValue(save.promise));
+    await fireEvent.input(body(), { target: { value: "送信中" } });
+    await attach("a.txt");
+    await fireEvent.submit(body().closest("form")!);
+    view.unmount();
+    open(1);
+    save.resolve(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(body()).toHaveValue("送信中");
+    expect(screen.getByTestId("selected-attachments")).toHaveTextContent(
+      "a.txt",
+    );
   });
 
   it("送信に失敗した内容と、送信の後に書き換えた内容を残す", async () => {

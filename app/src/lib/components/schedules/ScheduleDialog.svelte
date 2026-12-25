@@ -31,7 +31,7 @@
         type RecurrenceFields,
     } from "./recurrence-form.ts";
     import { describeSchedule } from "#lib/schedule-utils.ts";
-    import { createDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
+    import { createDraft, submitDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
     import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
@@ -225,31 +225,37 @@
         const tags = formTags.map((tag) => ({ ...tag }));
         pending = true;
         try {
-            if (target === "new") {
-                await createMut.mutateAsync({
-                    listId: targetListId,
-                    title,
-                    tags,
-                    rrule,
-                });
-            } else {
-                await updateMut.mutateAsync({
-                    scheduleId: target.id,
-                    title,
-                    tags,
-                    rrule,
-                });
-            }
-            const unchanged = submission.value === draft.submission().value;
-            settleDraft(submission);
+            let unchanged = false;
+            const saved = await submitDraft(submission, async () => {
+                try {
+                    if (target === "new")
+                        await createMut.mutateAsync({
+                            listId: targetListId,
+                            title,
+                            tags,
+                            rrule,
+                        });
+                    else
+                        await updateMut.mutateAsync({
+                            scheduleId: target.id,
+                            title,
+                            tags,
+                            rrule,
+                        });
+                } catch {
+                    return false;
+                }
+                unchanged = submission.value === draft.submission().value;
+                return true;
+            });
             if (
+                saved &&
                 session === formSession &&
                 open &&
                 targetListId === listId &&
                 unchanged
             )
                 closeForm();
-        } catch {
         } finally {
             pending = false;
         }

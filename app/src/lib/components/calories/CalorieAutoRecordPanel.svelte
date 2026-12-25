@@ -275,6 +275,7 @@
     function restoreForm(job: Job) {
         if (job.autoRecord) {
             edit(job.autoRecord);
+            if (job.draft?.untouched) return;
             editDraft.restore();
             if (editing && !editDraft.conflict)
                 Object.assign(editing, job.value);

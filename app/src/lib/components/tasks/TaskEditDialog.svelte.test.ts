@@ -217,7 +217,7 @@ describe("TaskEditDialog", () => {
         screen.getByRole("button", { name: "前回の書きかけを戻す" }),
       );
       expect(body()).toHaveValue("書きかけ");
-      expect(screen.queryByTestId("draft-restore")).not.toBeInTheDocument();
+      expect(screen.getByTestId("draft-restore")).not.toBeVisible();
       expect(localStorage).toHaveLength(1);
     });
 

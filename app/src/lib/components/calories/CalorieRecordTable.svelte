@@ -331,6 +331,7 @@
         const { value, record, openedAt } = job;
         if (record) {
             edit(record, openedAt);
+            if (job.draft?.untouched) return;
             editDraft.restore();
             if (editing && !editDraft.conflict) Object.assign(editing, value);
         } else {

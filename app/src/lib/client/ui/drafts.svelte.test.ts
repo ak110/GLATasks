@@ -262,6 +262,30 @@ describe("書きかけの保存", () => {
     expect(reopened.text).toBe("送信の続き");
   });
 
+  it("応答を待つ間に別の端末の変更を開いていたら、遅れた成功で置き換えない", async () => {
+    const first = openForm("a", "元");
+    first.write("送信");
+    const submission = first.draft.submission();
+    first.write("送信の続き");
+    first.cleanup();
+    const reopened = openForm("a", "別の端末の変更");
+    settleDraft(submission);
+    flushSync();
+    expect(reopened.text).toBe("別の端末の変更");
+    reopened.draft.restore();
+    expect(reopened.draft.conflict?.draft).toEqual({ text: "送信の続き" });
+  });
+
+  it("開いた後に別のタブが残した書きかけを、無関係な送信で消さない", async () => {
+    openForm("a", "元");
+    const key = "glatasks:draft:1:a";
+    const other = '{"base":{"text":"元"},"value":{"text":"別のタブ"}}';
+    localStorage.setItem(key, other);
+    await submitDraft({ key: "b", value: "{}" }, () => Promise.resolve(true));
+    flushSync();
+    expect(localStorage.getItem(key)).toBe(other);
+  });
+
   it("別のタブが書きかけを消したら、戻す操作も消す", () => {
     const first = openForm("a", "元");
     first.write("前回");

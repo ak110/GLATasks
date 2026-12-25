@@ -19,6 +19,7 @@ import {
   cleanupTestLists,
   isTrpcUrl,
   makeContextOptions,
+  requireBoundingBox,
   restoreDraftButton,
   setupTestLists,
   uniqueTestName,
@@ -475,6 +476,28 @@ test("定期TODOの追加を開くとタイトルを入力でき、書きかけ�
     await page.getByTestId("schedule-add-btn").click();
     await expect(title).toBeFocused();
     await expect(title).toHaveValue("");
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const weekdays = page.getByTestId("recur-weekday-group");
+      const monday = weekdays.getByRole("button", { name: "月" });
+      await expect(restoreDraftButton(page)).toBeVisible();
+      const before = await requireBoundingBox(monday);
+      await monday.click();
+      await expect(restoreDraftButton(page)).toHaveCount(0);
+      expect(await requireBoundingBox(monday)).toEqual(before);
+      await page
+        .getByTestId("schedule-dialog")
+        .getByRole("button", { name: "キャンセル" })
+        .click();
+      await page.getByTestId("schedule-add-btn").click();
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await title.fill("weekly");
+    await page
+      .getByTestId("schedule-dialog")
+      .getByRole("button", { name: "キャンセル" })
+      .click();
+    await page.getByTestId("schedule-add-btn").click();
     await restoreDraftButton(page).click();
     await expect(title).toHaveValue("weekly");
     await expect(title).toBeFocused();

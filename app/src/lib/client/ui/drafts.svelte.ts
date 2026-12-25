@@ -25,8 +25,12 @@ const unsaved = new SvelteMap<string, object>();
 // pyfltr: allow-comment — 応答を待っている送信。画面を開き直しても二重に送らず、結果が決まるまで書きかけを消さない。
 const inFlight = new SvelteSet<string>();
 type Outcome = "saved" | "failed";
-let mounted: ((key: string, submitted: string, outcome: Outcome) => void)[] =
-  [];
+let mounted: ((
+  key: string,
+  submitted: string,
+  outcome: Outcome,
+  base?: unknown,
+) => void)[] = [];
 let itemListeners: ((target: string) => void)[] = [];
 
 export function setDraftUser(id: number | undefined): void {
@@ -82,10 +86,11 @@ function dropIfSame(key: string, submitted: string): void {
 // pyfltr: allow-comment — 送信した内容の書きかけを消す。送信の後に書き足した分は、送信した内容からの変更として残す。
 export function settleDraft({ key, value, untouched }: DraftSubmission): void {
   if (key === undefined || untouched) return;
+  const base = load(key)?.base;
   dropIfSame(key, value);
   const rest = load(key);
   if (rest) save(key, { ...rest, base: JSON.parse(value) });
-  for (const notify of mounted) notify(key, value, "saved");
+  for (const notify of mounted) notify(key, value, "saved", base);
 }
 
 const requestId = ({ key, value }: DraftSubmission) => `${key}\n${value}`;
@@ -201,6 +206,10 @@ export function createDraft<T extends object>({
   let conflict = $state.raw<{ draft: T; current: T }>();
   // pyfltr: allow-comment — 前回の書きかけが残っていて、戻すことも新しく書き始めることもしていない。
   let offered = $state(false);
+  // pyfltr: allow-comment — 戻すボタンの場所を、書き始めた後も残す。詰めると欄が動き、続けて押した操作が外れる。
+  let reserved = $state(false);
+  // pyfltr: allow-comment — 保存先の書きかけを、この画面が消してよいか。開いた後に別のタブが残した書きかけは消さない。
+  let owned = false;
   let persisted = false;
   const current = $derived(JSON.stringify(read()));
   const dirty = $derived(
@@ -214,15 +223,19 @@ export function createDraft<T extends object>({
     if (!session || conflict || session.key === undefined) return;
     if (dirty) {
       offered = false;
+      owned = true;
       persisted = save(session.key, {
         base: parse(session.initial),
         value: parse(current),
       });
     } else if (
       !offered &&
+      owned &&
       !inFlight.has(requestId({ key: session.key, value: current }))
-    )
+    ) {
+      owned = false;
       remove(session.key);
+    }
   });
 
   $effect(() => {
@@ -234,6 +247,7 @@ export function createDraft<T extends object>({
       settledKey: string,
       submitted: string,
       outcome: Outcome,
+      base?: unknown,
     ) => {
       if (
         session?.key === undefined ||
@@ -242,15 +256,21 @@ export function createDraft<T extends object>({
         return;
       if (offered && !dirty) {
         const stored = load(session.key);
-        if (session.kind === "edit") {
-          if (outcome === "saved") rebase(parse(submitted));
-          else if (
-            current === submitted &&
-            stored &&
-            sameShape(parse(current), stored.base)
-          )
-            rebase(stored.base as T);
-        }
+        // pyfltr: allow-comment — 保存前の内容を表示していれば、保存した内容へ進める。別の端末の新しい変更は、遅れた応答で置き換えない。
+        if (
+          session.kind === "edit" &&
+          outcome === "saved" &&
+          JSON.stringify(base) === session.initial
+        )
+          rebase(parse(submitted));
+        else if (
+          session.kind === "edit" &&
+          outcome === "failed" &&
+          current === submitted &&
+          stored &&
+          sameShape(parse(current), stored.base)
+        )
+          rebase(stored.base as T);
         offered = findOffer() !== undefined;
       } else if (outcome === "failed") {
         // pyfltr: allow-comment — 応答の前に書き換えた一覧から開くと、送った内容が元の内容になっている。保存前の内容へ戻す。
@@ -264,7 +284,10 @@ export function createDraft<T extends object>({
         if (JSON.stringify(conflict.draft) === submitted)
           show(parse(submitted));
         else conflict = { ...conflict, current: parse(submitted) };
-      } else if (current === submitted) apply(parse(session.initial));
+      } else if (current === submitted) {
+        reserved = false;
+        apply(parse(session.initial));
+      }
     };
     mounted = [...mounted, settle];
     return () => {
@@ -318,6 +341,9 @@ export function createDraft<T extends object>({
     get offered() {
       return offered && !dirty;
     },
+    get reserved() {
+      return reserved;
+    },
     get conflict() {
       return conflict;
     },
@@ -326,13 +352,27 @@ export function createDraft<T extends object>({
       untrack(() => {
         show(initial);
         session = { kind, initial: JSON.stringify(read()), key: key() };
-        offered = findOffer() !== undefined;
+        const found = findOffer();
+        offered = reserved = found !== undefined;
+        owned = !offered;
+        // pyfltr: allow-comment — 送信の結果を待っている内容は、捨てたものではない。空にして次を書かせると、失敗した時に失う。
+        if (
+          found &&
+          session.key !== undefined &&
+          inFlight.has(
+            requestId({ key: session.key, value: JSON.stringify(found.value) }),
+          )
+        ) {
+          reserved = false;
+          this.restore();
+        }
       });
     },
     // pyfltr: allow-comment — 編集では、書き始めた後に元の内容が変わっていれば、どちらを使うかを選ぶまで欄へ入れない。
     restore(): void {
       const found = findOffer();
       offered = false;
+      owned = true;
       if (!session || !found) return;
       const base = parse(session.initial);
       const changed =
@@ -346,10 +386,12 @@ export function createDraft<T extends object>({
     close(): void {
       session = undefined;
       conflict = undefined;
-      offered = false;
+      offered = reserved = false;
     },
     discard(): void {
-      if (session) show(parse(session.initial));
+      if (!session) return;
+      if (dirty) reserved = false;
+      show(parse(session.initial));
     },
     useDraft(): void {
       if (conflict) show(conflict.draft);
