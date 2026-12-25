@@ -78,7 +78,7 @@
 
 <section aria-labelledby="calorie-summary-title">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="calorie-summary-title" class={sectionTitleClass}>集計</h2>
+        <h2 id="calorie-summary-title" class={sectionTitleClass}>カロリー</h2>
         <form class="flex items-center gap-2" onsubmit={handleGoalSubmit}>
             <label for="calorie-goal" class={labelTextClass}> 1日目標 </label>
             <input

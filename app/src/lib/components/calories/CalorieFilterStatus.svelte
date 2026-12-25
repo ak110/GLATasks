@@ -22,7 +22,7 @@
         role="status"
         data-testid="calorie-filter-status"
     >
-        <span class="min-w-0 truncate">
+        <span class="min-w-0 wrap-anywhere">
             {keywords.map((keyword) => `「${keyword}」`).join("")}で検索中
         </span>
         <IconButton
