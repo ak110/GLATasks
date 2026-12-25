@@ -4,10 +4,16 @@ const FALLBACK_MESSAGE =
 const NETWORK_MESSAGE =
   "通信に失敗しました。反映されたかを確かめてから操作をやり直してください";
 
+export function isNetworkError(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    (error instanceof Error && error.cause instanceof TypeError)
+  );
+}
+
 export function extractErrorMessage(error: unknown): string {
   if (!(error instanceof Error)) return FALLBACK_MESSAGE;
-  if (error instanceof TypeError || error.cause instanceof TypeError)
-    return NETWORK_MESSAGE;
+  if (isNetworkError(error)) return NETWORK_MESSAGE;
 
   if (
     "data" in error &&

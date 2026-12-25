@@ -210,6 +210,19 @@ describe("CalorieCsvControls", () => {
     await waitFor(() => expect(onImportItems).toHaveBeenCalledTimes(2));
   });
 
+  it("取り込みの通信に失敗した時は、内部の文を出さずに反映の確認を案内する", async () => {
+    const { onImportItems } = renderControls();
+    onImportItems.mockRejectedValue(
+      new Error("Failed to fetch", { cause: new TypeError("Failed to fetch") }),
+    );
+    await fireEvent.change(screen.getByTestId("calorie-items-import"), {
+      target: { files: [csvFile("品目,kcal,備考\r\n食品,1,\r\n")] },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^通信に失敗しました。反映されたか記録・品目の一覧を確認してから、再操作してください$/,
+    );
+  });
+
   it("記録CSVの不正日時を画面内へ通知する", async () => {
     const { onImportRecords } = renderControls();
 
