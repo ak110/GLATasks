@@ -96,6 +96,19 @@
     }>();
     let attachmentOperations = $state(0);
     let deleteTarget = $state<AttachmentMeta>();
+    let deletedId = $state<AttachmentMeta["id"]>();
+    let pickerEl = $state<HTMLDivElement>();
+    // pyfltr: allow-comment — 削除した行が消えるとフォーカスがダイアログの外へ移り、保存のキー操作が届かなくなる。
+    $effect(() => {
+        if (
+            deletedId === undefined ||
+            localAttachments.some(({ id }) => id === deletedId)
+        )
+            return;
+        deletedId = undefined;
+        if (document.activeElement === document.body)
+            pickerEl?.querySelector("input")?.focus();
+    });
     const attachmentInput = createAttachmentInput(handleAddAttachments);
 
     const draft = createDraft({
@@ -276,7 +289,9 @@
     function confirmDeleteAttachment() {
         const target = deleteTarget;
         deleteTarget = undefined;
-        if (target) void handleDeleteAttachment(target.id);
+        if (!target) return;
+        deletedId = target.id;
+        void handleDeleteAttachment(target.id);
     }
 
     async function handleDeleteAttachment(
@@ -444,7 +459,9 @@
                     {/each}
                 </ul>
             {/if}
-            <AttachmentPicker onAdd={handleAddAttachments} />
+            <div bind:this={pickerEl}>
+                <AttachmentPicker onAdd={handleAddAttachments} />
+            </div>
         </div>
         <div class="mb-4">
             <select

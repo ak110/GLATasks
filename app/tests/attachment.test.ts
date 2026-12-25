@@ -270,7 +270,10 @@ test.describe("attachments", () => {
     await deleteButton.click();
     await confirmDialog.getByRole("button", { name: "削除" }).click();
     await expect(attachmentItem).toHaveCount(0, { timeout: 15000 });
-    await content.press("Escape");
+    await expect(
+      page.locator('[role="dialog"] input[type="file"]'),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(
       taskRow.locator('[data-testid="task-attachment-icon"]'),
     ).toHaveCount(0, { timeout: 15000 });

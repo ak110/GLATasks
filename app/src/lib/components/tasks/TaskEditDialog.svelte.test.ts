@@ -304,7 +304,7 @@ describe("TaskEditDialog", () => {
         },
       ],
     };
-    render(TaskEditDialog, { props });
+    const view = render(TaskEditDialog, { props });
     const deleteButton = screen.getByRole("button", {
       name: "既存資料.pdfを削除",
     });
@@ -328,6 +328,7 @@ describe("TaskEditDialog", () => {
     expect(props.onClose).not.toHaveBeenCalled();
 
     await fireEvent.click(deleteButton);
+    deleteButton.focus();
     await fireEvent.click(
       within(confirmDialog()!).getByRole("button", { name: "削除" }),
     );
@@ -335,5 +336,10 @@ describe("TaskEditDialog", () => {
       expect(deleteMutateMock).toHaveBeenCalledWith({ attachmentId: 7 });
     });
     expect(props.onAttachmentChange).toHaveBeenCalled();
+
+    await view.rerender({ ...props, attachments: [] });
+    await waitFor(() => {
+      expect(document.querySelector('input[type="file"]')).toHaveFocus();
+    });
   });
 });
