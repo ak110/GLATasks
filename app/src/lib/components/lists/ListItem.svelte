@@ -119,7 +119,7 @@
                 {/if}
                 {#if list.status === "active"}
                     <button
-                        class={menuItemClass}
+                        class={menuDangerItemClass}
                         onclick={() => {
                             onMerge(list.id);
                             onToggleMenu(list.id);

@@ -110,7 +110,7 @@
     <div class="flex flex-wrap gap-2">
         {#if conflict}
             <Button
-                variant="secondary"
+                variant="danger"
                 aria-label="この内容で上書き: {name}"
                 disabled={!current || query.isFetching}
                 onclick={onOverwrite}
@@ -134,11 +134,7 @@
         >
             {copied ? "コピーしました" : "コピー"}
         </Button>
-        <Button
-            variant="secondary"
-            aria-label="破棄: {name}"
-            onclick={onDiscard}
-        >
+        <Button variant="danger" aria-label="破棄: {name}" onclick={onDiscard}>
             破棄
         </Button>
     </div>

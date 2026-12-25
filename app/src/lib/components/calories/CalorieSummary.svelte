@@ -92,7 +92,7 @@
                 class="w-24 text-right {inputClass}"
             />
             <span class={leadTextClass}>kcal</span>
-            <Button type="submit" variant="secondary">保存</Button>
+            <Button type="submit" variant="primary">保存</Button>
         </form>
     </div>
 

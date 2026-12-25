@@ -711,7 +711,7 @@
                     {#snippet aside()}{#if convertible}
                             <Button
                                 onclick={requestConversion}
-                                variant="secondary"
+                                variant="danger"
                             >
                                 一時項目に変換
                             </Button>
@@ -770,13 +770,7 @@
                                 .item.kcal * (regularConversion.quantity ?? 0)} kcal
                         </p>
                         <DialogActions>
-                            <Button
-                                onclick={cancelConversion}
-                                variant="secondary"
-                                size="lg"
-                            >
-                                キャンセル
-                            </Button>
+                            <CancelButton />
                             <Button type="submit" variant="primary" size="lg">
                                 変換
                             </Button>

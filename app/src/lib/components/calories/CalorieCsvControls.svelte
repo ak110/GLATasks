@@ -36,10 +36,17 @@
     let { items, onExportRecords, onImportItems, onImportRecords }: Props =
         $props();
     type Rows = RouterInputs["calories"]["importRecords"]["rows"];
+    type ItemRows = RouterInputs["calories"]["importItems"]["rows"];
     type ImportState =
         | { kind: "idle" }
         | { kind: "reading"; id: symbol }
         | { kind: "confirm"; id: symbol; rows: Rows }
+        | {
+              kind: "confirmItems";
+              id: symbol;
+              rows: ItemRows;
+              overwritten: number;
+          }
         | { kind: "sendingItems"; id: symbol }
         | { kind: "sendingRecords"; id: symbol; rows: Rows }
         | { kind: "success" | "failure"; message: string };
@@ -85,7 +92,7 @@
         if (!file || busy) return;
         const id = Symbol();
         importState = { kind: "reading", id };
-        let rows: RouterInputs["calories"]["importItems"]["rows"];
+        let rows: ItemRows;
         try {
             rows = parseCalorieItemsCsv(await file.text());
         } catch (error) {
@@ -96,6 +103,19 @@
             input.value = "";
         }
         if (importState.kind !== "reading" || importState.id !== id) return;
+        const overwritten = rows.filter((row) =>
+            items.some(
+                (item) =>
+                    item.name === row.name &&
+                    (item.kcal !== row.kcal || item.note !== row.note),
+            ),
+        ).length;
+        if (overwritten > 0)
+            importState = { kind: "confirmItems", id, rows, overwritten };
+        else await sendItems(id, rows);
+    }
+
+    async function sendItems(id: symbol, rows: ItemRows) {
         importState = { kind: "sendingItems", id };
         try {
             const result = await onImportItems(rows);
@@ -247,5 +267,22 @@
     onConfirm={confirmRecords}
     onCancel={() => {
         if (importState.kind === "confirm") importState = { kind: "idle" };
+    }}
+/>
+
+<ConfirmDialog
+    open={importState.kind === "confirmItems"}
+    title="品目CSVのインポート"
+    message={importState.kind === "confirmItems"
+        ? `登録済みの品目${importState.overwritten}件のkcalと備考を、CSVの内容で上書きします。元に戻せません。取り込みますか？`
+        : ""}
+    confirmLabel="上書き"
+    variant="danger"
+    onConfirm={() => {
+        if (importState.kind === "confirmItems")
+            void sendItems(importState.id, importState.rows);
+    }}
+    onCancel={() => {
+        if (importState.kind === "confirmItems") importState = { kind: "idle" };
     }}
 />

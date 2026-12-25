@@ -4,6 +4,7 @@
         fieldLabelClass,
         inputClass,
     } from "#lib/components/ui/styles.ts";
+    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
@@ -102,9 +103,7 @@
             </p>
         {/if}
         <DialogActions busy={submitting !== undefined}>
-            <Button onclick={onCancel} variant="secondary" size="lg">
-                {cancelLabel}
-            </Button>
+            <CancelButton label={cancelLabel} />
             <Button
                 type="submit"
                 busy={submitting !== undefined}

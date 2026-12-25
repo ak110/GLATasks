@@ -1,5 +1,8 @@
 <script lang="ts" generics="T">
+    import { tick } from "svelte";
+    import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import { errorToneClass } from "#lib/components/ui/styles.ts";
+    import Icon from "#lib/components/ui/Icon.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { UnsavedEntry } from "./unsaved.ts";
 
@@ -13,96 +16,76 @@
 
     let { entries, canRestore, onRetry, onRestore, onDismiss }: Props =
         $props();
+
+    let area = $state<HTMLDivElement>();
+    let dismissingKey = $state<UnsavedEntry<T>["key"]>();
+    const dismissing = $derived(
+        entries.find((entry) => entry.key === dismissingKey),
+    );
+
+    async function confirmDismiss() {
+        if (!dismissing) return;
+        onDismiss(dismissing);
+        dismissingKey = undefined;
+        await tick();
+        area?.focus({ preventScroll: true });
+    }
 </script>
 
-{#if entries.length > 0}
-    <ul class="mb-3 space-y-1" data-testid="calorie-unsaved">
-        {#each entries as entry (entry.key)}
-            <li
-                class="rounded-control flex items-center gap-2 border px-2 py-1 text-base {errorToneClass}"
-            >
-                <svg
-                    aria-hidden="true"
-                    class="size-4 shrink-0"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
+<div bind:this={area} tabindex="-1" class="outline-none">
+    {#if entries.length > 0}
+        <ul class="mb-3 space-y-1" data-testid="calorie-unsaved">
+            {#each entries as entry (entry.key)}
+                <li
+                    class="rounded-control flex items-center gap-2 border px-2 py-1 text-base {errorToneClass}"
                 >
-                    <path
-                        d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
-                    />
-                    <path d="M12 9v4" />
-                    <path d="M12 17h.01" />
-                </svg>
-                <span role="alert" class="min-w-0 flex-1 wrap-anywhere">
-                    {entry.label}<span class="sr-only">
-                        を保存できませんでした
+                    <Icon name="warning" />
+                    <span role="alert" class="min-w-0 flex-1 wrap-anywhere">
+                        {entry.label}<span class="sr-only">
+                            を保存できませんでした
+                        </span>
                     </span>
-                </span>
-                <IconButton
-                    tone="inherit"
-                    aria-label={`${entry.label}を再送信`}
-                    title="再送信"
-                    onclick={() => onRetry(entry)}
-                >
-                    <svg
-                        aria-hidden="true"
-                        class="size-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
+                    <IconButton
+                        tone="inherit"
+                        size="touch"
+                        aria-label={`${entry.label}を再送信`}
+                        title="再送信"
+                        onclick={() => onRetry(entry)}
                     >
-                        <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-                        <path d="M21 3v5h-5" />
-                    </svg>
-                </IconButton>
-                <IconButton
-                    tone="inherit"
-                    aria-label={`${entry.label}を入力欄へ戻す`}
-                    title="入力欄へ戻す"
-                    disabled={!canRestore}
-                    onclick={() => onRestore(entry)}
-                >
-                    <svg
-                        aria-hidden="true"
-                        class="size-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
+                        <Icon name="retry" />
+                    </IconButton>
+                    <IconButton
+                        tone="inherit"
+                        size="touch"
+                        aria-label={`${entry.label}を入力欄へ戻す`}
+                        title="入力欄へ戻す"
+                        disabled={!canRestore}
+                        onclick={() => onRestore(entry)}
                     >
-                        <path d="M12 20h9" />
-                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-                    </svg>
-                </IconButton>
-                <IconButton
-                    tone="inherit"
-                    aria-label={`${entry.label}を破棄`}
-                    title="破棄"
-                    onclick={() => onDismiss(entry)}
-                >
-                    <svg
-                        aria-hidden="true"
-                        class="size-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
+                        <Icon name="edit" />
+                    </IconButton>
+                    <IconButton
+                        tone="inherit"
+                        size="touch"
+                        aria-label={`${entry.label}を破棄`}
+                        title="破棄"
+                        onclick={() => (dismissingKey = entry.key)}
                     >
-                        <path d="M18 6 6 18" />
-                        <path d="m6 6 12 12" />
-                    </svg>
-                </IconButton>
-            </li>
-        {/each}
-    </ul>
-{/if}
+                        <Icon name="delete" />
+                    </IconButton>
+                </li>
+            {/each}
+        </ul>
+    {/if}
+</div>
+<ConfirmDialog
+    open={dismissing !== undefined}
+    title="入力の破棄"
+    message={dismissing
+        ? `保存できなかった「${dismissing.label}」の入力を破棄しますか？元に戻せません。`
+        : ""}
+    confirmLabel="破棄"
+    variant="danger"
+    onConfirm={confirmDismiss}
+    onCancel={() => (dismissingKey = undefined)}
+/>

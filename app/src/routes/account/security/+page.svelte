@@ -485,7 +485,7 @@
             <h2 id="codes-heading" class={sectionTitleClass}>復旧コード</h2>
             <p>再発行すると、以前の復旧コードは使えなくなります。</p>
             <Button
-                variant="secondary"
+                variant="danger"
                 disabled={busy}
                 onclick={() => (confirmingReissue = true)}
                 data-testid="codes-reissue"

@@ -5,13 +5,17 @@ import { beforeAll, describe, expect, it } from "vitest";
 const root = path.resolve(import.meta.dirname, "../../../../..");
 const eslint = new ESLint({ cwd: root });
 
-async function lint(markup: string, script = "") {
+async function lint(
+  markup: string,
+  script = "",
+  { rule = "shared-ui", file = "routes/sample/+page.svelte" } = {},
+) {
   const [result] = await eslint.lintText(
     `<script lang="ts">\n${script}\n</script>\n\n${markup}\n`,
-    { filePath: path.join(root, "app/src/routes/sample/+page.svelte") },
+    { filePath: path.join(root, "app/src", file) },
   );
   return result.messages
-    .filter(({ ruleId }) => ruleId === "glatasks/shared-ui")
+    .filter(({ ruleId }) => ruleId === `glatasks/${rule}`)
     .map(({ message }) => message);
 }
 
@@ -98,5 +102,82 @@ describe("glatasks/shared-ui", () => {
     ["共通の定義を使う入力欄", '<input class="w-20 {inputClass}" />'],
   ])("%sは通す", async (_, markup) => {
     expect(await lint(markup)).toEqual([]);
+  });
+});
+
+describe("glatasks/irreversible-action", () => {
+  beforeAll(() => lint(""), 60_000);
+
+  const lintAction = (markup: string, script = "", file?: string) =>
+    lint(markup, script, { rule: "irreversible-action", file });
+
+  it.each([
+    [
+      "補助のボタン",
+      '<Button variant="secondary">パスキーを削除</Button>',
+      'variant="danger"',
+    ],
+    [
+      "条件で補助になるボタン",
+      "<Button variant={busy ? 'secondary' : 'danger'}>破棄</Button>",
+      'variant="danger"',
+    ],
+    [
+      "名前を条件で変えるボタン",
+      '<Button variant="primary">{#if busy}処理中{:else}上書き{/if}</Button>',
+      'variant="danger"',
+    ],
+    [
+      "役割を省いた確認ダイアログ",
+      '<ConfirmDialog title="確認" confirmLabel="削除" />',
+      'variant="danger"',
+    ],
+    [
+      "役割を省いたアイコンのボタン",
+      "<IconButton aria-label={`${name}を削除`} />",
+      'tone="danger"',
+    ],
+    [
+      "普通のメニューの項目",
+      "<button class={menuItemClass}>他のリストに統合</button>",
+      "menuDangerItemClass",
+    ],
+    [
+      "ボタンの見た目のリンク",
+      "<a href=\"/\" class={buttonClass('secondary')}>破棄: {name}</a>",
+      'buttonClass("danger")',
+    ],
+  ])("%sを見つけ、使う部品を示す", async (_, markup, component) => {
+    expect(await lintAction(markup)).toEqual([
+      expect.stringContaining(component),
+    ]);
+  });
+
+  it("共通の部品の中も調べる", async () => {
+    expect(
+      await lintAction(
+        '<Button variant="secondary">破棄</Button>',
+        "",
+        "lib/components/ui/Sample.svelte",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ["危険な操作のボタン", '<Button variant="danger">削除</Button>'],
+    [
+      "色の付いた面の上のアイコン",
+      '<IconButton tone="inherit" aria-label="破棄" />',
+    ],
+    [
+      "危険な操作のメニューの項目",
+      "<button class={menuDangerItemClass}>削除</button>",
+    ],
+    [
+      "元に戻せる操作",
+      '<Button variant="secondary">削除した記録を表示</Button>',
+    ],
+  ])("%sは通す", async (_, markup) => {
+    expect(await lintAction(markup)).toEqual([]);
   });
 });

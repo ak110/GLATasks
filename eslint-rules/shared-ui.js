@@ -50,42 +50,43 @@ function unconditionalTokens(text) {
   });
 }
 
+export function createStringReader(sourceCode) {
+  function strings(node, seen = new Set()) {
+    if (!node || typeof node !== "object" || seen.has(node)) return [];
+    seen.add(node);
+    if (node.type === "SvelteLiteral") return [node.value];
+    if (node.type === "Literal")
+      return typeof node.value === "string" ? [node.value] : [];
+    if (node.type === "TemplateElement") return [node.value.cooked ?? ""];
+    if (node.type === "ConditionalExpression")
+      return [node.consequent, node.alternate].flatMap((part) =>
+        strings(part, seen),
+      );
+    if (node.type === "BinaryExpression" && node.operator !== "+") return [];
+    if (node.type === "Identifier") {
+      for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+        const variable = scope.set.get(node.name);
+        if (variable)
+          return variable.defs.flatMap((def) =>
+            def.type === "Variable" ? strings(def.node.init, seen) : [],
+          );
+      }
+      return [];
+    }
+    return (sourceCode.visitorKeys[node.type] ?? []).flatMap((key) =>
+      [node[key]].flat().flatMap((child) => strings(child, seen)),
+    );
+  }
+  return strings;
+}
+
 /** pyfltr: allow-comment @type {import("eslint").Rule.RuleModule} */
 export default {
   meta: { type: "problem", schema: [], messages: { shared: "{{message}}" } },
   create(context) {
     const { sourceCode } = context;
 
-    function strings(node, seen = new Set()) {
-      if (!node || typeof node !== "object" || seen.has(node)) return [];
-      seen.add(node);
-      if (node.type === "SvelteLiteral") return [node.value];
-      if (node.type === "Literal")
-        return typeof node.value === "string" ? [node.value] : [];
-      if (node.type === "TemplateElement") return [node.value.cooked ?? ""];
-      if (node.type === "ConditionalExpression")
-        return [node.consequent, node.alternate].flatMap((part) =>
-          strings(part, seen),
-        );
-      if (node.type === "BinaryExpression" && node.operator !== "+") return [];
-      if (node.type === "Identifier") {
-        for (
-          let scope = sourceCode.getScope(node);
-          scope;
-          scope = scope.upper
-        ) {
-          const variable = scope.set.get(node.name);
-          if (variable)
-            return variable.defs.flatMap((def) =>
-              def.type === "Variable" ? strings(def.node.init, seen) : [],
-            );
-        }
-        return [];
-      }
-      return (sourceCode.visitorKeys[node.type] ?? []).flatMap((key) =>
-        [node[key]].flat().flatMap((child) => strings(child, seen)),
-      );
-    }
+    const strings = createStringReader(sourceCode);
 
     function classTokens(attributes) {
       return attributes.flatMap((attribute) => {

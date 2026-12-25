@@ -165,6 +165,51 @@ describe("CalorieCsvControls", () => {
     expect(onImportItems).not.toHaveBeenCalled();
   });
 
+  it("登録済みの品目の値を変える品目CSVは、確認してから取り込む", async () => {
+    const onImportItems = vi.fn().mockResolvedValue({ added: 0, updated: 2 });
+    const item = {
+      id: 1,
+      name: "食品",
+      kcal: 100,
+      note: "",
+      recordCount: 0,
+      autoRecordCount: 0,
+    };
+    render(CalorieCsvControls, {
+      items: [item, { ...item, id: 2, name: "同じ値" }],
+      onExportRecords: vi.fn(),
+      onImportItems,
+      onImportRecords: vi.fn(),
+    });
+    const choose = (kcal: number) =>
+      fireEvent.change(screen.getByTestId("calorie-items-import"), {
+        target: {
+          files: [
+            csvFile(`品目,kcal,備考\r\n食品,${kcal},\r\n同じ値,100,\r\n`),
+          ],
+        },
+      });
+    const dialog = () =>
+      screen.findByRole("dialog", { name: "品目CSVのインポート" });
+
+    await choose(50);
+    expect(await dialog()).toHaveTextContent("登録済みの品目1件");
+    await fireEvent.click(
+      within(await dialog()).getByRole("button", { name: "キャンセル" }),
+    );
+    expect(onImportItems).not.toHaveBeenCalled();
+
+    await choose(50);
+    await fireEvent.click(
+      within(await dialog()).getByRole("button", { name: "上書き" }),
+    );
+    await screen.findByText("品目を0件追加し、2件更新しました。");
+    expect(onImportItems).toHaveBeenCalledOnce();
+
+    await choose(100);
+    await waitFor(() => expect(onImportItems).toHaveBeenCalledTimes(2));
+  });
+
   it("記録CSVの不正日時を画面内へ通知する", async () => {
     const { onImportRecords } = renderControls();
 
