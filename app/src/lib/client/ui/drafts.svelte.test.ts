@@ -62,6 +62,8 @@ describe("書きかけの保存", () => {
     form.cleanup();
 
     const reopened = openForm("a", "送信");
+    expect(reopened.text).toBe("送信");
+    reopened.draft.restore();
     expect(reopened.draft.conflict).toBeUndefined();
     expect(reopened.text).toBe("送信の続き");
   });
@@ -85,9 +87,10 @@ describe("書きかけの保存", () => {
     const submission = first.draft.submission();
     first.cleanup();
     const reopened = openForm("a", "元");
-    expect(reopened.draft.restored).toBe(true);
+    expect(reopened.draft.offered).toBe(true);
     settleDraft(submission);
     flushSync();
+    expect(reopened.draft.offered).toBe(false);
     expect(reopened.text).toBe("送信");
     expect(reopened.draft.dirty).toBe(false);
     expect(localStorage).toHaveLength(0);
@@ -99,6 +102,9 @@ describe("書きかけの保存", () => {
     const submission = first.draft.submission();
     first.cleanup();
     const reopened = openForm("a", "別の端末の変更");
+    expect(reopened.draft.conflict).toBeUndefined();
+    reopened.draft.restore();
+    flushSync();
     expect(reopened.draft.conflict).toBeDefined();
     settleDraft(submission);
     flushSync();
@@ -112,7 +118,10 @@ describe("書きかけの保存", () => {
     first.write("書きかけ");
     const submission = first.draft.submission();
     first.cleanup();
-    openForm("a", "変更").cleanup();
+    const reopened = openForm("a", "変更");
+    reopened.draft.restore();
+    flushSync();
+    reopened.cleanup();
     dropDraft({ ...submission, value: '{"text":"別"}' });
     expect(localStorage).toHaveLength(1);
     dropDraft(submission);
@@ -127,14 +136,18 @@ describe("書きかけの保存", () => {
     form.write("書きかけの続き");
     expect(Object.keys(localStorage)).toEqual(["glatasks:draft:1:task:5"]);
     form.cleanup();
-    expect(openForm("task:5", "元").text).toBe("書きかけの続き");
+    const reopened = openForm("task:5", "元");
+    reopened.draft.restore();
+    expect(reopened.text).toBe("書きかけの続き");
   });
 
   it.each(["{", '{"base":{},"value":{"old":1}}'])(
     "読めない書きかけ（%s）は使わない",
     (raw) => {
       localStorage.setItem("glatasks:draft:1:a", raw);
-      expect(openForm("a", "元").text).toBe("元");
+      const form = openForm("a", "元");
+      expect(form.text).toBe("元");
+      expect(form.draft.offered).toBe(false);
     },
   );
 
@@ -182,9 +195,80 @@ describe("書きかけの保存", () => {
     expect(await sent).toBe(false);
     flushSync();
     expect(reopened.text).toBe("送信");
-    expect(reopened.draft.restored).toBe(true);
+    expect(reopened.draft.dirty).toBe(true);
     reopened.cleanup();
-    expect(openForm("a", "元").text).toBe("送信");
+    const again = openForm("a", "元");
+    again.draft.restore();
+    expect(again.text).toBe("送信");
+  });
+
+  it("開いただけでは戻さず消さず、書き始めると前の書きかけを置き換える", () => {
+    const first = openForm("a", "元");
+    first.write("前回");
+    first.cleanup();
+    for (let times = 0; times < 2; times++) {
+      const reopened = openForm("a", "元");
+      expect(reopened.text).toBe("元");
+      expect(reopened.draft.offered).toBe(true);
+      expect(isUserBusy()).toBe(false);
+      reopened.cleanup();
+    }
+
+    const writing = openForm("a", "元");
+    writing.write("新しい入力");
+    expect(writing.draft.offered).toBe(false);
+    writing.cleanup();
+    const last = openForm("a", "元");
+    last.draft.restore();
+    flushSync();
+    expect(last.text).toBe("新しい入力");
+    expect(last.draft.offered).toBe(false);
+    last.draft.discard();
+    flushSync();
+    expect(last.text).toBe("元");
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it("書きかけを戻さずに保存しても、別の端末の変更を黙って上書きしない", () => {
+    const first = openForm("a", "元");
+    first.write("前回");
+    first.cleanup();
+    const reopened = openForm("a", "別の端末の変更");
+    settleDraft(reopened.draft.submission());
+    flushSync();
+    expect(reopened.draft.offered).toBe(true);
+    reopened.draft.restore();
+    expect(reopened.draft.conflict).toEqual({
+      draft: { text: "前回" },
+      current: { text: "別の端末の変更" },
+    });
+  });
+
+  it("応答の前に書き換えた一覧から開いた後に失敗しても、書き足した書きかけを失わない", async () => {
+    const first = openForm("a", "元");
+    first.write("送信");
+    const response = Promise.withResolvers<boolean>();
+    const sent = submitDraft(first.draft.submission(), () => response.promise);
+    first.write("送信の続き");
+    first.cleanup();
+    const reopened = openForm("a", "送信");
+    expect(reopened.draft.offered).toBe(true);
+    response.resolve(false);
+    await sent;
+    flushSync();
+    expect(reopened.text).toBe("元");
+    reopened.draft.restore();
+    expect(reopened.draft.conflict).toBeUndefined();
+    expect(reopened.text).toBe("送信の続き");
+  });
+
+  it("別のタブが書きかけを消したら、戻す操作も消す", () => {
+    const first = openForm("a", "元");
+    first.write("前回");
+    first.cleanup();
+    const reopened = openForm("a", "元");
+    removeInOtherTab("glatasks:draft:1:a");
+    expect(reopened.draft.offered).toBe(false);
   });
 
   function removeInOtherTab(key: string) {

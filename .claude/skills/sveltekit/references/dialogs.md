@@ -12,9 +12,9 @@ Dialogがフォーカスの移動、Tabの循環、背景の操作抑止、閉�
 - ✕とEscapeはダイアログ全体を閉じる。定期TODOのように一覧と入力を1つのダイアログで切り替える時は、キャンセルだけが一覧へ戻る（`CancelButton`の`onclick`）
 - 確認・入力ダイアログは`onCancel`、`onConfirm`、`onSubmit`を使い、汎用ダイアログの`onClose`とは区別する
 - ダイアログはタイトルと✕ボタンを持つ。確定の操作があるダイアログは、押しやすい大きさのキャンセルも確定の隣に置く（`CancelButton.svelte`）
-- 入力は確かめずに閉じ、次に開いた時に戻す。画面へ直接置くフォームも同じ手順で残す。`app/src/lib/client/ui/drafts.svelte.ts`の`createDraft`を使い、キーは`draft-keys.ts`に足す
+- 入力は確かめずに閉じて残し、次に開いた時は空か保存済みの内容で始めて、利用者がボタンを押した時に戻す。画面へ直接置くフォームも同じ手順で残す。`app/src/lib/client/ui/drafts.svelte.ts`の`createDraft`を使い、キーは`draft-keys.ts`に足す
   - 開く時に`open()`、閉じる時に`close()`を呼ぶ。送る時は`submission()`を控え、送信を`submitDraft()`に渡す（成功した時だけ消し、同じ内容を二重に送らない）
-  - 戻したことと元へ戻す操作は`ui/DraftNotice.svelte`、別の端末の変更との選択は`ui/DraftChoice.svelte`で示す。選ぶまでは入力欄を隠す
+  - 書きかけを戻すボタンは`ui/DraftRestore.svelte`で欄の上に置き、別の端末の変更との選択は`ui/DraftChoice.svelte`で示す。選ぶまでは入力欄を隠す
   - 入力欄を囲む要素に`data-draft`を付ける。付けないと、`user-busy.ts`が同じ入力を二重に扱う
   - パスワードなどの秘密の値には使わない。名前1つだけの入力は残さなくてよい
 - 本文の余白とスクロールはDialogが担当する。中身に外側の余白や高さの上限を付けない

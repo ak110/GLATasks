@@ -11,7 +11,7 @@
     import { getUtcOffsetMinutes } from "#lib/date-time.ts";
     import { createDraft, submitDraft } from "#lib/client/ui/drafts.svelte.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
+    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
     import {
@@ -227,7 +227,7 @@
         }}
         class="flex flex-col gap-4"
     >
-        <DraftNotice {draft} focus={() => nameInputEl} />
+        <DraftRestore {draft} focus={() => nameInputEl} />
         <div>
             <label for="timer-name" class={fieldLabelClass}> 名前 </label>
             <input

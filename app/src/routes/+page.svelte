@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from "svelte";
     import { emptyTextClass } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import { handleMainKeyboard } from "#lib/client/tasks/main-keyboard.svelte.ts";
@@ -157,8 +158,17 @@
             tasksQuery.isLoading ||
             (state.showType === "archived" && archivedTasksQuery.isLoading),
     );
+    const selectedList = $derived(
+        lists.find(({ id }) => id === state.selectedListId),
+    );
     const isSearching = $derived(state.searchQuery.length > 0);
     const shownView = $derived(isSearching ? "tasks" : mobileView);
+    let mainEl: HTMLElement | undefined;
+    // pyfltr: allow-comment — スマートフォンではリストの一覧へ戻っても追加欄が隠れるだけなので、開き直した時に作り直し、書きかけの扱いをほかの欄とそろえる。
+    $effect.pre(() => {
+        if (shownView === "tasks" && mainEl?.offsetParent === null)
+            untrack(() => state.taskPaneOpenings++);
+    });
     // pyfltr: allow-comment — 通信できない間は取得が保留になり、読み込み中にも失敗にもならない。空の表示にすると、ないと誤解させる。
     function hasNoData(query: {
         data: unknown;
@@ -608,6 +618,7 @@
     />
 
     <main
+        bind:this={mainEl}
         class="flex-1 flex-col sm:flex {isSearching ? 'bg-surface' : 'bg-page'}"
         class:flex={shownView === "tasks"}
         class:hidden={shownView !== "tasks"}
@@ -615,6 +626,28 @@
         class:overflow-hidden={!isSearching}
         class:overflow-y-auto={isSearching}
     >
+        {#if selectedList && !isSearching}
+            <TaskListHeader
+                title={selectedList.title}
+                onBack={backToLists}
+                onClear={() => clearList(selectedList.id)}
+            />
+        {/if}
+        {#if state.selectedListId !== null && (selectedList || listsQuery.data === undefined)}
+            {#key `${state.selectedListId}:${state.taskPaneOpenings}`}
+                <!-- pyfltr: allow-comment — 検索の間と、接続し直して一覧を取り直す間も残し、書いている途中の内容を保つ -->
+                <div
+                    class={selectedList && !isSearching ? "contents" : "hidden"}
+                >
+                    <TaskAddForm
+                        listId={state.selectedListId}
+                        bind:hasText={state.hasAddTaskText}
+                        {listTagCandidates}
+                        onSubmit={addTask}
+                    />
+                </div>
+            {/key}
+        {/if}
         {#if isSearching}
             {#if !waitingForSearch && searchResultsQuery.data}
                 <TaskPaging
@@ -645,33 +678,13 @@
                 onGoToResult={(listId, taskId) =>
                     void goToSearchResult(listId, taskId)}
             />
-        {:else if state.selectedListId !== null && lists.some((list) => list.id === state.selectedListId)}
-            {@const selectedList = lists.find(
-                (l) => l.id === state.selectedListId,
-            )}
-            {#if selectedList}
-                <TaskListHeader
-                    title={selectedList.title}
-                    onBack={backToLists}
-                    onClear={() => clearList(state.selectedListId!)}
-                />
-            {/if}
-
-            {#key state.selectedListId}
-                <TaskAddForm
-                    listId={state.selectedListId}
-                    bind:hasText={state.hasAddTaskText}
-                    {listTagCandidates}
-                    onSubmit={addTask}
-                />
-            {/key}
-
+        {:else if selectedList}
             <TaskList
                 bind:this={state.taskList}
                 {tasks}
                 queryErrorKey={state.showType === "archived"
                     ? [
-                          ...queryKeys.archivedTasks(state.selectedListId),
+                          ...queryKeys.archivedTasks(selectedList.id),
                           state.archivePage,
                       ]
                     : queryKeys.activeTasks}

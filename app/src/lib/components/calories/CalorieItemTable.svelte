@@ -31,7 +31,7 @@
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
+    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -202,6 +202,7 @@
         const { item, value } = submitted;
         if (item) {
             edit(item);
+            editDraft.restore();
             if (editing && !editDraft.conflict) Object.assign(editing, value);
         } else {
             addSession = Symbol();
@@ -365,7 +366,7 @@
     {/snippet}
 
     {#if !editing}
-        <DraftNotice
+        <DraftRestore
             draft={addDraft}
             focus={() => addForm?.querySelector("input")}
             class="mb-3"
@@ -400,7 +401,7 @@
                 hidden={editDraft.conflict !== undefined}
                 onsubmit={submit}
             >
-                <DraftNotice
+                <DraftRestore
                     draft={editDraft}
                     focus={() => editForm?.querySelector("input")}
                     class="mb-3"

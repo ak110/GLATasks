@@ -208,19 +208,17 @@ describe("TaskEditDialog", () => {
       return view;
     }
 
-    it("確かめずに閉じ、開き直すと書きかけを戻し、元の内容へ戻せる", async () => {
+    it("確かめずに閉じ、開き直すと保存済みの内容で始め、ボタンで書きかけを戻す", async () => {
       const props = makeDefaultProps();
       const view = await writeAndClose(props);
       await view.rerender({ ...props, sessionId: 2 });
-      expect(body()).toHaveValue("書きかけ");
-      expect(screen.getByText("書きかけを戻しました。")).toBeInTheDocument();
-
-      await fireEvent.click(
-        screen.getByRole("button", { name: "元の内容に戻す" }),
-      );
       expect(body()).toHaveValue(props.text);
-      expect(screen.queryByTestId("draft-notice")).not.toBeInTheDocument();
-      expect(localStorage).toHaveLength(0);
+      await fireEvent.click(
+        screen.getByRole("button", { name: "前回の書きかけを戻す" }),
+      );
+      expect(body()).toHaveValue("書きかけ");
+      expect(screen.queryByTestId("draft-restore")).not.toBeInTheDocument();
+      expect(localStorage).toHaveLength(1);
     });
 
     it("別のタスクには書きかけを出さない", async () => {
@@ -233,7 +231,7 @@ describe("TaskEditDialog", () => {
         text: "別のタスク",
       });
       expect(body()).toHaveValue("別のタスク");
-      expect(screen.queryByTestId("draft-notice")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("draft-restore")).not.toBeInTheDocument();
     });
 
     it.each([
@@ -249,6 +247,11 @@ describe("TaskEditDialog", () => {
           sessionId: 2,
           text: "別の端末の変更",
         });
+        expect(body()).toHaveValue("別の端末の変更");
+        await fireEvent.click(
+          screen.getByRole("button", { name: "前回の書きかけを戻す" }),
+        );
+        expect(screen.getByTestId("draft-choice-draft")).toHaveFocus();
         expect(screen.getByTestId("draft-choice-draft")).toHaveTextContent(
           "書きかけ",
         );

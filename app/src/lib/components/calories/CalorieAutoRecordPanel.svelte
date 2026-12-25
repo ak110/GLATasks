@@ -36,7 +36,7 @@
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
+    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -275,6 +275,7 @@
     function restoreForm(job: Job) {
         if (job.autoRecord) {
             edit(job.autoRecord);
+            editDraft.restore();
             if (editing && !editDraft.conflict)
                 Object.assign(editing, job.value);
         } else {
@@ -340,7 +341,7 @@
     </p>
 
     {#snippet autoRecordForm()}
-        <DraftNotice
+        <DraftRestore
             draft={editing ? editDraft : addDraft}
             focus={() => formEl?.querySelector("input")}
             class="mb-3"

@@ -21,7 +21,7 @@
         submitDraft,
     } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
-    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
+    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
 
     interface Props {
         hasText?: boolean;
@@ -78,7 +78,9 @@
         { text: "", tags: [], tagInput: "", isTodo: false, files: [] },
         "add",
     );
-    $effect(() => keepDraftFiles(draftKey, selectedAttachments));
+    $effect(() => {
+        if (!draft.offered) keepDraftFiles(draftKey, selectedAttachments);
+    });
     $effect(() => {
         hasText = text.length > 0;
         return () => (hasText = false);
@@ -165,6 +167,7 @@
     ondragleave={attachmentInput.ondragleave}
     ondrop={attachmentInput.ondrop}
 >
+    <DraftRestore {draft} focus={() => textareaEl} class="mb-2" />
     <!-- eslint-disable-next-line glatasks/shared-ui -- 入力欄と添付・TODOの指定を1つの枠で囲み、枠の余白を入力欄に持たせる -->
     <form
         bind:this={formEl}
@@ -202,11 +205,6 @@
             {/if}
         </div>
         {#if expanded}
-            <DraftNotice
-                {draft}
-                focus={() => textareaEl}
-                class="px-3 sm:px-4"
-            />
             <label
                 class="mx-3 w-fit sm:mx-4 {choiceLabelClass}"
                 onfocusin={() => (formFocused = true)}

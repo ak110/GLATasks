@@ -34,7 +34,7 @@
     import { createDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
+    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import ScheduleList from "./ScheduleList.svelte";
 
     interface Props {
@@ -307,11 +307,10 @@
             {draft}
             describe={describeForm}
             focus={() => titleInputEl}
-            focusOnOpen
         />
     {:else if formTarget !== null}
         <div data-draft>
-            <DraftNotice {draft} focus={() => titleInputEl} class="mb-4" />
+            <DraftRestore {draft} focus={() => titleInputEl} class="mb-4" />
             <div class="mb-4">
                 <label class={fieldLabelClass} for="schedule-title">
                     タイトル

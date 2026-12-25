@@ -50,6 +50,7 @@
     import CalorieRecordTable from "#lib/components/calories/CalorieRecordTable.svelte";
     import CalorieSummary from "#lib/components/calories/CalorieSummary.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
+    import { createLastValue } from "#lib/client/last-value.svelte.ts";
     import { startMinuteTicker } from "#lib/client/minute-ticker.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import {
@@ -268,12 +269,13 @@
         onSuccess: invalidateCalories,
     }));
 
-    const items = $derived(itemsQuery.data ?? []);
-    const autoRecords = $derived(autoRecordsQuery.data ?? []);
-    let lastRecordsData = $state.raw<RecordsData | undefined>();
+    const itemsView = createLastValue(() => itemsQuery.data);
+    const items = $derived(itemsView.current ?? []);
+    const autoRecordsView = createLastValue(() => autoRecordsQuery.data);
+    const autoRecords = $derived(autoRecordsView.current ?? []);
+    const lastRecords = createLastValue(() => recordsQuery.data);
     let restoreRecordsFocusOnSuccess = false;
     $effect(() => {
-        if (recordsQuery.data) lastRecordsData = recordsQuery.data;
         if (!recordsQuery.isSuccess || recordsQuery.isPlaceholderData) return;
         windowChangeOrigin = undefined;
         if (!restoreRecordsFocusOnSuccess) return;
@@ -282,9 +284,7 @@
             if (isFocusUnclaimed()) focusRecordsControl();
         });
     });
-    const recordsView = $derived(
-        recordsQuery.data ?? (recordsQuery.error ? lastRecordsData : undefined),
-    );
+    const recordsView = $derived(lastRecords.current);
     const staleRecordsNotice = $derived.by(() => {
         if (recordsQuery.data !== undefined || recordsView === undefined)
             return undefined;
@@ -468,7 +468,7 @@
                 recordsRetryFocus,
                 staleRecordsNotice,
             )}
-            {#if recordsView && itemsQuery.data}
+            {#if recordsView && itemsView.current}
                 <CalorieRecordTable
                     {items}
                     records={recordOverlay.rows}
@@ -493,7 +493,7 @@
         </div>
         <div>
             {@render queryStatus("品目", itemsQuery, queryKeys.calorieItems)}
-            {#if itemsQuery.data}
+            {#if itemsView.current}
                 <CalorieItemTable
                     {items}
                     onCreate={(input) => createItemMutation.mutateAsync(input)}
@@ -514,7 +514,7 @@
                 autoRecordsQuery,
                 queryKeys.calorieAutoRecords,
             )}
-            {#if autoRecordsQuery.data && itemsQuery.data}
+            {#if autoRecordsView.current && itemsView.current}
                 <CalorieAutoRecordPanel
                     {items}
                     {autoRecords}
@@ -527,7 +527,7 @@
                 />
             {/if}
         </div>
-        {#if itemsQuery.data}
+        {#if itemsView.current}
             <CalorieBulkControls
                 {items}
                 onBulkCreate={(input) => bulkCreateMutation.mutateAsync(input)}
@@ -536,7 +536,7 @@
         {/if}
     </div>
     <div class="mt-5">
-        {#if itemsQuery.data}
+        {#if itemsView.current}
             <CalorieCsvControls
                 {items}
                 onExportRecords={() => trpc.calories.allRecords.query()}

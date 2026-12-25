@@ -16,6 +16,9 @@ async function attach(name: string) {
   });
 }
 
+const restore = () =>
+  fireEvent.click(screen.getByRole("button", { name: "前回の書きかけを戻す" }));
+
 describe("タスクの追加欄の書きかけ", () => {
   let userId = 0;
   beforeEach(() => {
@@ -52,8 +55,16 @@ describe("タスクの追加欄の書きかけ", () => {
     ).not.toBeInTheDocument();
     other.unmount();
 
+    open(1).unmount();
     open(1);
+    expect(body()).toHaveValue("");
+    expect(
+      screen.queryByTestId("task-add-todo-checkbox"),
+    ).not.toBeInTheDocument();
+    await restore();
     expect(body()).toHaveValue("書きかけ");
+    await waitFor(() => expect(body()).toHaveFocus());
+    expect(screen.queryByTestId("draft-restore")).not.toBeInTheDocument();
     expect(screen.getByTestId("task-add-todo-checkbox")).toBeChecked();
     expect(screen.getByTestId("tag-editor-current")).toHaveTextContent(
       "買い物",
@@ -76,6 +87,7 @@ describe("タスクの追加欄の書きかけ", () => {
     );
 
     open(1);
+    await restore();
     expect(screen.getByTestId("draft-missing-files")).toHaveTextContent(
       "a.txt",
     );
@@ -92,6 +104,7 @@ describe("タスクの追加欄の書きかけ", () => {
     setDraftUser(++userId);
     open(1);
     expect(body()).toHaveValue("");
+    expect(screen.queryByTestId("draft-restore")).not.toBeInTheDocument();
   });
 
   it("送信の応答を待つ間にリストを替えて戻っても、成功すると欄と保存先の両方から消す", async () => {
@@ -103,12 +116,14 @@ describe("タスクの追加欄の書きかけ", () => {
     view.unmount();
 
     open(1, onSubmit);
+    await restore();
     expect(body()).toHaveValue("送信中");
     await fireEvent.submit(body().closest("form")!);
     expect(onSubmit).toHaveBeenCalledOnce();
     save.resolve(true);
     await waitFor(() => expect(body()).toHaveValue(""));
     expect(localStorage).toHaveLength(0);
+    body().blur();
     expect(isUserBusy()).toBe(false);
   });
 

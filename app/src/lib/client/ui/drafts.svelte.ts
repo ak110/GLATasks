@@ -3,12 +3,17 @@ import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
 import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
 
-// pyfltr: allow-comment — 書きかけの入力を端末のブラウザーに残し、次に同じ所を開いた時に戻す
-// pyfltr: allow-comment — 利用者と`key`（画面と対象）ごとに分け、保存に成功した時と、元の内容に戻した時に消す。
+// pyfltr: allow-comment — 書きかけの入力を端末のブラウザーに残し、次に同じ所を開いた時に、利用者が選べば戻す
+// pyfltr: allow-comment — 利用者と`key`（画面と対象）ごとに分け、保存に成功した時と、書いた内容を元に戻した時に消す。
 // pyfltr: allow-comment — パスワードなどの秘密の値には使わない。
 
 type Stored = { base: unknown; value: unknown };
-export type DraftSubmission = { key: string | undefined; value: string };
+export type DraftSubmission = {
+  key: string | undefined;
+  value: string;
+  // pyfltr: allow-comment — 残っている書きかけを戻さず、何も書かずに送った時は、その書きかけに触れない。
+  untouched?: boolean;
+};
 
 const PREFIX = "glatasks:draft:";
 let userId: number | undefined;
@@ -75,8 +80,8 @@ function dropIfSame(key: string, submitted: string): void {
 }
 
 // pyfltr: allow-comment — 送信した内容の書きかけを消す。送信の後に書き足した分は、送信した内容からの変更として残す。
-export function settleDraft({ key, value }: DraftSubmission): void {
-  if (key === undefined) return;
+export function settleDraft({ key, value, untouched }: DraftSubmission): void {
+  if (key === undefined || untouched) return;
   dropIfSame(key, value);
   const rest = load(key);
   if (rest) save(key, { ...rest, base: JSON.parse(value) });
@@ -96,7 +101,7 @@ export async function submitDraft(
   try {
     const succeeded = await send();
     if (succeeded) settleDraft(submission);
-    else if (submission.key !== undefined)
+    else if (submission.key !== undefined && !submission.untouched)
       for (const notify of mounted)
         notify(submission.key, submission.value, "failed");
     return succeeded;
@@ -194,7 +199,8 @@ export function createDraft<T extends object>({
     key: string | undefined;
   }>();
   let conflict = $state.raw<{ draft: T; current: T }>();
-  let restored = $state(false);
+  // pyfltr: allow-comment — 前回の書きかけが残っていて、戻すことも新しく書き始めることもしていない。
+  let offered = $state(false);
   let persisted = false;
   const current = $derived(JSON.stringify(read()));
   const dirty = $derived(
@@ -206,16 +212,17 @@ export function createDraft<T extends object>({
 
   $effect(() => {
     if (!session || conflict || session.key === undefined) return;
-    if (dirty)
+    if (dirty) {
+      offered = false;
       persisted = save(session.key, {
         base: parse(session.initial),
         value: parse(current),
       });
-    else {
-      if (!inFlight.has(requestId({ key: session.key, value: current })))
-        remove(session.key);
-      restored = false;
-    }
+    } else if (
+      !offered &&
+      !inFlight.has(requestId({ key: session.key, value: current }))
+    )
+      remove(session.key);
   });
 
   $effect(() => {
@@ -233,24 +240,31 @@ export function createDraft<T extends object>({
         storageKey(session.key) !== storageKey(settledKey)
       )
         return;
-      if (outcome === "failed") {
+      if (offered && !dirty) {
+        const stored = load(session.key);
+        if (session.kind === "edit") {
+          if (outcome === "saved") rebase(parse(submitted));
+          else if (
+            current === submitted &&
+            stored &&
+            sameShape(parse(current), stored.base)
+          )
+            rebase(stored.base as T);
+        }
+        offered = findOffer() !== undefined;
+      } else if (outcome === "failed") {
         // pyfltr: allow-comment — 応答の前に書き換えた一覧から開くと、送った内容が元の内容になっている。保存前の内容へ戻す。
         const stored = load(session.key);
         if (session.kind !== "edit" || dirty || current !== submitted) return;
         if (!stored || !sameShape(parse(current), stored.base)) return;
         session = { ...session, initial: JSON.stringify(stored.base) };
-        restored = true;
       } else if (session.kind === "edit") {
         session = { ...session, initial: submitted };
-        if (!conflict) {
-          if (!dirty) restored = false;
-        } else if (JSON.stringify(conflict.draft) === submitted)
-          show(parse(submitted), false);
+        if (!conflict) return;
+        if (JSON.stringify(conflict.draft) === submitted)
+          show(parse(submitted));
         else conflict = { ...conflict, current: parse(submitted) };
-      } else if (current === submitted) {
-        apply(parse(session.initial));
-        restored = false;
-      }
+      } else if (current === submitted) apply(parse(session.initial));
     };
     mounted = [...mounted, settle];
     return () => {
@@ -261,12 +275,12 @@ export function createDraft<T extends object>({
   // pyfltr: allow-comment — 別のタブが同じ書きかけを消した時、同じ内容なら合わせて消し、違えばこの画面の内容を残し直す。
   $effect(() => {
     const onStorage = ({ key: target, oldValue, newValue }: StorageEvent) => {
-      if (!session?.key || !dirty || newValue !== null || oldValue === null)
-        return;
-      if (target !== storageKey(session.key)) return;
+      if (!session?.key || target !== storageKey(session.key)) return;
+      if (offered && !dirty) offered = findOffer() !== undefined;
+      if (!dirty || newValue !== null || oldValue === null) return;
       const removed = JSON.stringify((JSON.parse(oldValue) as Stored).value);
       if (session.kind === "add" && removed === current)
-        show(parse(session.initial), false);
+        show(parse(session.initial));
       else
         persisted = save(session.key, {
           base: parse(session.initial),
@@ -277,63 +291,78 @@ export function createDraft<T extends object>({
     return () => window.removeEventListener("storage", onStorage);
   });
 
-  function show(value: T, isRestored: boolean): void {
+  function show(value: T): void {
     conflict = undefined;
     apply(value);
-    restored = isRestored;
+  }
+
+  function rebase(value: T): void {
+    if (!session) return;
+    apply(value);
+    session = { ...session, initial: JSON.stringify(read()) };
+  }
+
+  // pyfltr: allow-comment — 戻す前に別のタブが書き換えることがあるため、押した時にも保存先を読み直す。
+  function findOffer(): { base: unknown; value: T } | undefined {
+    if (session?.key === undefined) return;
+    const stored = load(session.key);
+    if (!stored || !sameShape(parse(session.initial), stored.value)) return;
+    if (JSON.stringify(stored.value) === session.initial) return;
+    return { base: stored.base, value: stored.value as T };
   }
 
   return {
     get dirty() {
       return dirty;
     },
-    get restored() {
-      return restored && dirty;
-    },
-    get kind() {
-      return session?.kind;
+    get offered() {
+      return offered && !dirty;
     },
     get conflict() {
       return conflict;
     },
-    // pyfltr: allow-comment — 元の内容を欄へ入れ、残っている書きかけがあれば戻す
-    // pyfltr: allow-comment — 編集では、書き始めた後に元の内容が変わっていれば、どちらを使うかを選ぶまで欄へ入れない。
+    // pyfltr: allow-comment — 元の内容を欄へ入れる。残っている書きかけは、閉じて捨てたつもりのこともあるため、`restore`を呼ぶまで入れない。
     open(initial: T, kind: "add" | "edit"): void {
       untrack(() => {
-        show(initial, false);
-        const base = read();
-        const initialText = JSON.stringify(base);
-        const target = key();
-        session = { kind, initial: initialText, key: target };
-        const stored = target === undefined ? undefined : load(target);
-        if (!stored || !sameShape(base, stored.value)) return;
-        const value = stored.value as T;
-        if (JSON.stringify(value) === initialText) return;
-        const changed =
-          kind === "edit" &&
-          (!sameShape(base, stored.base) ||
-            JSON.stringify(normalize(stored.base as T)) !==
-              JSON.stringify(normalize(base)));
-        if (changed) conflict = { draft: value, current: base };
-        else show(value, true);
+        show(initial);
+        session = { kind, initial: JSON.stringify(read()), key: key() };
+        offered = findOffer() !== undefined;
       });
+    },
+    // pyfltr: allow-comment — 編集では、書き始めた後に元の内容が変わっていれば、どちらを使うかを選ぶまで欄へ入れない。
+    restore(): void {
+      const found = findOffer();
+      offered = false;
+      if (!session || !found) return;
+      const base = parse(session.initial);
+      const changed =
+        session.kind === "edit" &&
+        (!sameShape(base, found.base) ||
+          JSON.stringify(normalize(found.base as T)) !==
+            JSON.stringify(normalize(base)));
+      if (changed) conflict = { draft: found.value, current: base };
+      else show(found.value);
     },
     close(): void {
       session = undefined;
       conflict = undefined;
-      restored = false;
+      offered = false;
     },
     discard(): void {
-      if (session) show(parse(session.initial), false);
+      if (session) show(parse(session.initial));
     },
     useDraft(): void {
-      if (conflict) show(conflict.draft, true);
+      if (conflict) show(conflict.draft);
     },
     useCurrent(): void {
-      if (conflict) show(conflict.current, false);
+      if (conflict) show(conflict.current);
     },
     submission(): DraftSubmission {
-      return { key: session?.key, value: current };
+      return {
+        key: session?.key,
+        value: current,
+        ...(offered && !dirty && { untouched: true }),
+      };
     },
   };
 }

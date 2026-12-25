@@ -1,6 +1,7 @@
 import {
   uniqueTestName,
   requireBoundingBox,
+  restoreDraftButton,
   isTrpcUrl,
   waitForSuccessfulMutationResponse,
 } from "./helpers/common";
@@ -698,11 +699,8 @@ test.describe("calories", () => {
       await expect(recordRow).toContainText("240");
       await openRecordMenu(recordRow);
       await recordRow.getByRole("menuitem", { name: "編集" }).click();
-      await expect(recordDialog.getByLabel("数量")).toHaveValue("9");
-      await recordDialog
-        .getByRole("button", { name: "元の内容に戻す" })
-        .click();
       await expect(recordDialog.getByLabel("数量")).toHaveValue("2");
+      await expect(restoreDraftButton(recordDialog)).toBeVisible();
       await recordDialog.getByLabel("数量").fill("3");
       const updateRecordResponse = waitForSuccessfulMutationResponse(
         page,
@@ -736,11 +734,8 @@ test.describe("calories", () => {
       await expect(itemRow).toContainText(itemName);
       await openItemMenu(itemRow);
       await itemRow.getByRole("menuitem", { name: "編集" }).click();
-      await expect(itemDialog.getByLabel("品目名")).toHaveValue(
-        "保存しない品目",
-      );
-      await itemDialog.getByRole("button", { name: "元の内容に戻す" }).click();
       await expect(itemDialog.getByLabel("品目名")).toHaveValue(itemName);
+      await expect(restoreDraftButton(itemDialog)).toBeVisible();
       await itemDialog.getByLabel("品目名").fill(renamed);
       const updateItemResponse = waitForSuccessfulMutationResponse(
         page,

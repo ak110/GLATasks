@@ -90,7 +90,7 @@ describe("カロリーの非同期フォーム", () => {
         onDelete: vi.fn(),
       };
       const filter = { filterKeywords: [], onClearFilter: vi.fn() };
-      const view =
+      const renderPanel = () =>
         kind === "記録"
           ? render(CalorieRecordTable, {
               ...common,
@@ -103,6 +103,7 @@ describe("カロリーの非同期フォーム", () => {
           : kind === "品目"
             ? render(CalorieItemTable, { ...common, ...filter })
             : render(CalorieAutoRecordPanel, { ...common, autoRecords });
+      const view = renderPanel();
       const added = kind === "記録" ? "飲料" : "追加中の名前";
       const name = () =>
         screen.getByLabelText(kind === "品目" ? "品目名" : "品目");
@@ -126,6 +127,13 @@ describe("カロリーの非同期フォーム", () => {
       await waitFor(() => expect(localStorage).toHaveLength(1));
 
       view.unmount();
+      renderPanel();
+      expect(name()).toHaveValue("");
+      await fireEvent.click(
+        screen.getByRole("button", { name: "前回の書きかけを戻す" }),
+      );
+      expect(name()).toHaveValue(added);
+      expect(amount()).toHaveValue(7);
     },
   );
 
@@ -432,7 +440,7 @@ describe("カロリーの非同期フォーム", () => {
   );
 
   it.each(["記録", "品目", "自動記録"])(
-    "%sの変更の保存に失敗したら入力を戻し、閉じて開き直しても続きから書ける",
+    "%sの変更の保存に失敗したら入力を戻し、閉じて開き直してもボタンで戻せる",
     async (kind) => {
       const onUpdate = vi.fn(() => Promise.reject(new Error("失敗")));
       const common = { items, onCreate: vi.fn(), onUpdate, onDelete: vi.fn() };
@@ -465,8 +473,11 @@ describe("カロリーの非同期フォーム", () => {
       );
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       await editRow(`${kind}の操作`, 0);
+      expect(screen.getByLabelText(field)).not.toHaveValue(3);
+      await fireEvent.click(
+        screen.getByRole("button", { name: "前回の書きかけを戻す" }),
+      );
       expect(screen.getByLabelText(field)).toHaveValue(3);
-      expect(screen.getByText("書きかけを戻しました。")).toBeInTheDocument();
       await fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
 
       await editRow(`${kind}の操作`, 1);
@@ -1013,7 +1024,10 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         view.unmount();
 
         const reopened = open(onCreate);
-        expect(name()).toHaveValue(scenario.startsWith("次") ? "飲料" : "");
+        expect(name()).toHaveValue("");
+        expect(screen.queryAllByTestId("draft-restore")).toHaveLength(
+          scenario.startsWith("次") ? 1 : 0,
+        );
         expect(screen.getByTestId("calorie-unsaved")).toHaveTextContent("食品");
         await fireEvent.click(
           screen.getByRole("button", { name: /を再送信$/ }),

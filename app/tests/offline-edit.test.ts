@@ -13,6 +13,7 @@ import {
   isTrpcUrl,
   makeContextOptions,
   requireBoundingBox,
+  restoreDraftButton,
   setupTestList,
   toggleTaskAndWaitForUpdate,
   uniqueTestName,
@@ -111,6 +112,8 @@ test.describe("通信できない間のタスク", () => {
     await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
     await expect(page.getByTestId("unsent-failures")).toHaveCount(0);
     await edited.getByTestId("task-edit-btn").click();
+    await expect(editor.getByLabel("内容")).toHaveValue(`新規の変更_${stamp}`);
+    await restoreDraftButton(editor).click();
     await expect(editor.getByLabel("内容")).toHaveValue(`書きかけ_${stamp}`);
     await page.keyboard.press("Escape");
 

@@ -9,7 +9,7 @@
     import { onDestroy, onMount } from "svelte";
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
-    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
+    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import Header from "#lib/components/layout/Header.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import { describePreparationDirection } from "#lib/client/translate/translate-client.ts";
@@ -130,7 +130,7 @@
         {/if}
     </div>
 
-    <DraftNotice {draft} focus={() => sourceEl} class="mb-3 shrink-0" />
+    <DraftRestore {draft} focus={() => sourceEl} class="mb-3 shrink-0" />
     <div
         class="grid min-h-0 flex-1 gap-3 sm:grid-cols-2"
         data-testid="translate-editor-grid"

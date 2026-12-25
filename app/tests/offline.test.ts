@@ -1,5 +1,6 @@
 import {
   cleanupTestList,
+  restoreDraftButton,
   setupTestList,
   uniqueTestName,
 } from "./helpers/common";
@@ -217,6 +218,13 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
         banner.getByRole("button", { name: "再読み込み" }),
       ).toHaveCount(0);
       await expect(input).toHaveValue(draft);
+      const reset = page.waitForResponse((response) =>
+        response.url().includes("calories.items"),
+      );
+      await page.unrouteAll();
+      await reset;
+      await expect(banner).toHaveCount(0, { timeout: 15_000 });
+      await expect(input).toHaveValue(draft);
       return;
     }
     await expect(page.getByText("認証画面", { exact: true })).toBeVisible({
@@ -226,9 +234,9 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
     const reloadedAt = Date.now();
     await page.reload();
     await expect(page).toHaveURL(original);
-    await expect(input).toHaveValue(draft);
     await expect(banner).toHaveCount(0);
-    await expect(page.getByText("書きかけを戻しました。")).toBeVisible();
+    await restoreDraftButton(page).click();
+    await expect(input).toHaveValue(draft);
     if (scenario === "期間切替後") {
       await expect(
         page.getByRole("button", { name: "次の30日" }),
@@ -364,18 +372,18 @@ test.describe("入力中の応答の横取り", () => {
       await page.unrouteAll();
       await page.reload();
       await expect(page).toHaveURL(original);
-      await expect(input).toHaveValue(typed);
+      await expect(input).toHaveValue("");
       await expect(
         page.getByTestId("connectivity-recovery-banner"),
       ).toHaveCount(0);
-      await expect(page.getByText("書きかけを戻しました。")).toHaveCount(
-        dirty ? 1 : 0,
-      );
+      await expect(restoreDraftButton(page)).toHaveCount(dirty ? 1 : 0);
+      if (dirty) await restoreDraftButton(page).click();
+      await expect(input).toHaveValue(typed);
     });
   }
 
   for (const searching of [false, true]) {
-    test(`タスク追加フォームが${searching ? "検索中で外れていても" : "検索の解除で作り直されても"}、認証画面への自動再読み込みの後に下書きを戻す`, async ({
+    test(`タスク追加フォームが${searching ? "検索中で隠れていても" : "検索をやめた後でも"}、認証画面への自動再読み込みの後に下書きを戻す`, async ({
       page,
     }) => {
       await page.goto("/");
@@ -387,7 +395,7 @@ test.describe("入力中の応答の横取り", () => {
       await input.fill(typed);
       const search = page.getByTestId("search-input");
       await search.fill("検索の切替");
-      await expect(page.getByTestId("task-add-form")).toHaveCount(0);
+      await expect(page.getByTestId("task-add-form")).toBeHidden();
       if (!searching) {
         await search.fill("");
         await expect(input).toHaveValue(typed);
@@ -422,8 +430,8 @@ test.describe("入力中の応答の横取り", () => {
         await expect(search).toHaveValue("検索の切替");
         await search.fill("");
       }
+      await restoreDraftButton(page).click();
       await expect(input).toHaveValue(typed);
-      await expect(page.getByText("書きかけを戻しました。")).toHaveCount(1);
     });
   }
 

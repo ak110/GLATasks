@@ -88,6 +88,10 @@ describe("TimerEditDialog", () => {
       await view.rerender({ ...props, open: false });
 
       await view.rerender({ ...props, session: 3 });
+      expect(name()).toHaveValue("");
+      await fireEvent.click(
+        screen.getByRole("button", { name: "前回の書きかけを戻す" }),
+      );
       expect(name()).toHaveValue("書きかけ");
       await fireEvent.input(screen.getByTestId("timer-target-time-input"), {
         target: { value: "07:30" },

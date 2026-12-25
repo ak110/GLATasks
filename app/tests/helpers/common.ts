@@ -94,6 +94,10 @@ export async function toggleTaskAndWaitForUpdate(
   }
 }
 
+export function restoreDraftButton(scope: Page | Locator): Locator {
+  return scope.getByRole("button", { name: "前回の書きかけを戻す" });
+}
+
 export function makeContextOptions(
   overrides: BrowserContextOptions = {},
 ): BrowserContextOptions {

@@ -9,6 +9,7 @@ export function createMainState(initial?: MainView) {
   let updatedTaskIds = new SvelteSet<number>();
   let addListTitle = $state("");
   let hasAddTaskText = $state(false);
+  let taskPaneOpenings = $state(0);
   let openMenuId = $state<number | null>(null);
   let dragOverListId = $state<number | null>(null);
   let hasHash = $state(false);
@@ -79,6 +80,12 @@ export function createMainState(initial?: MainView) {
     },
     set addListTitle(value: typeof addListTitle) {
       addListTitle = value;
+    },
+    get taskPaneOpenings() {
+      return taskPaneOpenings;
+    },
+    set taskPaneOpenings(value: typeof taskPaneOpenings) {
+      taskPaneOpenings = value;
     },
     get hasAddTaskText() {
       return hasAddTaskText;

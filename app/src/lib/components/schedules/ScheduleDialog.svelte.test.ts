@@ -100,8 +100,11 @@ describe("ScheduleDialogの非同期応答", () => {
       await rerender({ ...props, open: false });
       await rerender(props);
       await fireEvent.click(screen.getByTestId("schedule-add-btn"));
+      expect(screen.getByLabelText("タイトル")).toHaveValue("");
+      await fireEvent.click(
+        screen.getByRole("button", { name: "前回の書きかけを戻す" }),
+      );
       expect(screen.getByLabelText("タイトル")).toHaveValue("書きかけ");
-      expect(screen.getByText("書きかけを戻しました。")).toBeInTheDocument();
       await fireEvent.submit(screen.getByTestId("recurrence-editor"));
       await waitFor(() =>
         expect(screen.getByTestId("schedule-add-btn")).toBeInTheDocument(),

@@ -10,18 +10,20 @@ import {
   openCalories,
   openCaloriesAsNewUser,
 } from "./helpers/calorie-page";
-import { openStubbedPage } from "./helpers/translate-page";
+import {
+  expectStubbedPageReady,
+  openStubbedPage,
+} from "./helpers/translate-page";
 import {
   addTask,
   cleanupTestLists,
   isTrpcUrl,
   makeContextOptions,
+  restoreDraftButton,
   setupTestLists,
   uniqueTestName,
   waitForSuccessfulMutationResponse,
 } from "./helpers/common";
-
-const NOTICE = "書きかけを戻しました。";
 
 async function openWhenReady(page: Page, path: string) {
   await Promise.all([
@@ -50,7 +52,7 @@ test.describe("タスクの書きかけ", () => {
   test.beforeAll(({ browser }) => setupTestLists(browser, lists));
   test.afterAll(({ browser }) => cleanupTestLists(browser, lists));
 
-  test("追加欄は、リストの切り替え・画面の移動・再読み込みの後も、リストごとに続きから書ける", async ({
+  test("追加欄は、リストの切り替え・画面の移動・再読み込みの後も空で始まり、リストごとの書きかけをボタンで戻せる", async ({
     page,
   }) => {
     const form = page.getByTestId("task-add-form");
@@ -87,6 +89,9 @@ test.describe("タスクの書きかけ", () => {
     await expect(page.locator("h1")).toHaveText("タイマー");
     await page.getByTestId("header-nav-tasks").click();
     await selectList(page, lists[0]);
+    await expect(addBody(page)).toHaveValue("");
+    await restoreDraftButton(form).click();
+    await expect(addBody(page)).toBeFocused();
     await expect(addBody(page)).toHaveValue("Aの書きかけ");
     await expect(form.getByTestId("tag-editor-current")).toContainText(
       "Aのタグ",
@@ -96,18 +101,39 @@ test.describe("タスクの書きかけ", () => {
     );
 
     await page.reload();
+    await expect(restoreDraftButton(form)).toBeVisible();
+    await expect(addBody(page)).toHaveValue("");
+    await page.reload();
+    await restoreDraftButton(form).click();
     await expect(addBody(page)).toHaveValue("Aの書きかけ");
     await expect(form.getByTestId("draft-missing-files")).toContainText(
       "memo.txt",
     );
-    await form.getByRole("button", { name: "書きかけを消す" }).click();
-    await expect(addBody(page)).toHaveValue("");
     await page.reload();
-    await expect(addBody(page)).toBeVisible();
-    await expect(addBody(page)).toHaveValue("");
+    await addBody(page).fill("新しい入力");
+    await expect(restoreDraftButton(form)).toHaveCount(0);
+    await page.reload();
+    await restoreDraftButton(form).click();
+    await expect(addBody(page)).toHaveValue("新しい入力");
   });
 
-  test("編集は確かめずに閉じ、再読み込みの後も続きから書け、別の端末の変更を黙って上書きしない", async ({
+  test("スマートフォンの幅で一覧へ戻って同じリストを開き直すと、空で始まりボタンで戻せる", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const form = page.getByTestId("task-add-form");
+    await openWhenReady(page, "/");
+    await selectList(page, lists[1]);
+    await addBody(page).fill("一覧へ戻る前の入力");
+    await page.getByRole("button", { name: "リスト一覧に戻る" }).click();
+    await expect(form).toBeHidden();
+    await selectList(page, lists[1]);
+    await expect(addBody(page)).toHaveValue("");
+    await restoreDraftButton(form).click();
+    await expect(addBody(page)).toHaveValue("一覧へ戻る前の入力");
+  });
+
+  test("編集は確かめずに閉じ、再読み込みの後もボタンで戻せ、別の端末の変更を黙って上書きしない", async ({
     page,
     browser,
   }) => {
@@ -124,8 +150,10 @@ test.describe("タスクの書きかけ", () => {
 
     await page.reload();
     await row.getByTestId("task-edit-btn").click();
+    await expect(editor.getByLabel("内容")).toHaveValue(title);
+    await restoreDraftButton(editor).click();
     await expect(editor.getByLabel("内容")).toHaveValue(`${title}の書きかけ`);
-    await expect(editor.getByText(NOTICE)).toBeVisible();
+    await expect(editor.getByLabel("内容")).toBeFocused();
     await page.keyboard.press("Escape");
 
     const other = await browser.newContext(makeContextOptions());
@@ -157,6 +185,10 @@ test.describe("タスクの書きかけ", () => {
 
     await expect(row).toContainText(`${title}の別端末`);
     await row.getByTestId("task-edit-btn").click();
+    await expect(editor.getByLabel("内容")).toHaveValue(
+      new RegExp(`${title}の別端末`),
+    );
+    await restoreDraftButton(editor).click();
     await expect(editor.getByTestId("draft-choice-draft")).toContainText(
       `${title}の書きかけ`,
     );
@@ -188,7 +220,7 @@ test.describe("タスクの書きかけ", () => {
     await expect(row).toContainText(`${title}の書きかけ`);
     await row.getByTestId("task-edit-btn").click();
     await expect(editor.getByLabel("内容")).toHaveValue(`${title}の書きかけ`);
-    await expect(editor.getByText(NOTICE)).toHaveCount(0);
+    await expect(restoreDraftButton(editor)).toHaveCount(0);
   });
 
   test("空の追加欄を開いたまま、一覧の編集を1回押すと開く", async ({
@@ -290,7 +322,7 @@ test.describe("タスクの書きかけ", () => {
   });
 });
 
-test("タイマーの追加の書きかけを、再読み込みの後に戻し、消せる", async ({
+test("タイマーの追加の書きかけを、再読み込みの後にボタンで戻す", async ({
   page,
 }) => {
   await openWhenReady(page, "/timers");
@@ -300,11 +332,11 @@ test("タイマーの追加の書きかけを、再読み込みの後に戻し�
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await openWhenReady(page, "/timers");
   await page.getByTestId("timer-add-btn").click();
+  await expect(page.getByTestId("timer-name-input")).toHaveValue("");
+  await restoreDraftButton(page).click();
   await expect(page.getByTestId("timer-name-input")).toHaveValue(
     "書きかけのタイマー",
   );
-  await page.getByRole("button", { name: "書きかけを消す" }).click();
-  await expect(page.getByTestId("timer-name-input")).toHaveValue("");
 });
 
 test("カロリーの追加欄と編集の書きかけを別々に残し、別の利用者には見せない", async ({
@@ -335,10 +367,14 @@ test("カロリーの追加欄と編集の書きかけを別々に残し、別�
       "追加中の備考",
     );
     await openCalories(page);
+    await expect(page.locator("#calorie-item-note")).toHaveValue("");
+    await restoreDraftButton(page).click();
     await expect(page.locator("#calorie-item-note")).toHaveValue(
       "追加中の備考",
     );
     await edit();
+    await expect(dialog.getByLabel("備考")).toHaveValue("");
+    await restoreDraftButton(dialog).click();
     await expect(dialog.getByLabel("備考")).toHaveValue("編集中の備考");
 
     await context.clearCookies();
@@ -357,6 +393,7 @@ test("カロリーの追加欄と編集の書きかけを別々に残し、別�
     await page.waitForURL("/");
     await openCalories(page);
     await expect(page.locator("#calorie-item-note")).toHaveValue("");
+    await expect(restoreDraftButton(page)).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -396,23 +433,30 @@ test("共有からの追加に失敗しても、直した本文・リスト・�
   }
 });
 
-test("翻訳の原文を、画面の移動と再読み込みの後に戻す", async ({ page }) => {
+test("翻訳の原文を、画面の移動と再読み込みの後にボタンで戻すまで訳さない", async ({
+  page,
+}) => {
   await openStubbedPage(page);
   const source = page.getByTestId("translate-source-input");
+  const target = page.getByTestId("translate-target-output");
   await source.fill("書きかけの原文");
+  await expect(target).not.toHaveValue("");
   await page.getByTestId("header-nav-timers").click();
   await expect(page.locator("h1")).toHaveText("タイマー");
   await page.getByTestId("header-nav-translate").click();
-  await expect(source).toHaveValue("書きかけの原文");
-  await page.reload();
-  await expect(source).toHaveValue("書きかけの原文");
-  await expect(source).toBeEnabled();
-  await page.getByRole("button", { name: "書きかけを消す" }).click();
+  await expect(restoreDraftButton(page)).toBeVisible();
   await expect(source).toHaveValue("");
+  await page.reload();
+  await expectStubbedPageReady(page);
+  await expect(source).toHaveValue("");
+  await expect(target).toHaveValue("");
+  await restoreDraftButton(page).click();
+  await expect(source).toHaveValue("書きかけの原文");
   await expect(source).toBeFocused();
+  await expect(target).not.toHaveValue("");
 });
 
-test("定期TODOの追加を開くとタイトルを入力でき、書きかけを戻す", async ({
+test("定期TODOの追加を開くとタイトルを入力でき、書きかけをボタンで戻す", async ({
   page,
   browser,
 }) => {
@@ -429,6 +473,9 @@ test("定期TODOの追加を開くとタイトルを入力でき、書きかけ�
     await expect(page.getByTestId("schedule-dialog")).toHaveCount(0);
     await openSchedules(page, list);
     await page.getByTestId("schedule-add-btn").click();
+    await expect(title).toBeFocused();
+    await expect(title).toHaveValue("");
+    await restoreDraftButton(page).click();
     await expect(title).toHaveValue("weekly");
     await expect(title).toBeFocused();
   } finally {

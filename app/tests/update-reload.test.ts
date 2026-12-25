@@ -240,7 +240,7 @@ test("記録追加欄の品目名が期間切替後も残る間は新版を待�
   await expectCalorieRecordPeriod(page, 1, reloadedAt);
 });
 
-test("検索の開始と解除でタスク追加フォームが作り直されても、未保存の入力が残る間は再読み込みしない", async ({
+test("検索を始めてやめても、未保存の入力が残る間は再読み込みしない", async ({
   page,
 }) => {
   await page.clock.install();
@@ -258,7 +258,7 @@ test("検索の開始と解除でタスク追加フォームが作り直され�
   await textarea.fill(draft);
   const search = page.getByTestId("search-input");
   await search.fill("検索の切替");
-  await expect(page.getByTestId("task-add-form")).toHaveCount(0);
+  await expect(page.getByTestId("task-add-form")).toBeHidden();
   await search.fill("");
   await search.blur();
   await expect(textarea).toHaveValue(draft);

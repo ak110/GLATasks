@@ -16,7 +16,7 @@
     import { createDraft, submitDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftNotice from "#lib/components/ui/DraftNotice.svelte";
+    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
 
     import type { AttachmentMeta, TagInfo } from "#lib/types.ts";
@@ -333,7 +333,7 @@
         ondragleave={attachmentInput.ondragleave}
         ondrop={attachmentInput.ondrop}
     >
-        <DraftNotice {draft} focus={() => textareaEl} class="mb-4" />
+        <DraftRestore {draft} focus={() => textareaEl} class="mb-4" />
         <div class="mb-4 flex items-center gap-4">
             <label class={choiceLabelClass}>
                 <input
