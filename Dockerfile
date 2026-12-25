@@ -6,8 +6,6 @@ RUN npm install --global --before="$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
     corepack enable pnpm
 WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-# pnpm-workspace.yamlのpatchedDependenciesが参照する依存パッチ。無いとpnpm installが失敗する
-COPY patches/ ./patches/
 COPY app/package.json ./app/
 COPY docs/package.json ./docs/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \

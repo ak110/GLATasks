@@ -201,9 +201,6 @@ overrides:
   re2js@>=2.2.0 <2.8.7: ^2.8.7
   smol-toml@<1.9.0: ^1.9.0
 
-patchedDependencies:
-  braces@3.0.3: 4704271afd933b181d78143432a376db422a1ead4bb9ab2b68a85e5149792d2e
-
 importers:
 
   .:
@@ -5660,7 +5657,7 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  braces@3.0.3(patch_hash=4704271afd933b181d78143432a376db422a1ead4bb9ab2b68a85e5149792d2e):
+  braces@3.0.3:
     dependencies:
       fill-range: 7.1.1
 
@@ -7133,7 +7130,7 @@ snapshots:
 
   micromatch@4.0.8:
     dependencies:
-      braces: 3.0.3(patch_hash=4704271afd933b181d78143432a376db422a1ead4bb9ab2b68a85e5149792d2e)
+      braces: 3.0.3
       picomatch: 2.3.2
 
   mime-db@1.54.0: {}
