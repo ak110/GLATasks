@@ -126,4 +126,25 @@ describe("CalorieItemTable", () => {
 
     expect(screen.getByText("品目はありません")).toBeInTheDocument();
   });
+
+  it("検索を解除してもフォーカスがBODYへ戻らず、品目側の品目名欄へ移る", async () => {
+    const onClearFilter = vi.fn();
+    const { rerender } = renderTable({
+      items,
+      filterKeywords: ["飲料"],
+      onClearFilter,
+    });
+
+    const clearButton = screen.getByRole("button", { name: "検索を解除" });
+    clearButton.focus();
+    await fireEvent.click(clearButton);
+    expect(onClearFilter).toHaveBeenCalledOnce();
+
+    await rerender({ filterKeywords: [] });
+    expect(
+      screen.queryByTestId("calorie-filter-status"),
+    ).not.toBeInTheDocument();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByLabelText("品目名")).toHaveFocus();
+  });
 });

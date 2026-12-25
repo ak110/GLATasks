@@ -326,4 +326,25 @@ describe("CalorieRecordTable", () => {
     await fireEvent.click(screen.getByRole("button", { name: "次の30日" }));
     expect(onWindowChange).toHaveBeenCalledExactlyOnceWith(119);
   });
+
+  it("検索を解除してもフォーカスがBODYへ戻らず、記録側の品目欄へ移る", async () => {
+    const onClearFilter = vi.fn();
+    const { rerender } = renderTable({
+      records: [record, secondRecord],
+      filterKeywords: ["飲料"],
+      onClearFilter,
+    });
+
+    const clearButton = screen.getByRole("button", { name: "検索を解除" });
+    clearButton.focus();
+    await fireEvent.click(clearButton);
+    expect(onClearFilter).toHaveBeenCalledOnce();
+
+    await rerender({ filterKeywords: [] });
+    expect(
+      screen.queryByTestId("calorie-filter-status"),
+    ).not.toBeInTheDocument();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByLabelText("品目")).toHaveFocus();
+  });
 });

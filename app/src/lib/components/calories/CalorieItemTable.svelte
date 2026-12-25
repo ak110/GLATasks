@@ -441,7 +441,11 @@
     {/if}
 
     <!-- 横スクロールの要素で囲むと、最後の行の「⋯」メニューが表の下端で切り取られるため囲まない -->
-    <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
+    <CalorieFilterStatus
+        keywords={filterKeywords}
+        onClear={onClearFilter}
+        focus={() => addForm?.querySelector<HTMLElement>("#calorie-item-name")}
+    />
     <table class={tableClass}>
         <colgroup>
             <col /><col class="w-16" /><col class="w-20" /><col class="w-10" />

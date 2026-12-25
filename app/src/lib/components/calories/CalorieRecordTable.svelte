@@ -787,7 +787,12 @@
         </Dialog>
     {/if}
 
-    <CalorieFilterStatus keywords={filterKeywords} onClear={onClearFilter} />
+    <CalorieFilterStatus
+        keywords={filterKeywords}
+        onClear={onClearFilter}
+        focus={() =>
+            addForm?.querySelector<HTMLElement>("#calorie-record-item")}
+    />
     <table class={tableClass}>
         <colgroup>
             <col class="w-14 sm:w-36" /><col /><col class="w-12 sm:w-16" /><col

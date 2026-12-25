@@ -5,9 +5,15 @@
     interface Props {
         keywords: string[];
         onClear: () => void;
+        focus: () => HTMLElement | null | undefined;
     }
 
-    let { keywords, onClear }: Props = $props();
+    let { keywords, onClear, focus }: Props = $props();
+
+    function clear() {
+        onClear();
+        focus()?.focus();
+    }
 </script>
 
 {#if keywords.length > 0}
@@ -19,11 +25,7 @@
         <span class="min-w-0 truncate">
             {keywords.map((keyword) => `「${keyword}」`).join("")}で検索中
         </span>
-        <IconButton
-            onclick={onClear}
-            aria-label="検索を解除"
-            title="検索を解除"
-        >
+        <IconButton onclick={clear} aria-label="検索を解除" title="検索を解除">
             <Icon name="close" />
         </IconButton>
     </div>

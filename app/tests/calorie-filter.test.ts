@@ -57,15 +57,31 @@ test.describe("calories filter", () => {
       await expect(records).toHaveCount(0);
 
       await recordInput.fill("apple");
-      await statuses
+      const recordClearButton = statuses
         .first()
-        .getByRole("button", { name: "検索を解除" })
-        .click();
+        .getByRole("button", { name: "検索を解除" });
+      await recordClearButton.focus();
+      await page.keyboard.press("Enter");
       await expect(recordInput).toHaveValue("");
       await expect(itemInput).toHaveValue("");
       await expect(statuses).toHaveCount(0);
       await expect(records).toHaveCount(2);
       await expect(items).toHaveCount(2);
+      await expect(recordInput).toBeFocused();
+
+      await itemInput.fill("バナナ");
+      await expect(statuses).toHaveCount(2);
+      const itemClearButton = statuses
+        .nth(1)
+        .getByRole("button", { name: "検索を解除" });
+      await itemClearButton.focus();
+      await page.keyboard.press("Space");
+      await expect(recordInput).toHaveValue("");
+      await expect(itemInput).toHaveValue("");
+      await expect(statuses).toHaveCount(0);
+      await expect(records).toHaveCount(2);
+      await expect(items).toHaveCount(2);
+      await expect(itemInput).toBeFocused();
 
       await recordInput.fill("apple");
       const appleRow = records.filter({ hasText: "Apple Pie" });
