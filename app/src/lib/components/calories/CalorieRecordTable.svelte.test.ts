@@ -125,6 +125,26 @@ describe("CalorieRecordTable", () => {
     );
   });
 
+  it("末尾の空白だけが違う品目があっても、入力した名前の品目へ記録する", async () => {
+    const onCreate = vi.fn();
+    renderTable({
+      items: [
+        { id: 1, name: "食品", kcal: 120 },
+        { id: 2, name: "食品 ", kcal: 300 },
+      ],
+      onCreate,
+    });
+
+    await fireEvent.input(screen.getByLabelText("品目"), {
+      target: { value: "食品 " },
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: 2 }),
+    );
+  });
+
   describe("夏時間のある地域", () => {
     afterEach(() => {
       vi.useRealTimers();

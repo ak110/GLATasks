@@ -169,9 +169,14 @@
             );
         }),
     );
-    const matchedItem = $derived(
-        items.find((item) => item.name === itemName.trim()),
-    );
+    // pyfltr: allow-comment — CSVで取り込んだ品目名は前後の空白を持てるため、入力のままの一致を先に探す。
+    function findItem(name: string) {
+        return (
+            items.find((item) => item.name === name) ??
+            items.find((item) => item.name === name.trim())
+        );
+    }
+    const matchedItem = $derived(findItem(itemName));
     const temporary = $derived(
         itemName.trim() !== "" &&
             (fields.keepTemporary || matchedItem === undefined),
@@ -243,8 +248,7 @@
 
     function describeForm(value: FormValue): string {
         const isItem =
-            !value.keepTemporary &&
-            items.some(({ name }) => name === value.itemName.trim());
+            !value.keepTemporary && findItem(value.itemName) !== undefined;
         return [
             value.consumedAt,
             value.itemName,
