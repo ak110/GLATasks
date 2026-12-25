@@ -66,7 +66,6 @@ const tasks = [
     run([
         "./node_modules/svelte-check/bin/svelte-check",
         "--tsconfig=../tsconfig.json",
-        "--incremental",
     ]),
 ];
 const args = unitArgs();
