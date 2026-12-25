@@ -52,7 +52,7 @@
                 </label>
                 <IconButton
                     onclick={() => onEdit(schedule)}
-                    aria-label="編集"
+                    aria-label="「{schedule.title}」を編集"
                     title="編集"
                     data-testid="schedule-edit-btn"
                 >
@@ -61,7 +61,7 @@
                 <IconButton
                     onclick={() => onDelete(schedule)}
                     tone="danger"
-                    aria-label="削除"
+                    aria-label="「{schedule.title}」を削除"
                     title="削除"
                     data-testid="schedule-delete-btn"
                 >

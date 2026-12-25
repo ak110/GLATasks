@@ -66,7 +66,9 @@ const autoRecords = items.map((item) => ({
   enabled: true,
 }));
 async function editRow(menu: string, index: number) {
-  await fireEvent.click(screen.getAllByRole("button", { name: menu })[index]);
+  await fireEvent.click(
+    screen.getAllByRole("button", { name: new RegExp(`の${menu}$`) })[index],
+  );
   await fireEvent.click(screen.getByRole("menuitem", { name: "編集" }));
 }
 
@@ -187,7 +189,9 @@ describe("カロリーの非同期フォーム", () => {
         await fireEvent.input(screen.getByLabelText("時刻"), {
           target: { value: "08:30" },
         });
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       await waitFor(() => expect(screen.getByLabelText(label)).toHaveValue(""));
       expect(valueAtSend).toBe("食品");
     },
@@ -301,7 +305,9 @@ describe("カロリーの非同期フォーム", () => {
           await fireEvent.input(screen.getByLabelText("時刻"), {
             target: { value: "08:30" },
           });
-        await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+        await fireEvent.click(
+          screen.getByRole("button", { name: `${kind}を追加` }),
+        );
         expect(onCreate).toHaveBeenCalledOnce();
         await fireEvent.input(screen.getByLabelText(label), {
           target: { value: "飲料" },
@@ -541,9 +547,9 @@ describe("カロリーの非同期フォーム", () => {
     await fireEvent.input(screen.getByLabelText("品目"), {
       target: { value: "食品" },
     });
-    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
     expect(screen.getByLabelText("品目")).toHaveValue("");
-    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
     await fireEvent.input(screen.getByLabelText("品目"), {
       target: { value: "飲料" },
     });
@@ -661,7 +667,9 @@ describe("保存対象と確認対象の寿命", () => {
         await fireEvent.input(screen.getByLabelText("時刻"), {
           target: { value: "08:30" },
         });
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       expect(onCreate).toHaveBeenCalledOnce();
       expect(screen.getByLabelText(label)).toHaveValue("");
       if (typedNext)
@@ -751,9 +759,13 @@ describe("保存対象と確認対象の寿命", () => {
           });
       };
       await fill();
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       await fill();
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       first.resolve();
       await waitFor(() =>
         expect(screen.getAllByRole("button", { name: /を破棄$/ })).toHaveLength(
@@ -765,7 +777,9 @@ describe("保存対象と確認対象の寿命", () => {
         screen.getByRole("button", { name: /を入力欄へ戻す$/ }),
       ).toBeDisabled();
       onCreate.mockImplementationOnce(() => Promise.resolve());
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       await waitFor(() => expect(screen.getByLabelText(label)).toHaveValue(""));
       await waitFor(() =>
         expect(
@@ -810,7 +824,9 @@ describe("保存対象と確認対象の寿命", () => {
         screen.getByLabelText(kind === "品目" ? "kcal" : "時刻"),
         { target: { value: kind === "品目" ? "120" : "08:30" } },
       );
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       await fireEvent.input(screen.getByLabelText(label), {
         target: { value: "飲料" },
       });
@@ -846,13 +862,17 @@ describe("保存対象と確認対象の寿命", () => {
           onDelete,
         });
       await fireEvent.click(
-        screen.getAllByRole("button", { name: `${kind}の操作` })[0],
+        screen.getAllByRole("button", {
+          name: new RegExp(`の${kind}の操作$`),
+        })[0],
       );
       await fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
       await fireEvent.click(screen.getByRole("button", { name: "削除" }));
       await fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
       await fireEvent.click(
-        screen.getAllByRole("button", { name: `${kind}の操作` })[1],
+        screen.getAllByRole("button", {
+          name: new RegExp(`の${kind}の操作$`),
+        })[1],
       );
       await fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
       save.resolve();
@@ -982,7 +1002,9 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         first.promise.then(() => Promise.reject(new Error("失敗"))),
       );
       await fill();
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       await fireEvent.input(screen.getByLabelText(label), {
         target: { value: "飲料" },
       });
@@ -995,11 +1017,15 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
         target: { value: "" },
       });
       await fill();
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       await waitFor(() =>
         expect(screen.getByLabelText(label)).not.toHaveValue(""),
       );
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: `${kind}を追加` }),
+      );
       await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(4));
       const ids = onCreate.mock.calls.map(([input]) => input.requestId);
       expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);

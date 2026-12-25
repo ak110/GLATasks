@@ -79,6 +79,13 @@
         );
     }
 
+    const timerLabel = $derived(
+        timer.name ||
+            (timer.mode === "alarm" && timer.targetMinutes !== null
+                ? formatTargetTime(timer.targetMinutes)
+                : formatTime(timer.baseSeconds)),
+    );
+
     const isStoppedAlarm = $derived(
         timer.mode === "alarm" &&
             !timer.running &&
@@ -196,7 +203,7 @@
             <IconButton
                 onclick={() => onEdit(timer)}
                 title="編集"
-                aria-label="タイマーを編集"
+                aria-label="タイマー「{timerLabel}」を編集"
                 data-testid="timer-edit-btn"
             >
                 <Icon name="edit" />
@@ -205,7 +212,9 @@
                 onclick={() => onDelete(timer, showEphemeralDeleteEmphasis)}
                 tone={showEphemeralDeleteEmphasis ? "dangerActive" : "danger"}
                 title={showEphemeralDeleteEmphasis ? "削除 (確認なし)" : "削除"}
-                aria-label="タイマーを削除"
+                aria-label="タイマー「{timerLabel}」を削除{showEphemeralDeleteEmphasis
+                    ? '（確認なし）'
+                    : ''}"
                 data-testid="timer-delete-btn"
             >
                 <Icon name="delete" />

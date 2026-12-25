@@ -391,7 +391,9 @@
             <label class="sr-only" for="calorie-item-note">備考</label>
             {@render noteInput()}
             <div class="flex gap-2">
-                <Button type="submit" variant="primary">追加</Button>
+                <Button type="submit" variant="primary" aria-label="品目を追加">
+                    追加
+                </Button>
             </div>
         </form>
     {:else}
@@ -495,7 +497,7 @@
                                             : item.id)}
                                 class="-my-1"
                                 data-testid="calorie-item-menu-btn"
-                                aria-label="品目の操作"
+                                aria-label="「{item.name}」の品目の操作"
                                 title="操作"
                             >
                                 <Icon name="menu" />

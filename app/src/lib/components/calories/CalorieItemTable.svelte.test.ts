@@ -58,7 +58,9 @@ describe("CalorieItemTable", () => {
     const previousNotice = connectivityState.notice;
     connectivityState.notice = "none";
     try {
-      await fireEvent.click(screen.getByRole("button", { name: "品目の操作" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: /の品目の操作$/ }),
+      );
       await fireEvent.click(
         await screen.findByRole("menuitem", { name: "編集" }),
       );
@@ -95,7 +97,9 @@ describe("CalorieItemTable", () => {
     renderTable({
       items: [{ ...items[0], recordCount: 12, autoRecordCount: 2 }],
     });
-    await fireEvent.click(screen.getByRole("button", { name: "品目の操作" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: /の品目の操作$/ }),
+    );
     await waitFor(() =>
       expect(
         screen.getByRole("menuitem", {

@@ -51,7 +51,7 @@ test.describe("calories temporary items", () => {
       await page
         .locator("#calorie-record-item")
         .locator("..")
-        .getByRole("button", { name: "追加", exact: true })
+        .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await response;
 

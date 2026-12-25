@@ -62,7 +62,7 @@ export async function addItem(
     page,
     "calories.createItem",
   );
-  await form.getByRole("button", { name: "追加", exact: true }).click();
+  await form.getByRole("button", { name: "品目を追加", exact: true }).click();
   await response;
   await expect(
     page.getByTestId("calorie-item-row").filter({ hasText: name }),
@@ -181,7 +181,7 @@ export async function addRecordNow(
   await page
     .locator("#calorie-record-item")
     .locator("..")
-    .getByRole("button", { name: "追加", exact: true })
+    .getByRole("button", { name: "記録を追加", exact: true })
     .click();
   await response;
   await expect(page.locator("#calorie-record-item")).toHaveValue("");

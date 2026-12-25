@@ -441,7 +441,13 @@
                 </div>
             </div>
             {#if editing === undefined}<div>
-                    <Button type="submit" variant="primary">追加</Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        aria-label="自動記録を追加"
+                    >
+                        追加
+                    </Button>
                 </div>{:else}<DialogActions>
                     <CancelButton /><Button
                         type="submit"
@@ -523,7 +529,7 @@
                                             : autoRecord.id)}
                                 class="-my-1"
                                 data-testid="calorie-auto-record-menu-btn"
-                                aria-label="自動記録の操作"
+                                aria-label="{autoRecord.timeOfDay}「{autoRecord.itemName}」の自動記録の操作"
                                 title="操作"
                             >
                                 <Icon name="menu" />

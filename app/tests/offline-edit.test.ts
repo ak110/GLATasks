@@ -433,7 +433,7 @@ test("通信できない間のカロリーの記録を、通信が戻ると別�
       await page
         .locator("#calorie-record-item")
         .locator("..")
-        .getByRole("button", { name: "追加", exact: true })
+        .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await expect(page.locator("#calorie-record-item")).toHaveValue("");
     };

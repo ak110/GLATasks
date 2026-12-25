@@ -647,7 +647,9 @@
             </label>
             {@render quantityInput()}
             <div class="flex gap-2">
-                <Button type="submit" variant="primary">追加</Button>
+                <Button type="submit" variant="primary" aria-label="記録を追加">
+                    追加
+                </Button>
                 <Button onclick={addDraft.discard} variant="secondary">
                     取消
                 </Button>
@@ -863,7 +865,9 @@
                                             : record.id)}
                                 class="-my-1"
                                 data-testid="calorie-record-menu-btn"
-                                aria-label="記録の操作"
+                                aria-label="{formatLocalMinute(
+                                    new Date(record.consumedAt),
+                                )}「{record.itemName}」の記録の操作"
                                 title="操作"
                             >
                                 <Icon name="menu" />

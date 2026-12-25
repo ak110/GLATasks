@@ -118,7 +118,7 @@ describe("CalorieRecordTable", () => {
     await fireEvent.input(screen.getByLabelText("数量"), {
       target: { value: "0" },
     });
-    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
 
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({ itemId: 1, quantity: 0 }),
@@ -138,7 +138,7 @@ describe("CalorieRecordTable", () => {
     await fireEvent.input(screen.getByLabelText("品目"), {
       target: { value: "食品 " },
     });
-    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
 
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({ itemId: 2 }),
@@ -162,7 +162,7 @@ describe("CalorieRecordTable", () => {
       await fireEvent.input(screen.getByLabelText("品目"), {
         target: { value: "食品" },
       });
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
       expect(onCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           consumedAt: "2026/01/15 08:00",
@@ -180,7 +180,9 @@ describe("CalorieRecordTable", () => {
         records: [{ ...record, consumedAt: "2026-11-01T06:30:00.000Z" }],
         onUpdate,
       });
-      await fireEvent.click(screen.getByRole("button", { name: "記録の操作" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: /の記録の操作$/ }),
+      );
       await fireEvent.click(screen.getByRole("menuitem", { name: "編集" }));
       await fireEvent.input(screen.getByLabelText("数量"), {
         target: { value: "3" },
@@ -254,16 +256,20 @@ describe("CalorieRecordTable", () => {
       screen.getByRole("cell", { name: "一時項目のため数量欄は空欄" }),
     ).toBeInTheDocument();
 
-    await fireEvent.click(screen.getByRole("button", { name: "記録の操作" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: /の記録の操作$/ }),
+    );
     await fireEvent.click(screen.getByRole("menuitem", { name: "コピー" }));
     expect(screen.getByLabelText("kcal")).toHaveValue(850);
-    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({ temporaryName: "外食", quantity: 850 }),
     );
     expect(onCreate.mock.calls[0][0]).not.toHaveProperty("itemId");
 
-    await fireEvent.click(screen.getByRole("button", { name: "記録の操作" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: /の記録の操作$/ }),
+    );
     await fireEvent.click(screen.getByRole("menuitem", { name: "コピー" }));
     await fireEvent.input(screen.getByLabelText("品目"), {
       target: { value: "" },
@@ -290,7 +296,9 @@ describe("CalorieRecordTable", () => {
     });
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    await fireEvent.click(screen.getByRole("button", { name: "記録の操作" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: /の記録の操作$/ }),
+    );
     await fireEvent.click(screen.getByRole("menuitem", { name: "コピー" }));
 
     expect((screen.getByLabelText("品目") as HTMLInputElement).value).toBe(
@@ -299,7 +307,9 @@ describe("CalorieRecordTable", () => {
     expect((screen.getByLabelText("数量") as HTMLInputElement).value).toBe("2");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
-    await fireEvent.click(screen.getByRole("button", { name: "記録の操作" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: /の記録の操作$/ }),
+    );
     await fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
 
     expect(onDelete).toHaveBeenCalledWith(record);

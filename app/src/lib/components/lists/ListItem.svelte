@@ -81,7 +81,7 @@
                 onToggleMenu(list.id);
             }}
             title="操作メニュー"
-            aria-label="操作メニュー"
+            aria-label="「{list.title}」の操作メニュー"
             data-testid="list-menu-btn"
         >
             <Icon name="menuVertical" />

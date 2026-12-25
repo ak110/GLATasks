@@ -32,7 +32,9 @@ describe("CalorieAutoRecordPanel", () => {
       await fireEvent.input(quantity, { target: { value: "3" } });
       expect(isUserBusy()).toBe(true);
 
-      await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: "自動記録を追加" }),
+      );
 
       expect(onCreate).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -70,12 +72,14 @@ describe("CalorieAutoRecordPanel", () => {
       target: { value: "08:00" },
     });
     await fireEvent.input(item, { target: { value: "表にない" } });
-    await fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    await fireEvent.click(
+      screen.getByRole("button", { name: "自動記録を追加" }),
+    );
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(item).toHaveFocus();
 
     await fireEvent.click(
-      screen.getByRole("button", { name: "自動記録の操作" }),
+      screen.getByRole("button", { name: /の自動記録の操作$/ }),
     );
     await fireEvent.click(screen.getByRole("menuitem", { name: "編集" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

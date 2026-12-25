@@ -133,7 +133,7 @@ test.describe("calories", () => {
         await expect(
           page
             .getByRole("region", { name: "品目", exact: true })
-            .getByRole("button", { name: "追加", exact: true }),
+            .getByRole("button", { name: "品目を追加", exact: true }),
         ).toBeFocused();
       }
     }
@@ -217,7 +217,7 @@ test.describe("calories", () => {
     const itemName = page.locator("#calorie-item-name");
     const itemAdd = itemName
       .locator("..")
-      .getByRole("button", { name: "追加", exact: true });
+      .getByRole("button", { name: "品目を追加", exact: true });
     const names = [1, 2, 3].map((index) => `${prefix}_${index}`);
     for (const name of names) {
       await itemName.fill(name);
@@ -236,7 +236,7 @@ test.describe("calories", () => {
     const recordItem = page.locator("#calorie-record-item");
     const recordAdd = recordItem
       .locator("..")
-      .getByRole("button", { name: "追加", exact: true });
+      .getByRole("button", { name: "記録を追加", exact: true });
     for (const name of names) {
       await recordItem.fill(name);
       await recordAdd.click();
@@ -303,7 +303,7 @@ test.describe("calories", () => {
     await expect(
       page
         .getByRole("region", { name: "記録", exact: true })
-        .getByRole("button", { name: "追加", exact: true }),
+        .getByRole("button", { name: "記録を追加", exact: true }),
     ).toBeFocused();
     await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
   });
@@ -328,7 +328,7 @@ test.describe("calories", () => {
     const itemName = page.locator("#calorie-item-name");
     const itemAdd = itemName
       .locator("..")
-      .getByRole("button", { name: "追加", exact: true });
+      .getByRole("button", { name: "品目を追加", exact: true });
     const [failed, saved] = [`${prefix}_1`, `${prefix}_2`];
     for (const name of [failed, saved]) {
       await itemName.fill(name);
@@ -383,7 +383,7 @@ test.describe("calories", () => {
     const autoCreate = await holdFirst("calories.createAutoRecord");
     const autoAdd = page
       .locator("form", { has: page.locator("#calorie-auto-item") })
-      .getByRole("button", { name: "追加", exact: true });
+      .getByRole("button", { name: "自動記録を追加", exact: true });
     for (const [time, item] of [
       ["07:10", itemA],
       ["07:20", itemB],
@@ -490,7 +490,7 @@ test.describe("calories", () => {
     await recordItem.fill(itemName);
     await recordItem
       .locator("..")
-      .getByRole("button", { name: "追加", exact: true })
+      .getByRole("button", { name: "記録を追加", exact: true })
       .click();
     await expect.poll(() => created, { timeout: 15_000 }).toBe(2);
     await expect(recordItem).toHaveValue("");
@@ -551,7 +551,7 @@ test.describe("calories", () => {
     );
     await page
       .locator("form", { has: page.locator("#calorie-auto-item") })
-      .getByRole("button", { name: "追加", exact: true })
+      .getByRole("button", { name: "自動記録を追加", exact: true })
       .click();
     await createResponse;
     const row = page
@@ -584,7 +584,7 @@ test.describe("calories", () => {
     await expect(
       page
         .getByRole("region", { name: "自動記録", exact: true })
-        .getByRole("button", { name: "追加", exact: true }),
+        .getByRole("button", { name: "自動記録を追加", exact: true }),
     ).toBeFocused();
   });
 
@@ -694,7 +694,7 @@ test.describe("calories", () => {
       await page
         .locator("#calorie-record-item")
         .locator("..")
-        .getByRole("button", { name: "追加", exact: true })
+        .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await createResponse;
       const recordRow = page
@@ -820,7 +820,7 @@ test.describe("calories", () => {
     await page
       .locator("#calorie-record-item")
       .locator("..")
-      .getByRole("button", { name: "追加", exact: true })
+      .getByRole("button", { name: "記録を追加", exact: true })
       .click();
     await createResponse;
 
@@ -898,7 +898,7 @@ test.describe("calories", () => {
     await page
       .locator("#calorie-record-item")
       .locator("..")
-      .getByRole("button", { name: "追加", exact: true })
+      .getByRole("button", { name: "記録を追加", exact: true })
       .click();
     await createResponse;
 
@@ -1207,7 +1207,7 @@ test.describe("calories", () => {
       await pageA
         .locator("#calorie-record-item")
         .locator("..")
-        .getByRole("button", { name: "追加", exact: true })
+        .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await recordResponse;
       await expect(
