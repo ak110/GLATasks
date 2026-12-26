@@ -4,6 +4,7 @@
         choiceInputClass,
         choiceLabelClass,
         emptyTextClass,
+        nameAreaClass,
         rowCardClass,
     } from "#lib/components/ui/styles.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
@@ -26,11 +27,12 @@
             class="flex items-center justify-between gap-2 {rowCardClass}"
             data-testid="schedule-item"
             data-schedule-id={schedule.id}
-            class:opacity-50={!schedule.enabled}
         >
-            <div class="min-w-0 flex-1">
+            <div class={nameAreaClass}>
                 <p
-                    class="text-body truncate font-medium"
+                    class="font-medium {schedule.enabled
+                        ? 'text-body'
+                        : 'text-hint'}"
                     data-testid="schedule-title"
                 >
                     {schedule.title}
@@ -45,6 +47,7 @@
                         class={choiceInputClass}
                         type="checkbox"
                         checked={schedule.enabled}
+                        aria-label="「{schedule.title}」を有効にする"
                         onchange={() => onToggle(schedule)}
                         data-testid="schedule-enabled-toggle"
                     />

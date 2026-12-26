@@ -139,10 +139,14 @@ test.describe("schedule", () => {
     const item = page
       .locator('[data-testid="schedule-item"]')
       .filter({ hasText: title });
-    const toggle = item.locator('[data-testid="schedule-enabled-toggle"]');
+    const toggle = item.getByRole("checkbox", {
+      name: `「${title}」を有効にする`,
+    });
     await expect(toggle).toBeChecked();
     await toggle.click();
-    await expect(item).toHaveClass(/opacity-50/, { timeout: 15000 });
+    await expect(item.getByTestId("schedule-title")).toHaveClass(/text-hint/, {
+      timeout: 15000,
+    });
     await expect(toggle).not.toBeChecked();
   });
 
