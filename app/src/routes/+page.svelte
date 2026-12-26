@@ -429,18 +429,24 @@
             mainEl?.querySelector<HTMLElement>("[data-back-to-lists]")?.focus();
     }
 
-    async function submitDeleteList() {
-        const { listId } = state.dialogs.confirmDeleteListDialog;
-        state.dialogs.confirmDeleteListDialog.open = false;
+    async function removeList(listId: number, remove: () => Promise<unknown>) {
+        const wasSelected = state.selectedListId === listId;
         try {
-            await deleteListMutation.mutateAsync(listId);
-            if (state.selectedListId === listId) {
+            await remove();
+            // pyfltr: allow-comment — 一覧の取り直しが先に画面へ届くと、消えたリストの選択は既に外れている。
+            if (wasSelected && [listId, null].includes(state.selectedListId)) {
                 const first = lists[0];
                 if (first) selectList(first.id);
                 else state.selectedListId = null;
             }
             await focusAfterListRemoval();
         } catch {}
+    }
+
+    async function submitDeleteList() {
+        const { listId } = state.dialogs.confirmDeleteListDialog;
+        state.dialogs.confirmDeleteListDialog.open = false;
+        await removeList(listId, () => deleteListMutation.mutateAsync(listId));
     }
 
     function archiveList(listId: number) {
@@ -454,15 +460,7 @@
     async function submitArchiveList() {
         const { listId } = state.dialogs.confirmArchiveListDialog;
         state.dialogs.confirmArchiveListDialog.open = false;
-        try {
-            await archiveListMutation.mutateAsync(listId);
-            if (state.selectedListId === listId) {
-                const first = lists[0];
-                if (first) selectList(first.id);
-                else state.selectedListId = null;
-            }
-            await focusAfterListRemoval();
-        } catch {}
+        await removeList(listId, () => archiveListMutation.mutateAsync(listId));
     }
 
     async function unarchiveList(listId: number) {

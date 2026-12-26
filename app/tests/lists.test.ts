@@ -270,6 +270,28 @@ test.describe("lists", () => {
     });
   }
 
+  test("選択中のリストを削除すると、残ったリストが開く", async ({
+    page,
+    browser,
+  }) => {
+    const kept = uniqueTestName("残すリスト");
+    const removed = uniqueTestName("選択中の削除");
+    try {
+      await createListFromPage(page, kept);
+      await createListFromPage(page, removed);
+      const removedUrl = page.url();
+      await deleteListFromMenu(page, removed);
+      await expect(
+        page.getByTestId("list-item").filter({ hasText: removed }),
+      ).toHaveCount(0);
+      await expect(page).not.toHaveURL(removedUrl);
+      await expect(page).toHaveURL(/#\d+$/);
+      await expect(page.getByTestId("task-add-form")).toBeVisible();
+    } finally {
+      await cleanupTestLists(browser, [kept, removed]);
+    }
+  });
+
   test("削除の確認中に別の端末でリストが消えても、確認の文にリスト名を残す", async ({
     page,
     browser,
