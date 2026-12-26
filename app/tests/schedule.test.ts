@@ -1,5 +1,6 @@
 import { expectButtonContrast } from "./helpers/empty-state-contrast";
 import {
+  requireBoundingBox,
   uniqueTestName,
   setupTestList,
   cleanupTestList,
@@ -96,6 +97,56 @@ test.describe("schedule", () => {
       await expect(editor).toBeVisible();
       await field.fill(value);
     }
+  });
+
+  test("間隔の単位が頻度に合い、曜日を選ばない間だけ繰り返す曜日を示す", async ({
+    page,
+  }) => {
+    // pyfltr: allow-comment — 日本では土曜日、UTCでは金曜日の時刻。
+    await page.clock.setFixedTime(new Date("2026-12-26T03:00:00+09:00"));
+    const title = uniqueTestName("曜日なし");
+    await openScheduleDialog(page);
+    await page.getByTestId("schedule-add-btn").click();
+    await page.getByTestId("schedule-title-input").fill(title);
+    const editor = page.getByTestId("recurrence-editor");
+    const frequency = page.getByTestId("recur-freq-select");
+    for (const [value, unit] of [
+      ["DAILY", "日ごと"],
+      ["MONTHLY", "か月ごと"],
+      ["YEARLY", "年ごと"],
+      ["WEEKLY", "週間ごと"],
+    ] as const) {
+      await frequency.selectOption(value);
+      await expect(editor.getByText(unit, { exact: true })).toBeVisible();
+    }
+
+    const hint = editor.getByText("曜日を選ばないと、");
+    const weekdays = editor.getByRole("group", { name: "曜日" });
+    await expect(hint).toHaveText("曜日を選ばないと、毎週土曜日に繰り返します");
+    await expect(weekdays).toHaveAccessibleDescription(/毎週土曜日/);
+    const interval = editor.getByLabel("間隔");
+    await interval.fill("");
+    await expect(hint).toContainText("毎週土曜日");
+    await interval.fill("2");
+    await expect(hint).toContainText("2週間ごとの土曜日");
+
+    const monday = weekdays.getByRole("button", { name: "月" });
+    const time = editor.getByLabel("時刻");
+    const before = await Promise.all([monday, time].map(requireBoundingBox));
+    await monday.click();
+    await expect(hint).toBeHidden();
+    await expect(weekdays).toHaveAccessibleDescription("");
+    expect(await Promise.all([monday, time].map(requireBoundingBox))).toEqual(
+      before,
+    );
+    await monday.click();
+    await expect(hint).toBeVisible();
+
+    await page.getByTestId("recur-submit-btn").click();
+    const item = page.getByTestId("schedule-item").filter({ hasText: title });
+    await expect(item.getByTestId("schedule-summary")).toHaveText(
+      "2週間ごとの土曜日",
+    );
   });
 
   test("定期TODOの作成とスケジュール一覧への表示", async ({ page }) => {

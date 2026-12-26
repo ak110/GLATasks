@@ -4,6 +4,7 @@ import {
   SCHEDULE_TIMEZONE,
   SCHEDULE_UTC_OFFSET_MS,
 } from "#lib/date-time.ts";
+import { describeSchedule } from "#lib/schedule-utils.ts";
 
 type FreqOption = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 type EndCondition = "never" | "count" | "until";
@@ -32,6 +33,13 @@ const RRULE_TO_FREQ: Record<number, FreqOption> = {
   [RRule.WEEKLY]: "WEEKLY",
   [RRule.MONTHLY]: "MONTHLY",
   [RRule.YEARLY]: "YEARLY",
+};
+
+export const INTERVAL_UNITS: Record<FreqOption, string> = {
+  DAILY: "日ごと",
+  WEEKLY: "週間ごと",
+  MONTHLY: "か月ごと",
+  YEARLY: "年ごと",
 };
 
 export const WEEKDAY_OPTIONS: { code: string; label: string }[] = [
@@ -96,6 +104,18 @@ export function startDateOf(rrule: string | undefined): StartDate {
     month: dtstart.getUTCMonth() + 1,
     day: dtstart.getUTCDate(),
   };
+}
+
+// pyfltr: allow-comment — 曜日を選ばない毎週の繰り返しは、起点の日の曜日になる。間隔が空欄の間は1とみなす。
+export function describeUnselectedWeekday(
+  interval: number | null | undefined,
+  startDate: StartDate,
+): string {
+  const rrule = buildRrule(
+    { ...defaultRecurrence(), interval: interval || 1 },
+    startDate,
+  );
+  return describeSchedule(rrule);
 }
 
 function formatDateInput(d: Date): string {

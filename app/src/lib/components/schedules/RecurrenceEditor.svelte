@@ -2,6 +2,7 @@
     import {
         choiceInputClass,
         choiceLabelClass,
+        hintTextClass,
         inlineFieldClass,
         inlineFieldsClass,
         inputClass,
@@ -14,6 +15,8 @@
     import Button from "#lib/components/ui/Button.svelte";
     import {
         buildRrule,
+        describeUnselectedWeekday,
+        INTERVAL_UNITS,
         WEEKDAY_OPTIONS,
         type RecurrenceFields,
         type StartDate,
@@ -36,6 +39,8 @@
         onSubmit,
         onCancel,
     }: Props = $props();
+
+    const noWeekday = $derived(fields.selectedWeekdays.length === 0);
 
     function toggleWeekday(code: string) {
         fields.selectedWeekdays = fields.selectedWeekdays.includes(code)
@@ -80,20 +85,38 @@
                 bind:value={fields.interval}
                 class="w-16 {inputClass}"
             />
-            <span class={leadTextClass}>回ごと</span>
+            <span class={leadTextClass}>{INTERVAL_UNITS[fields.freq]}</span>
         </div>
     </div>
 
     {#if fields.freq === "WEEKLY"}
-        <div class="flex flex-wrap gap-1" data-testid="recur-weekday-group">
-            {#each WEEKDAY_OPTIONS as opt (opt.code)}
-                <ToggleButton
-                    onclick={() => toggleWeekday(opt.code)}
-                    selected={fields.selectedWeekdays.includes(opt.code)}
-                >
-                    {opt.label}
-                </ToggleButton>
-            {/each}
+        <div>
+            <div
+                class="flex flex-wrap gap-1"
+                role="group"
+                aria-label="曜日"
+                aria-describedby={noWeekday ? "recur-weekday-hint" : undefined}
+                data-testid="recur-weekday-group"
+            >
+                {#each WEEKDAY_OPTIONS as opt (opt.code)}
+                    <ToggleButton
+                        onclick={() => toggleWeekday(opt.code)}
+                        selected={fields.selectedWeekdays.includes(opt.code)}
+                    >
+                        {opt.label}
+                    </ToggleButton>
+                {/each}
+            </div>
+            <!-- pyfltr: allow-comment — 曜日を押すたびに欄の位置がずれないよう、選んだ後も場所を空けておく。 -->
+            <p
+                id="recur-weekday-hint"
+                class="mt-1 {hintTextClass} {noWeekday ? '' : 'invisible'}"
+            >
+                曜日を選ばないと、{describeUnselectedWeekday(
+                    fields.interval,
+                    startDate,
+                )}に繰り返します
+            </p>
         </div>
     {/if}
 
