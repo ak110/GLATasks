@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
+import type { SearchTaskResult } from "#lib/types.ts";
 import SearchResults from "./SearchResults.svelte";
 
 describe("検索結果の取得状態", () => {
@@ -40,4 +41,40 @@ describe("検索結果の取得状態", () => {
     await fireEvent.click(screen.getByRole("button", { name: "再試行" }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
+});
+
+describe("URLを含む検索結果", () => {
+  const url = "https://example.com/a";
+  it.each([
+    ["タイトル", { title: `資料 ${url}`, notes: "" }],
+    ["タイトルのないメモ", { title: "", notes: `資料 ${url}` }],
+  ])(
+    "%sのリンクはタスクへ移動せず、リンク以外の押下で移動する",
+    async (_, text) => {
+      const onGoToResult = vi.fn();
+      const { container } = render(SearchResults, {
+        query: "資料",
+        searchResultsByList: new Map([
+          [
+            3,
+            {
+              title: "仕事",
+              tasks: [{ id: 7, status: "active", ...text } as SearchTaskResult],
+            },
+          ],
+        ]),
+        isLoading: false,
+        onGoToResult,
+      });
+      const link = screen.getByRole("link", { name: url });
+      expect(link).toHaveAttribute("href", url);
+      expect(container.querySelector("button a, a button")).toBeNull();
+      await fireEvent.click(link);
+      expect(onGoToResult).not.toHaveBeenCalled();
+      await fireEvent.click(
+        screen.getByRole("button", { name: `資料 ${url}` }),
+      );
+      expect(onGoToResult).toHaveBeenCalledExactlyOnceWith(3, 7);
+    },
+  );
 });

@@ -71,22 +71,26 @@
     class:hidden={mobileView !== "lists"}
 >
     <div class="flex-1 overflow-y-auto">
-        {#each lists as list (list.id)}
-            <ListItem
-                {list}
-                isSelected={selectedListId === list.id}
-                {openMenuId}
-                isDragOver={dragOverListId === list.id}
-                {onSelect}
-                {onToggleMenu}
-                {onRename}
-                {onArchive}
-                {onUnarchive}
-                {onMerge}
-                {onDelete}
-                {onOpenSchedules}
-            />
-        {/each}
+        {#if lists.length > 0}
+            <div role="list">
+                {#each lists as list (list.id)}
+                    <ListItem
+                        {list}
+                        isSelected={selectedListId === list.id}
+                        {openMenuId}
+                        isDragOver={dragOverListId === list.id}
+                        {onSelect}
+                        {onToggleMenu}
+                        {onRename}
+                        {onArchive}
+                        {onUnarchive}
+                        {onMerge}
+                        {onDelete}
+                        {onOpenSchedules}
+                    />
+                {/each}
+            </div>
+        {/if}
         {#if failure}
             {@render failure()}
         {:else if lists.length === 0 && !isLoading}

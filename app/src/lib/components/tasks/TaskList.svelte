@@ -92,62 +92,78 @@
     {:else if !isLoading}
         <div
             class="border-line bg-surface sm:rounded-block border-y sm:mx-4 sm:mb-4 sm:border-x"
+            role="list"
         >
             {#each tasks as task (task._key)}
-                <TaskItem
-                    {task}
-                    {onToggle}
-                    {onEdit}
-                    hasActionsBelow={!!archivePageActions}
-                    isTempTask={isTempTaskId(task.id)}
-                    isUnsent={unsentTaskIds?.has(task.id) ?? false}
-                    isDragging={dnd.isActive && dnd.draggedId === task.id}
-                    isRemoteUpdated={updatedTaskIds?.has(task.id) ?? false}
-                    dropIndicator={dnd.isActive && dnd.dropTargetId === task.id
-                        ? dnd.dropPosition
-                        : null}
-                    onDragStart={onReorder || onTaskDrop
-                        ? dnd.handleDragStart
-                        : undefined}
-                />
+                {#snippet item()}
+                    <TaskItem
+                        {task}
+                        {onToggle}
+                        {onEdit}
+                        hasActionsBelow={!!archivePageActions}
+                        isTempTask={isTempTaskId(task.id)}
+                        isUnsent={unsentTaskIds?.has(task.id) ?? false}
+                        isDragging={dnd.isActive && dnd.draggedId === task.id}
+                        isRemoteUpdated={updatedTaskIds?.has(task.id) ?? false}
+                        dropIndicator={dnd.isActive &&
+                        dnd.dropTargetId === task.id
+                            ? dnd.dropPosition
+                            : null}
+                        onDragStart={onReorder || onTaskDrop
+                            ? dnd.handleDragStart
+                            : undefined}
+                    />
+                {/snippet}
                 {#if archivePageActions}
                     <div
-                        class="border-line flex flex-wrap gap-2 border-b px-3 pt-1 pb-4 last:border-b-0 sm:px-4"
+                        class="border-line first:rounded-t-block border-b last:border-b-0"
+                        role="listitem"
                     >
-                        <Button
-                            variant="secondary"
-                            aria-label={`完了済みのまま戻す: ${task.title || task.notes.slice(0, 40)}`}
-                            disabled={archivePageActions.disabled}
-                            onclick={() => archivePageActions?.restore(task.id)}
+                        {@render item()}
+                        <div
+                            class="flex flex-wrap gap-2 px-3 pt-1 pb-4 sm:px-4"
                         >
-                            完了済みのまま戻す
-                        </Button>
-                        {#if archivePageActions.previous}
                             <Button
                                 variant="secondary"
-                                aria-label={`前のページの末尾へ移す: ${task.title}`}
+                                aria-label={`完了済みのまま戻す: ${task.title || task.notes.slice(0, 40)}`}
                                 disabled={archivePageActions.disabled}
                                 onclick={() =>
-                                    archivePageActions?.move(
-                                        task.id,
-                                        "previous",
-                                    )}
+                                    archivePageActions?.restore(task.id)}
                             >
-                                前のページの末尾へ移す
+                                完了済みのまま戻す
                             </Button>
-                        {/if}
-                        {#if archivePageActions.next}
-                            <Button
-                                variant="secondary"
-                                aria-label={`次のページの先頭へ移す: ${task.title}`}
-                                disabled={archivePageActions.disabled}
-                                onclick={() =>
-                                    archivePageActions?.move(task.id, "next")}
-                            >
-                                次のページの先頭へ移す
-                            </Button>
-                        {/if}
+                            {#if archivePageActions.previous}
+                                <Button
+                                    variant="secondary"
+                                    aria-label={`前のページの末尾へ移す: ${task.title}`}
+                                    disabled={archivePageActions.disabled}
+                                    onclick={() =>
+                                        archivePageActions?.move(
+                                            task.id,
+                                            "previous",
+                                        )}
+                                >
+                                    前のページの末尾へ移す
+                                </Button>
+                            {/if}
+                            {#if archivePageActions.next}
+                                <Button
+                                    variant="secondary"
+                                    aria-label={`次のページの先頭へ移す: ${task.title}`}
+                                    disabled={archivePageActions.disabled}
+                                    onclick={() =>
+                                        archivePageActions?.move(
+                                            task.id,
+                                            "next",
+                                        )}
+                                >
+                                    次のページの先頭へ移す
+                                </Button>
+                            {/if}
+                        </div>
                     </div>
+                {:else}
+                    {@render item()}
                 {/if}
             {/each}
         </div>

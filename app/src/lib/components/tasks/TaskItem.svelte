@@ -113,14 +113,14 @@
 </script>
 
 <div
-    class="border-line first:rounded-t-block hover:bg-hover relative flex items-start gap-3 px-3 pt-3 sm:px-4 {hasActionsBelow
-        ? ''
-        : 'last:rounded-b-block border-b pb-3 last:border-b-0'}"
+    class="border-line hover:bg-hover relative flex items-start gap-3 px-3 pt-3 sm:px-4 {hasActionsBelow
+        ? 'rounded-[inherit]'
+        : 'first:rounded-t-block last:rounded-b-block border-b pb-3 last:border-b-0'}"
     class:opacity-50={isDragging}
     data-status={task.status}
     data-testid="task-item"
     data-reorder-id={isTempTask ? undefined : task.id}
-    role="listitem"
+    role={hasActionsBelow ? undefined : "listitem"}
 >
     {#if dropIndicator}
         <div

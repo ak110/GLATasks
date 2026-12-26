@@ -53,7 +53,26 @@
             else clampedNotes.delete(taskId);
         };
     }
+
+    function resultColor(task: SearchTaskResult): string {
+        return task.status === "active"
+            ? "text-primary"
+            : taskTextColor(task.status);
+    }
+
+    // pyfltr: allow-comment — 移動のボタンの上に文字を重ね、文字のうちリンクだけが押下を受ける。
+    const resultTextClass =
+        "pointer-events-none relative leading-tight peer-hover:underline [&_a]:pointer-events-auto";
 </script>
+
+{#snippet goToTask(listId: number, taskId: number, name: string)}
+    <button
+        type="button"
+        class="peer absolute inset-0 cursor-pointer"
+        aria-label={name}
+        onclick={() => onGoToResult(listId, taskId)}
+    ></button>
+{/snippet}
 
 <div class="border-line bg-surface border-b px-4 py-3">
     <h2 class={sectionTitleClass}>
@@ -90,31 +109,30 @@
             >
                 <div class="min-w-0 flex-1 wrap-break-word break-all">
                     {#if !task.title && task.notes}
-                        <button
-                            class="cursor-pointer text-left leading-tight {task.status ===
-                            'active'
-                                ? 'text-primary'
-                                : taskTextColor(task.status)} hover:underline"
-                            class:line-through={task.status === "completed"}
-                            class:line-clamp-5={!expandedNotes.has(task.id)}
-                            onclick={() => onGoToResult(listId, task.id)}
-                            use:clampDetector={makeClampCallback(task.id)}
-                        >
-                            <!-- eslint-disable-next-line svelte/no-at-html-tags -- linkify()が自前でHTMLエスケープ済み -->
-                            {@html linkify(task.notes)}
-                        </button>
+                        <div class="relative inline-block max-w-full">
+                            {@render goToTask(listId, task.id, task.notes)}
+                            <p
+                                class="{resultTextClass} {resultColor(task)}"
+                                class:line-through={task.status === "completed"}
+                                class:line-clamp-5={!expandedNotes.has(task.id)}
+                                use:clampDetector={makeClampCallback(task.id)}
+                            >
+                                <!-- eslint-disable-next-line svelte/no-at-html-tags -- linkify()が自前でHTMLエスケープ済み -->
+                                {@html linkify(task.notes)}
+                            </p>
+                        </div>
                     {:else}
-                        <button
-                            class="cursor-pointer text-left leading-tight {task.status ===
-                            'active'
-                                ? 'text-primary'
-                                : taskTextColor(task.status)} hover:underline"
-                            class:line-through={task.status === "completed"}
-                            onclick={() => onGoToResult(listId, task.id)}
-                        >
-                            <!-- eslint-disable-next-line svelte/no-at-html-tags -- linkify()が自前でHTMLエスケープ済み -->
-                            {@html linkify(task.title || "（空のタスク）")}
-                        </button>
+                        {@const title = task.title || "（空のタスク）"}
+                        <div class="relative inline-block max-w-full">
+                            {@render goToTask(listId, task.id, title)}
+                            <p
+                                class="{resultTextClass} {resultColor(task)}"
+                                class:line-through={task.status === "completed"}
+                            >
+                                <!-- eslint-disable-next-line svelte/no-at-html-tags -- linkify()が自前でHTMLエスケープ済み -->
+                                {@html linkify(title)}
+                            </p>
+                        </div>
                         {#if task.notes}
                             <p
                                 class="mt-0.5 whitespace-pre-wrap {taskTextColor(

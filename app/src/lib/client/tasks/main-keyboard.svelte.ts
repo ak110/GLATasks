@@ -1,4 +1,6 @@
 export function handleMainKeyboard(event: KeyboardEvent) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing)
+    return;
   const target = event.target as HTMLElement | null;
   if (
     target?.matches("input, textarea, select, [contenteditable='true']") ||
