@@ -1,0 +1,7 @@
+# actionlint 1.7.12は、並行して動かすステップの構文（background・wait）に未対応である。
+# 対応した版（https://github.com/rhysd/actionlint/issues/694）が出たら、このファイルを消す。
+paths:
+  .github/workflows/ci.yaml:
+    ignore:
+      - 'unexpected key "background" for step to run shell command'
+      - 'step must run script with "run" section or run action with "uses" section'

@@ -85,9 +85,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
       - name: CI 用 .env を生成
         run: |
           DATA_DIR="${RUNNER_TEMP}/glatasks-data"
@@ -103,11 +100,33 @@ jobs:
             echo "GID=$(id -g)"
           } > .env
 
+      - name: Playwrightイメージを取得
+        id: playwright-image
+        background: true
+        shell: bash
+        run: |
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          max_attempts=3
+          for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+            echo "Playwrightイメージ取得: $attempt/$max_attempts（再試行 $((attempt - 1)) 回）"
+            if docker compose --profile production --profile ci pull --policy missing playwright; then
+              break
+            else
+              status=$?
+            fi
+            if ((status >= 128 || attempt == max_attempts)); then
+              exit "$status"
+            fi
+            sleep 5
+          done
+
       - name: SSL 自己署名証明書を生成
         run: |
           cp web/openssl.cnf-example web/openssl.cnf
           bash web/keygen.sh
 
+      # 専用のビルダーを作ると、イメージをファイル経由でDockerへ読み込む時間がかかるため、標準のビルダーを使う
       - name: Build production image (ghcr.io/ak110/glatasks:latest)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -140,24 +159,8 @@ jobs:
         if: matrix.shard == null
         run: make test-e2e-slot
 
-      - name: Playwrightイメージを取得
-        shell: bash
-        run: |
-          trap 'exit 130' INT
-          trap 'exit 143' TERM
-          max_attempts=3
-          for ((attempt = 1; attempt <= max_attempts; attempt++)); do
-            echo "Playwrightイメージ取得: $attempt/$max_attempts（再試行 $((attempt - 1)) 回）"
-            if docker compose --profile production --profile ci pull --policy missing playwright; then
-              break
-            else
-              status=$?
-            fi
-            if ((status >= 128 || attempt == max_attempts)); then
-              exit "$status"
-            fi
-            sleep 5
-          done
+      - name: Playwrightイメージの取得を待つ
+        wait: playwright-image
 
       - name: Run DB integration test
         if: matrix.shard == null
@@ -192,6 +195,4 @@ jobs:
         if: failure()
         run: docker compose --profile=production --profile=ci logs --no-color
 
-      - name: Tear down stack
-        if: always()
-        run: docker compose --profile=production --profile=ci down --volumes --remove-orphans
+      # 実行環境はジョブの終わりに破棄されるため、コンテナーの停止と削除は行わない
