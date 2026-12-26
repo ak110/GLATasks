@@ -4,7 +4,6 @@ import {
   SCHEDULE_TIMEZONE,
   SCHEDULE_UTC_OFFSET_MS,
 } from "#lib/date-time.ts";
-import { describeSchedule } from "#lib/schedule-utils.ts";
 
 type FreqOption = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 type EndCondition = "never" | "count" | "until";
@@ -106,16 +105,14 @@ export function startDateOf(rrule: string | undefined): StartDate {
   };
 }
 
-// pyfltr: allow-comment — 曜日を選ばない毎週の繰り返しは、起点の日の曜日になる。間隔が空欄の間は1とみなす。
+// pyfltr: allow-comment — 曜日を選ばない毎週の繰り返しは、起点の日の曜日になる。
 export function describeUnselectedWeekday(
   interval: number | null | undefined,
-  startDate: StartDate,
+  { year, month, day }: StartDate,
 ): string {
-  const rrule = buildRrule(
-    { ...defaultRecurrence(), interval: interval || 1 },
-    startDate,
-  );
-  return describeSchedule(rrule);
+  const sundayBased = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const { label } = WEEKDAY_OPTIONS[(sundayBased + 6) % 7]!;
+  return `${(interval ?? 1) > 1 ? "" : "毎週"}${label}曜日`;
 }
 
 function formatDateInput(d: Date): string {

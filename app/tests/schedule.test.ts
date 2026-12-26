@@ -128,7 +128,7 @@ test.describe("schedule", () => {
     await interval.fill("");
     await expect(hint).toContainText("毎週土曜日");
     await interval.fill("2");
-    await expect(hint).toContainText("2週間ごとの土曜日");
+    await expect(hint).toHaveText("曜日を選ばないと、土曜日に繰り返します");
 
     const monday = weekdays.getByRole("button", { name: "月" });
     const time = editor.getByLabel("時刻");
@@ -147,6 +147,36 @@ test.describe("schedule", () => {
     await expect(item.getByTestId("schedule-summary")).toHaveText(
       "2週間ごとの土曜日",
     );
+  });
+
+  test("頻度と間隔を変えても、操作した欄と次の欄の位置が変わらない", async ({
+    page,
+  }) => {
+    await openScheduleDialog(page);
+    await page.getByTestId("schedule-add-btn").click();
+    const editor = page.getByTestId("recurrence-editor");
+    const frequency = page.getByTestId("recur-freq-select");
+    const interval = editor.getByLabel("間隔");
+    for (const width of [320, 360, 375, 390, 412, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const time = editor.getByLabel("時刻");
+      await interval.fill("1");
+      const before = await Promise.all(
+        [frequency, interval, time].map(requireBoundingBox),
+      );
+      await interval.fill("2");
+      expect(
+        await Promise.all([frequency, interval, time].map(requireBoundingBox)),
+        `${width}px 間隔`,
+      ).toEqual(before);
+      for (const value of ["DAILY", "MONTHLY", "YEARLY", "WEEKLY"]) {
+        await frequency.selectOption(value);
+        expect(
+          await requireBoundingBox(frequency),
+          `${width}px ${value}`,
+        ).toEqual(before[0]);
+      }
+    }
   });
 
   test("定期TODOの作成とスケジュール一覧への表示", async ({ page }) => {
