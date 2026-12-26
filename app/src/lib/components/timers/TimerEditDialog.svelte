@@ -138,6 +138,10 @@
         } else draft.close();
     });
 
+    function parseBaseSeconds(): number | null {
+        return parseTimeInput(localBaseTime) || null;
+    }
+
     function getSubmission(): TimerFormSubmission | undefined {
         if (localTimerMode === "alarm") {
             const target = parseTargetTime(localTargetTime);
@@ -152,8 +156,8 @@
                 ringSeconds: localRingSeconds,
             };
         } else {
-            const baseSeconds = parseTimeInput(localBaseTime);
-            if (baseSeconds === null || baseSeconds <= 0) return;
+            const baseSeconds = parseBaseSeconds();
+            if (baseSeconds === null) return;
             return {
                 name: localName.trim(),
                 mode: "countdown",
@@ -191,7 +195,7 @@
         timeError =
             localTimerMode === "alarm"
                 ? "目標時刻を入力してください。"
-                : "ベース時間は、00:10:00のように1秒以上で入力してください。";
+                : "ベース時間は、00:10:00のように、1秒以上99:59:59以下で入力してください。";
         timeInputEl?.focus();
     }
 
@@ -200,9 +204,7 @@
         // 送信ボタンと異なりブラウザ標準の制約検証を経由しないため明示的に呼び出す
         if (formEl && !formEl.reportValidity()) return;
         const baseSeconds =
-            localTimerMode === "countdown"
-                ? parseTimeInput(localBaseTime)
-                : undefined;
+            localTimerMode === "countdown" ? parseBaseSeconds() : undefined;
         if (baseSeconds === null) {
             showTimeError();
             return;
