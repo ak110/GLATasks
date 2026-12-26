@@ -318,7 +318,7 @@
     });
     const recordOverlay = $derived(
         overlayRecords(recordsView?.records ?? [], outbox.entries, {
-            offset: windowOffset,
+            offset: recordsView?.windowOffset ?? windowOffset,
             ...zone,
             now: new Date(),
         }),

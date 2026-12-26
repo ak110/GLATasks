@@ -824,6 +824,55 @@ test.describe("calories", () => {
     });
   }
 
+  test("離れた記録をコピーすると入力欄と追加ボタンが画面に収まる", async ({
+    browser,
+  }) => {
+    const { context, page } = await openCaloriesAsNewUser(browser);
+    try {
+      const rows = Array.from({ length: 72 }, (_, i) => {
+        const day = new Date();
+        day.setDate(day.getDate() - Math.floor(i / 3));
+        return (
+          day.toISOString().slice(0, 10).replaceAll("-", "/") +
+          " 12:00,食事" +
+          (i % 3) +
+          ",120,1"
+        );
+      });
+      await page.getByTestId("calorie-records-import").setInputFiles({
+        name: "records.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(["日時,品目,数量,一時項目", ...rows].join("\r\n")),
+      });
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "取り込む" })
+        .click();
+      const records = page.getByTestId("calorie-record-row");
+      const item = page.locator("#calorie-record-item");
+      for (const width of [1280, 360]) {
+        await page.setViewportSize({
+          width,
+          height: width === 360 ? 740 : 720,
+        });
+        for (const n of [4, 10, 15, 31]) {
+          await expect(records).toHaveCount(72);
+          const row = records.nth(n - 1);
+          await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+          await openRecordMenu(row);
+          await row.getByTestId("calorie-record-copy").press("Enter");
+          await expect(item).toHaveValue(/食事/);
+          await expect(item).toBeInViewport({ ratio: 1 });
+          await expect(
+            page.getByRole("button", { name: "記録を追加", exact: true }),
+          ).toBeInViewport({ ratio: 1 });
+          await item.fill("");
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });
   test("過去行を現在日時でコピーでき、前の30日を表示できる", async ({
     page,
   }) => {

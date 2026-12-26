@@ -29,7 +29,7 @@
         pad2,
         utcOffsetMinutesAt,
     } from "#lib/date-time.ts";
-    import { onMount } from "svelte";
+    import { onMount, tick } from "svelte";
 
     import {
         createDraft,
@@ -261,6 +261,12 @@
         };
         consumedAtEdited = false;
         addItemName = record.itemName;
+        void tick().then(() => {
+            addForm
+                ?.querySelector<HTMLButtonElement>("button[type=submit]")
+                ?.focus({ preventScroll: true });
+            addForm?.scrollIntoView({ block: "center" });
+        });
     }
 
     function remove(record: RecordRow) {
