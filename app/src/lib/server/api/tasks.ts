@@ -76,14 +76,23 @@ const DELTA_CURSOR_MARGIN_MS = 60_000;
 export type GetActiveTasksResult = Awaited<ReturnType<typeof listActiveTasks>>;
 export type TaskListItem = GetActiveTasksResult["tasks"][number];
 
-export async function listActiveTasks(userId: number, since?: Date) {
+export async function listActiveTasks(
+  userId: number,
+  since?: Date,
+  includeArchived = false,
+) {
   const db = getDb();
   const readStartedAt = Date.now();
 
   const userLists = await db
     .select({ id: lists.id })
     .from(lists)
-    .where(and(eq(lists.user_id, userId), eq(lists.status, "active")));
+    .where(
+      and(
+        eq(lists.user_id, userId),
+        includeArchived ? undefined : eq(lists.status, "active"),
+      ),
+    );
   const listIds = userLists.map((l) => l.id);
 
   let rows: (typeof tasks.$inferSelect)[];
@@ -103,7 +112,10 @@ export async function listActiveTasks(userId: number, since?: Date) {
       .select()
       .from(tasks)
       .where(
-        and(inArray(tasks.list_id, listIds), ne(tasks.status, "archived")),
+        and(
+          inArray(tasks.list_id, listIds),
+          includeArchived ? undefined : ne(tasks.status, "archived"),
+        ),
       );
     mode = "full";
   }

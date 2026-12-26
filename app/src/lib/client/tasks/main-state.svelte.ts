@@ -18,6 +18,12 @@ export function createMainState(initial?: MainView) {
   let searchQuery = $state(initial?.query ?? "");
   let debouncedQuery = $state(initial?.query ?? "");
   setShownPage(initial?.page ?? 0);
+  let pendingResult = $state<{
+    listId: number;
+    taskId: number;
+    page: number;
+    showType: ShowType;
+  }>();
   let taskList = $state<{ scrollToTop: () => void }>();
 
   const dialogs = createMainDialogs();
@@ -138,6 +144,12 @@ export function createMainState(initial?: MainView) {
     },
     set debouncedQuery(value: typeof debouncedQuery) {
       debouncedQuery = value;
+    },
+    get pendingResult() {
+      return pendingResult;
+    },
+    set pendingResult(value: typeof pendingResult) {
+      pendingResult = value;
     },
     get taskList() {
       return taskList;

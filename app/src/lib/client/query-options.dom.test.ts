@@ -48,6 +48,31 @@ describe("クエリーの取得と同期", () => {
     client.clear();
   });
 
+  it("すべてに広げた時は全件を取り直し、元の表示に戻っても同じ範囲の差分を重ねる", async () => {
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.activeTasks, {
+      tasks: [],
+      serverTime: "2026-01-01T00:00:00.000Z",
+    });
+    const serverTime = "2026-01-02T00:00:00.000Z";
+    listActiveTasks
+      .mockResolvedValueOnce({ mode: "full", tasks: [], serverTime })
+      .mockResolvedValueOnce({ mode: "delta", tasks: [], serverTime });
+    await client.invalidateQueries();
+    await client.fetchQuery(activeTasksOptions(client, () => true));
+    expect(listActiveTasks).toHaveBeenLastCalledWith({
+      includeArchived: true,
+      since: undefined,
+    });
+    await client.invalidateQueries();
+    await client.fetchQuery(activeTasksOptions(client));
+    expect(listActiveTasks).toHaveBeenLastCalledWith({
+      includeArchived: true,
+      since: serverTime,
+    });
+    client.clear();
+  });
+
   it("リスト変更は保存先リストを参照する検索結果も再取得する", async () => {
     const client = new QueryClient();
     const invalidate = vi

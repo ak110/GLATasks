@@ -235,6 +235,7 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
   page,
   browser,
 }) => {
+  test.setTimeout(60000);
   const title = uniqueTestName("ページ試験");
   const keyword = uniqueTestName("巡回");
   const databaseUrl = process.env.DATABASE_URL;
@@ -243,10 +244,13 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
   try {
     await setupTestLists(browser, [title]);
     const titleAt = (i: number) => `${keyword} ${i}`;
-    const data = Array.from({ length: 51 }, (_, i) => [titleAt(i), i]);
+    const data = Array.from({ length: 66 }, (_, i) => [
+      i < 51 ? titleAt(i) : titleAt(i) + " active",
+      i,
+    ]);
     await db.query(
       `INSERT INTO task (list_id, text, sort_order, status, created, updated)
-        SELECT l.id, f.text, f.sort_order, 'archived', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        SELECT l.id, f.text, f.sort_order, IF(f.sort_order < 51, 'archived', 'active'), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         FROM list l JOIN (${data.map(() => "SELECT ? AS text, ? AS sort_order").join(" UNION ALL ")}) f
         WHERE l.title = ?`,
       [...data.flat(), title],
@@ -257,6 +261,22 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     ]);
     await selectList(page, title);
     const showType = page.locator("header select");
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: width === 360 ? 740 : 720 });
+      for (const mode of ["active", "all", "archived"]) {
+        const target =
+          mode === "active" ? titleAt(65) + " active" : titleAt(40);
+        await showType.selectOption(mode);
+        await page.getByTestId("search-input").fill(target);
+        await page
+          .getByRole("button", { name: target, exact: true })
+          .press("Enter");
+        await expect(
+          page.getByTestId("task-item").filter({ hasText: target }),
+        ).toBeInViewport({ ratio: 1 });
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await showType.selectOption("archived");
     const pager = page.getByRole("navigation", { name: "ページ切り替え" });
     const next = pager.getByRole("button", { name: "次のページ" });

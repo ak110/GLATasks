@@ -175,7 +175,7 @@ export function createMcpServer(): McpServer {
     {
       title: "リストのアーカイブ",
       description:
-        "リストをアーカイブ済みにし、使用中のリストの一覧と tasks.listActive の対象から外す。" +
+        "リストをアーカイブ済みにし、使用中のリストの一覧と tasks.listActive の既定の対象から外す。" +
         "タスクは削除せず、lists.unarchive で使用中に戻せる。" +
         "リスト内の完了済みタスクだけをアーカイブするには lists.clear、リストごと削除するには lists.delete、" +
         "タスクを別のリストへ統合するには lists.merge を使う。成功すると success: true だけを返す。",
@@ -270,8 +270,8 @@ export function createMcpServer(): McpServer {
     {
       title: "全リストのタスクの取得",
       description:
-        "使用中（active）の全リストのタスクを1回で取得する。" +
-        "since を省略するとアーカイブ済み以外の全タスクを返し（mode: full）、" +
+        "通常は使用中（active）の全リストのタスクを1回で取得する。includeArchived が true なら全リストのアーカイブ済みを含むタスクが対象。" +
+        "since を省略すると指定範囲の全タスク（通常はアーカイブ済み以外）を返し（mode: full）、" +
         "指定するとその日時以降に更新されたタスクをアーカイブ済みも含めて返す（mode: delta）。" +
         "各タスクは tasks.list と同じ項目に加えて listId・sortOrder・updated を持つ。" +
         "続けて差分を取得するときは、返された serverTime を次の since に渡す。" +

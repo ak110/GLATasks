@@ -1,5 +1,6 @@
 import {
   uniqueTestName,
+  isTrpcUrl,
   addTask,
   createListFromPage,
   cleanupTestLists,
@@ -19,6 +20,49 @@ test.describe("lists", () => {
     ]);
   });
 
+  test("リスト追加の失敗後に再送し、応答待ちのクリックとEnterは重複させない", async ({
+    page,
+    browser,
+  }) => {
+    const name = uniqueTestName("再送");
+    const field = page.getByPlaceholder("新しいリスト");
+    const add = page.locator('aside button[type="submit"]');
+    const match = (url: URL) => isTrpcUrl(url.href, "lists.create");
+    await page.route(match, (r) => r.abort(), { times: 1 });
+    await field.fill(name);
+    await add.click();
+    await expect(page.getByTestId("toast-error")).toBeVisible();
+    await expect(field).toHaveValue(name);
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    let sends = 0;
+    await page.route(match, async (route) => {
+      sends++;
+      await gate;
+      await route.continue();
+    });
+    try {
+      await Promise.all([
+        page.waitForRequest((r) => match(new URL(r.url()))),
+        field.press("Enter"),
+      ]);
+      await expect(add).toBeDisabled();
+      await add.dispatchEvent("click");
+      await field.press("Enter");
+    } finally {
+      release();
+    }
+    await expect(field).toHaveValue("");
+    try {
+      await page.reload();
+      await expect(
+        page.getByTestId("list-item").filter({ hasText: name }),
+      ).toHaveCount(1);
+      expect(sends).toBe(1);
+    } finally {
+      await cleanupTestLists(browser, [name]);
+    }
+  });
   async function deleteListFromMenu(
     page: import("@playwright/test").Page,
     listName: string,

@@ -187,6 +187,12 @@
     const displayedTasksQuery = $derived(
         state.showType === "archived" ? archivedTasksQuery : tasksQuery,
     );
+    const missingArchive = $derived(
+        state.showType === "all" && !tasksQuery.data?.includesArchived,
+    );
+    const rangeFailed = $derived(
+        missingArchive && (tasksQuery.isError || tasksQuery.isPaused),
+    );
     const archivePageActions = $derived.by(() => {
         const data = archivedTasksQuery.data;
         if (
@@ -235,9 +241,7 @@
             navigating.to.url.pathname !== window.location.pathname,
     );
 
-    async function addList() {
-        const title = state.addListTitle.trim();
-        if (!title) return;
+    async function addList(title: string) {
         try {
             const result = await createListMutation.mutateAsync(title);
             selectList(result.listId);
@@ -563,12 +567,34 @@
         } catch {}
     }
 
+    $effect(() => {
+        const target = state.pendingResult;
+        if (!target) return;
+        if (
+            isSearching ||
+            !state.hasHash ||
+            state.selectedListId !== target.listId ||
+            state.showType !== target.showType ||
+            state.archivePage !== target.page
+        ) {
+            state.pendingResult = undefined;
+            return;
+        }
+        if (!state.taskList || displayedTasksQuery.isLoading || missingArchive)
+            return;
+        const row = mainEl?.querySelector<HTMLElement>(
+            `[data-reorder-id="${target.taskId}"]`,
+        );
+        if (!row && displayedTasksQuery.isFetching) return;
+        state.pendingResult = undefined;
+        row?.scrollIntoView({ block: "center" });
+    });
     let searchResultNavigation = 0;
     async function goToSearchResult(listId: number, taskId?: number) {
         const navigation = ++searchResultNavigation;
         let page = 0;
         if (taskId !== undefined && state.showType === "archived") {
-            const { searchQuery, showType } = state;
+            const { searchQuery, showType, selectedListId, searchPage } = state;
             try {
                 ({ page } = await trpc.tasks.findArchivePage.query({
                     listId,
@@ -579,6 +605,8 @@
             }
             if (
                 navigation !== searchResultNavigation ||
+                state.selectedListId !== selectedListId ||
+                state.searchPage !== searchPage ||
                 state.searchQuery !== searchQuery ||
                 state.showType !== showType
             )
@@ -587,7 +615,13 @@
         state.searchQuery = "";
         state.debouncedQuery = "";
         selectList(listId);
-        if (state.selectedListId === listId) state.archivePage = page;
+        if (state.selectedListId === listId) {
+            state.archivePage = page;
+            state.pendingResult =
+                taskId === undefined
+                    ? undefined
+                    : { taskId, listId, page, showType: state.showType };
+        }
     }
 </script>
 
@@ -719,8 +753,9 @@
                       ]
                     : queryKeys.activeTasks}
                 isFetching={displayedTasksQuery.isFetching}
-                isLoading={displayedTasksQuery.isLoading}
-                error={hasNoData(displayedTasksQuery)
+                isLoading={displayedTasksQuery.isLoading ||
+                    (missingArchive && !rangeFailed)}
+                error={rangeFailed || hasNoData(displayedTasksQuery)
                     ? "タスクを取得できませんでした。"
                     : undefined}
                 onRetry={() => void displayedTasksQuery.refetch()}

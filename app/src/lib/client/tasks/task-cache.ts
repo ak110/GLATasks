@@ -6,6 +6,7 @@ import type { RouterInputs } from "#lib/client/trpc.ts";
 
 export type ActiveTasksCache = Pick<GetActiveTasksResult, "serverTime"> & {
   tasks: TaskListItem[];
+  includesArchived?: boolean;
 };
 
 let lastTempId = 0;
@@ -56,7 +57,7 @@ export function mergeActiveTasks(
   response: GetActiveTasksResult,
   pendingTaskIds: ReadonlySet<number> = new Set(),
 ): ActiveTasksCache {
-  if (!prev || response.mode === "full") {
+  if (!prev) {
     return {
       tasks: response.tasks.map((task) => ({ ...task, _key: task.id })),
       serverTime: response.serverTime,
@@ -66,12 +67,20 @@ export function mergeActiveTasks(
   const responseMap = new Map(response.tasks.map((t) => [t.id, t]));
   const prevIds = new Set(prev.tasks.map((t) => t.id));
 
-  const merged = prev.tasks.map((t) => {
-    const updated = responseMap.get(t.id);
-    return updated && !pendingTaskIds.has(t.id)
-      ? { ...updated, _key: t._key }
-      : t;
-  });
+  const merged = prev.tasks
+    .filter(
+      (t) =>
+        response.mode === "delta" ||
+        responseMap.has(t.id) ||
+        pendingTaskIds.has(t.id) ||
+        isTempTaskId(t.id),
+    )
+    .map((t) => {
+      const updated = responseMap.get(t.id);
+      return updated && !pendingTaskIds.has(t.id)
+        ? { ...updated, _key: t._key }
+        : t;
+    });
 
   for (const t of response.tasks) {
     if (!prevIds.has(t.id)) {

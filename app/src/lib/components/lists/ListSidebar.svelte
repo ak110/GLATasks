@@ -26,7 +26,7 @@
         onMerge: (listId: number) => void;
         onDelete: (listId: number) => void;
         onOpenSchedules: (listId: number) => void;
-        onAddList: (title: string) => void;
+        onAddList: (title: string) => Promise<void>;
     }
 
     let {
@@ -52,15 +52,22 @@
     let addError = $state("");
     let addInputEl = $state<HTMLInputElement>();
 
-    function handleAddList(e: Event) {
+    let adding = $state(false);
+    async function handleAddList(e: Event) {
         e.preventDefault();
+        if (adding) return;
         const title = addListTitle.trim();
         if (!title) {
             addError = "リスト名を入力してください。";
             addInputEl?.focus();
             return;
         }
-        onAddList(title);
+        adding = true;
+        try {
+            await onAddList(title);
+        } finally {
+            adding = false;
+        }
     }
 </script>
 
@@ -104,6 +111,7 @@
                 id="add-list-title"
                 type="text"
                 bind:value={addListTitle}
+                readonly={adding}
                 bind:this={addInputEl}
                 oninput={() => (addError = "")}
                 aria-invalid={addError ? "true" : undefined}
@@ -111,7 +119,7 @@
                 placeholder="新しいリスト"
                 class="min-w-0 flex-1 {inputClass}"
             />
-            <Button type="submit" variant="primary">追加</Button>
+            <Button type="submit" variant="primary" busy={adding}>追加</Button>
         </form>
         {#if addError}<p
                 id="add-list-error"

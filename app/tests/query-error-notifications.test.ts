@@ -77,6 +77,27 @@ async function routeFailures(page: Page, failures: Set<string>) {
   });
 }
 
+test("すべての取得に失敗したら旧範囲の空表示に代えて再試行を示す", async ({
+  page,
+}) => {
+  const failures = new Set<string>();
+  await routeFailures(page, failures);
+  await page.goto("/");
+  await page.getByTestId("list-item").first().click();
+  const empty = page
+    .locator("main")
+    .getByText("タスクはありません", { exact: true });
+  await expect(empty).toBeVisible();
+  failures.add("tasks.listActive");
+  await page.locator("header select").selectOption("all");
+  const retry = page.locator("main").getByRole("button", { name: "再試行" });
+  await expect(retry).toBeVisible({ timeout: 15000 });
+  await expect(empty).toHaveCount(0);
+  failures.clear();
+  await retry.click();
+  await expect(empty).toBeVisible();
+});
+
 test("Query通知: cached dataの再取得失敗を通知する", async ({ page }) => {
   await page.clock.install();
   const failures = new Set<string>();

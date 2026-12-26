@@ -45,16 +45,25 @@ export const listsOptions = (showType: ShowType) => ({
   queryKey: queryKeys.list(showType),
   queryFn: () => trpc.lists.list.query(showType),
 });
-export const activeTasksOptions = (client: QueryClient) => ({
+export const activeTasksOptions = (
+  client: QueryClient,
+  showAll = () => false,
+) => ({
   queryKey: queryKeys.activeTasks,
   queryFn: async () => {
     const previous = client.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );
+    const includesArchived = previous?.includesArchived || showAll();
     const response = await trpc.tasks.listActive.query({
-      since: previous?.serverTime,
+      since:
+        includesArchived && !previous?.includesArchived
+          ? undefined
+          : previous?.serverTime,
+      ...(includesArchived && { includeArchived: true }),
     });
-    return mergeActiveTasks(previous, response, writingTaskIds());
+    const data = mergeActiveTasks(previous, response, writingTaskIds());
+    return includesArchived ? { ...data, includesArchived: true } : data;
   },
   staleTime: Infinity,
 });

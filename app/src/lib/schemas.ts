@@ -674,12 +674,18 @@ export const RegisterUserSchema = z.object({
 });
 
 export const GetActiveTasksSchema = z.object({
+  includeArchived: z
+    .boolean()
+    .optional()
+    .describe(
+      "アーカイブ済みのリストとタスクも対象にする。範囲を広げるときは since を省略する",
+    ),
   since: z
     .string()
     .datetime()
     .optional()
     .describe(
-      "差分取得の基準日時（ISO 8601形式のUTC）。前回の応答の serverTime を渡す。前回までに返したタスクを重ねて返すことがあるため id で併合する。省略時はアーカイブ済み以外の全タスクを返す",
+      "差分取得の基準日時（ISO 8601形式のUTC）。前回の応答の serverTime を渡す。前回までに返したタスクを重ねて返すことがあるため id で併合する。省略時は指定範囲の全タスクを返す",
     ),
 });
 
