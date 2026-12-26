@@ -15,6 +15,7 @@ import {
   listTaskPage,
   findArchivePage,
   searchTaskPage,
+  searchTasks,
   reorderArchivePage,
   reorderTasks,
   planArchivePageReorder,
@@ -269,6 +270,30 @@ describeDb("タスク更新と差分同期", () => {
 describeDb("アーカイブと検索のページ取得", () => {
   const owners: number[] = [];
   afterAll(async () => cleanupFixtures(owners));
+
+  it("全件検索とページ検索でバックスラッシュ、%、_を文字どおりに照合する", async () => {
+    const { userId, listId } = await createFixtureList();
+    owners.push(userId);
+    const id = await createTask(userId, listId, "保存先 C:\\temp\\%_file");
+    await createTask(userId, listId, "C:temp");
+    await createTask(userId, listId, "C:%");
+    await createTask(userId, listId, "D:\\abc_file");
+    await createTask(userId, listId, "D:\\%Xfile");
+
+    for (const query of ["C:\\temp", "C:\\", "\\%_file"]) {
+      const results = await searchTasks(userId, query, "active");
+      expect(
+        results.map((task) => task.id),
+        query,
+      ).toEqual([id]);
+      const page = await searchTaskPage(userId, query, "active", null, 0);
+      expect(page.total, query).toBe(1);
+      expect(
+        page.tasks.map((task) => task.id),
+        query,
+      ).toEqual([id]);
+    }
+  });
 
   it("同順位の境界を欠落なく巡回し、検索のグループ順と所有権を保つ", async () => {
     const first = await createFixtureList();
