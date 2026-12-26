@@ -306,9 +306,16 @@ test.describe("calories", () => {
     await recordRow.getByRole("menuitem", { name: "削除" }).click();
     const dialog = page.getByRole("dialog", { name: "記録の削除" });
     try {
-      await dialog.getByRole("button", { name: "削除", exact: true }).click();
+      const confirm = dialog.getByRole("button", { name: "削除", exact: true });
+      await confirm.press("Enter");
       await pendingDelete;
-      await dialog.getByRole("button", { name: "キャンセル" }).press("Enter");
+      await expect(confirm).toBeFocused();
+      await expect(confirm).toBeDisabled();
+      await page.keyboard.press("Shift+Tab");
+      await expect(
+        dialog.getByRole("button", { name: "確認を閉じる" }),
+      ).toBeFocused();
+      await page.keyboard.press("Enter");
       await expect(
         recordRow.getByTestId("calorie-record-menu-btn"),
       ).toBeFocused();

@@ -868,13 +868,17 @@ describe("保存対象と確認対象の寿命", () => {
       );
       await fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
       await fireEvent.click(screen.getByRole("button", { name: "削除" }));
-      await fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+      await fireEvent.click(
+        screen.getByRole("button", { name: "確認を閉じる" }),
+      );
       await fireEvent.click(
         screen.getAllByRole("button", {
           name: new RegExp(`の${kind}の操作$`),
         })[1],
       );
       await fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+      expect(screen.getByRole("button", { name: "キャンセル" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "削除" })).toBeDisabled();
       save.resolve();
       await waitFor(() =>
         expect(screen.getByRole("button", { name: "削除" })).not.toBeDisabled(),

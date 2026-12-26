@@ -5,14 +5,17 @@ export function createCalorieDeletion<Row extends { id: number }>(
   addArea: () => HTMLElement | undefined,
 ) {
   let target = $state<Row>();
-  let pending = $state(false);
+  let pending = $state.raw<Row>();
 
   return {
     get target() {
       return target;
     },
-    get pending() {
-      return pending;
+    get confirmDisabled() {
+      return pending !== undefined && pending !== target;
+    },
+    get busyLabel() {
+      return pending && pending === target ? "削除中" : undefined;
     },
     open(row: Row) {
       target = { ...row };
@@ -23,7 +26,7 @@ export function createCalorieDeletion<Row extends { id: number }>(
     async confirm() {
       if (!target || pending) return;
       const selected = target;
-      pending = true;
+      pending = selected;
       try {
         await remove(selected.id);
         if (target === selected) target = undefined;
@@ -34,7 +37,7 @@ export function createCalorieDeletion<Row extends { id: number }>(
             ?.focus();
         }
       } finally {
-        pending = false;
+        pending = undefined;
       }
     },
   };

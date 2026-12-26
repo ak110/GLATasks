@@ -438,7 +438,8 @@
         : ""}
     confirmLabel="削除"
     variant="danger"
-    confirmDisabled={deletion.pending}
+    confirmDisabled={deletion.confirmDisabled}
+    busyLabel={deletion.busyLabel}
     onConfirm={deletion.confirm}
     onCancel={deletion.cancel}
 />
