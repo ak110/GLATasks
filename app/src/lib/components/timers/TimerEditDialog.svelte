@@ -1,6 +1,7 @@
 <script lang="ts">
     import {
         errorTextClass,
+        hintTextClass,
         fieldLabelClass,
         inputClass,
     } from "#lib/components/ui/styles.ts";
@@ -44,7 +45,7 @@
         onClose: () => void;
         onSaveAsDefault?: (
             preferences: RouterInputs["users"]["updatePreferences"],
-        ) => void;
+        ) => Promise<boolean>;
     }
 
     let {
@@ -201,8 +202,19 @@
         timeInputEl?.focus();
     }
 
-    function handleSaveAsDefault() {
-        if (!onSaveAsDefault) return;
+    let savingDefaults = $state(false);
+    let defaultsSaved = $state(false);
+    let revision = 0;
+    $effect(() => {
+        void open;
+        void session;
+        void draft.submission().value;
+        revision++;
+        defaultsSaved = false;
+    });
+    async function handleSaveAsDefault() {
+        if (!onSaveAsDefault || savingDefaults) return;
+        defaultsSaved = false;
         // 送信ボタンと異なりブラウザ標準の制約検証を経由しないため明示的に呼び出す
         if (formEl && !formEl.reportValidity()) return;
         const baseSeconds =
@@ -211,12 +223,19 @@
             showTimeError();
             return;
         }
-        onSaveAsDefault({
-            ringSeconds: localRingSeconds,
-            baseSeconds,
-            adjustMinutes: localAdjustMinutes,
-            mode: localTimerMode,
-        });
+        const submitted = revision;
+        savingDefaults = true;
+        try {
+            const saved = await onSaveAsDefault({
+                ringSeconds: localRingSeconds,
+                baseSeconds,
+                adjustMinutes: localAdjustMinutes,
+                mode: localTimerMode,
+            });
+            defaultsSaved = saved && revision === submitted;
+        } finally {
+            savingDefaults = false;
+        }
     }
 </script>
 
@@ -362,12 +381,19 @@
         <DialogActions busy={submitting}>
             {#snippet aside()}{#if onSaveAsDefault}<Button
                         onclick={handleSaveAsDefault}
+                        busy={savingDefaults}
                         variant="secondary"
                         title="現在のフォーム値を新規作成時の既定値として保存する"
                         data-testid="timer-save-default-btn"
                     >
                         現在の値を既定として保存
-                    </Button>{/if}{/snippet}
+                    </Button>
+                    <span
+                        role="status"
+                        class="absolute bottom-full mb-1 sm:static sm:mb-0 sm:min-h-5 {hintTextClass}"
+                    >
+                        {defaultsSaved ? "既定値を保存しました" : ""}
+                    </span>{/if}{/snippet}
             <CancelButton />
             <Button
                 type="submit"

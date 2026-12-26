@@ -224,10 +224,15 @@
         };
     }
 
-    function handleSaveAsDefault(
+    async function handleSaveAsDefault(
         preferences: RouterInputs["users"]["updatePreferences"],
     ) {
-        updatePreferencesMutation.mutate(preferences);
+        try {
+            await updatePreferencesMutation.mutateAsync(preferences);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     async function handleDialogSubmit(

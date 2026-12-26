@@ -1,5 +1,10 @@
+import { expectGroupsReadable } from "./helpers/grouping.ts";
 import { expectButtonContrast } from "./helpers/empty-state-contrast";
-import { uniqueTestName, makeContextOptions } from "./helpers/common";
+import {
+  uniqueTestName,
+  makeContextOptions,
+  isTrpcUrl,
+} from "./helpers/common";
 import {
   test,
   expect,
@@ -604,6 +609,72 @@ test.describe("timers", () => {
     await expect(page.getByTestId("timer-add-btn")).toBeFocused();
   });
 
+  test("既定値の保存失敗と応答待ちの入力変更では成功を示さない", async ({
+    page,
+  }) => {
+    await page.getByTestId("timer-add-btn").click();
+    const save = page.getByTestId("timer-save-default-btn");
+    const input = page.getByTestId("timer-base-time-input");
+    const status = page.getByRole("dialog").getByRole("status");
+    const match = (url: URL) => isTrpcUrl(url.href, "users.updatePreferences");
+    await input.fill("00:04:00");
+    await page.route(match, (r) => r.abort(), { times: 1 });
+    await save.click();
+    await expect(page.getByTestId("toast-error")).toBeVisible();
+    await expect(status).toBeEmpty();
+    const gate = Promise.withResolvers<void>();
+    await page.route(match, async (r) => {
+      await gate.promise;
+      await r.continue();
+    });
+    try {
+      await Promise.all([
+        page.waitForRequest((r) => match(new URL(r.url()))),
+        save.press("Enter"),
+      ]);
+      await input.fill("00:03:00");
+    } finally {
+      gate.resolve();
+    }
+    await expect(save).toBeEnabled();
+    await expect(status).toBeEmpty();
+  });
+
+  for (const opener of ["timer-add-btn", "timer-add-ephemeral-btn"]) {
+    test(
+      "既定値を保存した結果を入力を変えるまで示す " + opener,
+      async ({ page }) => {
+        await page.getByTestId(opener).click();
+        const save = page.getByTestId("timer-save-default-btn");
+        const submit = page.getByTestId("timer-submit-btn");
+        const input = page.getByTestId("timer-base-time-input");
+        const status = page.getByRole("dialog").getByRole("status");
+        for (const viewport of [
+          { width: 1280, height: 720 },
+          { width: 360, height: 740 },
+        ]) {
+          await page.setViewportSize(viewport);
+          await input.fill("5分");
+          await save.click();
+          await expect(input).toBeFocused();
+          await input.fill("00:05:00");
+          await save.focus();
+          const before = await submit.boundingBox();
+          await save.press("Enter");
+          await expect(status).toHaveText("既定値を保存しました");
+          await expect(status).toBeInViewport({ ratio: 1 });
+          expect(await submit.boundingBox()).toEqual(before);
+          await page
+            .getByTestId("timer-name-input")
+            .fill("変更" + viewport.width);
+          await expect(status).toBeEmpty();
+        }
+        await save.click();
+        await expect(status).toHaveText("既定値を保存しました");
+        await expectGroupsReadable(page, "既定値の保存結果");
+      },
+    );
+  }
   test("鳴らす時間の秒数指定と既定値保存が機能する", async ({ page }) => {
     const timerName = `鳴動秒数_${uniqueTestName("e2e")}`;
 
