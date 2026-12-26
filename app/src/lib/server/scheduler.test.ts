@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
 import {
   createFixtureList,
@@ -57,6 +57,11 @@ async function countTodoTasks(listId: number): Promise<number> {
 
 describeDb("processSchedules", () => {
   const createdUserIds: number[] = [];
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    return () => vi.restoreAllMocks();
+  });
 
   afterAll(async () => {
     await cleanupFixtures(createdUserIds);
@@ -324,6 +329,26 @@ describeDb("processSchedules", () => {
             .where(eq(tasks.list_id, listId))
         ).map(({ text }) => text),
       ).toEqual(expected);
+    },
+  );
+
+  it.each(["BYMONTH=null;BYMONTHDAY=1", "BYMONTH=3;BYMONTHDAY=null"])(
+    "月か日が空欄のまま保存された予定（%s）は、発火せず定期処理の失敗にもしない",
+    async (blank) => {
+      const { userId, listId } = await createFixtureList();
+      createdUserIds.push(userId);
+      const scheduleId = await insertSchedule({
+        listId,
+        rrule: `DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=YEARLY;INTERVAL=1;${blank}`,
+        created: new Date("2026-01-01T00:00:00.000Z"),
+      });
+
+      await processSchedules(new Date("2027-06-01T00:00:00.000Z"));
+
+      expect(await countTodoTasks(listId)).toBe(0);
+      expect(vi.mocked(console.error)).not.toHaveBeenCalledWith(
+        expect.stringContaining(`id=${scheduleId} `),
+      );
     },
   );
 

@@ -25,7 +25,6 @@ SvelteのマークアップとTailwindのクラス順はPrettierと両プラグ�
 
 ブラウザー、サーバー、Vite変換を経ないPlaywrightのいずれでも`app/src/lib/schemas.ts`を読み込める状態を保つ。
 CJSだけの依存を使うスキーマはサーバー専用のファイルに分け、Viteの`ssr.noExternal`も設定する。
-分離例は`app/src/lib/server/schedule-schemas.ts`の冒頭コメントを参照する。
 
 ユーザー設定のスキーマを狭める時やJSON内のキーを変える時は、safeParseの失敗で設定全体が空として扱われるため、同じマイグレーションで既存設定を移行する。
 text系は文字数が同じでも保存容量が異なるため、UTF-8のバイト長でDB列の上限を検証する。

@@ -59,6 +59,8 @@ export function getSchedulerHealth(now = new Date()) {
 }
 
 function collectDueRun(schedule: typeof schedules.$inferSelect, now: Date) {
+  // pyfltr: allow-comment — 以前の画面は、月や日を空欄のまま保存できた。発火する日がない予定として扱い、定期処理の失敗にしない。
+  if (/;BYMONTH(DAY)?=null(;|$)/.test(schedule.rrule)) return undefined;
   const rule = parseScheduleRule(schedule.rrule);
   if (!rule) throw new Error("unsupported recurrence rule");
   const occurrences = listOccurrences(
