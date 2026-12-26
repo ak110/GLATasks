@@ -334,7 +334,7 @@ test.describe("task-optimistic", () => {
     } finally {
       refetch.resolve();
       releaseUpdate();
-      await page.unroute("**/api/trpc/**");
+      await page.unrouteAll({ behavior: "wait" });
       await cleanupTestList(browser, listName);
     }
   });

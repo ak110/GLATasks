@@ -41,7 +41,7 @@
     async function focusAfterAction() {
         await tick();
         if (listEl?.isConnected) {
-            listEl.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+            listEl.focus();
         } else if (document.activeElement === document.body) {
             document.querySelector<HTMLAnchorElement>("header a")?.focus();
         }
@@ -90,7 +90,11 @@
         widthClass="max-w-3xl"
         onClose={() => (open = false)}
     >
-        <ul bind:this={listEl} class="space-y-4">
+        <ul
+            bind:this={listEl}
+            tabindex="-1"
+            class="focus-visible:outline-focus space-y-4 focus-visible:outline-2"
+        >
             {#each outbox.failures as { operation, dependents } (operation.requestId)}
                 <UnsentFailureItem
                     {operation}
