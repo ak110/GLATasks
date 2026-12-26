@@ -10,6 +10,7 @@ import {
   type BrowserContextOptions,
   type Locator,
   type Page,
+  type Route,
 } from "@playwright/test";
 
 export async function openCalories(page: Page): Promise<void> {
@@ -20,6 +21,24 @@ export async function openCalories(page: Page): Promise<void> {
   await expect(
     page.getByRole("heading", { name: "カロリー計算" }),
   ).toBeVisible();
+}
+
+// pyfltr: allow-comment — 画面は同時に始まる取得を1つの通信にまとめる。通信ごと失敗させると、日次集計や自動記録の失敗も画面に出る。
+export async function replaceRecordsResult(
+  route: Route,
+  replacement: unknown,
+): Promise<void> {
+  const procedures = new URL(route.request().url()).pathname
+    .slice("/api/trpc/".length)
+    .split(",");
+  const response = await route.fetch();
+  const results = (await response.json()) as unknown[];
+  await route.fulfill({
+    response,
+    json: procedures.map((procedure, index) =>
+      procedure === "calories.records" ? replacement : results[index],
+    ),
+  });
 }
 
 export async function expectCalorieRecordPeriod(

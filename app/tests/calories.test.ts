@@ -10,6 +10,7 @@ import { test, expect, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import {
   expectCalorieRecordPeriod,
+  replaceRecordsResult,
   openCalories,
   openCaloriesAsNewUser,
   addItem,
@@ -21,6 +22,15 @@ import {
   bulkCreate,
   confirmedDay,
 } from "./helpers/calorie-page";
+
+const recordsFailure = {
+  error: {
+    message: "Service Unavailable",
+    code: -32603,
+    data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+  },
+};
+
 test.describe("calories", () => {
   test.beforeEach(async ({ page }) => {
     await openCalories(page);
@@ -915,14 +925,14 @@ test.describe("calories", () => {
     let failRecords = false;
     let failedRequests = 0;
     await page.route(
-      (url) => new URL(url.href).pathname === "/api/trpc/calories.records",
+      (url) => isTrpcUrl(url.href, "calories.records"),
       async (route) => {
         if (!failRecords) {
           await route.continue();
           return;
         }
         failedRequests++;
-        await route.fulfill({ status: 503, body: "Service Unavailable" });
+        await replaceRecordsResult(route, recordsFailure);
       },
     );
     const previous = page.getByRole("button", { name: "前の30日" });
@@ -994,10 +1004,10 @@ test.describe("calories", () => {
   }) => {
     const invalidCiphertext = "calorie-response-test";
     const recordsRequest = (url: URL) =>
-      url.pathname === "/api/trpc/calories.records";
+      isTrpcUrl(url.href, "calories.records");
     await page.route(recordsRequest, (route) =>
-      route.fulfill({
-        json: [{ result: { data: { encrypted: invalidCiphertext } } }],
+      replaceRecordsResult(route, {
+        result: { data: { encrypted: invalidCiphertext } },
       }),
     );
     await page.getByRole("button", { name: "前の30日" }).press("Enter");
@@ -1024,11 +1034,15 @@ test.describe("calories", () => {
     page,
   }) => {
     await page.clock.install();
+    // pyfltr: allow-comment — 接続の知らせが届くと全部の取得をやり直し、止めておく応答が入れ替わる。知らせを送らない。
+    await page.route("**/api/events", (route) =>
+      route.fulfill({ contentType: "text/event-stream", body: ": test\n\n" }),
+    );
     let failRecords = false;
     let failedRequests = 0;
     let hold: Promise<void> | undefined;
     await page.route(
-      (url) => new URL(url.href).pathname === "/api/trpc/calories.records",
+      (url) => isTrpcUrl(url.href, "calories.records"),
       async (route) => {
         if (!failRecords) {
           await route.continue();
@@ -1038,7 +1052,7 @@ test.describe("calories", () => {
         const held = hold;
         hold = undefined;
         if (held) await held;
-        await route.fulfill({ status: 503, body: "Service Unavailable" });
+        await replaceRecordsResult(route, recordsFailure);
       },
     );
     const alert = page
@@ -1070,9 +1084,8 @@ test.describe("calories", () => {
       await expect(field).toHaveValue(`${typed}${continued}`);
     };
 
-    await typeDuringFailure(page.locator("#calorie-item-name"), "途中", "入力");
-
     for (const [selector, typed, continued] of [
+      ["#calorie-item-name", "途中", "入力"],
       ["#calorie-record-datetime", "2026/01/0", "2 12:00"],
       ["#calorie-record-item", "記録", "途中"],
       ["#calorie-record-quantity", "3", "5"],
@@ -1090,14 +1103,14 @@ test.describe("calories", () => {
     let failRecords = false;
     let failedRequests = 0;
     await page.route(
-      (url) => new URL(url.href).pathname === "/api/trpc/calories.records",
+      (url) => isTrpcUrl(url.href, "calories.records"),
       async (route) => {
         if (!failRecords) {
           await route.continue();
           return;
         }
         failedRequests++;
-        await route.fulfill({ status: 503, body: "Service Unavailable" });
+        await replaceRecordsResult(route, recordsFailure);
       },
     );
     const previous = page.getByRole("button", { name: "前の30日" });

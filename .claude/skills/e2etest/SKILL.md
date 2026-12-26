@@ -74,6 +74,10 @@ SSEイベントを受信しない状態を再現する場合は、
 `await ctx.route("**/api/events", route => route.abort())`でSSEエンドポイントへの接続だけを遮断する。
 `/api/trpc`は通るので削除等の通常操作は引き続き実行できる。
 
+指定した手続きの通信を横取りする時は、URLの完全一致ではなく`isTrpcUrl`で選ぶ。
+画面は同時に始まる取得を1つの通信にまとめ、URLには`calories.summary,calories.records`のように並ぶため、完全一致では、ほかの取得と一緒に送られた時に横取りできない。
+1つの手続きだけを失敗させる時は、まとめた応答のうちその手続きの結果だけを差し替える（例: `app/tests/helpers/calorie-page.ts`の`replaceRecordsResult`）。
+
 ## UI操作
 
 内容が増えても主要操作に到達できることを確かめる。
