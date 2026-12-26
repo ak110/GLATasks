@@ -25,6 +25,7 @@ import {
   uniqueTestName,
   waitForSuccessfulMutationResponse,
 } from "./helpers/common";
+import { expectGroupsReadable } from "./helpers/grouping";
 
 async function openWhenReady(page: Page, path: string) {
   await Promise.all([
@@ -110,6 +111,7 @@ test.describe("タスクの書きかけ", () => {
     await expect(form.getByTestId("draft-missing-files")).toContainText(
       "memo.txt",
     );
+    await expectGroupsReadable(page, "付け直す添付ファイルの補足");
     await page.reload();
     await addBody(page).fill("新しい入力");
     await expect(restoreDraftButton(form)).toHaveCount(0);

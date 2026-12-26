@@ -522,7 +522,7 @@
                 run(() => rename(id));
             }}
         >
-            <p role="status">
+            <p role="status" class={editingAvailable ? undefined : "mb-3"}>
                 {#if !editingAvailable}
                     編集中のパスキーは削除されました。名前をコピーするか、キャンセルで編集を閉じてください。
                 {/if}

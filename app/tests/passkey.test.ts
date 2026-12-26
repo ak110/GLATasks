@@ -6,6 +6,7 @@ import {
   uniqueTestName,
   waitForSuccessfulMutationResponse,
 } from "./helpers/common.ts";
+import { expectGroupsReadable } from "./helpers/grouping.ts";
 
 async function virtualAuthenticator(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -144,6 +145,7 @@ for (const focusedField of ["名前欄", "パスワード欄"]) {
             .getByRole("status")
             .filter({ hasText: "編集中のパスキーは削除されました。" }),
         ).toContainText("キャンセル");
+        await expectGroupsReadable(observer, "削除されたパスキーの名前の変更");
         await observer.getByTestId("passkey-name-cancel").click();
         await expect(nameDraft).toHaveCount(0);
         await expect(observer.getByTestId("passkey-add")).toBeFocused();

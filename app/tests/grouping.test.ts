@@ -11,6 +11,7 @@ import {
   addTask,
   cleanupTestList,
   createListFromPage,
+  requireBoundingBox,
   uniqueTestName,
 } from "./helpers/common";
 import { expectGroupsReadable } from "./helpers/grouping";
@@ -95,6 +96,20 @@ test.describe("ラベルと欄など一組のものが、次の組より近く�
       await autoDialog.getByRole("button", { name: "保存" }).click();
       await expect(page.locator("#calorie-auto-item-error")).toBeVisible();
       await expectGroupsReadable(page, "自動記録の編集");
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const label = await autoDialog
+        .getByText("品目", { exact: true })
+        .evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const { y, height } = range.getBoundingClientRect();
+          return { y, height };
+        });
+      const input = await requireBoundingBox(autoDialog.getByLabel("品目"));
+      expect(
+        Math.abs(input.y + input.height / 2 - label.y - label.height / 2),
+        "誤りの文が出ても、ラベルは欄の高さにそろう",
+      ).toBeLessThan(2);
       await page.keyboard.press("Escape");
 
       const record = page.getByTestId("calorie-record-row");

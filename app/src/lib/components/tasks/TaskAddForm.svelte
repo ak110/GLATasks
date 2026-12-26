@@ -238,6 +238,7 @@
             >
                 {#if missingFiles.length > 0}
                     <p
+                        id="draft-missing-files"
                         role="status"
                         class="mb-1 wrap-anywhere {hintTextClass}"
                         data-testid="draft-missing-files"
@@ -251,6 +252,9 @@
                     attachments={selectedAttachments}
                     onAdd={addAttachments}
                     onRemove={removeAttachment}
+                    describedBy={missingFiles.length > 0
+                        ? "draft-missing-files"
+                        : undefined}
                 />
             </div>
         {/if}

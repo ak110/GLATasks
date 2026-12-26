@@ -6,12 +6,14 @@
         attachments?: File[];
         onAdd: (files: File[]) => void;
         onRemove?: (index: number) => void;
+        describedBy?: string;
     }
 
     let {
         attachments = undefined,
         onAdd,
         onRemove = undefined,
+        describedBy = undefined,
     }: Props = $props();
 
     function handleFileChange(e: Event) {
@@ -51,6 +53,7 @@
 <input
     type="file"
     multiple
+    aria-describedby={describedBy}
     onchange={handleFileChange}
     class="text-body file:rounded-control file:bg-button file:text-body hover:file:bg-button-hover block w-full text-base file:mr-3 file:cursor-pointer file:border file:border-solid file:border-transparent file:px-3 file:py-1.5 file:font-medium"
 />
