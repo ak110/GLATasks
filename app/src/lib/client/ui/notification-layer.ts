@@ -25,14 +25,14 @@ export function notificationLayer(node: HTMLElement) {
     if (target instanceof HTMLElement && !node.contains(target))
       focusOrigin = target;
   }
-  // pyfltr: allow-comment — 閉じるボタンは通知と一緒に消えるため、ダイアログの中の、押す前にいた場所へフォーカスを戻す。
+  // pyfltr: allow-comment — 閉じるボタンは通知と一緒に消えるため、押す前にいた場所へフォーカスを戻す。
   // pyfltr: allow-comment — 閉じる処理は、この後に文書全体の側で受け取る。その処理と画面の更新が済むのを待つ。
   async function restoreFocus() {
     await new Promise((resolve) => setTimeout(resolve));
-    if (!topDialog || document.activeElement !== document.body) return;
-    const target = topDialog.contains(focusOrigin ?? null)
+    if (document.activeElement !== document.body) return;
+    const target = (topDialog ?? document.body).contains(focusOrigin ?? null)
       ? focusOrigin
-      : topDialog.querySelector<HTMLElement>("button");
+      : topDialog?.querySelector<HTMLElement>("button");
     target?.focus({ preventScroll: true });
   }
 

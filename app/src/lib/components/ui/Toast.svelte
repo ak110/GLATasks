@@ -23,11 +23,11 @@
     <div
         popover="manual"
         {@attach notificationLayer}
-        class="fixed inset-auto right-4 bottom-4 m-0 flex max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-visible border-0 bg-transparent p-0 {UI_LAYERS.notification}"
+        class="pointer-events-none fixed inset-auto right-0 bottom-0 m-0 flex max-h-dvh max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 {UI_LAYERS.notification}"
     >
         {#each toasts as toast (toast.id)}
             <div
-                class="rounded-block shadow-overlay flex items-center gap-2 border {errorToneClass}"
+                class="rounded-block shadow-overlay pointer-events-auto flex shrink-0 items-center gap-2 border {errorToneClass}"
                 role="alert"
                 data-testid="toast-error"
             >

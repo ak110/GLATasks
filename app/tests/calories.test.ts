@@ -1293,13 +1293,45 @@ test.describe("calories", () => {
     await expect(toast).toContainText("記録のエクスポート: 通信に失敗しました");
     await expect(goal).toBeInViewport({ ratio: 1 });
     await expect(goal).toBeFocused();
-    await toast.getByRole("button", { name: "エラー通知を閉じる" }).click();
+    await toast
+      .getByRole("button", { name: "エラー通知を閉じる" })
+      .press("Enter");
+    await expect(toast).toHaveCount(0);
+    await expect(goal).toBeFocused();
 
     await startExport();
     await page.getByRole("link", { name: "タイマー", exact: true }).click();
     await expect(page).toHaveURL(/\/timers$/);
     failRequest();
     await expect(toast).toBeVisible();
+  });
+
+  test("低い画面で通知が重なっても、画面の外へ出ずに全部を読める", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.route(
+      (url) =>
+        isTrpcUrl(url.href, "users.updatePreferences") ||
+        isTrpcUrl(url.href, "calories.createItem"),
+      (route) => route.abort(),
+    );
+    const goal = page.getByLabel("1日目標");
+    await goal.fill("1700");
+    await goal.press("Enter");
+    const toast = page.getByTestId("toast-error");
+    await expect(toast).toHaveCount(1);
+    await page.locator("#calorie-item-name").fill("通信断の品目");
+    await page.locator("#calorie-item-kcal").fill("100");
+    await page.locator("#calorie-item-kcal").press("Enter");
+    await expect(toast).toHaveCount(2);
+    for (const item of await toast.all()) {
+      await item.evaluate((element) => {
+        element.scrollIntoView({ block: "start" });
+      });
+      const box = await requireBoundingBox(item);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+    }
   });
 
   test("記録追加と目標値変更が別ブラウザへ同期される", async ({ browser }) => {
