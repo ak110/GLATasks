@@ -31,7 +31,7 @@ export DOCKER_BUILDKIT=1
 # pnpm実行用の共通コマンド（プロジェクトルートで実行）
 # サプライチェーン攻撃対策として `pnpm install --frozen-lockfile` で
 # 再resolveを禁止し、`pnpm-lock.yaml` をそのまま使う。
-RUN_NODE = docker run $(2) \
+RUN_NODE = docker run --rm $(2) \
     --env=HOME=${PWD}/.cache \
 	--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 	--env=DB_CREDENTIAL \
@@ -158,13 +158,13 @@ shell:
 	docker compose exec app bash
 
 node-shell:
-	$(call RUN_NODE, bash, --rm --interactive --tty)
+	$(call RUN_NODE, bash, --interactive --tty)
 
 # 依存更新後はSvelteKit生成物（app/.svelte-kit）も再生成する。
 # SvelteKit・Viteのメジャー更新が含まれる場合、古い生成物が新バージョンの公開モジュール群と
 # 整合せずdev SSRが500を返すため、削除してsyncで再生成する。
 update:
-	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && pnpm store prune && rm -rf app/.svelte-kit && pnpm run sync, --rm)
+	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && pnpm store prune && rm -rf app/.svelte-kit && pnpm run sync)
 	$(MAKE) update-actions
 	$(MAKE) restart-app
 	$(MAKE) healthcheck
@@ -208,10 +208,10 @@ test-migrations:  # 0018（索引・外部キーの統一と孤児行の除去�
 	@DB_CREDENTIAL=glatasks-test bash db/test-migrations.sh
 
 docs-dev:  # ドキュメントサイトをローカルで起動
-	$(call RUN_NODE, pnpm --dir docs dev --host=0.0.0.0 --port=5173, --rm --interactive --tty -p 5173:5173)
+	$(call RUN_NODE, pnpm --dir docs dev --host=0.0.0.0 --port=5173, --interactive --tty -p 5173:5173)
 
 docs:  # ドキュメントサイトをビルド
-	$(call RUN_NODE, pnpm --dir docs build, --rm)
+	$(call RUN_NODE, pnpm --dir docs build)
 
 # playwrightサービスのコンテナー内で使うPATHと、pnpm・依存の導入手順（test-e2eとtest-dbで共有）
 # 配布イメージのCorepack同梱に依存せず、公開から1日以上経過したバージョンを非rootの専用prefixへ導入する。
