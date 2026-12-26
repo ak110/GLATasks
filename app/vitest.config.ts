@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import * as path from "node:path";
 import { svelte, vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { svelteTesting } from "@testing-library/svelte/vite";
@@ -9,6 +10,8 @@ const libAlias = {
 
 export default defineConfig({
   test: {
+    // pyfltr: allow-comment — 手元のホストでは他の作業も並んで動くため、CPUを占有しないよう4つまでにする。CIと論理CPUが4つ以下の環境はVitestの既定に任せる。
+    maxWorkers: !process.env.CI && availableParallelism() > 4 ? 4 : undefined,
     projects: [
       {
         resolve: { alias: libAlias },
