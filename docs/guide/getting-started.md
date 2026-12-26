@@ -24,7 +24,7 @@
    cp .env-example .env
    ```
 
-   `DATA_DIR`にデータ保存先ディレクトリのパスを設定する（`COMPOSE_PROFILE`は`production`を推奨）。
+   `DATA_DIR`にデータ保存先ディレクトリの絶対パスを設定する（`COMPOSE_PROFILE`は`production`を推奨）。
    `production`と`staging`では、初回起動の前に`DB_APP_USER`、`DB_APP_PASSWORD`、`DB_ROOT_PASSWORD`を設定する。
    新規環境ではアプリ用ユーザー名を決め、アプリ用とroot用に別々の長い乱数を生成する。
    `.env`は配備担当だけが読み書きできるようにし、値を操作記録へ出さない。

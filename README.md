@@ -28,29 +28,14 @@
 - MCPクライアントからのリモート操作（OAuth認証）
 - 品目別カロリーの記録（品目に登録しない一時項目も可）と1日当たりペース・7日間平均・28日間平均の表示（1日当たりの目標値との比較、目標内に収めた日の達成状況と今日の摂取可能量、毎日の自動記録、期間を指定した一括記録・一括削除、CSVインポート・エクスポート）
 
-## 前提条件
-
-本アプリはセルフホスト型であり、Docker Composeが動作する環境が必要となる。
-セットアップ手順やシステム要件の詳細は[はじめに](https://ak110.github.io/GLATasks/guide/getting-started)を参照。
-
 ## インストール
 
-```bash
-git clone https://github.com/ak110/GLATasks.git
-cd GLATasks
-cp .env-example .env
-```
+GLATasksを自分のサーバーで動かすには、Docker ComposeとHTTPS環境が必要になる。
 
-## 設定
-
-`.env`の`DATA_DIR`をデータ保存先の絶対パスへ設定し、`COMPOSE_PROFILE`に`production`を指定する。
-HTTPS公開の手順は[はじめに](https://ak110.github.io/GLATasks/guide/getting-started)を参照。
+- 新規環境では、[「はじめに」のデプロイ手順](docs/guide/getting-started.md#手順)に従い、初回起動の前にDBのユーザー名とパスワードを`.env`に設定する
+- 既存のDBを使う場合は、[既存のデータベースの資格情報](docs/guide/getting-started.md#既存のデータベースの資格情報)に従い、現在有効な値を使う
 
 ## 使い方
-
-```bash
-make deploy
-```
 
 公開したURLをブラウザーで開き、ユーザー登録してログインする。
 機能ごとの操作は次のガイドを参照。
