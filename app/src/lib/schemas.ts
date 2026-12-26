@@ -58,8 +58,8 @@ export const MAX_TASK_TEXT_BYTES = 16_000_000;
 
 const STORABLE_MIN_MS = Date.UTC(1970, 0, 1, 0, 0, 1);
 const STORABLE_MAX_MS = Date.UTC(2038, 0, 19, 3, 14, 7);
-const STORABLE_MIN_LOCAL_YEAR = 1971;
-const STORABLE_MAX_LOCAL_YEAR = 2037;
+export const STORABLE_MIN_LOCAL_YEAR = 1971;
+export const STORABLE_MAX_LOCAL_YEAR = 2037;
 const storableRangeMessage =
   "日時は1970-01-01T00:00:01Zから2038-01-19T03:14:07Zまでの範囲で指定してください";
 
@@ -295,6 +295,11 @@ function isRealDateTime(
   );
 }
 
+function isStorableLocalYear(value: string): boolean {
+  const year = Number(value.slice(0, 4));
+  return year >= STORABLE_MIN_LOCAL_YEAR && year <= STORABLE_MAX_LOCAL_YEAR;
+}
+
 const LocalMinuteSchema = z
   .string()
   .regex(
@@ -307,10 +312,10 @@ const LocalMinuteSchema = z
     const [hour, minute] = timePart.split(":").map(Number);
     return isRealDateTime(year, month, day, hour, minute);
   }, "実在する日時を入力してください")
-  .refine((value) => {
-    const year = Number(value.slice(0, 4));
-    return year >= STORABLE_MIN_LOCAL_YEAR && year <= STORABLE_MAX_LOCAL_YEAR;
-  }, `${STORABLE_MIN_LOCAL_YEAR}年から${STORABLE_MAX_LOCAL_YEAR}年までの日時を入力してください`);
+  .refine(
+    isStorableLocalYear,
+    `${STORABLE_MIN_LOCAL_YEAR}年から${STORABLE_MAX_LOCAL_YEAR}年までの日時を入力してください`,
+  );
 const LocalDateSchema = z
   .string()
   .regex(/^\d{4}\/\d{2}\/\d{2}$/, "日付はyyyy/MM/dd形式で入力してください")
@@ -318,6 +323,16 @@ const LocalDateSchema = z
     const [year, month, day] = value.split("/").map(Number);
     return isRealDateTime(year, month, day);
   }, "実在する日付を入力してください");
+const BulkPeriodFields = {
+  startDate: LocalDateSchema.refine(
+    isStorableLocalYear,
+    `開始日は${STORABLE_MIN_LOCAL_YEAR}年から${STORABLE_MAX_LOCAL_YEAR}年までの日付を入力してください`,
+  ),
+  endDate: LocalDateSchema.refine(
+    isStorableLocalYear,
+    `終了日は${STORABLE_MIN_LOCAL_YEAR}年から${STORABLE_MAX_LOCAL_YEAR}年までの日付を入力してください`,
+  ),
+};
 const LocalTimeSchema = z
   .string()
   .regex(/^\d{2}:\d{2}$/, "時刻はHH:mm形式で入力してください")
@@ -431,8 +446,7 @@ export const ImportCalorieRecordsSchema = z.object({
 });
 
 export const BulkCreateCalorieRecordsSchema = z.object({
-  startDate: LocalDateSchema,
-  endDate: LocalDateSchema,
+  ...BulkPeriodFields,
   timeOfDay: LocalTimeSchema,
   itemId: z.number().int().positive(),
   quantity: NonNegativeCalorieIntegerSchema,
@@ -440,8 +454,7 @@ export const BulkCreateCalorieRecordsSchema = z.object({
 });
 
 export const BulkDeleteCalorieRecordsSchema = z.object({
-  startDate: LocalDateSchema,
-  endDate: LocalDateSchema,
+  ...BulkPeriodFields,
   itemId: z.number().int().positive(),
   ...DeviceTimeZoneFields,
 });

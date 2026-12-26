@@ -327,25 +327,31 @@ describeDb("processSchedules", () => {
     },
   );
 
-  it("1件のrrule不正で例外が起きても、他の正常スケジュールの発火は継続する", async () => {
-    const { userId, listId } = await createFixtureList();
-    createdUserIds.push(userId);
+  it.each([
+    "DTSTART:INVALID\nRRULE:FREQ=DAILY",
+    "DTSTART;TZID=Asia/Tokyo:20200101T000000\nRRULE:FREQ=SECONDLY",
+  ])(
+    "計算できないルール（%s）が1件あっても、他の予定は発火する",
+    async (rrule) => {
+      const { userId, listId } = await createFixtureList();
+      createdUserIds.push(userId);
 
-    await insertSchedule({
-      listId,
-      rrule: "DTSTART:INVALID\nRRULE:FREQ=DAILY",
-      created: new Date("2026-01-01T00:00:00.000Z"),
-    });
-    const validRrule =
-      "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY;INTERVAL=1";
-    await insertSchedule({
-      listId,
-      rrule: validRrule,
-      created: new Date("2026-01-01T00:00:00.000Z"),
-    });
+      await insertSchedule({
+        listId,
+        rrule,
+        created: new Date("2026-01-01T00:00:00.000Z"),
+      });
+      const validRrule =
+        "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY;INTERVAL=1";
+      await insertSchedule({
+        listId,
+        rrule: validRrule,
+        created: new Date("2026-01-01T00:00:00.000Z"),
+      });
 
-    await processSchedules(new Date("2026-01-05T00:00:00.000Z"));
+      await processSchedules(new Date("2026-01-05T00:00:00.000Z"));
 
-    expect(await countTodoTasks(listId)).toBe(5);
-  });
+      expect(await countTodoTasks(listId)).toBe(5);
+    },
+  );
 });

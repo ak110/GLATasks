@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  BulkCreateCalorieRecordsSchema,
+  BulkDeleteCalorieRecordsSchema,
   CalorieItemCsvRowSchema,
   CreateCalorieItemSchema,
   CalorieRecordCsvRowSchema,
@@ -410,6 +412,29 @@ describe("DBのTIMESTAMP列へ保存する日時の範囲", () => {
     expect(create("1970/12/31 23:59")).toBe(false);
     expect(create("2038/01/01 00:00")).toBe(false);
   });
+
+  it.each([
+    ["一括追加", BulkCreateCalorieRecordsSchema],
+    ["一括削除", BulkDeleteCalorieRecordsSchema],
+  ] as const)(
+    "カロリーの%sは1971年から2037年までの期間を受け入れ、外れた側を示す",
+    (_label, schema) => {
+      const issues = (startDate: string, endDate: string) =>
+        schema
+          .safeParse({
+            startDate,
+            endDate,
+            timeOfDay: "08:00",
+            itemId: 1,
+            quantity: 1,
+            tzOffsetMinutes: 540,
+          })
+          .error?.issues.map(({ path }) => path[0]);
+      expect(issues("1971/01/01", "2037/12/31")).toBeUndefined();
+      expect(issues("1970/12/31", "2026/01/01")).toEqual(["startDate"]);
+      expect(issues("2026/01/01", "2038/01/01")).toEqual(["endDate"]);
+    },
+  );
 });
 
 describe("新しいパスワードの文字数の下限", () => {

@@ -1,30 +1,13 @@
-/**
- * @fileoverview 定期TODOスケジュール操作のZodスキーマ定義
- *
- * `rrule`（RFC5545パーサー）はCJSモジュールであり名前付きエクスポートの解決がNode実行系
- * （Vite変換を経ないPlaywright e2eテスト実行系など）に依存する。`#lib/schemas.ts`
- * は `attachment.test.ts` から直接インポートされVite変換を経ずにNodeへ読み込まれるため、
- * `#lib/schemas.ts`へ `rrule` への依存を持ち込むと読み込みに失敗する。
- * 本ファイルはサーバー側実装（`trpc.ts`・`api/schedules.ts`）専用とし、
- * Vite SSR経由でのみ読み込まれる前提を維持することでこの制約を切り分ける。
- */
-
 import { z } from "zod";
-import { rrulestr } from "rrule";
 import { TagsSchema } from "#lib/schemas.ts";
-import { SCHEDULE_TIMEZONE } from "#lib/date-time.ts";
+import { parseScheduleRule } from "./schedule-rule";
 
-const RruleStringSchema = z.string().refine(
-  (v) => {
-    try {
-      rrulestr(v, { tzid: SCHEDULE_TIMEZONE });
-      return true;
-    } catch {
-      return false;
-    }
-  },
-  { message: "invalid RRULE" },
-);
+const RruleStringSchema = z
+  .string()
+  .refine((value) => parseScheduleRule(value) !== undefined, {
+    message:
+      "繰り返しは日・週・月・年ごとのどれかとし、開始日は1971年から2037年までにしてください",
+  });
 
 export const CreateScheduleSchema = z.object({
   listId: z.number().int().positive(),
