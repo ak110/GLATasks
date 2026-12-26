@@ -10,7 +10,12 @@ GLATasksの開発担当はタスク・タイマー・アラーム・翻訳・カ
 
 変更に関わる契約を確認するため、該当する作業を始める時に次のスキルを起動する。
 
-- 設計・コード・テスト・文書の作成と修正では`agent-basics:writing-standards`で対象に合う資料を読み、レビューと指摘の採否判断では`agent-basics:review-standards`を使う
+- コード・スクリプト・CI設定を書く・直す前に、`agent-basics:coding-standards`「実装の共通基準」を読む（言語別の資料は、同スキル「適用する基準の選び方」の表に当たる時に読む）
+- テストコードを書く・直す前と、検証方法を選ぶ前に、`agent-basics:testing-standards`を読む
+- 画面・通知を書く・直す前に、`agent-basics:ui-ux-standards`を読む
+- 設計を決める・見直す前に、`agent-basics:design-standards`を読む
+- 文書・コメント・画面などの文言を書く・直す前に、`agent-basics:writing-standards`を読む
+- レビューと指摘の採否判断では`agent-basics:review-standards`を使う
 - Svelte、TypeScript、CSS、tRPC、画面状態、Vitestの編集では`sveltekit`で実装規約を確認する
 - 手続きの追加、スキーマの拡張、新しい場所からの呼び出し、表示範囲や表示種別の意味の変更では`add-trpc-procedure`で入出力と同期をそろえる
 - `app/tests/`の編集とE2Eの診断・再実行では`e2etest`を使い、画面操作と証拠取得では`verify`を使う
