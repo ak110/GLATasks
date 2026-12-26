@@ -325,32 +325,6 @@ describe("送信の開始と停止", () => {
 });
 
 describe("送れなかった操作", () => {
-  it("送信中の操作を読んだ別タブは、ロックの確認前に衝突して破棄された操作を送り直さない", async () => {
-    const world = createWorld();
-    const reply = Promise.withResolvers<number>();
-    const first = world.openPage(1, { send: () => reply.promise });
-    const sending = first.outbox.submit(update(7, "破棄する変更"));
-    await vi.advanceTimersByTimeAsync(0);
-    const checked = Promise.withResolvers<boolean>();
-    const isHeld = vi.fn(() => checked.promise);
-    world.openPage(1, {
-      locks: {
-        hold: (_name, run) => run(),
-        tryHold: (_name, run) => run(),
-        isHeld,
-      },
-    });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(isHeld).toHaveBeenCalledOnce();
-    reply.reject(new Rejection("conflict"));
-    await sending;
-    await first.outbox.discard(first.outbox.failures[0].operation);
-    checked.resolve(false);
-    await settle();
-    expect(world.server.order).toEqual([]);
-    expect(world.rows.size).toBe(0);
-  });
-
   it("すぐに拒否された操作は端末に残さず、呼び出し元へエラーを返す", async () => {
     const { rows, outcomes, openPage } = createWorld();
     const { outbox } = openPage();

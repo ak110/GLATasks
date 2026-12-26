@@ -190,7 +190,7 @@ export function describeOperation(
         ? [STATUS_LABELS[status]]
         : []),
       ...(moveTo !== undefined && moveTo !== listId
-        ? [`移動先: ${step.moveToTitle || moveTo}`]
+        ? ["別のリストへ移す"]
         : []),
       ...(tags !== undefined &&
       JSON.stringify(tags) !== JSON.stringify(base.tags)

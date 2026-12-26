@@ -24,7 +24,6 @@ export type OperationDraft =
   | {
       kind: "task.update";
       target: number;
-      moveToTitle?: string;
       input: Omit<RouterInputs["tasks"]["update"], SendFields | "taskId">;
       base: TaskBase;
     }
@@ -62,7 +61,7 @@ export type Operation = SubmittedOperation & {
 export type StoredOperation = Operation & { seq: number };
 
 // pyfltr: allow-comment — 操作をサーバーへ送り、対象のIDを返す
-// pyfltr: allow-comment — 後から送る時だけ、送信時刻の代わりに操作時刻を完了日時に使う。
+// pyfltr: allow-comment — `late`は、すぐに送れず後から送る場合。その間の別の端末の変更を見分けるため、編集前の値を付ける。
 export async function sendOperation(
   operation: Operation,
   target: number,
@@ -86,9 +85,11 @@ export async function sendOperation(
         ...input,
         taskId: target,
         requestId,
-        base,
-        overwrite,
-        ...(late && input.status === "completed" && { completed: createdAt }),
+        ...(late && {
+          base,
+          overwrite,
+          ...(input.status === "completed" && { completed: createdAt }),
+        }),
       });
       return target;
     }
@@ -97,8 +98,7 @@ export async function sendOperation(
         ...operation.input,
         recordId: target,
         requestId,
-        base: operation.base,
-        overwrite,
+        ...(late && { base: operation.base, overwrite }),
       });
       return target;
   }

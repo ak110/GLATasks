@@ -3,9 +3,6 @@
     import Button from "#lib/components/ui/Button.svelte";
     import { tick } from "svelte";
     import { outbox } from "#lib/client/outbox/index.ts";
-    import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
-    import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
-    import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
     import type { StoredOperation } from "#lib/client/outbox/operations.ts";
     import { describeOperation } from "#lib/client/outbox/overlay.ts";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
@@ -24,8 +21,6 @@
 
     $effect(() => {
         if (outbox.failures.length === 0) open = false;
-        if (outbox.failures.some(({ operation }) => operation.seq === 0))
-            return holdUnsavedDraft();
     });
 
     async function retry(operation: StoredOperation) {
@@ -36,13 +31,8 @@
 
     async function confirm() {
         if (!pending || !confirming) return;
-        try {
-            if (confirming.overwrite)
-                await outbox.retry(pending.operation, true);
-            else await outbox.discard(pending.operation);
-        } catch (error) {
-            showErrorToast(describeFailedOperation(error));
-        }
+        if (confirming.overwrite) await outbox.retry(pending.operation, true);
+        else await outbox.discard(pending.operation);
         confirming = undefined;
         await tick();
         listEl?.focus({ preventScroll: true });

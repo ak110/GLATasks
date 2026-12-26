@@ -201,14 +201,12 @@
                     outbox.resolveId(recordId),
                     recordBase(previous.record),
                     previous.openedAt,
-                    input,
                 ),
                 view: recordView(input),
                 draft: previous.draft,
             }),
         onSuccess: async (result, { input, previous }) => {
             await refreshUnlessQueued(result);
-            if (result.conflict) return;
             recordRebaser.accept(
                 outbox.resolveId(input.recordId),
                 recordBase(previous.record),
