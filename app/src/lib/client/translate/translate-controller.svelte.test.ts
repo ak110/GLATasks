@@ -130,6 +130,18 @@ it.each(["source", "language", "destroy"] as const)(
   },
 );
 
+it("対応の確認に失敗した時は、非対応と伝えずに画面の開き直しを案内する", async () => {
+  vi.mocked(client.detectEngineAvailability).mockRejectedValueOnce(
+    new TypeError("Failed to fetch"),
+  );
+  controller.handleForeignLanguageInput("fr");
+  await debounce();
+  expect(controller.availabilityReady).toBe(true);
+  expect(controller.displayedStatus).toMatch(
+    /^通信に失敗しました。.*画面を開き直してください$/,
+  );
+});
+
 it("翻訳の通信失敗では、反映の確認を求めずに次の操作を伝える", async () => {
   run.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   controller.handleSourceInput("原文");

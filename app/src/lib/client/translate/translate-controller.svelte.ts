@@ -63,6 +63,7 @@ export function createTranslationController() {
   );
   const availabilityReady = $derived(availability === "ready");
   let statusMessage = $state("");
+  let availabilityFailure = $state("");
   type TranslationWork =
     | { phase: "idle" }
     | { phase: "scheduled"; timer: ReturnType<typeof setTimeout> }
@@ -171,6 +172,7 @@ export function createTranslationController() {
   const displayedStatus = $derived.by(() => {
     if (statusMessage) return statusMessage;
     if (!initialized || !availabilityReady) return "";
+    if (availabilityFailure) return availabilityFailure;
     if (availableEngines.length === 0) {
       return "このブラウザはブラウザ内蔵の翻訳機能に対応していません。Chrome 138以降のデスクトップ版とブラウザ内蔵モデルが必要です";
     }
@@ -525,6 +527,7 @@ export function createTranslationController() {
     if (!initialized) return;
 
     availability = "checking";
+    availabilityFailure = "";
     const sequence = ++availabilitySequence;
     void detectEngineAvailability(native, foreign)
       .then((engines) => {
@@ -536,7 +539,7 @@ export function createTranslationController() {
         if (sequence !== availabilitySequence) return;
         availableEngines = [];
         availability = "ready";
-        statusMessage = extractErrorMessage(
+        availabilityFailure = extractErrorMessage(
           error,
           "通信状況を確かめてから、画面を開き直してください",
         );
