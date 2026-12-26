@@ -280,7 +280,7 @@
             <Button
                 type="submit"
                 variant="primary"
-                disabled={createState.kind === "sending"}
+                busy={createState.kind === "sending"}
             >
                 一括追加
             </Button>
@@ -350,7 +350,7 @@
             <Button
                 type="submit"
                 variant="danger"
-                disabled={deleteState.kind === "sending"}
+                busy={deleteState.kind === "sending"}
             >
                 一括削除
             </Button>

@@ -1236,12 +1236,16 @@ test.describe("calories", () => {
       name: "記録をエクスポート",
     });
     await moveToBottom(exportButton);
-    await exportButton.click();
+    await exportButton.press("Enter");
     await expect(section.getByText(/^通信に失敗しました/)).toBeInViewport({
       ratio: 1,
     });
+    await expect(exportButton).toBeFocused();
 
     const itemsImport = page.getByTestId("calorie-items-import");
+    await page.keyboard.press("Tab");
+    await expect(itemsImport).toBeFocused();
+    await expect(itemsImport.locator("..")).toHaveCSS("outline-style", "solid");
     const chooseItems = async (csv: string) => {
       await moveToBottom(itemsImport.locator(".."));
       await itemsImport.setInputFiles({

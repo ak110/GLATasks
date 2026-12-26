@@ -29,7 +29,7 @@ const CHECKS = {
   label: {
     test: (token) => SOLID_BACKGROUND.test(token) || TEXT_STYLE.test(token),
     message:
-      "ラベルは`fieldLabelClass`・`labelTextClass`・`choiceLabelClass`、ボタンの見た目なら`button.ts`の`buttonClass()`を使う。",
+      "ラベルは`fieldLabelClass`・`labelTextClass`・`choiceLabelClass`、ファイルを選ぶボタンなら`button.ts`の`filePickerClass`を使う。",
   },
   h2: { test: TEXT_STYLE, message: TITLE },
   h3: { test: TEXT_STYLE, message: TITLE },

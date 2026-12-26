@@ -36,3 +36,5 @@ export function buttonClass(
 ): string {
   return `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control border text-base font-medium disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${sizeClasses[size]} ${variantClasses[variant]}`;
 }
+
+export const filePickerClass = `${buttonClass("secondary")} has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus has-aria-disabled:cursor-not-allowed has-aria-disabled:opacity-50`;

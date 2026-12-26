@@ -47,7 +47,7 @@ describe("CalorieCsvControls", () => {
     await fireEvent.click(button);
     await fireEvent.click(button);
     expect(onExportRecords).toHaveBeenCalledOnce();
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     request.reject("取得失敗");
     await waitFor(() =>
       expect(screen.getByText(/取得失敗.*再取得/)).toBeInTheDocument(),
@@ -121,7 +121,10 @@ describe("CalorieCsvControls", () => {
         await screen.findByRole("dialog", { name: "記録CSVのインポート" });
       }
       if (phase !== "sending") await fireEvent.click(confirm());
-      expect(screen.getByTestId("calorie-records-import")).toBeDisabled();
+      expect(screen.getByTestId("calorie-records-import")).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
       await fireEvent.change(screen.getByTestId("calorie-records-import"), {
         target: {
           files: [csvFile("日時,品目,数量\r\n2026/08/01 12:00,食品,1\r\n")],

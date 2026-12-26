@@ -5,7 +5,7 @@
         leadTextClass,
         sectionTitleClass,
     } from "#lib/components/ui/styles.ts";
-    import { buttonClass } from "#lib/components/ui/button.ts";
+    import { filePickerClass } from "#lib/components/ui/button.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
@@ -87,6 +87,10 @@
             bottom <= 0 ||
             (focused !== document.body && !section.contains(focused));
         if (!leftSection) element.scrollIntoView({ block: "nearest" });
+    }
+
+    function blockWhileBusy(event: Event) {
+        if (busy) event.preventDefault();
     }
 
     function download(csv: string, filename: string) {
@@ -219,7 +223,7 @@
         </Button>
         <Button
             onclick={exportRecords}
-            disabled={exportState.kind === "sending"}
+            busy={exportState.kind === "sending"}
             variant="secondary"
         >
             記録をエクスポート
@@ -228,30 +232,24 @@
             busy={exportState.kind === "sending"}
             label="記録を取得中"
         />
-        <label
-            class="{buttonClass('secondary')} {busy
-                ? 'cursor-not-allowed opacity-50'
-                : ''}"
-        >
+        <label class={filePickerClass}>
             品目をインポート
             <input
                 type="file"
-                disabled={busy}
+                aria-disabled={busy || undefined}
+                onclick={blockWhileBusy}
                 accept=".csv,text/csv"
                 onchange={importItems}
                 class="sr-only"
                 data-testid="calorie-items-import"
             />
         </label>
-        <label
-            class="{buttonClass('secondary')} {busy
-                ? 'cursor-not-allowed opacity-50'
-                : ''}"
-        >
+        <label class={filePickerClass}>
             記録をインポート
             <input
                 type="file"
-                disabled={busy}
+                aria-disabled={busy || undefined}
+                onclick={blockWhileBusy}
                 accept=".csv,text/csv"
                 onchange={chooseRecords}
                 class="sr-only"

@@ -27,17 +27,18 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 
 ### ボタン
 
-| 役割                                                  | 使うもの                                                                                                             |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 主な操作（追加・保存・ログインなど）                  | `ui/Button.svelte`の`variant="primary"`                                                                              |
-| 補助の操作（キャンセル・再試行・表示の切り替えなど）  | `variant="secondary"`                                                                                                |
-| 元に戻せない操作（消す・上書き・使えなくする）        | `variant="danger"`。確認ダイアログを通し、確定のボタンと、ダイアログを開くボタンの両方に使う                         |
-| 青い帯の上の操作                                      | `variant="banner"`、帯に2つ並ぶ時の従の操作は`bannerSecondary`                                                       |
-| タイマーの開始・一時停止・時間の増減                  | `variant="timerStart"`・`timerPause`・`timerAdjust`                                                                  |
-| アイコンだけの操作                                    | `ui/IconButton.svelte`。`aria-label`と`title`を付ける。削除は`tone="danger"`、色の付いた面の上は`tone="inherit"`     |
-| アイコン                                              | `ui/Icon.svelte`。ボタンの中だけなら標準の大きさ、文字と並べる時は`size="text"`。形は`ui/icons.ts`に役割の名前で足す |
-| 選んだ状態を保つ切り替え                              | `ui/ToggleButton.svelte`                                                                                             |
-| ファイルを選ぶ`<label>`など、`<button>`にできない要素 | `ui/button.ts`の`buttonClass()`                                                                                      |
+| 役割                                                 | 使うもの                                                                                                                    |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 主な操作（追加・保存・ログインなど）                 | `ui/Button.svelte`の`variant="primary"`                                                                                     |
+| 補助の操作（キャンセル・再試行・表示の切り替えなど） | `variant="secondary"`                                                                                                       |
+| 元に戻せない操作（消す・上書き・使えなくする）       | `variant="danger"`。確認ダイアログを通し、確定のボタンと、ダイアログを開くボタンの両方に使う                                |
+| 青い帯の上の操作                                     | `variant="banner"`、帯に2つ並ぶ時の従の操作は`bannerSecondary`                                                              |
+| タイマーの開始・一時停止・時間の増減                 | `variant="timerStart"`・`timerPause`・`timerAdjust`                                                                         |
+| アイコンだけの操作                                   | `ui/IconButton.svelte`。`aria-label`と`title`を付ける。削除は`tone="danger"`、色の付いた面の上は`tone="inherit"`            |
+| アイコン                                             | `ui/Icon.svelte`。ボタンの中だけなら標準の大きさ、文字と並べる時は`size="text"`。形は`ui/icons.ts`に役割の名前で足す        |
+| 選んだ状態を保つ切り替え                             | `ui/ToggleButton.svelte`                                                                                                    |
+| リンクなど、`<button>`にできない要素                 | `ui/button.ts`の`buttonClass()`                                                                                             |
+| ファイルを選ぶ`<label>`                              | `ui/button.ts`の`filePickerClass`。中の`<input type="file">`は`sr-only`にし、処理中は`aria-disabled`を付けて`click`を止める |
 
 - アーカイブのように画面から元に戻せる操作は、確認ダイアログを通す時も`danger`にしない。品目CSVのインポートのように内容しだいで上書きになる操作は、上書きになる時だけ確認し、確定のボタンだけを`danger`にする
 - ダイアログの取り消しは`dialogs/CancelButton.svelte`を使う（閉じる処理をダイアログから受け取るため、外では働かない）。アイコンだけの破棄は`delete`を使う。`close`のアイコンは、閉じる操作と、条件やタグを外す操作だけに使う

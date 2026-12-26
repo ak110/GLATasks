@@ -103,14 +103,18 @@ describe("一括操作の最後に完了した結果", () => {
       if (last === "create") {
         remove.resolve({ deleted: 2 });
         await expectResult("2件の記録を削除しました");
-        expect(screen.getByRole("button", { name: "一括追加" })).toBeDisabled();
+        expect(
+          screen.getByRole("button", { name: "一括追加" }),
+        ).toHaveAttribute("aria-disabled", "true");
         expect(screen.getByText("一括追加中")).toBeInTheDocument();
         create.resolve({ added: 3 });
         await expectResult("3件の記録を追加しました");
       } else {
         create.resolve({ added: 3 });
         await expectResult("3件の記録を追加しました");
-        expect(screen.getByRole("button", { name: "一括削除" })).toBeDisabled();
+        expect(
+          screen.getByRole("button", { name: "一括削除" }),
+        ).toHaveAttribute("aria-disabled", "true");
         remove.resolve({ deleted: 2 });
         await expectResult("2件の記録を削除しました");
       }
