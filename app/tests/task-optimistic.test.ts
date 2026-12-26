@@ -293,7 +293,10 @@ test.describe("task-optimistic", () => {
           await page.addInitScript(() =>
             Reflect.deleteProperty(Navigator.prototype, "locks"),
           );
-          await page.reload();
+          await Promise.all([
+            page.waitForResponse((res) => isTrpcUrl(res.url(), "lists.list")),
+            page.reload(),
+          ]);
         }
         const listName = "更新失敗_" + uniqueTestName("e2e");
         await createListFromPage(page, listName);
