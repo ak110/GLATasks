@@ -15,6 +15,10 @@
     let open = $state(false);
     let confirming = $state<{ requestId: string; overwrite: boolean }>();
     let listEl = $state<HTMLUListElement>();
+    let processing = $state(false);
+    const temporary = $derived(
+        outbox.failures.some(({ operation }) => operation.seq === 0),
+    );
 
     const pending = $derived(
         outbox.failures.find(
@@ -24,28 +28,44 @@
 
     $effect(() => {
         if (outbox.failures.length === 0) open = false;
-        if (outbox.failures.some(({ operation }) => operation.seq === 0))
-            return holdUnsavedDraft();
+        if (!temporary) return;
+        const release = holdUnsavedDraft();
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener("beforeunload", warn);
+        return () => {
+            window.removeEventListener("beforeunload", warn);
+            release();
+        };
     });
+
+    async function focusAfterAction() {
+        await tick();
+        if (listEl?.isConnected) {
+            listEl.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+        } else if (document.activeElement === document.body) {
+            document.querySelector<HTMLAnchorElement>("header a")?.focus();
+        }
+    }
 
     async function retry(operation: StoredOperation) {
         await outbox.retry(operation);
-        await tick();
-        listEl?.focus({ preventScroll: true });
+        await focusAfterAction();
     }
 
     async function confirm() {
-        if (!pending || !confirming) return;
+        if (!pending || !confirming || processing) return;
+        processing = true;
         try {
             if (confirming.overwrite)
                 await outbox.retry(pending.operation, true);
             else await outbox.discard(pending.operation);
         } catch (error) {
             showErrorToast(describeFailedOperation(error));
+        } finally {
+            processing = false;
         }
         confirming = undefined;
-        await tick();
-        listEl?.focus({ preventScroll: true });
+        await focusAfterAction();
     }
 </script>
 
@@ -56,7 +76,8 @@
         data-testid="unsent-failures"
     >
         <p role="alert">
-            送信できなかった変更が{outbox.failures.length}件あります
+            送信できなかった変更が{outbox.failures
+                .length}件あります{#if temporary}。タブを閉じたり再読み込みしたりすると、端末に保存できなかった変更が消えます。{/if}
         </p>
         <Button variant="secondary" onclick={() => (open = true)}>
             確認する
@@ -69,10 +90,11 @@
         widthClass="max-w-3xl"
         onClose={() => (open = false)}
     >
-        <ul bind:this={listEl} tabindex="-1" class="space-y-4 outline-none">
+        <ul bind:this={listEl} class="space-y-4">
             {#each outbox.failures as { operation, dependents } (operation.requestId)}
                 <UnsentFailureItem
                     {operation}
+                    {processing}
                     content={describeOperation(operation, dependents)}
                     onRetry={() => retry(operation)}
                     onOverwrite={() =>
@@ -97,6 +119,7 @@
             : "この端末の内容を破棄しますか？元に戻せません。"}
         confirmLabel={confirming?.overwrite ? "上書き" : "破棄"}
         variant="danger"
+        busyLabel={processing ? "処理中" : undefined}
         onConfirm={confirm}
         onCancel={() => (confirming = undefined)}
     />

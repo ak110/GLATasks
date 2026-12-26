@@ -141,9 +141,9 @@ export function createMainMutations(
       ),
     onMutate: async ({ taskId, input }: TaskUpdateRequest) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
-      const previousUpdated = queryClient
+      const previous = queryClient
         .getQueryData<ActiveTasksCache>(queryKeys.activeTasks)
-        ?.tasks.find((t) => t.id === taskId)?.updated;
+        ?.tasks.find((t) => t.id === taskId);
       queryClient.setQueryData<ActiveTasksCache>(
         queryKeys.activeTasks,
         (old) =>
@@ -152,9 +152,27 @@ export function createMainMutations(
             tasks: applyTaskUpdate(old.tasks, { ...input, taskId }),
           },
       );
-      return { previousUpdated };
+      return {
+        previousUpdated: previous?.updated,
+        previousStatus: previous?.status,
+      };
     },
-    onError: (_error, _variables, context) => {
+    onError: (_error, { taskId, input }, context) => {
+      // pyfltr: allow-comment — 一覧の再取得を待つ間にも次の切り替えができる。後続の操作で変わった表示は保つ。
+      const status = context?.previousStatus;
+      if (input.status !== undefined && status !== undefined)
+        queryClient.setQueryData<ActiveTasksCache>(
+          queryKeys.activeTasks,
+          (old) =>
+            old && {
+              ...old,
+              tasks: old.tasks.map((task) =>
+                task.id === taskId && task.status === input.status
+                  ? { ...task, status }
+                  : task,
+              ),
+            },
+        );
       refetchFrom(context?.previousUpdated);
       void refreshTasks();
     },

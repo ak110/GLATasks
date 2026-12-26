@@ -307,7 +307,8 @@ export function createOutbox(dependencies: OutboxDependencies) {
         ({ state }) => state === "queued",
       );
     } catch {
-      return sendUnstored(operation);
+      // pyfltr: allow-comment — 保存済みの操作をメモリーでも扱うと、破棄後に保存先から再送される。
+      waiting = true;
     }
     const target = targetOf(added);
     const queue = async (): Promise<SubmitResult> => {

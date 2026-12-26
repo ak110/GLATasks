@@ -293,6 +293,8 @@ test.describe("task-optimistic", () => {
     const updateReleased = new Promise<void>((resolve) => {
       releaseUpdate = resolve;
     });
+    const refetch = Promise.withResolvers<void>();
+    let failed = false;
     try {
       const title = "更新失敗復元_" + uniqueTestName("e2e");
       await addTask(page, title);
@@ -301,7 +303,10 @@ test.describe("task-optimistic", () => {
         notifyUpdateIntercepted = resolve;
       });
       await page.route("**/api/trpc/**", async (route) => {
-        if (isTrpcUrl(route.request().url(), "tasks.update")) {
+        if (failed && isTrpcUrl(route.request().url(), "tasks.listActive"))
+          await refetch.promise;
+        if (!failed && isTrpcUrl(route.request().url(), "tasks.update")) {
+          failed = true;
           notifyUpdateIntercepted();
           await updateReleased;
           await route.fulfill({ status: 500 });
@@ -323,7 +328,11 @@ test.describe("task-optimistic", () => {
       await expect(page.getByTestId("toast-error")).toBeVisible();
       await expect(checkbox).not.toBeChecked();
       await expect(checkbox).toHaveJSProperty("indeterminate", false);
+      await toggleTaskAndWaitForUpdate(page, checkbox);
+      await toggleTaskAndWaitForUpdate(page, checkbox);
+      await expect(checkbox).toBeChecked();
     } finally {
+      refetch.resolve();
       releaseUpdate();
       await page.unroute("**/api/trpc/**");
       await cleanupTestList(browser, listName);

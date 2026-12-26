@@ -109,8 +109,8 @@
         }
     });
 
+    const userId = $derived(data.recovery_user_id);
     $effect(() => {
-        const userId = data.recovery_user_id;
         setPageUser(userId ?? null);
         if (userId !== undefined) return startOutbox(userId);
     });

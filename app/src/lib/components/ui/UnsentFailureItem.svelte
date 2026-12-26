@@ -20,14 +20,21 @@
 
     interface Props {
         operation: StoredOperation;
+        processing: boolean;
         content: string;
         onRetry: () => void;
         onOverwrite: () => void;
         onDiscard: () => void;
     }
 
-    let { operation, content, onRetry, onOverwrite, onDiscard }: Props =
-        $props();
+    let {
+        operation,
+        processing,
+        content,
+        onRetry,
+        onOverwrite,
+        onDiscard,
+    }: Props = $props();
 
     const conflict = $derived(operation.failure?.conflict === true);
     const target = $derived("target" in operation ? operation.target : 0);
@@ -112,7 +119,7 @@
             <Button
                 variant="danger"
                 aria-label="この内容で上書き: {name}"
-                disabled={!current || query.isFetching}
+                disabled={processing || !current || query.isFetching}
                 onclick={onOverwrite}
             >
                 この内容で上書き
@@ -134,7 +141,12 @@
         >
             {copied ? "コピーしました" : "コピー"}
         </Button>
-        <Button variant="danger" aria-label="破棄: {name}" onclick={onDiscard}>
+        <Button
+            variant="danger"
+            disabled={processing}
+            aria-label="破棄: {name}"
+            onclick={onDiscard}
+        >
             破棄
         </Button>
     </div>

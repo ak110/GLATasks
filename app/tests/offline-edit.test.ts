@@ -116,6 +116,10 @@ test.describe("タスクの送信", () => {
         await editor.getByLabel("内容").fill(local);
         await editor.getByTestId("task-edit-save-btn").click();
         await expect(editor).toHaveCount(0);
+        if (storage === "保存先なし") {
+          await page.getByTestId("header-nav-timers").click();
+          await expect(page.locator("h1")).toHaveText("タイマー");
+        }
         await page
           .getByTestId("unsent-failures")
           .getByRole("button", { name: "確認する" })
@@ -127,10 +131,29 @@ test.describe("タスクの送信", () => {
           remote,
         );
         await page.getByRole("button", { name: /^この内容で上書き/ }).click();
-        await page
-          .getByRole("dialog", { name: "変更の上書き" })
-          .getByRole("button", { name: "上書き", exact: true })
-          .click();
+        const confirm = page.getByRole("dialog", { name: "変更の上書き" });
+        const release = Promise.withResolvers<void>();
+        if (storage === "保存先なし")
+          await page.route("**/api/trpc/**", async (route) => {
+            if (isTrpcUrl(route.request().url(), "tasks.update"))
+              await release.promise;
+            await route.continue();
+          });
+        try {
+          await confirm
+            .getByRole("button", { name: "上書き", exact: true })
+            .press("Enter");
+          if (storage === "保存先なし") {
+            await confirm
+              .getByRole("button", { name: "確認を閉じる" })
+              .press("Enter");
+            await expect(
+              page.getByRole("button", { name: /^破棄:/ }),
+            ).toBeDisabled();
+          }
+        } finally {
+          release.resolve();
+        }
         await expect(taskRow(other.page, local)).toContainText("確認用");
       } finally {
         await other.context.close();
