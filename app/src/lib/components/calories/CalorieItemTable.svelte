@@ -1,6 +1,6 @@
 <script lang="ts">
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { tick } from "svelte";
+    import { createCalorieDeletion } from "#lib/client/calorie-deletion.svelte.ts";
     import {
         cardClass,
         emptyTextClass,
@@ -65,10 +65,8 @@
     let addForm = $state<HTMLFormElement>();
     let editForm = $state<HTMLFormElement>();
     let openMenuId = $state<number | undefined>();
-    let deleting = $state<symbol | undefined>();
     type Job = PanelJob<Item, FormValue> & { requestId: string | undefined };
 
-    let deleteTarget = $state<Item | undefined>();
     const visibleItems = $derived(
         items.filter((item) => {
             const itemName = item.name.toLowerCase();
@@ -94,24 +92,10 @@
         return `${parts.join("・")}で使用中`;
     }
 
-    async function confirmDelete() {
-        if (!deleteTarget || deleting) return;
-        const target = deleteTarget;
-        const request = Symbol();
-        deleting = request;
-        try {
-            await onDelete(target.id);
-            if (deleteTarget === target) deleteTarget = undefined;
-            await tick();
-            if (!deleteTarget && document.activeElement === document.body) {
-                addForm
-                    ?.querySelector<HTMLButtonElement>('button[type="submit"]')
-                    ?.focus();
-            }
-        } finally {
-            if (deleting === request) deleting = undefined;
-        }
-    }
+    const deletion = createCalorieDeletion<Item>(
+        (id) => onDelete(id),
+        () => addForm,
+    );
 
     const addDraft = createDraft<FormValue>({
         key: () => draftKeys.itemAdd,
@@ -403,7 +387,7 @@
                                         disabled={inUse !== undefined}
                                         onclick={() => {
                                             openMenuId = undefined;
-                                            deleteTarget = { ...item };
+                                            deletion.open(item);
                                         }}
                                         class={menuDangerItemClass}
                                         role="menuitem"
@@ -433,12 +417,14 @@
 </section>
 
 <ConfirmDialog
-    open={deleteTarget !== undefined}
+    open={deletion.target !== undefined}
     title="品目の削除"
-    message={deleteTarget ? `「${deleteTarget.name}」を削除しますか？` : ""}
+    message={deletion.target
+        ? `「${deletion.target.name}」を削除しますか？`
+        : ""}
     confirmLabel="削除"
     variant="danger"
-    confirmDisabled={deleting !== undefined}
-    onConfirm={confirmDelete}
-    onCancel={() => (deleteTarget = undefined)}
+    confirmDisabled={deletion.pending}
+    onConfirm={deletion.confirm}
+    onCancel={deletion.cancel}
 />

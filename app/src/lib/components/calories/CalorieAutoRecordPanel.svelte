@@ -1,6 +1,6 @@
 <script lang="ts">
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { tick } from "svelte";
+    import { createCalorieDeletion } from "#lib/client/calorie-deletion.svelte.ts";
     import {
         cardClass,
         choiceInputClass,
@@ -63,9 +63,7 @@
     >();
     const fields = $derived(editing ?? add);
     let formEl = $state<HTMLFormElement>();
-    let deleteTarget = $state<AutoRecord | undefined>();
     let openMenuId = $state<number | undefined>();
-    let deleting = $state<symbol | undefined>();
 
     const addDraft = createDraft<FormValue>({
         key: () => draftKeys.autoRecordAdd,
@@ -179,24 +177,10 @@
     let itemInputEl = $state<HTMLInputElement>();
     addDraft.open(BLANK, "add");
 
-    async function confirmDelete() {
-        if (!deleteTarget || deleting) return;
-        const target = deleteTarget;
-        const request = Symbol();
-        deleting = request;
-        try {
-            await onDelete(target.id);
-            if (deleteTarget === target) deleteTarget = undefined;
-            await tick();
-            if (!deleteTarget && document.activeElement === document.body) {
-                formEl
-                    ?.querySelector<HTMLButtonElement>('button[type="submit"]')
-                    ?.focus();
-            }
-        } finally {
-            if (deleting === request) deleting = undefined;
-        }
-    }
+    const deletion = createCalorieDeletion<AutoRecord>(
+        (id) => onDelete(id),
+        () => formEl,
+    );
 </script>
 
 <section class={cardClass} aria-labelledby="calorie-auto-records-title">
@@ -423,7 +407,7 @@
                                         type="button"
                                         onclick={() => {
                                             openMenuId = undefined;
-                                            deleteTarget = { ...autoRecord };
+                                            deletion.open(autoRecord);
                                         }}
                                         class={menuDangerItemClass}
                                         role="menuitem"
@@ -447,14 +431,14 @@
 </section>
 
 <ConfirmDialog
-    open={deleteTarget !== undefined}
+    open={deletion.target !== undefined}
     title="自動記録の削除"
-    message={deleteTarget
-        ? `${deleteTarget.timeOfDay}の「${deleteTarget.itemName}」の自動記録を削除しますか？追加済みの記録は残ります。`
+    message={deletion.target
+        ? `${deletion.target.timeOfDay}の「${deletion.target.itemName}」の自動記録を削除しますか？追加済みの記録は残ります。`
         : ""}
     confirmLabel="削除"
     variant="danger"
-    confirmDisabled={deleting !== undefined}
-    onConfirm={confirmDelete}
-    onCancel={() => (deleteTarget = undefined)}
+    confirmDisabled={deletion.pending}
+    onConfirm={deletion.confirm}
+    onCancel={deletion.cancel}
 />

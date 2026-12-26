@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { createCalorieDeletion } from "#lib/client/calorie-deletion.svelte.ts";
     import { formatLocalMinute } from "#lib/date-time.ts";
     import { leadTextClass } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
@@ -97,8 +98,6 @@
         }
     });
     let windowChangeOrigin: HTMLElement | undefined;
-    let deleteTarget = $state<RecordRow | undefined>();
-    let deleting = $state<symbol | undefined>();
     let recordAddItemName = $state("");
     let itemAddName = $state("");
     const filterKeywords = $derived(
@@ -406,24 +405,10 @@
         };
     };
 
-    async function confirmDelete() {
-        if (!deleteTarget || deleting) return;
-        const target = deleteTarget;
-        const request = Symbol();
-        deleting = request;
-        try {
-            await deleteRecordMutation.mutateAsync(target.id);
-            if (deleteTarget === target) deleteTarget = undefined;
-            await tick();
-            if (!deleteTarget && document.activeElement === document.body) {
-                recordsArea
-                    ?.querySelector<HTMLButtonElement>('button[type="submit"]')
-                    ?.focus();
-            }
-        } finally {
-            if (deleting === request) deleting = undefined;
-        }
-    }
+    const deletion = createCalorieDeletion<RecordRow>(
+        (id) => deleteRecordMutation.mutateAsync(id),
+        () => recordsArea,
+    );
 </script>
 
 <svelte:head>
@@ -526,7 +511,7 @@
                             input,
                             previous,
                         })}
-                    onDelete={(record) => (deleteTarget = { ...record })}
+                    onDelete={deletion.open}
                     bind:addItemName={recordAddItemName}
                     {filterKeywords}
                     onClearFilter={clearFilter}
@@ -591,14 +576,14 @@
 </PageBody>
 
 <ConfirmDialog
-    open={deleteTarget !== undefined}
+    open={deletion.target !== undefined}
     title="記録の削除"
-    message={deleteTarget
-        ? `${formatLocalMinute(new Date(deleteTarget.consumedAt))}の「${deleteTarget.itemName}」を削除しますか？`
+    message={deletion.target
+        ? `${formatLocalMinute(new Date(deletion.target.consumedAt))}の「${deletion.target.itemName}」を削除しますか？`
         : ""}
     confirmLabel="削除"
     variant="danger"
-    confirmDisabled={deleting !== undefined}
-    onConfirm={confirmDelete}
-    onCancel={() => (deleteTarget = undefined)}
+    confirmDisabled={deletion.pending}
+    onConfirm={deletion.confirm}
+    onCancel={deletion.cancel}
 />
