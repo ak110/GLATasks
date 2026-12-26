@@ -1220,6 +1220,84 @@ test.describe("calories", () => {
     expect(exported).toContain(`2026/09/01 12:00,${itemName},2,`);
   });
 
+  test("狭い画面で押したボタンが下端にあっても、CSVの失敗と取り込みの結果を画面内に出す", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.allRecords"),
+      (route) => route.abort(),
+    );
+    const section = page.getByRole("region", { name: "CSV" });
+    const moveToBottom = (button: Locator) =>
+      button.evaluate((element) => element.scrollIntoView({ block: "end" }));
+
+    const exportButton = section.getByRole("button", {
+      name: "記録をエクスポート",
+    });
+    await moveToBottom(exportButton);
+    await exportButton.click();
+    await expect(section.getByText(/^通信に失敗しました/)).toBeInViewport({
+      ratio: 1,
+    });
+
+    const itemsImport = page.getByTestId("calorie-items-import");
+    const chooseItems = async (csv: string) => {
+      await moveToBottom(itemsImport.locator(".."));
+      await itemsImport.setInputFiles({
+        name: "items.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(csv),
+      });
+    };
+    await chooseItems("名称,kcal,備考\r\n食品,1,\r\n");
+    await expect(section.getByText(/^CSVヘッダーは/)).toBeInViewport({
+      ratio: 1,
+    });
+    await chooseItems(`品目,kcal,備考\r\nCSV_${uniqueTestName("e2e")},50,\r\n`);
+    await expect(
+      section.getByRole("status").filter({ hasText: "品目を1件追加" }),
+    ).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  });
+
+  test("記録の取得を待つ間に別の欄や画面へ移ると、画面を動かさずに共通の通知で失敗を伝える", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    let failRequest = () => {};
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.allRecords"),
+      async (route) => {
+        await new Promise<void>((resolve) => (failRequest = resolve));
+        await route.abort();
+      },
+    );
+    const startExport = async () => {
+      const request = page.waitForRequest((candidate) =>
+        isTrpcUrl(candidate.url(), "calories.allRecords"),
+      );
+      await page.getByRole("button", { name: "記録をエクスポート" }).click();
+      await request;
+    };
+    const toast = page.getByTestId("toast-error");
+
+    await startExport();
+    const goal = page.getByLabel("1日目標");
+    await goal.click();
+    failRequest();
+    await expect(toast).toBeVisible();
+    await expect(goal).toBeInViewport({ ratio: 1 });
+    await expect(goal).toBeFocused();
+    await toast.getByRole("button", { name: "エラー通知を閉じる" }).click();
+
+    await startExport();
+    await page.getByRole("link", { name: "タイマー", exact: true }).click();
+    await expect(page).toHaveURL(/\/timers$/);
+    failRequest();
+    await expect(toast).toBeVisible();
+  });
+
   test("記録追加と目標値変更が別ブラウザへ同期される", async ({ browser }) => {
     const contextA = await createContext(browser);
     const contextB = await createContext(browser);

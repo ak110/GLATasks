@@ -228,6 +228,11 @@
         ) => trpc.users.updatePreferences.mutate({ calorieGoalKcal }),
         onSuccess: invalidatePreferences,
     }));
+    const exportRecordsMutation = createMutation(() => ({
+        networkMode: "always" as const,
+        meta: { failureShownIn: "calorie-csv-export-failure" },
+        mutationFn: () => trpc.calories.allRecords.query(),
+    }));
     const importItemsMutation = createMutation(() => ({
         meta: { failureShownIn: "calorie-csv-failure" },
         mutationFn: (rows: RouterInputs["calories"]["importItems"]["rows"]) =>
@@ -567,7 +572,7 @@
         {#if itemsView.current}
             <CalorieCsvControls
                 {items}
-                onExportRecords={() => trpc.calories.allRecords.query()}
+                onExportRecords={() => exportRecordsMutation.mutateAsync()}
                 onImportItems={(rows) => importItemsMutation.mutateAsync(rows)}
                 onImportRecords={(rows) =>
                     importRecordsMutation.mutateAsync(rows)}

@@ -36,6 +36,7 @@
 
     let { items, onExportRecords, onImportItems, onImportRecords }: Props =
         $props();
+    let section = $state<HTMLElement>();
     type Rows = RouterInputs["calories"]["importRecords"]["rows"];
     type ItemRows = RouterInputs["calories"]["importItems"]["rows"];
     type ImportState =
@@ -74,6 +75,18 @@
                     : "CSVファイルを確認し、選び直してください"
             }`,
         };
+    }
+
+    // pyfltr: allow-comment — 応答を待つ間に別の欄や画面の別の場所へ移った利用者の表示は動かさない。その時の失敗は、送信側の`meta.failureShownIn`が共通の通知で伝える。
+    function revealResult(element: HTMLElement) {
+        if (!section) return;
+        const { top, bottom } = section.getBoundingClientRect();
+        const focused = document.activeElement;
+        const leftSection =
+            top >= window.innerHeight ||
+            bottom <= 0 ||
+            (focused !== document.body && !section.contains(focused));
+        if (!leftSection) element.scrollIntoView({ block: "nearest" });
     }
 
     function download(csv: string, filename: string) {
@@ -187,7 +200,11 @@
     }
 </script>
 
-<section class={cardClass} aria-labelledby="calorie-csv-title">
+<section
+    bind:this={section}
+    class={cardClass}
+    aria-labelledby="calorie-csv-title"
+>
     <h2 id="calorie-csv-title" class="mb-3 {sectionTitleClass}">CSV</h2>
     <p class="mb-3 {leadTextClass}">
         移行時は品目CSVを先に取り込み、その後に記録CSVを取り込んでください。
@@ -244,16 +261,19 @@
         <BusyIndicator {busy} label="取り込み中" />
     </div>
     {#if exportState.kind === "failure"}<p
-            class="mt-3 {errorTextClass}"
+            {@attach revealResult}
+            id="calorie-csv-export-failure"
+            class="mt-3 scroll-my-4 {errorTextClass}"
             role="alert"
         >
             {exportState.message}
         </p>{/if}
     {#if resultMessage}<p
+            {@attach revealResult}
             id={importState.kind === "failure"
                 ? "calorie-csv-failure"
                 : undefined}
-            class="mt-3 {importState.kind === 'failure'
+            class="mt-3 scroll-my-4 {importState.kind === 'failure'
                 ? errorTextClass
                 : leadTextClass}"
             role={importState.kind === "failure" ? "alert" : "status"}
