@@ -50,6 +50,7 @@ vi.mock("../api/lists", async (importOriginal) => {
   return {
     ...actual,
     mergeLists: vi.fn(async () => {}),
+    deleteList: vi.fn(async () => {}),
     listLists: vi.fn(async () => [{ id: 1, title: "仕事" }]),
   };
 });
@@ -391,28 +392,44 @@ describe("MCPツール", () => {
     }
   });
 
-  it("リスト統合はタスクと定期TODOを含む3資源を通知する", async () => {
-    const { client, server } = await createClient({
-      token: "test-token",
-      clientId: "test-client",
-      scopes: [],
-      extra: { userId: 42 },
-    });
-    try {
-      await client.callTool({
-        name: "lists.merge",
-        arguments: { sourceListId: 1, targetListId: 2 },
+  it.each([
+    {
+      label: "統合はリスト・タスク・定期TODO",
+      name: "lists.merge",
+      args: { sourceListId: 1, targetListId: 2 },
+      events: [
+        SSE_EVENTS.listsUpdated,
+        SSE_EVENTS.tasksUpdated,
+        SSE_EVENTS.schedulesUpdated,
+      ],
+    },
+    {
+      label: "削除はリスト・定期TODO",
+      name: "lists.delete",
+      args: { listId: 1 },
+      events: [SSE_EVENTS.listsUpdated, SSE_EVENTS.schedulesUpdated],
+    },
+  ])(
+    "リストの操作が変える資源をすべて通知する（$label）",
+    async ({ name, args, events }) => {
+      vi.mocked(sendEvent).mockClear();
+      const { client, server } = await createClient({
+        token: "test-token",
+        clientId: "test-client",
+        scopes: [],
+        extra: { userId: 42 },
       });
-      expect(vi.mocked(sendEvent).mock.calls).toEqual([
-        [42, SSE_EVENTS.listsUpdated, null],
-        [42, SSE_EVENTS.tasksUpdated, null],
-        [42, SSE_EVENTS.schedulesUpdated, null],
-      ]);
-    } finally {
-      await client.close();
-      await server.close();
-    }
-  });
+      try {
+        await client.callTool({ name, arguments: args });
+        expect(vi.mocked(sendEvent).mock.calls).toEqual(
+          events.map((event) => [42, event, null]),
+        );
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    },
+  );
 
   it("存在しないリストへの追加は内部識別子を公開せず表示文言を返す", async () => {
     const { client, server } = await createClient({

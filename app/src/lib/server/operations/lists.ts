@@ -34,7 +34,7 @@ export const lists = {
   ) {
     await api.deleteList(ctx.userId, input.listId);
 
-    notify(ctx, [SSE_EVENTS.listsUpdated]);
+    notify(ctx, [SSE_EVENTS.listsUpdated, SSE_EVENTS.schedulesUpdated]);
     return { success: true as const };
   },
 

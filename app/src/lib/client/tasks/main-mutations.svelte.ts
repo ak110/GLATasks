@@ -33,6 +33,12 @@ export function createMainMutations(
 ) {
   const refreshTasks = () =>
     invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
+  // pyfltr: allow-comment — リストの構成や状態の変更ではタスクの更新日時が変わらず、差分の取得に現れないため、全件を取り直す。
+  const refreshAfterListChange = async () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.lists });
+    await resetActiveTasks();
+    await refreshTasks();
+  };
   const restoreTaskMutation = createMutation(() => ({
     mutationFn: (input: RouterInputs["tasks"]["restore"]) =>
       trpc.tasks.restore.mutate(input),
@@ -154,7 +160,7 @@ export function createMainMutations(
   const deleteListMutation = createMutation(() => ({
     mutationFn: (listId: RouterInputs["lists"]["delete"]["listId"]) =>
       trpc.lists.delete.mutate({ listId }),
-    onSuccess: refreshTasks,
+    onSuccess: refreshAfterListChange,
   }));
 
   const renameListMutation = createMutation(() => ({
@@ -166,13 +172,13 @@ export function createMainMutations(
   const archiveListMutation = createMutation(() => ({
     mutationFn: (listId: RouterInputs["lists"]["archive"]["listId"]) =>
       trpc.lists.archive.mutate({ listId }),
-    onSuccess: refreshTasks,
+    onSuccess: refreshAfterListChange,
   }));
 
   const unarchiveListMutation = createMutation(() => ({
     mutationFn: (listId: RouterInputs["lists"]["unarchive"]["listId"]) =>
       trpc.lists.unarchive.mutate({ listId }),
-    onSuccess: refreshTasks,
+    onSuccess: refreshAfterListChange,
   }));
 
   const clearListMutation = createMutation(() => ({
@@ -187,10 +193,8 @@ export function createMainMutations(
     mutationFn: (input: RouterInputs["lists"]["merge"]) =>
       trpc.lists.merge.mutate(input),
     onSuccess: async () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.lists });
-      queryClient.invalidateQueries({ queryKey: queryKeys.schedules });
-      await resetActiveTasks();
-      await refreshTasks();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.schedules });
+      await refreshAfterListChange();
     },
   }));
 
