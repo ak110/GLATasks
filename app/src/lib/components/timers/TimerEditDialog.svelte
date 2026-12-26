@@ -184,6 +184,10 @@
             if (saved && unchanged) onClose();
             return;
         }
+        showTimeError();
+    }
+
+    function showTimeError() {
         timeError =
             localTimerMode === "alarm"
                 ? "目標時刻を入力してください。"
@@ -197,11 +201,15 @@
         if (formEl && !formEl.reportValidity()) return;
         const baseSeconds =
             localTimerMode === "countdown"
-                ? (parseTimeInput(localBaseTime) ?? undefined)
+                ? parseTimeInput(localBaseTime)
                 : undefined;
+        if (baseSeconds === null) {
+            showTimeError();
+            return;
+        }
         onSaveAsDefault({
             ringSeconds: localRingSeconds,
-            baseSeconds: baseSeconds,
+            baseSeconds,
             adjustMinutes: localAdjustMinutes,
             mode: localTimerMode,
         });

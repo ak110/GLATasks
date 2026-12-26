@@ -664,7 +664,7 @@ test.describe("timers", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("数値入力欄の未入力・範囲外はブラウザ側の検証で送信が止まる", async ({
+  test("入力欄の未入力・範囲外は送信も既定値の保存も止まる", async ({
     page,
   }) => {
     const timerName = `入力検証_${uniqueTestName("e2e")}`;
@@ -720,6 +720,18 @@ test.describe("timers", () => {
           (el: HTMLInputElement) => el.validity.rangeUnderflow,
         ),
       ).toBe(true);
+
+      await adjustInput.fill("10");
+      const baseInput = page.getByTestId("timer-base-time-input");
+      const baseTimeError = page.getByRole("alert");
+      for (const value of ["5分", "", "100:00:00"]) {
+        await baseInput.fill(value);
+        await expect(baseTimeError).toHaveCount(0);
+        await page.click('[data-testid="timer-save-default-btn"]');
+        await expect(baseTimeError).toContainText("ベース時間は");
+        await expect(baseInput).toBeFocused();
+        await expect(baseInput).toHaveValue(value);
+      }
 
       expect(trpcMutationCount).toBe(0);
     } finally {

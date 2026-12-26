@@ -54,6 +54,53 @@ describe("TimerEditDialog", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["ベース時間を読み取れない間は送らず、直すと鳴らす時間と一緒に送る", false],
+    ["アラームの既定値は、ベース時間を読み取れなくても送る", true],
+  ])("既定値の保存: %s", async (_label, alarm) => {
+    const onSaveAsDefault = vi.fn();
+    render(TimerEditDialog, {
+      props: {
+        draftKey: "timer-default",
+        open: true,
+        mode: "create" as const,
+        ephemeral: false,
+        name: "",
+        timerMode: "countdown" as const,
+        baseSeconds: 300,
+        targetMinutes: null,
+        adjustMinutes: 1,
+        ringSeconds: 3,
+        onSubmit: vi.fn(),
+        onClose: vi.fn(),
+        onSaveAsDefault,
+      },
+    });
+    const input = (testId: string, value: string) =>
+      fireEvent.input(screen.getByTestId(testId), { target: { value } });
+    const save = () =>
+      fireEvent.click(screen.getByTestId("timer-save-default-btn"));
+    await input("timer-ring-seconds-input", "120");
+    await input("timer-base-time-input", "5分");
+    if (alarm) {
+      await fireEvent.click(screen.getByTestId("timer-mode-alarm"));
+      await save();
+      expect(onSaveAsDefault).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ mode: "alarm", ringSeconds: 120 }),
+      );
+      return;
+    }
+    await save();
+    expect(onSaveAsDefault).not.toHaveBeenCalled();
+    expect(screen.getByTestId("timer-base-time-input")).toBeInvalid();
+
+    await input("timer-base-time-input", "00:05:00");
+    await save();
+    expect(onSaveAsDefault).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ baseSeconds: 300, ringSeconds: 120 }),
+    );
+  });
+
   it("閉じて開き直すと、追加の種類ごとに書きかけを戻し、保存すると消す", async () => {
     localStorage.clear();
     setDraftUser(1);
