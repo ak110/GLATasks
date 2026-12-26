@@ -338,6 +338,7 @@
         try {
             const result = await updateTaskMutation.mutateAsync({
                 taskId,
+                moveToTitle: listTitle(Number(data.moveTo)),
                 input: {
                     listId,
                     text: data.text,
@@ -551,6 +552,7 @@
         try {
             await updateTaskMutation.mutateAsync({
                 taskId,
+                moveToTitle: listTitle(targetListId),
                 input: {
                     listId: state.selectedListId,
                     moveTo: targetListId,

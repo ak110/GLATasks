@@ -24,6 +24,7 @@ export type OperationDraft =
   | {
       kind: "task.update";
       target: number;
+      moveToTitle?: string;
       input: Omit<RouterInputs["tasks"]["update"], SendFields | "taskId">;
       base: TaskBase;
     }

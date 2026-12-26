@@ -23,7 +23,7 @@ type TaskCreateRequest = Pick<
 > & { queueable: boolean; draft: DraftSubmission };
 type TaskUpdateRequest = Pick<
   Extract<OperationDraft, { kind: "task.update" }>,
-  "input" | "base"
+  "input" | "base" | "moveToTitle"
 > & { taskId: number; draft?: DraftSubmission };
 
 export function createMainMutations(
@@ -122,11 +122,18 @@ export function createMainMutations(
 
   const updateTaskMutation = createMutation(() => ({
     networkMode: "always" as const,
-    mutationFn: ({ taskId, input, base, draft }: TaskUpdateRequest) =>
+    mutationFn: ({
+      taskId,
+      input,
+      base,
+      draft,
+      moveToTitle,
+    }: TaskUpdateRequest) =>
       trackTaskWrite([taskId], () =>
         outbox.submit({
           kind: "task.update",
           target: taskId,
+          moveToTitle,
           input,
           base,
           draft,

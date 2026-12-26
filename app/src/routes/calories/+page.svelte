@@ -201,6 +201,7 @@
                     outbox.resolveId(recordId),
                     recordBase(previous.record),
                     previous.openedAt,
+                    input,
                 ),
                 view: recordView(input),
                 draft: previous.draft,
