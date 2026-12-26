@@ -22,6 +22,58 @@ describeDb("タイマーAPIの状態遷移", () => {
   afterEach(() => vi.useRealTimers());
   afterAll(async () => cleanupFixtures(userIds));
 
+  it.each([
+    {
+      targetMinutes: 600,
+      settings: { mode: "alarm" as const, tzOffsetMinutes: 540 },
+    },
+    {
+      targetMinutes: 630,
+      settings: { mode: "alarm" as const, tzOffsetMinutes: 540 },
+    },
+    { targetMinutes: 630, settings: { tzOffsetMinutes: 540 } },
+    { targetMinutes: 630, settings: {} },
+  ])(
+    "動作中に名前と目標時刻を保存するとその時刻に満了する: %o",
+    async ({ targetMinutes, settings }) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const midnight = Date.parse("2026-01-01T00:00:00Z");
+      vi.setSystemTime(midnight);
+      const userId = await createFixtureUser();
+      userIds.push(userId);
+      await createTimer({
+        userId,
+        name: "アラーム",
+        mode: "alarm",
+        targetMinutes: 600,
+        tzOffsetMinutes: 540,
+        baseSeconds: 0,
+        adjustMinutes: 1,
+        ringSeconds: 1,
+        ephemeral: false,
+      });
+      const read = async () => (await listTimers(userId)).timers[0];
+      const { id } = await read();
+      vi.setSystemTime(midnight + 30 * 60_000);
+      await updateTimer(userId, id, {
+        name: "変更後",
+        targetMinutes,
+        ...settings,
+      });
+      expect(await read()).toMatchObject({
+        name: "変更後",
+        running: true,
+        remainingSeconds: (targetMinutes - 570) * 60,
+        startedAt: "2026-01-01T00:30:00.000Z",
+      });
+      const target = midnight + (targetMinutes - 540) * 60_000;
+      vi.setSystemTime(target - 1000);
+      expect((await read()).running).toBe(true);
+      vi.setSystemTime(target);
+      expect((await read()).expired).toBe(true);
+    },
+  );
+
   it("IDと逆順の表示を保ち、一覧と並べ替えが他の所有者のタイマーへ触れない", async () => {
     const userId = await createFixtureUser();
     const otherUserId = await createFixtureUser();

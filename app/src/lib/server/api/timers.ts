@@ -221,15 +221,24 @@ export async function updateTimer(
         updates.base_seconds = data.baseSeconds;
       if (data.targetMinutes !== undefined) {
         updates.target_minutes = data.targetMinutes;
-        if (
-          (data.mode ?? timer.mode) === "alarm" &&
-          data.tzOffsetMinutes !== undefined
-        ) {
-          updates.remaining_seconds = calcAlarmRemainingSeconds(
-            data.targetMinutes,
-            data.tzOffsetMinutes,
-            now.getTime(),
-          );
+        if (timer.mode === "alarm") {
+          let offset = data.tzOffsetMinutes;
+          if (offset === undefined && state.kind === "running") {
+            if (timer.target_minutes === null)
+              throw new ApiError("alarm_missing_params");
+            const deadline = new Date(
+              state.startedAt.getTime() + state.remainingSeconds * 1000,
+            );
+            offset =
+              timer.target_minutes -
+              (deadline.getUTCHours() * 60 + deadline.getUTCMinutes());
+          }
+          if (offset !== undefined)
+            updates.remaining_seconds = calcAlarmRemainingSeconds(
+              data.targetMinutes,
+              offset,
+              now.getTime(),
+            );
         }
       }
     }
@@ -237,7 +246,7 @@ export async function updateTimer(
       const seconds = updates.remaining_seconds;
       const next =
         state.kind === "running"
-          ? { ...state, remainingSeconds: seconds }
+          ? initialTimerState(seconds, now)
           : transitionTimer(state, { kind: "set", seconds }, now);
       Object.assign(updates, timerStateColumns(next));
     }

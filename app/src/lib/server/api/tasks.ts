@@ -397,7 +397,7 @@ function taskStatusFilter(showType: ShowType) {
 }
 
 function matchingTaskFilter(query: string, showType: ShowType) {
-  const pattern = `%${query.replace(/[%_]/g, "\\$&")}%`;
+  const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   return and(taskStatusFilter(showType), like(tasks.text, pattern));
 }
 
