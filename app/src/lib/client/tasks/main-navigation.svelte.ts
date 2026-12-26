@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { SvelteURLSearchParams } from "svelte/reactivity";
 import { queryKeys } from "#lib/client/query-options.ts";
 import type { ShowType } from "#lib/schemas.ts";
@@ -133,6 +134,8 @@ export function createMainNavigation(
   async function changeShowType(type: ShowType) {
     state.showType = type;
     state.updatedTaskIds.clear();
+    // pyfltr: allow-comment — 画面が前の表示範囲の一覧を参照している間に取り直すと、もう表示しない一覧の失敗まで通知される。
+    await tick();
     await queryClient.invalidateQueries({ queryKey: queryKeys.lists });
     normalize();
   }

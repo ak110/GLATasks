@@ -141,7 +141,10 @@ test("Query通知: 320pxでリストを開いた後に表示範囲を変えて�
     .filter({ hasText: "リストを取得できませんでした" });
   await advanceClockUntilVisible(page, failure, 1_000);
   await expect(failure.getByRole("button", { name: "再試行" })).toBeVisible();
-  await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  // pyfltr: allow-comment — 通知は5秒で自動的に消える。消えるのを待って合格にしない。
+  await expect(page.getByTestId("toast-error")).toHaveCount(0, {
+    timeout: 1_000,
+  });
 });
 
 test("Query通知: viewportだけの切替でも可視inlineへ通知を集約する", async ({
