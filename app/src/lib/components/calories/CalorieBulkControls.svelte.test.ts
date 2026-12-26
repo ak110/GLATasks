@@ -189,3 +189,68 @@ describe("送信後も欄に残る条件の、未保存の入力が無いとみ�
     },
   );
 });
+
+describe("品目表にない品目名の送信", () => {
+  it.each(["create", "delete"] as const)(
+    "%sは理由を示して品目欄へ戻し、直すと送信できる",
+    async (kind) => {
+      const onBulkCreate = vi.fn().mockResolvedValue({ added: 1 });
+      render(CalorieBulkControls, {
+        items: [{ id: 1, name: "別の食品" }],
+        onBulkCreate,
+        onBulkDelete: vi.fn(),
+      });
+      await submit(kind);
+      const form = screen.getByTestId(`calorie-bulk-${kind}-form`);
+      const field = within(form).getByLabelText("品目");
+      expect(within(form).getByRole("alert")).toHaveTextContent(
+        "品目表にある品目を選んでください。",
+      );
+      expect(field).toHaveFocus();
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(
+        "品目表にある品目を選んでください。",
+      );
+      expect(onBulkCreate).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      await fireEvent.input(field, { target: { value: "別の食品" } });
+      expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
+      await fireEvent.submit(form);
+      if (kind === "create") expect(onBulkCreate).toHaveBeenCalledOnce();
+      else expect(screen.getByRole("dialog")).toBeVisible();
+    },
+  );
+});
+
+describe("一括操作の失敗の原因", () => {
+  it.each(["create", "delete"] as const)(
+    "%sの通信失敗と入力の検証エラーを日本語で示す",
+    async (kind) => {
+      const invalid = Object.assign(new Error('[{"code":"custom"}]'), {
+        data: {
+          validationIssues: [{ message: "終了日は開始日以降にしてください。" }],
+        },
+      });
+      const send = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockRejectedValueOnce(invalid);
+      render(CalorieBulkControls, {
+        items: [{ id: 1, name: "食品" }],
+        onBulkCreate: send,
+        onBulkDelete: send,
+      });
+      for (const cause of [
+        "通信に失敗しました",
+        "終了日は開始日以降にしてください",
+      ]) {
+        await submit(kind);
+        if (kind === "delete") await confirmDelete();
+        await expectResult(
+          `${cause}。反映されたか記録の一覧を確認してから、再操作してください`,
+        );
+      }
+    },
+  );
+});

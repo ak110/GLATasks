@@ -1,6 +1,7 @@
 <script lang="ts">
     import {
         cardClass,
+        errorTextClass,
         inputClass,
         labelTextClass,
         leadTextClass,
@@ -10,6 +11,7 @@
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
+    import { describeErrorCause } from "#lib/client/ui/extract-error-message.ts";
     import { getDeviceTimeZone } from "#lib/date-time.ts";
 
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
@@ -40,6 +42,11 @@
     let deleteStart = $state("");
     let deleteEnd = $state("");
     let deleteItemName = $state("");
+    let createItemError = $state("");
+    let deleteItemError = $state("");
+    let createItemEl = $state<HTMLInputElement>();
+    let deleteItemEl = $state<HTMLInputElement>();
+    const ITEM_ERROR = "品目表にある品目を選んでください。";
     let savedCreate = $state({
         start: "",
         end: "",
@@ -89,6 +96,8 @@
         if (createState.kind === "sending") return;
         const item = findItem(createItemName);
         const quantity = Number(createQuantity);
+        createItemError = item ? "" : ITEM_ERROR;
+        if (!item) createItemEl?.focus();
         if (!item || !Number.isInteger(quantity) || quantity < 0) return;
         const input = {
             startDate: toApiDate(createStart),
@@ -116,7 +125,7 @@
         } catch (error) {
             createState = {
                 kind: "failure",
-                message: `${error instanceof Error ? error.message : typeof error === "string" ? error : "一括追加に失敗しました"}。反映されたか記録の一覧を確認してから、再操作してください`,
+                message: `${describeErrorCause(error)}。反映されたか記録の一覧を確認してから、再操作してください`,
             };
         } finally {
             if (
@@ -132,7 +141,11 @@
         event.preventDefault();
         if (deleteState.kind === "sending") return;
         const item = findItem(deleteItemName);
-        if (!item) return;
+        deleteItemError = item ? "" : ITEM_ERROR;
+        if (!item) {
+            deleteItemEl?.focus();
+            return;
+        }
         deleteState = {
             kind: "confirm",
             itemName: deleteItemName,
@@ -164,7 +177,7 @@
         } catch (error) {
             deleteState = {
                 kind: "failure",
-                message: `${error instanceof Error ? error.message : typeof error === "string" ? error : "一括削除に失敗しました"}。反映されたか記録の一覧を確認してから、再操作してください`,
+                message: `${describeErrorCause(error)}。反映されたか記録の一覧を確認してから、再操作してください`,
             };
         } finally {
             if (
@@ -210,7 +223,7 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 {labelTextClass}">
+        <label class="grid content-start gap-1 {labelTextClass}">
             時刻
             <input
                 bind:value={createTime}
@@ -220,17 +233,32 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 {labelTextClass}">
-            品目
-            <input
-                bind:value={createItemName}
-                data-clean-value={savedCreate.itemName}
-                list="calorie-bulk-item-options"
-                required
-                autocomplete="off"
-                class={inputClass}
-            />
-        </label>
+        <div>
+            <label class="grid gap-1 {labelTextClass}">
+                品目
+                <input
+                    bind:value={createItemName}
+                    bind:this={createItemEl}
+                    oninput={() => (createItemError = "")}
+                    aria-invalid={createItemError ? "true" : undefined}
+                    aria-describedby={createItemError
+                        ? "calorie-bulk-create-item-error"
+                        : undefined}
+                    data-clean-value={savedCreate.itemName}
+                    list="calorie-bulk-item-options"
+                    required
+                    autocomplete="off"
+                    class={inputClass}
+                />
+            </label>
+            {#if createItemError}<p
+                    id="calorie-bulk-create-item-error"
+                    role="alert"
+                    class="mt-1 {errorTextClass}"
+                >
+                    {createItemError}
+                </p>{/if}
+        </div>
         <label class="grid gap-1 {labelTextClass}">
             数量
             <input
@@ -286,18 +314,33 @@
                 class={inputClass}
             />
         </label>
-        <label class="grid gap-1 {labelTextClass}">
-            品目
-            <input
-                bind:value={deleteItemName}
-                data-clean-value={savedDelete.itemName}
-                list="calorie-bulk-item-options"
-                required
-                autocomplete="off"
-                class={inputClass}
-            />
-        </label>
-        <div class="flex items-end gap-2">
+        <div>
+            <label class="grid gap-1 {labelTextClass}">
+                品目
+                <input
+                    bind:value={deleteItemName}
+                    bind:this={deleteItemEl}
+                    oninput={() => (deleteItemError = "")}
+                    aria-invalid={deleteItemError ? "true" : undefined}
+                    aria-describedby={deleteItemError
+                        ? "calorie-bulk-delete-item-error"
+                        : undefined}
+                    data-clean-value={savedDelete.itemName}
+                    list="calorie-bulk-item-options"
+                    required
+                    autocomplete="off"
+                    class={inputClass}
+                />
+            </label>
+            {#if deleteItemError}<p
+                    id="calorie-bulk-delete-item-error"
+                    role="alert"
+                    class="mt-1 {errorTextClass}"
+                >
+                    {deleteItemError}
+                </p>{/if}
+        </div>
+        <div class="flex items-start gap-2 sm:pt-7">
             <Button
                 type="submit"
                 variant="danger"

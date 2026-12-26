@@ -16,10 +16,7 @@
         parseCalorieItemsCsv,
         parseCalorieRecordsCsv,
     } from "#lib/calorie-csv.ts";
-    import {
-        extractErrorMessage,
-        isNetworkError,
-    } from "#lib/client/ui/extract-error-message.ts";
+    import { describeErrorCause } from "#lib/client/ui/extract-error-message.ts";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
 
     type Item = RouterOutputs["calories"]["items"][number];
@@ -68,16 +65,10 @@
             : "",
     );
 
-    function describeCause(error: unknown): string {
-        if (typeof error === "string") return error;
-        if (isNetworkError(error)) return "通信に失敗しました";
-        return extractErrorMessage(error).replace(/。$/, "");
-    }
-
     function showError(error: unknown, sent = false) {
         importState = {
             kind: "failure",
-            message: `${describeCause(error)}。${
+            message: `${describeErrorCause(error)}。${
                 sent
                     ? "反映されたか記録・品目の一覧を確認してから、再操作してください"
                     : "CSVファイルを確認し、選び直してください"
@@ -190,7 +181,7 @@
         } catch (error) {
             exportState = {
                 kind: "failure",
-                message: `${describeCause(error)}。時間をおいて再取得するには、記録をエクスポートしてください`,
+                message: `${describeErrorCause(error)}。時間をおいて再取得するには、記録をエクスポートしてください`,
             };
         }
     }

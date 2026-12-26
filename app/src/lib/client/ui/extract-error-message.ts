@@ -36,3 +36,10 @@ export function extractErrorMessage(error: unknown): string {
 
   return error.message || FALLBACK_MESSAGE;
 }
+
+// pyfltr: allow-comment — 後ろに次の操作を続ける文面のため、文末の句点を付けずに原因だけを返す。
+export function describeErrorCause(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (isNetworkError(error)) return "通信に失敗しました";
+  return extractErrorMessage(error).replace(/。$/, "");
+}

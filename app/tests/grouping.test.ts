@@ -83,6 +83,21 @@ test.describe("ラベルと欄など一組のものが、次の組より近く�
       await expect(autoRecord).toBeVisible();
       await expectGroupsReadable(page, "カロリー");
 
+      for (const [kind, button] of [
+        ["create", "一括追加"],
+        ["delete", "一括削除"],
+      ]) {
+        const form = page.getByTestId(`calorie-bulk-${kind}-form`);
+        await form.getByLabel("開始日").fill("2026-08-01");
+        await form.getByLabel("終了日").fill("2026-08-01");
+        if (kind === "create") await form.getByLabel("時刻").fill("08:00");
+        await form.getByLabel("品目").fill("ない品目");
+        await form.getByRole("button", { name: button }).click();
+        await expect(form.getByRole("alert")).toBeVisible();
+        await expect(form.getByLabel("品目")).toBeFocused();
+      }
+      await expectGroupsReadable(page, "一括操作");
+
       const item = page.getByTestId("calorie-item-row");
       await openItemMenu(item);
       await item.getByRole("menuitem", { name: "編集" }).click();
