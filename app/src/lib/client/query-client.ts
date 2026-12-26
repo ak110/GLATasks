@@ -33,10 +33,10 @@ export const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
-      // svelte-query 6.2.3以降はSSR中もqueryを購読して取得を始める。
+      // svelte-query 6.2.3以降はSSR中もクエリーを購読して取得を始める。
       // サーバー上で取得が失敗すると、エラー処理の接続チェックがブラウザ専用API（document）へ触れて
       // Node.jsプロセスが例外終了するため、取得はブラウザでだけ行う。
-      // 個別にenabledを指定するqueryは、SSR時の初期状態で条件が偽になることを前提とする
+      // 個別にenabledを指定するクエリーは、SSR時の初期状態で条件が偽になることを前提とする
       enabled: browser,
       staleTime: 5 * 60 * 1000,
       gcTime: 10 * 60 * 1000,

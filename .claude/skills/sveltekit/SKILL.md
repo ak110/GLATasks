@@ -15,7 +15,7 @@ SvelteのマークアップとTailwindのクラス順はPrettierと両プラグ�
 
 変更先と利用側の動作をそろえるため、途中で対象が増えた場合も編集前に該当資料を全文読む。
 
-- 画面や画面の部品を足す・変える時は、同じ役割の見た目・動き・配置をそろえるため、`.claude/skills/sveltekit/references/style.md`「共通の部品と定義」から部品を選ぶ。スタイル、Tailwind、ダークモードでも同じ資料を読む
+- 画面やコンポーネントを足す・変える時は、同じ役割の見た目・動き・配置をそろえるため、`.claude/skills/sveltekit/references/style.md`「共通のコンポーネントと定義」から使うものを選ぶ。スタイル、Tailwind、ダークモードでも同じ資料を読む
 - ダイアログ、メニュー、バナー、添付表示では、フォーカスや重なり順を保つため`.claude/skills/sveltekit/references/dialogs.md`を読む
 - tRPC、operations、api、入出力スキーマ、SSEでは、入力・所有権・通知の仕様を合わせるため`.claude/skills/sveltekit/references/trpc.md`を読む
 - 画面状態、共有モジュール、ルーティング、rune、D&Dでは、状態とモジュールの共有方法をそろえるため`.claude/skills/sveltekit/references/client.md`を読む
@@ -24,7 +24,7 @@ SvelteのマークアップとTailwindのクラス順はPrettierと両プラグ�
 ## 共有スキーマとデータ
 
 ブラウザー、サーバー、Vite変換を経ないPlaywrightのいずれでも`app/src/lib/schemas.ts`を読み込める状態を保つ。
-CJSだけの依存を使うスキーマはserver専用ファイルに分け、Viteの`ssr.noExternal`も設定する。
+CJSだけの依存を使うスキーマはサーバー専用のファイルに分け、Viteの`ssr.noExternal`も設定する。
 分離例は`app/src/lib/server/schedule-schemas.ts`の冒頭コメントを参照する。
 
 ユーザー設定のスキーマを狭める時やJSON内のキーを変える時は、safeParseの失敗で設定全体が空として扱われるため、同じマイグレーションで既存設定を移行する。

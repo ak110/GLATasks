@@ -1,7 +1,7 @@
 /**
  * @fileoverview Zod バリデーションスキーマ定義と型エクスポート
  *
- * `TagInfo`・`TAG_COLOR_KEYS`・`TagColorKey` はここを正とし、`types.ts` はre-exportのみ行う。
+ * `TagInfo`・`TAG_COLOR_KEYS`・`TagColorKey` はここを正とし、`types.ts` は再エクスポートのみ行う。
  */
 
 import { z } from "zod";

@@ -23,8 +23,8 @@ jobs:
       run:
         shell: bash
     env:
-      # mise 等が GitHub API へアクセスする際の rate limit (403) 回避。
-      # container job では明示しないと secrets.GITHUB_TOKEN がコンテナへ渡らない
+      # mise 等が GitHub API へアクセスする際のレート制限（403）の回避。
+      # コンテナー内で動くジョブでは明示しないと secrets.GITHUB_TOKEN がコンテナへ渡らない
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,7 +139,7 @@ jobs:
       - name: Start stack (production profile)
         run: docker compose --profile=production up -d --wait
 
-      # 公開している疎通確認コマンド自体がproductionイメージで成立することを確かめる
+      # 公開している疎通確認コマンド自体が本番イメージで成立することを確かめる
       - name: Run healthcheck
         if: matrix.shard == null
         run: make healthcheck

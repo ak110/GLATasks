@@ -87,12 +87,12 @@ export type CleanupFixturesOptions = {
 };
 
 /**
- * 所有する利用者と、その子のfixtureを回収する。
+ * 所有する利用者と、その子のフィクスチャを回収する。
  *
- * 回収transactionはREAD COMMITTEDで実行する。
+ * 回収のトランザクションはREAD COMMITTEDで実行する。
  * MariaDBの`innodb_snapshot_isolation=ON`とREPEATABLE READでは、最初の読み取りで作った読み取りビューの後に
  * 別の接続が削除対象の行を更新すると、その行の削除が`ER_CHECKREAD`（1020）で失敗する。
- * 定期処理（`processSchedules`）は全リストの有効な予定を走査して更新するため、別の試験の実行がfixtureの予定を更新しうる。
+ * 定期処理（`processSchedules`）は全リストの有効な予定を走査して更新するため、別の試験の実行がフィクスチャの予定を更新しうる。
  * 回収は固定のuserIdの行を消すだけで読み取りビューの一貫性を必要としないため、文ごとに最新の行を読む分離レベルを使う。
  */
 export async function cleanupFixtures(

@@ -4,13 +4,13 @@
   },
   ".claude/skills/verify/run.sh": {
     ".cache直下には test-e2e が毎回削除する e2e-data などがあるため、verify- 接頭辞でそれらと名前を分ける。": 1,
-    "証拠はPlaywrightのコンテナーとホストの双方が読めるbind mount内（gitignore済みの.cache直下）に置く。": 1
+    "証拠はPlaywrightのコンテナーとホストの双方が読めるバインドマウント内（gitignore済みの.cache直下）に置く。": 1
   },
   "app/playwright.config.ts": {
-    "mouse 入力で setPointerCapture を伴う Pointer Events の自動駆動が": 1,
-    "モバイルブレークポイントの回帰検知用に viewport だけを Pixel 5 サイズへ": 1,
+    "マウス入力で setPointerCapture を伴う Pointer Events の自動駆動が": 1,
+    "モバイルブレークポイントの回帰検知用にビューポートだけを Pixel 5 サイズへ": 1,
     "安定しないため、入力経路は Desktop と同じものにそろえる。": 1,
-    "完全な mobile emulation（`devices[\"Pixel 5\"]`）下では Playwright の": 1,
+    "完全なモバイル端末のエミュレーション（`devices[\"Pixel 5\"]`）下では Playwright の": 1,
     "実タッチ入力での動作確認は Chrome DevTools のデバイスエミュレーション": 1,
     "等で手動検証する想定。": 1,
     "縮小した Desktop Chrome を使う。": 1
@@ -27,9 +27,9 @@
   },
   "app/src/lib/client/query-client.ts": {
     "Node.jsプロセスが例外終了するため、取得はブラウザでだけ行う。": 1,
-    "svelte-query 6.2.3以降はSSR中もqueryを購読して取得を始める。": 1,
+    "svelte-query 6.2.3以降はSSR中もクエリーを購読して取得を始める。": 1,
     "サーバー上で取得が失敗すると、エラー処理の接続チェックがブラウザ専用API（document）へ触れて": 1,
-    "個別にenabledを指定するqueryは、SSR時の初期状態で条件が偽になることを前提とする": 1
+    "個別にenabledを指定するクエリーは、SSR時の初期状態で条件が偽になることを前提とする": 1
   },
   "app/src/lib/client/query-sync.ts": {
     "TanStack Query はデータのない初回取得を invalidate 時に再利用する。": 1,
@@ -37,7 +37,7 @@
   },
   "app/src/lib/client/sse/connectivity-check.js": {
     "* * `/healthcheck` の応答を3区分に判定する。条件は上から順に評価し、1つの応答を1区分だけへ入れる。 * * - `\"healthy\"`: HTTP 200・`application/json`・本文の`status`が`\"ok\"` * - `\"unreachable\"`: 通信エラー・タイムアウト（`fetch`の例外）、511を除く5xx。 * 再読み込みしても画面を取得できず、Service Workerのオフライン画面かエラー画面へ移るため、再読み込みの理由にしない * - `\"intercepted\"`: 上記以外。リダイレクト、511（キャプティブポータル用）、5xx・1xx以外の非200、200の非JSONや`status`不一致、本文の解析失敗。 * キャプティブポータルなどが応答を横取りした状態で、再読み込みすると認証画面へ届く * * @param {typeof fetch} fetchFn 判定に使うfetch関数 * @returns {Promise<\"healthy\" | \"unreachable\" | \"intercepted\">} 判定結果": 1,
-    "* * 接続判定を起動する契機を登録する（多重起動はno-op）。 * 非表示中はポーリングを停止し、可視復帰時は即時にコールバックを呼ぶ。 * * @param {() => void | Promise<void>} onTrigger 接続判定を起動するコールバック * @param {{ intervalMs?: number, immediate?: boolean }} [options] * `intervalMs`はポーリング間隔（既定はアプリ本体の30秒）、`immediate`は登録直後（可視の場合）に1回呼ぶか * @returns {() => void} 全契機を解除する停止関数": 1,
+    "* * 接続判定を起動する契機を登録する（多重に起動しても何もしない）。 * 非表示中はポーリングを停止し、可視復帰時は即時にコールバックを呼ぶ。 * * @param {() => void | Promise<void>} onTrigger 接続判定を起動するコールバック * @param {{ intervalMs?: number, immediate?: boolean }} [options] * `intervalMs`はポーリング間隔（既定はアプリ本体の30秒）、`immediate`は登録直後（可視の場合）に1回呼ぶか * @returns {() => void} 全契機を解除する停止関数": 1,
     "* @type {(() => void) | null}": 1,
     "* @type {Response}": 1,
     "* @type {ReturnType<typeof setInterval> | null}": 1,
@@ -84,18 +84,18 @@
     "* * @fileoverview 定期TODOの繰り返しルール（RRULE文字列）から日本語の要約文を生成する * * `rrule@2.8.1` の `toText()` は英語専用のため使用しない。 * `ScheduleList.svelte` から呼び出す共有ロジックとして `#lib` 直下に配置し、 * サーバー・クライアント双方から参照できるようにする。": 1
   },
   "app/src/lib/schemas.ts": {
-    "* * @fileoverview Zod バリデーションスキーマ定義と型エクスポート * * `TagInfo`・`TAG_COLOR_KEYS`・`TagColorKey` はここを正とし、`types.ts` はre-exportのみ行う。": 1
+    "* * @fileoverview Zod バリデーションスキーマ定義と型エクスポート * * `TagInfo`・`TAG_COLOR_KEYS`・`TagColorKey` はここを正とし、`types.ts` は再エクスポートのみ行う。": 1
   },
   "app/src/lib/server/api/calories-crud.ts": {
     "* * MariaDBのエラーコードが一致するかを返す * * drizzle-ormはドライバーのエラーをDrizzleQueryErrorで包み、元のエラーを`cause`へ置くため、 * 包まれたエラーと元のエラーの両方を調べる。": 1
   },
   "app/src/lib/server/api/common.ts": {
     "SSOTは #lib/text-split.ts。サーバー・クライアント両方から参照されるため": 1,
-    "このファイルでは re-export のみとし、片側で再実装しない。": 1
+    "このファイルでは再エクスポートのみとし、片側で再実装しない。": 1
   },
   "app/src/lib/server/api/lists.ts": {
     "* * ユーザーの全リストについて、未完了（status=\"active\"または\"running\"）かつ kind=\"todo\" の * タスク件数を list_id ごとに集計する。 * * `listLists` のクエリ（lists 単独取得 + JS側フィルタ）とは別クエリとして扱う。 * 1クエリのJOIN + GROUP BYへ統合せず2クエリ構成とすることで、 * MySQLのGROUP BY厳格モードの影響を避ける。": 1,
-    "task行を FOR UPDATE でロックし、createAttachment 側の同一行ロックと": 1,
+    "タスクの行を FOR UPDATE でロックし、createAttachment 側の同一行ロックと": 1,
     "削除の冪等性は .claude/skills/add-trpc-procedure/SKILL.md「DB層の実装」に従う。": 1,
     "外部キーの RESTRICT に合わせ、子テーブルを先に削除する。": 1,
     "順序を揃えて競合を防ぐ。": 1
@@ -118,7 +118,7 @@
     "* * 未ログインで画面を開いた要求の転送先。ログイン・利用者登録の後に元の画面へ戻れるよう`returnTo`を付ける。 * * Chrome拡張のポップアップは`/share/ingest`を埋め込む。ログイン後にトップ画面へ移ると、 * 拡張からの埋め込みを許可しない画面になりブラウザーが表示を拒否するため、元の画面へ戻す。": 1
   },
   "app/src/lib/server/db-test-helpers.ts": {
-    "* * 所有する利用者と、その子のfixtureを回収する。 * * 回収transactionはREAD COMMITTEDで実行する。 * MariaDBの`innodb_snapshot_isolation=ON`とREPEATABLE READでは、最初の読み取りで作った読み取りビューの後に * 別の接続が削除対象の行を更新すると、その行の削除が`ER_CHECKREAD`（1020）で失敗する。 * 定期処理（`processSchedules`）は全リストの有効な予定を走査して更新するため、別の試験の実行がfixtureの予定を更新しうる。 * 回収は固定のuserIdの行を消すだけで読み取りビューの一貫性を必要としないため、文ごとに最新の行を読む分離レベルを使う。": 1
+    "* * 所有する利用者と、その子のフィクスチャを回収する。 * * 回収のトランザクションはREAD COMMITTEDで実行する。 * MariaDBの`innodb_snapshot_isolation=ON`とREPEATABLE READでは、最初の読み取りで作った読み取りビューの後に * 別の接続が削除対象の行を更新すると、その行の削除が`ER_CHECKREAD`（1020）で失敗する。 * 定期処理（`processSchedules`）は全リストの有効な予定を走査して更新するため、別の試験の実行がフィクスチャの予定を更新しうる。 * 回収は固定のuserIdの行を消すだけで読み取りビューの一貫性を必要としないため、文ごとに最新の行を読む分離レベルを使う。": 1
   },
   "app/src/lib/server/db.ts": {
     "* * 開発サーバーでプールを保持する`globalThis`上のキー。 * * 開発サーバーはコード更新のたびに同じNode.jsプロセスでこのモジュールを再評価し、`_db`を初期化する。 * プールをモジュールに保持すると再評価ごとに新しいプールが作成され、閉じられない旧プールの接続が * MariaDBの接続上限まで蓄積する。プールだけをモジュールの外へ保持して再評価後も再利用する。": 1
@@ -137,7 +137,7 @@
     "* * @fileoverview モジュールの再評価をまたいでサーバー状態と周期処理を保持する共通の所有機構 * * 開発サーバーはコード更新のたびに同じNode.jsプロセスでサーバーモジュールを再評価する。 * MCPセッション・SSE接続・OAuth認可コード・schedulerの状態をモジュール変数に置くと、 * 再評価前に開始した要求・接続が旧世代の表に残り、新世代の処理から到達できなくなる。 * * 本モジュールは、世代を越えて保持する状態（表・カウンター・フラグ）と周期タイマーだけを * `globalThis`上へ置き、業務処理は各モジュールの最新の評価に置く。 * 周期処理は名前ごとに1本のタイマーを保持し、モジュールが評価されるたびに呼び出す処理を * 最新の関数へ差し替えるため、再評価でタイマーが増えず、次の周期は更新後の処理を呼ぶ。 * 本番では各モジュールが1回だけ評価されるため、保持の有無で挙動は変わらない。 * DB接続プールは`db.ts`が同じ方針で保持する。": 1
   },
   "app/src/lib/server/schedule-schemas.ts": {
-    "* * @fileoverview 定期TODOスケジュール操作のZodスキーマ定義 * * `rrule`（RFC5545パーサー）はCJSモジュールでありnamed exportの解決がNode実行系 * （Vite変換を経ないPlaywright e2eテスト実行系など）に依存する。`#lib/schemas.ts` * は `attachment.test.ts` から直接importされVite変換を経ずにNodeへ読み込まれるため、 * `#lib/schemas.ts`へ `rrule` への依存を持ち込むと読み込みに失敗する。 * 本ファイルはサーバー側実装（`trpc.ts`・`api/schedules.ts`）専用とし、 * Vite SSR経由でのみ読み込まれる前提を維持することでこの制約を切り分ける。": 1
+    "* * @fileoverview 定期TODOスケジュール操作のZodスキーマ定義 * * `rrule`（RFC5545パーサー）はCJSモジュールであり名前付きエクスポートの解決がNode実行系 * （Vite変換を経ないPlaywright e2eテスト実行系など）に依存する。`#lib/schemas.ts` * は `attachment.test.ts` から直接インポートされVite変換を経ずにNodeへ読み込まれるため、 * `#lib/schemas.ts`へ `rrule` への依存を持ち込むと読み込みに失敗する。 * 本ファイルはサーバー側実装（`trpc.ts`・`api/schedules.ts`）専用とし、 * Vite SSR経由でのみ読み込まれる前提を維持することでこの制約を切り分ける。": 1
   },
   "app/src/lib/server/scheduler.ts": {
     "* * 真の時刻を、rruleへ渡す境界の表現へ変換する。 * * rruleは`tzid`を指定すると、プロセスの時刻帯の壁時計の時刻をUTCの成分に持つ日時で * 境界を受け取り、結果も同じ表現で返す（rruleのREADME「Important: Use UTC dates」）。 * 本番イメージは`TZ=Asia/Tokyo`で動くため、変換しないと発火予定が時差の分だけずれる。 * プロセスの時刻帯がUTCなら値は変わらない。": 1
@@ -155,7 +155,7 @@
   },
   "app/src/routes/+layout.server.ts": {
     "データ応答の`x-sveltekit-version`で、`version.json`の定期確認を待たず遷移時にも新しいバージョンを検知できる。": 1,
-    "パスを参照すると、SvelteKitは画面遷移のたびにこのloadを再実行してデータ応答を返す。": 1,
+    "パスを参照すると、SvelteKitは画面遷移のたびにこの`load`を再実行してデータ応答を返す。": 1,
     "開発サーバーは定期確認を行わないため、更新案内を表示させる経路はこの応答だけである。": 1
   },
   "app/src/routes/oauth/register/+server.ts": {
@@ -168,7 +168,7 @@
     "* SSEは応答の本文が終わらず、応答全体を受け取るAPIでは取得できないため、埋め込みヘッダーの確認から外す": 1
   },
   "app/tests/global-setup.ts": {
-    "* * @fileoverview テスト用ユーザーの作成と認証状態の保存 * * 開発用dev serverはHMRで頻繁に再読込される。ログインや登録のPOST後、 * サーバー側ではセッションCookieの設定が完了していても、HMRの再ビルド * 待ちでリダイレクト先ページへの遷移だけが10秒前後遅延し、`waitForURL` * がタイムアウトするケースがある。このため、各フェーズは「認証ページへ * 再遷移したときに非auth URLへリダイレクトされるか」を主たる成功判定と * するリトライループで堅牢化している。`waitForURL`のタイムアウトを * 単純に延ばすだけでは、Cookie設定済みにもかかわらず失敗と誤判定する * ケース（例: 登録成功後のリダイレクト待ちタイムアウト時に再度/auth/loginへ * 遷移すると認証済みとして/へリダイレクトされ、ログインフォームへのfillが失敗する） * を救済できないため、この設計を維持する必要がある。": 1
+    "* * @fileoverview テスト用ユーザーの作成と認証状態の保存 * * 開発サーバーはHMRで頻繁に再読込される。ログインや登録のPOST後、 * サーバー側ではセッションCookieの設定が完了していても、HMRの再ビルド * 待ちでリダイレクト先ページへの遷移だけが10秒前後遅延し、`waitForURL` * がタイムアウトするケースがある。このため、各フェーズは「認証ページへ * 再遷移したときに認証ページ以外のURLへリダイレクトされるか」を主たる成功判定と * するリトライループで堅牢化している。`waitForURL`のタイムアウトを * 単純に延ばすだけでは、Cookie設定済みにもかかわらず失敗と誤判定する * ケース（例: 登録成功後のリダイレクト待ちタイムアウト時に再度/auth/loginへ * 遷移すると認証済みとして/へリダイレクトされ、ログインフォームへのfillが失敗する） * を救済できないため、この設計を維持する必要がある。": 1
   },
   "app/tests/helpers/page-scroll.ts": {
     "ブラウザ内蔵AI APIはPlaywright同梱のChromiumに存在しないため、スタブを注入して開く": 1
@@ -185,8 +185,8 @@
     "SSE 接続が常時開いているため networkidle は利用できない": 1
   },
   "app/vite.config.ts": {
-    "Vite の既定の外部化判定では named export（rrulestr 等）を正しく解決できない": 1,
-    "Viteの変換パイプラインを通すことで interop を正しく機能させる。": 1,
+    "Vite の既定の外部化判定では名前付きエクスポート（rrulestr 等）を正しく解決できない": 1,
+    "Viteの変換パイプラインを通すことでCommonJSとESモジュールの相互運用を正しく機能させる。": 1,
     "rrule は \"exports\" フィールドを持たない CommonJS パッケージであり、": 1,
     "（SyntaxError: Named export 'rrulestr' not found）。noExternal で": 1
   },

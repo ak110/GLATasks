@@ -28,7 +28,7 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
 すべての`make`コマンドはプロジェクトルートから実行する
 （`app/`へ移動して実行すると`${PWD}`がずれてMakefile内のパス解決が誤動作する）。
 
-1. 本リポジトリをclone
+1. 本リポジトリをクローン
 2. `.env-example`を`.env`にコピーして環境変数を設定
 
    ```bash
@@ -54,7 +54,7 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
    make deploy
    ```
 
-### workspaceと型生成
+### ワークスペースと型生成
 
 作業レーンを起動する担当は、起動に使う `atk lane create --help` を開き、
 `--commands-file` の説明に `prepare_outputs` があることを確認する。
@@ -70,7 +70,7 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
 
 レーン以外の新しいworktreeでは `pnpm install --frozen-lockfile` で依存を導入し、
 `pnpm --dir app exec svelte-kit sync` で型を生成する。
-ルートの`pnpm run check`と`pnpm run test:unit`はアプリでsyncを実行してから検証する。
+ルートの`pnpm run check`と`pnpm run test:unit`はアプリで`sync`スクリプトを実行してから検証する。
 `pyfltr run <path>`でアプリの検証に該当するファイルを指定すると、`app-verify`が`svelte-kit sync`を一度呼び、`svelte-check`でアプリ全体の型を確認する。
 単体テストは、明示したテストファイルと、指定した実装ファイルを静的に参照するテストが選ばれたときだけ並行して実行する。
 たとえば`app/vitest.config.ts`だけを指定すると型の確認だけになり、Markdownだけを指定すると`app-verify`は起動しない。
@@ -78,7 +78,7 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
 対象なしの`pyfltr run`とCIでは全体を検証する。
 Vitestの起動時にはNode.jsのコンパイル結果を再利用する。
 V8でカバレッジを測るときは`NODE_DISABLE_COMPILE_CACHE=1`を指定する。
-静的import、動的import、mock指定は拡張子を含む`#lib`参照を使う。
+静的インポート、動的インポート、モック指定は拡張子を含む`#lib`参照を使う。
 
 ## 開発コマンド
 
@@ -94,7 +94,7 @@ e2eテスト（`make test-e2e`）は開発環境とは別のComposeプロジェ�
 試験は毎回空のDBから始まるため、必要なリスト・設定などのデータは試験自身が用意する。
 重い検証が並んでホストのCPUが足りなくなるのを防ぐため、pyfltrとホスト全体で共有する実行枠（同時に2つまで）が空くのを待ってからコンテナーを起動し、資源の回収が終わると枠を空ける。
 成功・失敗とも終了時に試験用の資源を回収し、途中で止まった前回の資源も次回の開始時に回収する。
-CI（`CI=true`）では実行枠を取らず、新しいデータ置き場で起動済みのproduction構成へそのまま接続する。
+CI（`CI=true`）では実行枠を取らず、新しいデータ置き場で起動済みの本番用の構成へそのまま接続する。
 開始時に自己署名証明書（`web/ssl/server.crt`と`server.key`）が無いか、同じプロジェクト名のコンテナーを別の作業ツリーが使っている場合は、`docker compose`を呼ぶ前に原因と直し方を示して止まる。
 
 ### worktreeで画面操作テストを動かす
@@ -105,7 +105,7 @@ CI（`CI=true`）では実行枠を取らず、新しいデータ置き場で起
 - 作業ツリーのディレクトリ名が、同じホストの他の作業ツリー（主作業ツリーの`glatasks`を含む）と重ならない。
   同名だとComposeのプロジェクト名が同じになり、開始時の`down --volumes`が互いの試験用の資源を消す。
   `atk lane create`の既定の作成先（`.claude/worktrees/process-wi-<番号>`）は満たす
-- Dockerが作業ツリーのパスを読める（`/tmp`配下のworktreeではbind mountが権限エラーになった事例がある）
+- Dockerが作業ツリーのパスを読める（`/tmp`配下のworktreeではバインドマウントが権限エラーになった事例がある）
 - worktreeで実行するのは`make test-e2e`とそれを使うverifyスキルに限る。
   公開ポートとDBの保存先が稼働中の環境と衝突するため、`make start`、`make deploy`、`make test-db`、`make test-backup`などは主作業ツリーで実行する
 
@@ -149,11 +149,11 @@ rm -rf .env web/openssl.cnf web/ssl
 遅延は要求を傍受せずに通信路で与える。
 隔離E2E構成では、Playwrightのコンテナーのネットワーク名前空間で`tc`の`netem`を使い、webコンテナー宛ての送信だけに遅延を加える。
 
-1. 比較するバージョンごとに作業ツリーを用意し、そのバージョンのproductionイメージを`docker build -t glatasks-measure:<バージョン> -f Dockerfile .`で作る
+1. 比較するバージョンごとに作業ツリーを用意し、そのバージョンの本番イメージを`docker build -t glatasks-measure:<バージョン> -f Dockerfile .`で作る
 2. 試験コードは全ての比較対象で同じ作業ツリーを使う。その`.env`に`COMPOSE_PROFILE=production`、
    `DB_CREDENTIAL=glatasks-measure`（試験専用）、`GLATASKS_IMAGE=glatasks-measure:<バージョン>`を設定する。
    `make test-e2e COMPOSE_EXTRA_PROFILES=ci E2E_GREP=<計測の試験>`で起動する。
-   `GLATASKS_IMAGE`を省くと`latest`で動くため、次の例の1行目でappのコンテナーのイメージを照合する
+   `GLATASKS_IMAGE`を省くと`latest`で動くため、次の例の1行目でappのコンテナーが、指定したバージョンのイメージで動いていることを確かめる
 3. `make test-e2e`と並行して、Playwrightのコンテナー（`<ディレクトリ名>-e2e-playwright-run-…`）とwebのコンテナー（`<ディレクトリ名>-e2e-web-1`）が現れるのを`docker ps`で待つ
 4. webのコンテナーのIPを、次の例の2行目の`docker inspect`で得る
 5. 起動の前に計測用の作業ツリーの`.cache/netem-ready`を消しておく。`tc`を含むイメージ（`mariadb:lts`など）の補助コンテナーを、`NET_ADMIN`の権限を付けてPlaywrightのコンテナーのネットワーク名前空間で起動し、web宛ての送信だけに遅延を設定する。全ての`tc`が成功した時だけ`.cache/netem-ready`を作る
@@ -187,11 +187,11 @@ TypeScriptのバージョンを6系に留める。
 `pnpm-workspace.yaml`の`updateConfig.ignoreDependencies`に`typescript`を指定し、`make update`の一括更新の対象から外している。
 上流の対応待ちでバージョンを据え置く依存は、手順書だけで管理せず、同じ設定で一括更新の対象から外す。
 
-この指定が適用されずに7系へ上がった場合は、rootを`pnpm add -D -w 'typescript@^6.0.3'`、appを`pnpm --dir app add -D 'typescript@^6.0.3'`で戻す。
-rootへの追加は`-w`を付けないとpnpmが`ERR_PNPM_ADDING_TO_ROOT`で拒否する。
+この指定が適用されずに7系へ上がった場合は、ルートを`pnpm add -D -w 'typescript@^6.0.3'`、appを`pnpm --dir app add -D 'typescript@^6.0.3'`で戻す。
+ルートへの追加は`-w`を付けないとpnpmが`ERR_PNPM_ADDING_TO_ROOT`で拒否する。
 両ツールがTypeScript 7へ対応した時点で本運用を解除し、TypeScript 7へ移行するときに`updateConfig.ignoreDependencies`から`typescript`を取り除く。
 公開版で次の2点が両方成り立つかで対応状況を判定する。
-上流のissueの終了や、版確認のスクリプトが例外を送出しないことだけでは対応済みと判定しない。
+上流のIssueの終了や、版確認のスクリプトが例外を送出しないことだけでは対応済みと判定しない。
 
 - `typescript-eslint`: `npm view @typescript-eslint/typescript-estree@latest peerDependencies`の`typescript`がTypeScript 7系を受け入れること。他のパッケージのpeerだけでは判定しない
 - `svelte-check`: 公開版のREADMEと隔離した環境での実行で、TypeScript 7だけを入れ、TypeScript 6を併存させず、専用のフラグも指定せずに動くこと
@@ -223,7 +223,7 @@ npm / PyPIレジストリへの悪意あるパッケージ公開に対し、次�
 
 - npmパッケージ: `pnpm-workspace.yaml`の`minimumReleaseAge: 1440`で公開から1日未満のインストールを禁止する
 - PyPIパッケージ: `pyproject.toml`の`[tool.uv]`節`exclude-newer = "1 day"`で公開から1日未満のインストールを禁止する
-- `pnpm install`は`--frozen-lockfile`を明示してロックファイル乖離時の再resolveを禁止する
+- `pnpm install`は`--frozen-lockfile`を明示してロックファイル乖離時の再解決を禁止する
 - GitHub Actionsの`uses:`はコミットSHAとバージョンコメントで固定する（`.github/workflows/`配下全ファイル）
 
 依存更新は`make update`を使う。
@@ -263,7 +263,7 @@ DBの接続資格情報はComposeとMakeの設定を使い、各テストとス�
 ### パスキーの配備設定
 
 サーバーの`.env`へ`WEBAUTHN_RP_ID`と`WEBAUTHN_ORIGINS`を設定してアプリを作り直す。
-`WEBAUTHN_RP_ID`は利用者がアクセスするホスト名（ポート・スキームなし）、`WEBAUTHN_ORIGINS`は許可するHTTPS originのカンマ区切り（末尾のスラッシュなし）とする。
+`WEBAUTHN_RP_ID`は利用者がアクセスするホスト名（ポート・スキームなし）、`WEBAUTHN_ORIGINS`は許可するHTTPSのオリジンのカンマ区切り（末尾のスラッシュなし）とする。
 例えば`https://tasks.example.com`で公開する場合は次の値を使う。
 
 ```dotenv
@@ -271,8 +271,8 @@ WEBAUTHN_RP_ID=tasks.example.com
 WEBAUTHN_ORIGINS=https://tasks.example.com
 ```
 
-本番の実際のホスト名とoriginは配備する人が指定する。
-受信HostからRP IDや許可originを決定しない。
+本番の実際のホスト名とオリジンは配備する人が指定する。
+受信HostからRP IDや許可するオリジンを決定しない。
 未設定の場合はパスキーを開始せず、パスワード認証は使い続けられる。
 登録後にRP IDを変更すると旧パスキーで認証できなくなるため、変更前にパスワードか復旧コードを確保する。
 開発構成の既定値は`localhost`と`https://localhost:38180`、隔離E2EとCIは`web`と`https://web`である。
@@ -307,7 +307,7 @@ Composeのmigrate、migrate-devとMakeは同じマイグレーションスクリ
 
 新規スキーマ変更は必ず`pnpm run db:generate`経由で生成する。
 `drizzle/migrations/meta/_journal.json`の`when`値（UNIXミリ秒）は直前エントリより大きくなければならない。
-別ブランチで生成したmigrationのmergeで順序が逆転する場合は、新しい側の`when`を再生成してからcommitする。
+別ブランチで生成したマイグレーションのマージで順序が逆転する場合は、新しい側の`when`を再生成してからコミットする。
 
 既存行の値の読み替え・初期値の設定が必要な場合は、生成されたマイグレーションファイルへ値変換のSQLを書き足す。
 `pnpm run db:generate`はスキーマ定義の差分からDDLのみを生成し、既存行の値をどう埋めるかを表現できないためである。
@@ -329,11 +329,11 @@ DBが半端な状態になった場合は`make sql`から`__drizzle_migrations`�
 
 ## CI/CD
 
-masterへのpushおよびPR時に`ci.yaml`が自動実行される（`.github/workflows/ci.yaml`参照）。
-masterへのpushで`docs/`配下に変更があれば`docs.yaml`ワークフローが[ドキュメントサイト運用](#ドキュメントサイト運用)の確認を経てGitHub Pagesへデプロイする。
+masterへのプッシュおよびPR時に`ci.yaml`が自動実行される（`.github/workflows/ci.yaml`参照）。
+masterへのプッシュで`docs/`配下に変更があれば`docs.yaml`ワークフローが[ドキュメントサイト運用](#ドキュメントサイト運用)の確認を経てGitHub Pagesへデプロイする。
 `release.yaml`は起動時の`master`のコミットにリリースタグを付け、そのタグをrefに指定して`deploy.yaml`を起動する。
-`integration`ジョブはproductionスタックで疎通・バックアップ復元・DBを検証し、0018のマイグレーション回帰試験（`make test-migrations`）も実行する。
-`e2e-*`ジョブは各自のproductionスタックでPlaywrightのシャードを1つずつ実行し、全ジョブでE2E全件を網羅する。
+`integration`ジョブは本番用の構成で疎通・バックアップ復元・DBを検証し、0018のマイグレーション回帰試験（`make test-migrations`）も実行する。
+`e2e-*`ジョブは各自の本番用の構成でPlaywrightのシャードを1つずつ実行し、全ジョブでE2E全件を網羅する。
 所要の長いファイルは`app/playwright.config.ts`の`longFileShards`で1番目と2番目に割り当て、残りと新しいファイルは3番目で実行する。
 CIでは失敗したケースを2回まで再試行して証拠を集め、再試行で通ったケースがあってもジョブを失敗にする（`failOnFlakyTests`）。再試行で通ったケースは原因を直す対象である。
 各ジョブの要約の「再試行で回復したE2Eのケース」に、回復したケースと通らなかったケースの件数、中断とテストに属さないエラーの有無、回復したケースの試行ごとの結果・所要が成否によらず出て、回復したケースは`::error`の注記にもなる。
@@ -342,17 +342,17 @@ CIでは失敗したケースを2回まで再試行して証拠を集め、再�
 
 ### 配備イメージの来歴を検証する
 
-`deploy.yaml`はGHCRにpushしたイメージのdigestにビルド来歴の証明を付けてから、そのdigestでアプリとマイグレーションを起動する。
-配備後はアプリの疎通と実行中のイメージがそのdigestに対応することを確かめる。
-リリース経由の配備では、成功した後にだけ対応するRelease本文へdigestと検証コマンドを追記する。
-単独で起動し、`update_release`を指定しない場合は、実行のジョブ要約でpush済みdigestと検証コマンドを確認できる。
+`deploy.yaml`はGHCRにプッシュしたイメージのダイジェストにビルド来歴の証明を付けてから、そのダイジェストでアプリとマイグレーションを起動する。
+配備後はアプリの疎通と実行中のイメージがそのダイジェストに対応することを確かめる。
+リリース経由の配備では、成功した後にだけ対応するRelease本文へダイジェストと検証コマンドを追記する。
+単独で起動し、`update_release`を指定しない場合は、実行のジョブ要約でプッシュ済みのダイジェストと検証コマンドを確認できる。
 
-リリース経由でも単独起動でも、pushが成功してdigestが正しい場合に限り、来歴発行に失敗すると同じ実行内で5秒待って一度だけ発行し直す。
-再試行で使うのは最初にpushしたdigestと起動時のソースSHAであり、イメージはビルドし直さない。
+リリース経由でも単独起動でも、プッシュが成功してダイジェストが正しい場合に限り、来歴発行に失敗すると同じ実行内で5秒待って一度だけ発行し直す。
+再試行で使うのは最初にプッシュしたダイジェストと起動時のソースSHAであり、イメージはビルドし直さない。
 
 [Deployの実行一覧](https://github.com/ak110/GLATasks/actions/workflows/deploy.yaml)で、対象のタグまたはコミットから起動した今回の実行を開く。
 `build-and-push`ジョブの`Record verification command`が成功していれば、来歴は発行済みである。
-成功していなければ、イメージのpush、digestの検証、来歴発行の順にログで停止箇所を確認する。
+成功していなければ、イメージのプッシュ、ダイジェストの検証、来歴発行の順にログで停止箇所を確認する。
 発行の成功を確認できなければ`deploy`に進まない。
 
 Releaseの作成に成功しても、今回の配備が成功したとは限らない。
@@ -360,7 +360,7 @@ Releaseの作成に成功しても、今回の配備が成功したとは限ら�
 Release本文に「最後に成功した配備の検証」があっても、それだけでは今回の配備結果は分からない。
 今回の結果がRelease本文に反映されたかは、同じ実行の`record-release-deployment`ジョブの成功で確認する。
 
-GitHub CLIで`gh auth login`を実行するか`GH_TOKEN`を設定してから、`IMAGE_DIGEST`に`sha256:`で始まるdigestを指定して検証する。
+GitHub CLIで`gh auth login`を実行するか`GH_TOKEN`を設定してから、`IMAGE_DIGEST`に`sha256:`で始まるダイジェストを指定して検証する。
 リリース経由ではタグのコミットを`SOURCE_COMMIT`に指定する。単独起動では`deploy.yaml`を起動したrefの実行時のコミットを指定する。
 
 ```bash

@@ -9,7 +9,7 @@ gitleaks = true
 colloquial-check = true
 colloquial-check-exclude = ["app/src/routes/timers/+page.svelte"]
 comment-check = true
-# 既定ではcommit時の`pyfltr fast`から外れ、違反がpush後のCIで初めて見つかるため含める。
+# 既定ではコミット時の`pyfltr fast`から外れ、違反がプッシュ後のCIで初めて見つかるため含める。
 comment-check-fast = true
 # JS/TS 系ツール（eslint / prettier / vitest / oxlint / biome）を一括で有効化する。
 javascript = true
@@ -25,7 +25,7 @@ actionlint-runner = "direct"
 # javascript ゲート経由で有効になるが、本プロジェクトでは未採用のため個別に無効化する。
 biome = false
 tsc = false
-# アプリのworkspaceで導入するVitestは、syncを含む公開スクリプトから実行する。
+# アプリのワークスペースで導入するVitestは、`sync`を含む公開スクリプトから実行する。
 vitest = false
 
 # pyfltr の除外パターン。eslint / prettier は独自の ignore 設定

@@ -80,7 +80,7 @@ export function serializeTags(value: TagInfo[]): string {
 }
 
 // SSOTは #lib/text-split.ts。サーバー・クライアント両方から参照されるため
-// このファイルでは re-export のみとし、片側で再実装しない。
+// このファイルでは再エクスポートのみとし、片側で再実装しない。
 export { splitTitle, splitNotes } from "#lib/text-split.ts";
 
 export async function touchListUpdated(

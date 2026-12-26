@@ -1,6 +1,6 @@
 # lycheeリンクチェッカーの設定。
 # SvelteKit規約でroot-relativeリンク（/manifest.webmanifest等）を必須とする
-# app/src/app.htmlはlychee側でbase解決ができないため除外する。
+# app/src/app.htmlはlychee側で基準パスの解決ができないため除外する。
 exclude_path = ["app/src/app.html"]
 
 # GitHubの文書表示ページがCIで503を返すため、共通文書3件は同じブランチ・パスの実体を検査する。

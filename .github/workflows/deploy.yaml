@@ -64,7 +64,7 @@ jobs:
           IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            printf 'pushしたイメージのdigestが不正: %q\n「Build and push Docker image to GHCR」の出力を確認する。\n' "$IMAGE_DIGEST" >&2
+            printf 'プッシュしたイメージのダイジェストが不正: %q\n「Build and push Docker image to GHCR」の出力を確認する。\n' "$IMAGE_DIGEST" >&2
             exit 1
           fi
 
@@ -110,7 +110,7 @@ jobs:
           command="gh attestation verify oci://ghcr.io/ak110/glatasks@${IMAGE_DIGEST} --repo ak110/GLATasks --signer-workflow ak110/GLATasks/.github/workflows/deploy.yaml --source-digest ${GITHUB_SHA}"
           printf 'command=%s\n' "$command" >> "$GITHUB_OUTPUT"
           {
-            printf '### GHCRへpushしたイメージの来歴\n\n'
+            printf '### GHCRへプッシュしたイメージの来歴\n\n'
             printf '%s\n\n' "GitHub APIへの認証が必要（\`gh auth login\` または \`GH_TOKEN\`）。"
             printf '%s\n' "\`\`\`bash" "$command" "\`\`\`"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -129,7 +129,7 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -p 22 aws.tqzh.tk >> ~/.ssh/known_hosts
 
-      # 開始時の後片付けは、途中で失敗したDeployが残した取得途中のレイヤーや古いイメージを回収してから始めるため。
+      # 開始時の後片付けは、途中で失敗したデプロイが残した取得途中のレイヤーや古いイメージを回収してから始めるため。
       # 稼働中のコンテナーが使うイメージは削除されないため、失敗時に従来のイメージで稼働を続けられる。
       - name: Deploy to aws.tqzh.tk
         env:
@@ -137,7 +137,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            printf '配備に渡されたdigestが不正: %q\nbuild-and-pushの「Build and push Docker image to GHCR」でpushの成否とdigestを確認する。\n' "$IMAGE_DIGEST" >&2
+            printf '配備に渡されたダイジェストが不正: %q\nbuild-and-pushの「Build and push Docker image to GHCR」でプッシュの成否とダイジェストを確認する。\n' "$IMAGE_DIGEST" >&2
             exit 1
           fi
           deploy_log="$(mktemp)"

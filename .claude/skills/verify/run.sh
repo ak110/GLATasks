@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-usage="使い方: run.sh <対象のcommit> <絶対パスの新規証拠ディレクトリ> <task-create|task-edit|timer|auth>"
+usage="使い方: run.sh <対象のコミット> <絶対パスの新規証拠ディレクトリ> <task-create|task-edit|timer|auth>"
 fail() {
   printf 'run.sh: %s\n次の操作: %s\n' "$1" "$2" >&2
   exit 2
@@ -16,15 +16,15 @@ fi
     "検証する作業ツリーの最上位へ移動してから実行してください。"
 head=$(git rev-parse HEAD)
 [[ "$1" == "$head" ]] ||
-  fail "対象のcommit $1 がHEAD $head と一致しません。" \
-    "第1引数に \"\$(git rev-parse HEAD)\" を渡すか、対象のcommitをチェックアウトしてください。"
+  fail "対象のコミット $1 がHEAD $head と一致しません。" \
+    "第1引数に \"\$(git rev-parse HEAD)\" を渡すか、対象のコミットをチェックアウトしてください。"
 [[ -z "$(git status --porcelain)" ]] ||
-  fail "作業ツリーに未commitの変更か未追跡のファイルがあります（git status --short で確認できます）。" \
-    "検証する変更をcommitし、作業ツリーの差分を無くしてから実行してください。"
+  fail "作業ツリーに未コミットの変更か未追跡のファイルがあります（git status --short で確認できます）。" \
+    "検証する変更をコミットし、作業ツリーの差分を無くしてから実行してください。"
 [[ "$PWD" =~ ^/[a-zA-Z0-9_./-]+$ ]] ||
   fail "作業ツリーのパス $PWD に英数字・「_」「.」「/」「-」以外の文字があります。" \
     "これらの文字だけから成るパスへ作業ツリーを置いてください。"
-# 証拠はPlaywrightのコンテナーとホストの双方が読めるbind mount内（gitignore済みの.cache直下）に置く。
+# 証拠はPlaywrightのコンテナーとホストの双方が読めるバインドマウント内（gitignore済みの.cache直下）に置く。
 # .cache直下には test-e2e が毎回削除する e2e-data などがあるため、verify- 接頭辞でそれらと名前を分ける。
 [[ "$2" =~ ^"$PWD"/\.cache/verify-[a-zA-Z0-9_-]+$ ]] ||
   fail "証拠ディレクトリ $2 が「$PWD/.cache/verify-<英数字・_・->」の形ではありません。" \
@@ -39,7 +39,7 @@ esac
 
 mkdir -p "$PWD/.cache"
 [[ ! -L "$PWD/.cache" ]] ||
-  fail "$PWD/.cache がシンボリックリンクのため、証拠がbind mountの外へ書かれるおそれがあります。" \
+  fail "$PWD/.cache がシンボリックリンクのため、証拠がバインドマウントの外へ書かれるおそれがあります。" \
     "リンクを実ディレクトリへ置き換えてから実行してください。"
 [[ ! -e "$2" ]] ||
   fail "証拠ディレクトリ $2 は既に存在します。" "verify-02 のような未使用の名前を渡してください。"

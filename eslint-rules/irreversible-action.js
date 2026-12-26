@@ -1,5 +1,5 @@
 /**
- * @fileoverview 取り消せない操作なのに、普通の操作の部品を使った箇所を見つけるESLintルール（pyfltr: allow-comment）
+ * @fileoverview 取り消せない操作なのに、普通の操作用のコンポーネントを使った箇所を見つけるESLintルール（pyfltr: allow-comment）
  *
  * 画面に出る操作名の終わりの動詞で判定する。動詞の一覧にない操作は見つけない。
  */
@@ -87,7 +87,7 @@ export default {
             node: node.startTag,
             messageId: "role",
             data: {
-              message: `「${label}」は取り消せない操作なので、${message}役割と部品の対応は.claude/skills/sveltekit/references/style.md「ボタン」にある。`,
+              message: `「${label}」は取り消せない操作なので、${message}役割とコンポーネントの対応は.claude/skills/sveltekit/references/style.md「ボタン」にある。`,
             },
           });
       },

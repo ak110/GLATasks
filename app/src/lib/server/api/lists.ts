@@ -134,7 +134,7 @@ export async function deleteList(
       .limit(1);
     if (owned.length === 0) return;
 
-    // task行を FOR UPDATE でロックし、createAttachment 側の同一行ロックと
+    // タスクの行を FOR UPDATE でロックし、createAttachment 側の同一行ロックと
     // 順序を揃えて競合を防ぐ。
     await lockListTasks(tx, listId);
     await tx

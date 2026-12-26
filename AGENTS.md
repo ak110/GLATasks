@@ -29,7 +29,7 @@ worktreeでは`pnpm install --frozen-lockfile`後に[開発環境の構築手順
 
 ## 変更範囲の検証とレビュー
 
-手元で影響先を確かめ、全体のlintとテストはpush後のCIで判定する。
+手元で影響先を確かめ、全体のlintとテストはプッシュ後のCIで判定する。
 単体実行を含め、変更ファイルと参照をたどって特定した利用側のテスト・lintを次のコマンドで指定する。
 
 ```bash
@@ -37,16 +37,16 @@ uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run <path>
 ```
 
 単体テストは指定したテストと実装の静的依存から選ばれるため、自動選択から漏れる利用側のテストも併記する。
-共通設定・共有fixture・依存バージョン・lockファイルなどで利用側を列挙しきれない時も、全件の重複実行を省くため特定できた範囲を指定する。
-修正後の再実行も重複を省くため失敗したコマンドに限定し、commit時はフックの`pyfltr fast`を通す。
+共通設定・共有フィクスチャ・依存バージョン・ロックファイルなどで利用側を列挙しきれない時も、全件の重複実行を省くため特定できた範囲を指定する。
+修正後の再実行も重複を省くため失敗したコマンドに限定し、コミット時はフックの`pyfltr fast`を通す。
 手元でも全体を確かめたい場合は`make test`を使ってよい。
 
 - バックアップを変えたら主作業ツリーで（worktreeの変更は統合後に）`make test-backup`を実行する
 - DBアクセスの変更やマイグレーションの追加・変更では`make test-db`を実行し、全マイグレーションの適用も確かめる。
   通常のpyfltrとCIのtestジョブではDBテストが省かれる。
   開発環境が停止中なら先に`make start`と`make healthcheck`で起動と疎通を確認する。
-  開発環境のDBサーバーで試験専用の`glatasks_test`を毎回作り直し、node project全体をUTCと本番同様の`TZ=Asia/Tokyo`で実行する
+  開発環境のDBサーバーで試験専用の`glatasks_test`を毎回作り直し、`node`プロジェクト全体をUTCと本番同様の`TZ=Asia/Tokyo`で実行する
 - 0018（索引・外部キーの統一と孤児行の除去）に関わる変更では`make test-migrations`でも旧DBと新規DBへの0018の適用・再適用を確かめる
-- 画面・個別E2E・認証・SSE・共有fixture・全画面の初期化・Playwright設定の変更では、関連する画面操作を`make test-e2e E2E_GREP="パターン"`で実行する。
-  全体E2EはCIのproduction環境の全`e2e-*`ジョブで判定する
+- 画面・個別E2E・認証・SSE・共有フィクスチャ・全画面の初期化・Playwright設定の変更では、関連する画面操作を`make test-e2e E2E_GREP="パターン"`で実行する。
+  全体E2EはCIの本番環境用の構成の全`e2e-*`ジョブで判定する
 - tRPC、入力スキーマ、DB、operations、SSE、再取得対象の変更後は、契約のずれを検出するため変更ファイルと意図を渡して`trpc-zod-contract-reviewer`へレビューを依頼する

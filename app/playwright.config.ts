@@ -97,10 +97,10 @@ export default defineConfig({
     },
     {
       name: "mobile-chrome",
-      // モバイルブレークポイントの回帰検知用に viewport だけを Pixel 5 サイズへ
+      // モバイルブレークポイントの回帰検知用にビューポートだけを Pixel 5 サイズへ
       // 縮小した Desktop Chrome を使う。
-      // 完全な mobile emulation（`devices["Pixel 5"]`）下では Playwright の
-      // mouse 入力で setPointerCapture を伴う Pointer Events の自動駆動が
+      // 完全なモバイル端末のエミュレーション（`devices["Pixel 5"]`）下では Playwright の
+      // マウス入力で setPointerCapture を伴う Pointer Events の自動駆動が
       // 安定しないため、入力経路は Desktop と同じものにそろえる。
       // 実タッチ入力での動作確認は Chrome DevTools のデバイスエミュレーション
       // 等で手動検証する想定。

@@ -1,12 +1,12 @@
 /**
- * @fileoverview 共通の部品や定義を使わず、画面に見た目を直接書いた箇所を見つけるESLintルール（pyfltr: allow-comment）
+ * @fileoverview 共通のコンポーネントや定義を使わず、画面に見た目を直接書いた箇所を見つけるESLintルール（pyfltr: allow-comment）
  *
- * 部品と定義の一覧は`.claude/skills/sveltekit/references/style.md`にある。
- * 直接書いたクラスと、同じファイルの定数に置いたクラスを調べる。importした値の中身は調べない。
+ * コンポーネントと定義の一覧は`.claude/skills/sveltekit/references/style.md`にある。
+ * 直接書いたクラスと、同じファイルの定数に置いたクラスを調べる。インポートした値の中身は調べない。
  */
 
 const GUIDE =
-  "一覧は.claude/skills/sveltekit/references/style.md「共通の部品と定義」にある。";
+  "一覧は.claude/skills/sveltekit/references/style.md「共通のコンポーネントと定義」にある。";
 
 const SOLID_BACKGROUND = /^bg-(?!transparent$|none$|inherit$|current$)/;
 const TEXT_STYLE = /^(?:font-|text-(?:xs|sm|base|lg|xl|\dxl|\[))/;

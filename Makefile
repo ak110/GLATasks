@@ -30,7 +30,7 @@ export DOCKER_BUILDKIT=1
 
 # pnpm実行用の共通コマンド（プロジェクトルートで実行）
 # サプライチェーン攻撃対策として `pnpm install --frozen-lockfile` で
-# 再resolveを禁止し、`pnpm-lock.yaml` をそのまま使う。
+# 再解決を禁止し、`pnpm-lock.yaml` をそのまま使う。
 RUN_NODE = docker run --rm $(2) \
     --env=HOME=${PWD}/.cache \
 	--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
@@ -60,7 +60,7 @@ setup:  # 開発環境のセットアップ
 
 sync:  # 最新化と各種更新
 # node:ltsは開発用ターゲット（RUN_NODE）とdevelopmentのmigrate-devだけが使う。
-# 本番・stagingのDeployでは使わず、取得が本番サーバーのディスク容量不足の発生箇所になったため、開発環境だけで取得する。
+# 本番・ステージングのデプロイでは使わず、取得が本番サーバーのディスク容量不足の発生箇所になったため、開発環境だけで取得する。
 ifeq ($(COMPOSE_PROFILE), development)
 	docker pull node:lts
 endif
@@ -162,7 +162,7 @@ node-shell:
 
 # 依存更新後はSvelteKit生成物（app/.svelte-kit）も再生成する。
 # SvelteKit・Viteのメジャー更新が含まれる場合、古い生成物が新バージョンの公開モジュール群と
-# 整合せずdev SSRが500を返すため、削除してsyncで再生成する。
+# 整合せず開発サーバーのSSRが500を返すため、削除して`pnpm run sync`で再生成する。
 update:
 	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && pnpm store prune && rm -rf app/.svelte-kit && pnpm run sync)
 	$(MAKE) update-actions
@@ -187,7 +187,7 @@ test:  # 全チェック実行（これを通過すればコミット可能）
 	$(MAKE) test-db
 	$(MAKE) test-e2e
 
-test-unit:  # vitestによるユニットテスト実行（node/domの両projectを実行）
+test-unit:  # vitestによるユニットテスト実行（node/domの両プロジェクトを実行）
 	$(call RUN_NODE, pnpm run test:unit)
 
 migrate:  # DBマイグレーション実行
@@ -214,7 +214,7 @@ docs:  # ドキュメントサイトをビルド
 	$(call RUN_NODE, pnpm --dir docs build)
 
 # playwrightサービスのコンテナー内で使うPATHと、pnpm・依存の導入手順（test-e2eとtest-dbで共有）
-# 配布イメージのCorepack同梱に依存せず、公開から1日以上経過したバージョンを非rootの専用prefixへ導入する。
+# 配布イメージのCorepack同梱に依存せず、公開から1日以上経過したバージョンをroot以外のユーザーでも書ける専用ディレクトリへ導入する。
 PLAYWRIGHT_PATH = export PATH="${PWD}/.cache/playwright/corepack/bin:$$PATH"
 PLAYWRIGHT_INSTALL = npm install --global --prefix="${PWD}/.cache/playwright/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&\
 	corepack enable pnpm &&\
@@ -224,7 +224,7 @@ PLAYWRIGHT_INSTALL = npm install --global --prefix="${PWD}/.cache/playwright/cor
 # 開発用DBに残ったデータが試験自身の準備不足を補い、CIで初めて失敗する手戻りを防ぐためである。
 # 開発用DB・添付ファイル・鍵と公開ポートは分離され（compose.e2e.yaml）、成功・失敗とも終了時に資源を回収する。
 # 前回の実行が途中で止まって資源が残っていても、開始時に回収してから空の状態で起動する。
-# CIは新しいDATA_DIRで起動したproduction構成が既に空のDBを持つため、起動・初期化を重ねずその構成へ接続する。
+# CIは新しいDATA_DIRで起動した本番用の構成が既に空のDBを持つため、起動・初期化を重ねずその構成へ接続する。
 E2E_PROJECT = $(notdir $(CURDIR))-e2e
 E2E_DATA_DIR = $(CURDIR)/.cache/e2e-data
 E2E_CREDENTIAL = $(if $(filter true,$(CI)),$(DB_CREDENTIAL),glatasks-e2e)
@@ -304,14 +304,14 @@ test-e2e-run:
 		'
 
 # `describeDb`のテストは`DATABASE_URL`があるときだけ実行されるため、DBと同じネットワークのplaywrightサービスから
-# node project全体を実行する。対象ファイルを列挙しないため、`describeDb`を新設したファイルも登録なしで実行される。
+# `node`プロジェクト全体を実行する。対象ファイルを列挙しないため、`describeDb`を新設したファイルも登録なしで実行される。
 # 接続先は試験専用のデータベース（TEST_DB_NAME）とし、実行のたびにrootで作成し直してマイグレーションを適用する。
-# アプリと同じデータベースを使うと、稼働中のアプリの定期処理がテストのfixtureへ実時刻の分を書き込み、
+# アプリと同じデータベースを使うと、稼働中のアプリの定期処理がテストのフィクスチャへ実時刻の分を書き込み、
 # テストもアプリの開発用データを処理するためである。
 # 本番イメージは`TZ=Asia/Tokyo`で動くため、プロセスの時刻帯に依存する計算を検出できるよう、UTCと本番の時刻帯の両方で実行する
 # 試験専用のデータベースは名前が固定のため、同時に2つの実行が使うと、後の実行の作り直しと
-# 定期処理の試験（全リストの有効な予定を走査して更新する`processSchedules`）が先の実行のfixtureへ交差する。
-# 回収中の行が別の実行に更新されると、MariaDBのsnapshot isolationで回収が失敗する（ER_CHECKREAD）。
+# 定期処理の試験（全リストの有効な予定を走査して更新する`processSchedules`）が先の実行のフィクスチャへ交差する。
+# 回収中の行が別の実行に更新されると、MariaDBのスナップショット分離で回収が失敗する（ER_CHECKREAD）。
 # このため手順全体をホスト上のファイルロックで直列化し、後から起動した実行は先の実行の終了を待つ。
 TEST_DB_NAME = glatasks_test
 TEST_DB_LOCK = .cache/test-db.lock

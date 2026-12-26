@@ -53,7 +53,7 @@ export async function classifyHealth(fetchFn = fetch) {
 let activeCleanup = null;
 
 /**
- * 接続判定を起動する契機を登録する（多重起動はno-op）。
+ * 接続判定を起動する契機を登録する（多重に起動しても何もしない）。
  * 非表示中はポーリングを停止し、可視復帰時は即時にコールバックを呼ぶ。
  *
  * @param {() => void | Promise<void>} onTrigger 接続判定を起動するコールバック

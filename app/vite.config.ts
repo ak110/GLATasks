@@ -43,9 +43,9 @@ export default defineConfig({
   },
   ssr: {
     // rrule は "exports" フィールドを持たない CommonJS パッケージであり、
-    // Vite の既定の外部化判定では named export（rrulestr 等）を正しく解決できない
+    // Vite の既定の外部化判定では名前付きエクスポート（rrulestr 等）を正しく解決できない
     // （SyntaxError: Named export 'rrulestr' not found）。noExternal で
-    // Viteの変換パイプラインを通すことで interop を正しく機能させる。
+    // Viteの変換パイプラインを通すことでCommonJSとESモジュールの相互運用を正しく機能させる。
     noExternal: ["rrule"],
   },
 });

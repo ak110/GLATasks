@@ -2,28 +2,28 @@
 
 画面の実装担当は画面幅や配色が変わっても操作に到達でき、文字と状態を見分けられる表示を保つ。
 
-## 共通の部品と定義
+## 共通のコンポーネントと定義
 
 画面を移っても、同じ役割のものが同じ見た目で同じように動き、同じ位置にあるように、画面を足す時も直す時も次の表から選ぶ。
-部品は`app/src/lib/components/`、`〜Class`の定義は`app/src/lib/components/ui/styles.ts`、文字・色・角丸・影の値の表は`app/src/app.css`の`@theme`にある。
+コンポーネントは`app/src/lib/components/`、`〜Class`の定義は`app/src/lib/components/ui/styles.ts`、文字・色・角丸・影の値の表は`app/src/app.css`の`@theme`にある。
 `showErrorToast()`は`app/src/lib/client/ui/toast-store.svelte.ts`、`isSubmitKey()`は`app/src/lib/client/ui/submit-key.ts`にある。
-合うものがなければ、画面に直接書かず、役割の名前で部品か定義を足して、この表にも載せる。
+合うものがなければ、画面に直接書かず、役割の名前でコンポーネントか定義を足して、この表にも載せる。
 ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄・見出し・枠・表などの見た目を見つける。
-文字の色、タグの印、`ui/`と`layout/`の中、位置と動きは調べないので、検査に通っても表と見比べる。
-`glatasks/irreversible-action`は、「削除」「破棄」「上書き」など元に戻せない動詞で終わる操作に、危険な操作の部品を使っていない所を見つける。
+文字の色、タグの印、`ui/`と`layout/`の中、位置と動きは調べないので、ESLintが何も指摘しなくても表と見比べる。
+`glatasks/irreversible-action`は、「削除」「破棄」「上書き」など元に戻せない動詞で終わる操作に、危険な操作用のコンポーネントを使っていない所を見つける。
 新しい動詞を使う時は、`eslint-rules/irreversible-action.js`の`IRREVERSIBLE`に足す。
 理由があって直接書く所だけ、抑止コメントに理由を書く。
 
 ### 画面の骨格
 
-| 役割                                                | 使うもの                                        | 使い方                                                                                             |
-| --------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| ログイン後の画面                                    | `layout/PageBody.svelte`                        | 題名（`title`）を左上、画面全体の操作（`actions`）をその右に置く。本文の幅と余白はこの部品が決める |
-| 1つの用件だけの画面（ログイン・許可・共有・エラー） | `layout/CardPage.svelte`                        | 題名、送信の失敗（`error`）、本文、別の画面への案内（`footer`）を1枚に収める                       |
-| 区画                                                | `cardClass`と`sectionTitleClass`の見出し        | 区画どうしは20px（`gap-5`・`space-y-5`）、見出しと中身は12px（`mb-3`）空ける                       |
-| 区画の中の小見出し                                  | `subsectionTitleClass`                          |                                                                                                    |
-| 枠に入れる一覧の行                                  | `rowCardClass`                                  |                                                                                                    |
-| 表                                                  | `tableClass`・`tableHeadClass`・`tableRowClass` | セルは`p-2`、数値は右寄せ、行の操作は右端の`menu`のアイコンのメニューに置く                        |
+| 役割                                                | 使うもの                                        | 使い方                                                                                               |
+| --------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| ログイン後の画面                                    | `layout/PageBody.svelte`                        | 題名（`title`）を左上、画面全体の操作（`actions`）をその右に置く。本文の幅と余白は`PageBody`が決める |
+| 1つの用件だけの画面（ログイン・許可・共有・エラー） | `layout/CardPage.svelte`                        | 題名、送信の失敗（`error`）、本文、別の画面への案内（`footer`）を1枚に収める                         |
+| 区画                                                | `cardClass`と`sectionTitleClass`の見出し        | 区画どうしは20px（`gap-5`・`space-y-5`）、見出しと中身は12px（`mb-3`）空ける                         |
+| 区画の中の小見出し                                  | `subsectionTitleClass`                          |                                                                                                      |
+| 枠に入れる一覧の行                                  | `rowCardClass`                                  |                                                                                                      |
+| 表                                                  | `tableClass`・`tableHeadClass`・`tableRowClass` | セルは`p-2`、数値は右寄せ、行の操作は右端の`menu`のアイコンのメニューに置く                          |
 
 ### ボタン
 
@@ -81,7 +81,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 - 1行の入力欄はEnter、複数行の入力欄は`isSubmitKey()`（Ctrl+Enter）で送信する。1行の入力欄は`<form>`に入れ、変換中のEnterで送信しないようにする
 - ラベルは欄の上に置く。カロリーの記録・品目・自動記録の編集とタスクの編集は、下の「残している違い」に従う。定期TODOの頻度や月日のように、幅の短い欄が続く所は、縦に長くしないよう`inlineFieldClass`でラベルを横に置く。1行に並べて追加するフォームだけは、`sr-only`のラベルと`placeholder`で示す
 - ラベル・補足・エラーの文は自分の欄に、見出しは自分の中身に、次の組より近く置く。補足とエラーの文は`aria-describedby`で欄に結び付ける。画面やダイアログ、操作の後だけ出る文を足したら、それを表示した状態で`app/tests/helpers/grouping.ts`の`expectGroupsReadable()`を呼ぶ試験も足す。この試験が測る文は、`label`か`aria-describedby`で欄に結び付いた文と、見出しだけである
-- 送信できない入力は、黙って止めず、理由を欄の下に出して欄へフォーカスを移す。`<form>`の中の空欄だけなら`required`でよい
+- 送信できない入力は、送信を止めた理由を欄の下に出して、欄へフォーカスを移す。`<form>`の中の空欄だけなら`required`でよい
 - 確認ダイアログは、題名を`リストの削除`のように対象と操作で付け、本文は「〜しますか」に全角の疑問符を付けて尋ねる。確定のボタンには「削除」のように結果の動詞を書く
 - 一覧の項目の編集は、一覧の中で欄を開かず`dialogs/Dialog.svelte`で開く。名前1つだけの変更は`dialogs/PromptDialog.svelte`を使う
 - 新しく作る時の確定は「追加」、変更した内容の確定は「保存」とする
@@ -125,7 +125,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
   - 値の表の`tag-〜`の8色から`getTagColorClass()`経由で取得する
 - `th`など標準の文字装飾を持つ要素の中へフォームコントロールを置く場合は、`font-normal`などで字体を明示する
   - Preflightが`input`・`button`・`select`・`textarea`へ`font: inherit`を適用するため、これらは祖先の字体を継承する
-  - `th`はHTML標準の初期スタイルが`font-weight: bold`のため、`thead`へ置いた検索欄は入力文字とplaceholderが太字になる
+  - `th`はHTML標準の初期スタイルが`font-weight: bold`のため、`thead`へ置いた検索欄は入力文字とプレースホルダーが太字になる
   - 継承した字体はhappy-domを使うVitestのコンポーネントテストでは観測できない。`app/tests/`配下のPlaywrightテストで算出スタイルを検証する
 
 ## UI文言
@@ -135,7 +135,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 ## 文字・色・角丸の値
 
 手本、強弱の付け方、アイコンの選び方、文字の大きさの下限は`docs/DESIGN.md`に従う。
-値は`app/src/app.css`の`@theme`（明）と`:root.dark`（暗）の1枚の表に書き、画面と部品は名前で選ぶ。
+値は`app/src/app.css`の`@theme`（明）と`:root.dark`（暗）の1枚の表に書き、画面とコンポーネントは名前で選ぶ。
 共通のCSSを使えない次の3か所には値の写しがあるので、表を変えたら合わせて直す。
 
 - `routes/offline.html/+server.ts`

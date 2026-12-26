@@ -13,27 +13,27 @@ Svelteはkey値の変化でコンポーネントインスタンスを再生成�
 ## サーバー・クライアント共有モジュール
 
 異なる実行環境でも同じモジュールを解決できるようにする。
-`#lib/*`は正式なworkspaceパッケージである`app/package.json`の`imports`で定義する。
+`#lib/*`は正式なワークスペースパッケージである`app/package.json`の`imports`で定義する。
 共有モジュールには`#lib/<path>.<ext>`を使い、既存の`$lib/*`参照も同形式へ置換する。
-静的import、動的import、Vitestのmock指定には実体の拡張子を含める（`#lib/text-split.ts`、`#lib/client/ui/toast-store.svelte.ts`、`#lib/components/ui/Toast.svelte`など）。
+静的インポート、動的インポート、Vitestのモック指定には実体の拡張子を含める（`#lib/text-split.ts`、`#lib/client/ui/toast-store.svelte.ts`、`#lib/components/ui/Toast.svelte`など）。
 `$app/*`はSvelteKitが提供するモジュールであり、`#lib/*`とは別に扱う。
 
 サーバー・クライアント両方から参照する純粋関数は`#lib`直下に置く。
-片側での再実装によるずれを防ぐため、サーバー固有モジュールからは共有関数をre-exportする。
+片側での再実装によるずれを防ぐため、サーバー固有モジュールからは共有関数を再エクスポートする。
 サーバー・クライアント両方参照の対象外は次の実装群とする。
 クライアント側専用（`.svelte.ts`のrune状態管理等）と、サーバー側が異なる実装を持つもの（`base64.ts`の`Buffer.from`版等）。
 
 <例>
 
 タスクテキスト分割の`splitTitle` / `splitNotes`は`#lib/text-split.ts`で定義する。
-`#lib/server/api/common.ts`は両関数をre-exportする。
+`#lib/server/api/common.ts`は両関数を再エクスポートする。
 
 </例>
 
 ## ルーティング命名規約
 
 公開URLとブラウザー上の画面名で遷移先を識別できるようにする。
-ファイル・ディレクトリ名が`.`または`_`で始まる場合、SvelteKitはこれらの名前を持つパスをprivate扱いしルート対象から除外する。
+ファイル・ディレクトリ名が`.`または`_`で始まる場合、SvelteKitはこれらの名前を持つパスを非公開として扱いルート対象から除外する。
 公開する必要があれば`[x+<hex>]`エスケープ構文でディレクトリ名を表現する（例: `/.well-known/foo`は`src/routes/[x+2e]well-known/foo/+server.ts`）。
 
 `+page.svelte`を追加する時は、`<svelte:head>`で「<画面名> - GLATasks」の`<title>`を付ける。
@@ -51,11 +51,11 @@ Svelteはkey値の変化でコンポーネントインスタンスを再生成�
 
 Svelteコンパイラがruneを処理できるよう、rune（`$state`・`$effect`等）を使うユーティリティは`.svelte.ts`拡張子で作成する。
 プレーンな`.ts`ではSvelteコンパイラがrune構文を解釈しない。
-runeを使うcontrollerとストアは、各ドメインの配置に合わせて`.svelte.ts`へ置く。
+runeを使うコントローラーとストアは、各ドメインの配置に合わせて`.svelte.ts`へ置く。
 クライアント専用モジュールは`app/src/lib/client/`へ置き、共有の純粋関数は`app/src/lib/`へ置く。
 
 ## D&D 並び替えユーティリティ
 
 マウス・タッチ・ペンの入力で並び替えの挙動をそろえるため、並び替え可能なリストには共通D&Dユーティリティを利用する。
-状態・操作関数の仕様は共通D&Dモジュールのexportを参照する。
+状態・操作関数の仕様は共通D&Dモジュールのエクスポートを参照する。
 Pointer Events APIへ統一することで、マウス・タッチ・ペンの全入力をブラウザ標準の単一APIで扱える。

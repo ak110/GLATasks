@@ -1,7 +1,7 @@
 name: Audit
 
 # 依存の脆弱性監査（pnpm audit）を定期実行する。監査は外部脆弱性データベースへ
-# 問い合わせるため結果がコード変更と無関係に変動する。push/PR毎のCIには載せず、
+# 問い合わせるため結果がコード変更と無関係に変動する。プッシュ・PR毎のCIには載せず、
 # スケジュール実行と手動実行に限定する。
 # 検出結果はSARIF形式でGitHub Code Scanningへアップロードする。
 # 同一の脆弱性は1件のアラートに集約され、解消後の定期実行で自動クローズされる。
@@ -28,8 +28,8 @@ jobs:
       run:
         shell: bash
     env:
-      # mise 等が GitHub API へアクセスする際の rate limit (403) 回避。
-      # container job では明示しないと secrets.GITHUB_TOKEN がコンテナへ渡らない
+      # mise 等が GitHub API へアクセスする際のレート制限（403）の回避。
+      # コンテナー内で動くジョブでは明示しないと secrets.GITHUB_TOKEN がコンテナへ渡らない
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,13 +42,13 @@ jobs:
       - name: Run dependency audit
         # pnpm-auditはネットワーク必須で結果が変動するため、pyproject.tomlでは有効化していない。
         # この定期ジョブだけで有効化するため、一時グローバル設定をPYFLTR_GLOBAL_CONFIGで読ませる。
-        # severity未指定（error）で、脆弱性検出時はexit 1を返す。
+        # severity未指定（error）で、脆弱性検出時は終了コード1を返す。
         # SARIF出力をファイルへ保存し、後続ステップでCode Scanningへアップロードする。
         run: |
           set -euo pipefail
           audit_config="${RUNNER_TEMP}/pyfltr-audit-config.toml"
           printf '[tool.pyfltr]\npnpm-audit = true\n' > "${audit_config}"
-          # 脆弱性検出時はpyfltrがexit 1を返す。後続ステップへ到達させるため終了コードを保持する。
+          # 脆弱性検出時はpyfltrが終了コード1を返す。後続ステップへ到達させるため終了コードを保持する。
           audit_rc=0
           PYFLTR_GLOBAL_CONFIG="${audit_config}" pyfltr ci --commands=pnpm-audit --output-format=sarif \
             > "${RUNNER_TEMP}/audit.sarif" || audit_rc=$?
@@ -59,7 +59,7 @@ jobs:
             echo "::error::pnpm-audit が実行されませんでした（SARIFにpnpm-auditのrunが含まれていません）。このステップのpyfltrの出力で設定の読み込みとpnpm-auditの起動を確認し、原因を直してからworkflowを再実行してください。"
             exit 1
           fi
-          # pyfltrは全失敗をexit 1に正規化するため、終了コードだけでは脆弱性検出と
+          # pyfltrは全失敗を終了コード1に正規化するため、終了コードだけでは脆弱性検出と
           # ツール異常を区別できない。非0時はSARIFの検出結果有無で分岐する。
           if [ "${audit_rc}" -ne 0 ]; then
             if jq -e '.runs[] | select(.tool.driver.name == "pnpm-audit") | .results | length > 0' \
