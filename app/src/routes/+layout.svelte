@@ -4,6 +4,7 @@
     import type { Snippet } from "svelte";
     import { QueryClientProvider } from "@tanstack/svelte-query";
     import { queryClient } from "#lib/client/query-client.ts";
+    import { subscribeHiddenQueries } from "#lib/client/query-sync.ts";
     import { onMount } from "svelte";
     import { setEncryptKey, setPageUser } from "#lib/client/trpc.ts";
     import { setContext } from "svelte";
@@ -132,6 +133,7 @@
 
         void tryAutoAddPasskey();
         let visibilityHandler: (() => void) | null = null;
+        let unsubscribeHiddenQueries: (() => void) | undefined;
         const stopEditedFieldTracking = startEditedFieldTracking();
         let draftNoticeTimer: ReturnType<typeof setTimeout> | undefined;
         const stopDraftRecovery = startDraftRecovery(
@@ -146,6 +148,7 @@
             },
         );
         if (data.logged_in) {
+            unsubscribeHiddenQueries = subscribeHiddenQueries(queryClient);
             connect(queryClient);
             startConnectivityWatch();
             visibilityHandler = () => {
@@ -200,6 +203,7 @@
                 forceReconnect,
             );
             stopConnectivityWatch();
+            unsubscribeHiddenQueries?.();
             disconnect();
             stopEditedFieldTracking();
             stopDraftRecovery();
