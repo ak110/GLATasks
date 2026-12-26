@@ -29,12 +29,10 @@
         pad2,
         utcOffsetMinutesAt,
     } from "#lib/date-time.ts";
-    import { onDestroy, onMount } from "svelte";
+    import { onMount } from "svelte";
 
     import {
         createDraft,
-        dropDraft,
-        settleDraft,
         type DraftSubmission,
     } from "#lib/client/ui/drafts.svelte.ts";
     import { numberText } from "./number-text.ts";
@@ -46,20 +44,7 @@
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
-    import {
-        addUnsaved,
-        createLatestTracker,
-        removeUnsaved,
-        type UnsavedEntry,
-    } from "./unsaved.ts";
-    import { createFailedAdds } from "./failed-adds.svelte.ts";
-    import { createKeyedQueue } from "./keyed-queue.ts";
-    import {
-        clearAfterSend,
-        sameForm,
-        startRequest,
-        type FormVersion,
-    } from "./send-first.ts";
+    import { createPanelSender, type PanelJob } from "./panel-sender.svelte.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
 
@@ -137,7 +122,6 @@
         conversion?: Conversion;
     };
     const DEFAULT_QUANTITY = "1";
-    let addSession = Symbol();
     let add = $state<Fields>({
         consumedAt: formatLocalMinute(new Date()),
         quantity: DEFAULT_QUANTITY,
@@ -156,7 +140,6 @@
             ? editing.conversion
             : undefined,
     );
-    let pending = $state(0);
     let openMenuId = $state<number | undefined>();
     const itemName = $derived(editing?.itemName ?? addItemName);
     let addForm = $state<HTMLFormElement | undefined>();
@@ -213,7 +196,7 @@
             consumedAt: consumedAtEdited ? add.consumedAt : "",
         }),
         apply: (value) => {
-            addSession = Symbol();
+            sender.renewAdd();
             addItemName = value.itemName;
             consumedAtEdited = value.consumedAt !== "";
             add = {
@@ -223,16 +206,6 @@
             };
         },
     });
-    addDraft.open(
-        {
-            itemName: "",
-            quantity: DEFAULT_QUANTITY,
-            keepTemporary: false,
-            consumedAt: "",
-        },
-        "add",
-    );
-
     const editDraft = createDraft<FormValue>({
         key: () => editing && draftKeys.recordEdit(editing.record.id),
         read: () => ({
@@ -280,7 +253,7 @@
 
     function copy(record: RecordRow) {
         openMenuId = undefined;
-        addSession = Symbol();
+        sender.renewAdd();
         add = {
             consumedAt: formatLocalMinute(new Date()),
             quantity: String(record.quantity),
@@ -324,47 +297,9 @@
         await saveRecord(input);
     }
 
-    function formVersion(): FormVersion {
-        return {
-            session: editing?.session ?? addSession,
-            snapshot: JSON.stringify([editing, addDraft.submission().value]),
-        };
-    }
-
-    function restore(job: Job) {
-        const { value, record, openedAt } = job;
-        if (record) {
-            edit(record, openedAt);
-            if (job.draft?.untouched) return;
-            editDraft.restore();
-            if (editing && !editDraft.conflict) Object.assign(editing, value);
-        } else {
-            addSession = Symbol();
-            add = {
-                consumedAt: value.consumedAt,
-                quantity: value.quantity,
-                keepTemporary: value.keepTemporary,
-            };
-            consumedAtEdited = job.consumedAtEdited;
-            addItemName = value.itemName;
-        }
-        restored = { version: formVersion(), job };
-    }
-
-    let restored = $state.raw<{ version: FormVersion; job: Job }>();
-
-    let dispatching = false;
-
     async function saveRecord(input: RecordInput) {
-        if (dispatching) return;
-        const before = formVersion();
-        const resent =
-            restored && sameForm(restored.version, before)
-                ? restored.job
-                : undefined;
-        restored = undefined;
-        const job: Job = resent ?? {
-            record: editing?.record,
+        await sender.submit(() => ({
+            target: editing?.record,
             openedAt: editing?.openedAt ?? Date.now(),
             value: {
                 itemName,
@@ -377,104 +312,50 @@
             input: editing
                 ? input
                 : { ...input, requestId: crypto.randomUUID() },
-        };
-        dispatching = true;
-        await send(job, () => {
-            dispatching = false;
-            if (!sameForm(before, formVersion())) return undefined;
-            if (editing) closeEdit();
-            else addDraft.discard();
-            return formVersion();
-        });
+        }));
     }
 
-    type Job = {
-        record: RecordRow | undefined;
+    type Job = PanelJob<RecordRow, FormValue> & {
         openedAt: number;
-        value: FormValue;
         consumedAtEdited: boolean;
-        // pyfltr: allow-comment — 編集の書きかけは、保存に成功した時に消す。
-        draft: DraftSubmission | undefined;
         input: RecordInput;
     };
-    let unsaved = $state<UnsavedEntry<Job>[]>([]);
-    const failedAdds = createFailedAdds<Job>(draftKeys.failedRecords);
-    let destroyed = false;
-    onDestroy(() => (destroyed = true));
-    const updates = createKeyedQueue();
-    const markLatest = createLatestTracker();
-
-    async function send(job: Job, clear?: () => FormVersion | undefined) {
-        const { record } = job;
-        const recordId = record?.id;
-        let isLatest = () => true;
-        if (recordId !== undefined) {
-            isLatest = markLatest(recordId);
-            unsaved = unsaved.filter(
-                (entry) => entry.value.record?.id !== recordId,
-            );
-        }
-        pending++;
-        const saved = startRequest(() =>
-            record === undefined
-                ? onCreate(job.input)
-                : updates(record.id, () =>
-                      onUpdate(
-                          { recordId: record.id, ...job.input },
-                          {
-                              record,
-                              openedAt: job.openedAt,
-                              draft: job.draft,
-                          },
-                      ),
-                  ),
-        );
-        const cleared =
-            clear &&
-            (await clearAfterSend(
-                recordId === undefined
-                    ? "calories.createRecord"
-                    : "calories.updateRecord",
-                saved,
-                clear,
-            ));
-        const succeeded = await saved;
-        if (succeeded && job.draft) settleDraft(job.draft);
-        if (!succeeded && isLatest()) {
-            if (!destroyed && cleared && sameForm(cleared, formVersion()))
-                restore(job);
-            else if (!record && job.input.requestId)
-                failedAdds.add(
-                    job.input.requestId,
-                    job.value.itemName.trim(),
-                    job,
-                );
-            else unsaved = addUnsaved(unsaved, job.value.itemName.trim(), job);
-        }
-        pending--;
-    }
-
-    function forget(entry: UnsavedEntry<Job>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
-        failedAdds.remove(entry.key);
-    }
-
-    function retry(entry: UnsavedEntry<Job>) {
-        forget(entry);
-        void send(entry.value);
-    }
-
-    function restoreUnsaved(entry: UnsavedEntry<Job>) {
-        forget(entry);
-        restore(entry.value);
-    }
-
-    function dismiss(entry: UnsavedEntry<Job>) {
-        forget(entry);
-        if (entry.value.draft) dropDraft(entry.value.draft);
-    }
-
-    const formBlank = $derived(!editing && !addDraft.dirty);
+    const sender = createPanelSender<RecordRow, FormValue, Job>({
+        failedKey: draftKeys.failedRecords,
+        createPath: "calories.createRecord",
+        updatePath: "calories.updateRecord",
+        create: ({ input }) => onCreate(input),
+        update: (record, { input, openedAt, draft }) =>
+            onUpdate(
+                { recordId: record.id, ...input },
+                { record, openedAt, draft },
+            ),
+        requestId: ({ input }) => input.requestId ?? undefined,
+        label: ({ value }) => value.itemName.trim(),
+        addDraft,
+        editDraft,
+        editing: () => editing,
+        openEdit: (record, { openedAt }) => edit(record, openedAt),
+        closeEdit,
+        fillAdd: ({ value, consumedAtEdited: edited }) => {
+            add = {
+                consumedAt: value.consumedAt,
+                quantity: value.quantity,
+                keepTemporary: value.keepTemporary,
+            };
+            consumedAtEdited = edited;
+            addItemName = value.itemName;
+        },
+    });
+    addDraft.open(
+        {
+            itemName: "",
+            quantity: DEFAULT_QUANTITY,
+            keepTemporary: false,
+            consumedAt: "",
+        },
+        "add",
+    );
 
     function cancelConversion() {
         if (editing) editing.conversion = undefined;
@@ -537,8 +418,8 @@
         <div class="flex items-center gap-2">
             <h2 id="calorie-records-title" class={sectionTitleClass}>記録</h2>
             <BusyIndicator
-                busy={pending > 0 || loadingPeriod}
-                label={pending > 0 ? "記録を保存中" : "記録を取得中"}
+                busy={sender.pending || loadingPeriod}
+                label={sender.pending ? "記録を保存中" : "記録を取得中"}
             />
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -567,11 +448,11 @@
         </div>
     </div>
     <CalorieUnsavedList
-        entries={[...failedAdds.entries, ...unsaved]}
-        canRestore={formBlank}
-        onRetry={retry}
-        onRestore={restoreUnsaved}
-        onDismiss={dismiss}
+        entries={sender.entries}
+        canRestore={sender.canRestore}
+        onRetry={sender.retry}
+        onRestore={sender.restore}
+        onDismiss={sender.dismiss}
     />
 
     {#snippet datetimeInput()}

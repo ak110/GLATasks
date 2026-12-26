@@ -1,6 +1,6 @@
 <script lang="ts">
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { onDestroy, tick } from "svelte";
+    import { tick } from "svelte";
     import {
         cardClass,
         emptyTextClass,
@@ -22,12 +22,7 @@
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
-    import {
-        createDraft,
-        dropDraft,
-        settleDraft,
-        type DraftSubmission,
-    } from "#lib/client/ui/drafts.svelte.ts";
+    import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
@@ -37,20 +32,7 @@
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
-    import {
-        addUnsaved,
-        createLatestTracker,
-        removeUnsaved,
-        type UnsavedEntry,
-    } from "./unsaved.ts";
-    import { createFailedAdds } from "./failed-adds.svelte.ts";
-    import { createKeyedQueue } from "./keyed-queue.ts";
-    import {
-        clearAfterSend,
-        sameForm,
-        startRequest,
-        type FormVersion,
-    } from "./send-first.ts";
+    import { createPanelSender, type PanelJob } from "./panel-sender.svelte.ts";
 
     type Item = RouterOutputs["calories"]["items"][number];
     type ItemInput = RouterInputs["calories"]["createItem"];
@@ -77,28 +59,14 @@
     }: Props = $props();
     type FormValue = { name: string; kcal: string; note: string };
     let editing = $state<FormValue & { session: symbol; item: Item }>();
-    let addSession = Symbol();
     let add = $state({ kcal: "", note: "" });
     const fields = $derived(editing ?? add);
     const name = $derived(editing?.name ?? addName);
     let addForm = $state<HTMLFormElement>();
     let editForm = $state<HTMLFormElement>();
     let openMenuId = $state<number | undefined>();
-    let pending = $state(0);
     let deleting = $state<symbol | undefined>();
-    type Submitted = {
-        item: Item | undefined;
-        value: FormValue;
-        requestId: string | undefined;
-        // pyfltr: allow-comment — 編集の書きかけは、保存に成功した時に消す。
-        draft: DraftSubmission | undefined;
-    };
-    let unsaved = $state<UnsavedEntry<Submitted>[]>([]);
-    const failedAdds = createFailedAdds<Submitted>(draftKeys.failedItems);
-    let destroyed = false;
-    onDestroy(() => (destroyed = true));
-    const updates = createKeyedQueue();
-    const markLatest = createLatestTracker();
+    type Job = PanelJob<Item, FormValue> & { requestId: string | undefined };
 
     let deleteTarget = $state<Item | undefined>();
     const visibleItems = $derived(
@@ -153,13 +121,11 @@
             note: add.note,
         }),
         apply: ({ name, kcal, note }) => {
-            addSession = Symbol();
+            sender.renewAdd();
             addName = name;
             add = { kcal, note };
         },
     });
-    addDraft.open({ name: "", kcal: "", note: "" }, "add");
-
     const editDraft = createDraft<FormValue>({
         key: () => editing && draftKeys.itemEdit(editing.item.id),
         read: () => ({
@@ -197,146 +163,60 @@
         editDraft.open(value, "edit");
     }
 
-    function formVersion(): FormVersion {
-        return {
-            session: editing?.session ?? addSession,
-            snapshot: JSON.stringify([editing, addDraft.submission().value]),
-        };
+    function toInput({ name, kcal, note }: FormValue) {
+        return { name, kcal: Number(kcal), note };
     }
 
-    function restore(submitted: Submitted) {
-        const { item, value } = submitted;
-        if (item) {
-            edit(item);
-            if (submitted.draft?.untouched) return;
-            editDraft.restore();
-            if (editing && !editDraft.conflict) Object.assign(editing, value);
-        } else {
-            addSession = Symbol();
-            addName = value.name;
-            add = { kcal: value.kcal, note: value.note };
-        }
-        restored = { version: formVersion(), submitted };
-    }
-
-    let restored = $state.raw<{ version: FormVersion; submitted: Submitted }>();
-
-    let dispatching = false;
+    const sender = createPanelSender<Item, FormValue, Job>({
+        failedKey: draftKeys.failedItems,
+        createPath: "calories.createItem",
+        updatePath: "calories.updateItem",
+        create: ({ value, requestId }) =>
+            onCreate({ ...toInput(value), requestId }),
+        update: ({ id }, { value }) =>
+            onUpdate({ itemId: id, ...toInput(value) }),
+        requestId: (job) => job.requestId,
+        label: ({ value }) => value.name,
+        addDraft,
+        editDraft,
+        editing: () => editing,
+        openEdit: edit,
+        closeEdit,
+        fillAdd: ({ value: { name, kcal, note } }) => {
+            addName = name;
+            add = { kcal, note };
+        },
+    });
+    addDraft.open({ name: "", kcal: "", note: "" }, "add");
 
     async function submit(event: SubmitEvent) {
         event.preventDefault();
         if (
-            dispatching ||
             !name.trim() ||
             !Number.isInteger(Number(fields.kcal)) ||
             Number(fields.kcal) <= 0
         )
             return;
-        const before = formVersion();
-        const resent =
-            restored && sameForm(restored.version, before)
-                ? restored.submitted
-                : undefined;
-        restored = undefined;
-        const submitted: Submitted = resent ?? {
-            item: editing?.item,
+        await sender.submit(() => ({
+            target: editing?.item,
             value: { name, kcal: fields.kcal, note: fields.note },
-            requestId: editing ? undefined : crypto.randomUUID(),
             draft: editing && editDraft.submission(),
-        };
-        dispatching = true;
-        await send(submitted, () => {
-            dispatching = false;
-            if (!sameForm(before, formVersion())) return undefined;
-            if (editing) closeEdit();
-            else addDraft.discard();
-            return formVersion();
-        });
+            requestId: editing ? undefined : crypto.randomUUID(),
+        }));
     }
-
-    async function send(
-        submitted: Submitted,
-        clear?: () => FormVersion | undefined,
-    ) {
-        const input = {
-            name: submitted.value.name,
-            kcal: Number(submitted.value.kcal),
-            note: submitted.value.note,
-        };
-        const itemId = submitted.item?.id;
-        const requestId = submitted.requestId;
-        let isLatest = () => true;
-        if (itemId !== undefined) {
-            isLatest = markLatest(itemId);
-            unsaved = unsaved.filter(
-                (entry) => entry.value.item?.id !== itemId,
-            );
-        }
-        pending++;
-        const saved = startRequest(() =>
-            itemId === undefined
-                ? onCreate({ ...input, requestId })
-                : updates(itemId, () => onUpdate({ itemId, ...input })),
-        );
-        const cleared =
-            clear &&
-            (await clearAfterSend(
-                itemId === undefined
-                    ? "calories.createItem"
-                    : "calories.updateItem",
-                saved,
-                clear,
-            ));
-        const succeeded = await saved;
-        if (succeeded && submitted.draft) settleDraft(submitted.draft);
-        if (!succeeded && isLatest()) {
-            if (!destroyed && cleared && sameForm(cleared, formVersion()))
-                restore(submitted);
-            else if (!submitted.item && submitted.requestId)
-                failedAdds.add(
-                    submitted.requestId,
-                    submitted.value.name,
-                    submitted,
-                );
-            else unsaved = addUnsaved(unsaved, submitted.value.name, submitted);
-        }
-        pending--;
-    }
-
-    function forget(entry: UnsavedEntry<Submitted>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
-        failedAdds.remove(entry.key);
-    }
-
-    function retry(entry: UnsavedEntry<Submitted>) {
-        forget(entry);
-        void send(entry.value);
-    }
-
-    function restoreUnsaved(entry: UnsavedEntry<Submitted>) {
-        forget(entry);
-        restore(entry.value);
-    }
-
-    function dismiss(entry: UnsavedEntry<Submitted>) {
-        forget(entry);
-        if (entry.value.draft) dropDraft(entry.value.draft);
-    }
-
-    const formBlank = $derived(!editing && !addDraft.dirty);
 </script>
 
 <section class={cardClass} aria-labelledby="calorie-items-title">
     <div class="mb-3 flex items-center gap-2">
         <h2 id="calorie-items-title" class={sectionTitleClass}>品目</h2>
-        <BusyIndicator busy={pending > 0} label="品目を保存中" />
+        <BusyIndicator busy={sender.pending} label="品目を保存中" />
     </div>
     <CalorieUnsavedList
-        entries={[...failedAdds.entries, ...unsaved]}
-        canRestore={formBlank}
-        onRetry={retry}
-        onRestore={restoreUnsaved}
-        onDismiss={dismiss}
+        entries={sender.entries}
+        canRestore={sender.canRestore}
+        onRetry={sender.retry}
+        onRestore={sender.restore}
+        onDismiss={sender.dismiss}
     />
     {#snippet nameInput()}
         <input

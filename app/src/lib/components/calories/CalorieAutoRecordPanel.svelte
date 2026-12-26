@@ -1,6 +1,6 @@
 <script lang="ts">
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { onDestroy, tick } from "svelte";
+    import { tick } from "svelte";
     import {
         cardClass,
         choiceInputClass,
@@ -27,12 +27,7 @@
     import { menuBehavior } from "#lib/actions/menu.ts";
     import { getDeviceTimeZone } from "#lib/date-time.ts";
 
-    import {
-        createDraft,
-        dropDraft,
-        settleDraft,
-        type DraftSubmission,
-    } from "#lib/client/ui/drafts.svelte.ts";
+    import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
@@ -41,20 +36,7 @@
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
-    import {
-        addUnsaved,
-        createLatestTracker,
-        removeUnsaved,
-        type UnsavedEntry,
-    } from "./unsaved.ts";
-    import { createFailedAdds } from "./failed-adds.svelte.ts";
-    import { createKeyedQueue } from "./keyed-queue.ts";
-    import {
-        clearAfterSend,
-        sameForm,
-        startRequest,
-        type FormVersion,
-    } from "./send-first.ts";
+    import { createPanelSender, type PanelJob } from "./panel-sender.svelte.ts";
 
     type Item = Pick<RouterOutputs["calories"]["items"][number], "id" | "name">;
     type AutoRecord = RouterOutputs["calories"]["autoRecords"][number];
@@ -76,7 +58,6 @@
     const DEFAULT_QUANTITY = "1";
     const BLANK = { timeOfDay: "", itemName: "", quantity: DEFAULT_QUANTITY };
     let add = $state<FormValue>({ ...BLANK });
-    let addSession = Symbol();
     let editing = $state<
         FormValue & { session: symbol; autoRecord: AutoRecord }
     >();
@@ -84,17 +65,13 @@
     let formEl = $state<HTMLFormElement>();
     let deleteTarget = $state<AutoRecord | undefined>();
     let openMenuId = $state<number | undefined>();
-    let pending = $state(0);
     let deleting = $state<symbol | undefined>();
-    const updates = createKeyedQueue();
-    const markLatest = createLatestTracker();
-    let dispatching = false;
 
     const addDraft = createDraft<FormValue>({
         key: () => draftKeys.autoRecordAdd,
         read: () => ({ ...add, quantity: numberText(add.quantity) }),
         apply: (value) => {
-            addSession = Symbol();
+            sender.renewAdd();
             add = { ...value };
             itemError = "";
         },
@@ -139,11 +116,7 @@
     }
 
     async function toggle(autoRecord: AutoRecord) {
-        markLatest(autoRecord.id);
-        unsaved = unsaved.filter(
-            (entry) => entry.value.autoRecord?.id !== autoRecord.id,
-        );
-        await updates(autoRecord.id, () =>
+        await sender.update(autoRecord.id, () =>
             onUpdate({
                 autoRecordId: autoRecord.id,
                 timeOfDay: autoRecord.timeOfDay,
@@ -155,13 +128,6 @@
         );
     }
 
-    function formVersion(): FormVersion {
-        return {
-            session: editing?.session ?? addSession,
-            snapshot: JSON.stringify([editing, add]),
-        };
-    }
-
     async function submit(event: SubmitEvent) {
         event.preventDefault();
         const item = items.find(
@@ -170,12 +136,7 @@
         const numericQuantity = Number(fields.quantity);
         itemError = item ? "" : "品目表にある品目を選んでください。";
         if (!item) itemInputEl?.focus();
-        if (
-            dispatching ||
-            !item ||
-            !Number.isInteger(numericQuantity) ||
-            numericQuantity < 0
-        )
+        if (!item || !Number.isInteger(numericQuantity) || numericQuantity < 0)
             return;
         const input = {
             timeOfDay: fields.timeOfDay,
@@ -184,130 +145,39 @@
             enabled: editing?.autoRecord.enabled ?? true,
             ...getDeviceTimeZone(),
         };
-        const before = formVersion();
-        const resent =
-            restored && sameForm(restored.version, before)
-                ? restored.job
-                : undefined;
-        restored = undefined;
         const { timeOfDay, itemName, quantity } = fields;
-        const job: Job = resent ?? {
-            autoRecord: editing?.autoRecord,
+        await sender.submit(() => ({
+            target: editing?.autoRecord,
             value: { timeOfDay, itemName, quantity },
             draft: editing && editDraft.submission(),
             input: editing
                 ? input
                 : { ...input, requestId: crypto.randomUUID() },
-        };
-        dispatching = true;
-        await send(job, () => {
-            dispatching = false;
-            if (!sameForm(before, formVersion())) return undefined;
-            if (editing) closeEdit();
-            else addDraft.discard();
-            return formVersion();
-        });
+        }));
     }
 
-    type Job = {
-        autoRecord: AutoRecord | undefined;
-        value: FormValue;
-        // pyfltr: allow-comment — 編集の書きかけは、保存に成功した時に消す。
-        draft: DraftSubmission | undefined;
-        input: AutoRecordInput;
-    };
-    let unsaved = $state<UnsavedEntry<Job>[]>([]);
-    const failedAdds = createFailedAdds<Job>(draftKeys.failedAutoRecords);
-    let destroyed = false;
-    onDestroy(() => (destroyed = true));
+    type Job = PanelJob<AutoRecord, FormValue> & { input: AutoRecordInput };
+    const sender = createPanelSender<AutoRecord, FormValue, Job>({
+        failedKey: draftKeys.failedAutoRecords,
+        createPath: "calories.createAutoRecord",
+        updatePath: "calories.updateAutoRecord",
+        create: ({ input }) => onCreate(input),
+        update: ({ id }, { input }) => onUpdate({ autoRecordId: id, ...input }),
+        requestId: ({ input }) => input.requestId ?? undefined,
+        label: ({ value }) => `${value.timeOfDay} ${value.itemName}`,
+        addDraft,
+        editDraft,
+        editing: () => editing,
+        openEdit: edit,
+        closeEdit,
+        fillAdd: ({ value }) => {
+            add = { ...value };
+            itemError = "";
+        },
+    });
     let itemError = $state("");
     let itemInputEl = $state<HTMLInputElement>();
     addDraft.open(BLANK, "add");
-    let restored = $state.raw<{ version: FormVersion; job: Job }>();
-
-    async function send(job: Job, clear?: () => FormVersion | undefined) {
-        const autoRecordId = job.autoRecord?.id;
-        let isLatest = () => true;
-        if (autoRecordId !== undefined) {
-            isLatest = markLatest(autoRecordId);
-            unsaved = unsaved.filter(
-                (entry) => entry.value.autoRecord?.id !== autoRecordId,
-            );
-        }
-        pending++;
-        const saved = startRequest(() =>
-            autoRecordId === undefined
-                ? onCreate(job.input)
-                : updates(autoRecordId, () =>
-                      onUpdate({ autoRecordId, ...job.input }),
-                  ),
-        );
-        const cleared =
-            clear &&
-            (await clearAfterSend(
-                autoRecordId === undefined
-                    ? "calories.createAutoRecord"
-                    : "calories.updateAutoRecord",
-                saved,
-                clear,
-            ));
-        const succeeded = await saved;
-        if (succeeded && job.draft) settleDraft(job.draft);
-        if (!succeeded && isLatest()) {
-            if (!destroyed && cleared && sameForm(cleared, formVersion()))
-                restoreForm(job);
-            else if (!job.autoRecord && job.input.requestId)
-                failedAdds.add(
-                    job.input.requestId,
-                    `${job.value.timeOfDay} ${job.value.itemName}`,
-                    job,
-                );
-            else
-                unsaved = addUnsaved(
-                    unsaved,
-                    `${job.value.timeOfDay} ${job.value.itemName}`,
-                    job,
-                );
-        }
-        pending--;
-    }
-
-    function restoreForm(job: Job) {
-        if (job.autoRecord) {
-            edit(job.autoRecord);
-            if (job.draft?.untouched) return;
-            editDraft.restore();
-            if (editing && !editDraft.conflict)
-                Object.assign(editing, job.value);
-        } else {
-            addSession = Symbol();
-            add = { ...job.value };
-            itemError = "";
-        }
-        restored = { version: formVersion(), job };
-    }
-
-    function dismiss(entry: UnsavedEntry<Job>) {
-        forget(entry);
-        if (entry.value.draft) dropDraft(entry.value.draft);
-    }
-
-    function forget(entry: UnsavedEntry<Job>) {
-        unsaved = removeUnsaved(unsaved, entry.key);
-        failedAdds.remove(entry.key);
-    }
-
-    function retry(entry: UnsavedEntry<Job>) {
-        forget(entry);
-        void send(entry.value);
-    }
-
-    function restoreUnsaved(entry: UnsavedEntry<Job>) {
-        forget(entry);
-        restoreForm(entry.value);
-    }
-
-    const formBlank = $derived(!editing && !addDraft.dirty);
 
     async function confirmDelete() {
         if (!deleteTarget || deleting) return;
@@ -334,14 +204,14 @@
         <h2 id="calorie-auto-records-title" class={sectionTitleClass}>
             自動記録
         </h2>
-        <BusyIndicator busy={pending > 0} label="自動記録を保存中" />
+        <BusyIndicator busy={sender.pending} label="自動記録を保存中" />
     </div>
     <CalorieUnsavedList
-        entries={[...failedAdds.entries, ...unsaved]}
-        canRestore={formBlank}
-        onRetry={retry}
-        onRestore={restoreUnsaved}
-        onDismiss={dismiss}
+        entries={sender.entries}
+        canRestore={sender.canRestore}
+        onRetry={sender.retry}
+        onRestore={sender.restore}
+        onDismiss={sender.dismiss}
     />
     <p class="mb-3 {leadTextClass}">
         ONの設定は、毎日指定した時刻に記録を追加します。
