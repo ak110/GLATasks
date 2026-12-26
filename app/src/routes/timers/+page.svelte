@@ -321,7 +321,10 @@
     {:else if timersList.length === 0 && !isLoading}
         <p class={emptyTextClass}>タイマーはありません</p>
     {:else}
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            role={timersList.length > 0 ? "list" : undefined}
+        >
             {#each timersList as timer (timer.id)}
                 <TimerCard
                     {timer}
