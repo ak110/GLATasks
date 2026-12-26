@@ -332,14 +332,18 @@ describeDb("processSchedules", () => {
     },
   );
 
-  it.each(["BYMONTH=null;BYMONTHDAY=1", "BYMONTH=3;BYMONTHDAY=null"])(
+  it.each([
+    "FREQ=YEARLY;INTERVAL=1;BYMONTH=null;BYMONTHDAY=1",
+    "FREQ=YEARLY;INTERVAL=1;BYMONTH=1;BYMONTHDAY=null",
+    "FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=null",
+  ])(
     "月か日が空欄のまま保存された予定（%s）は、発火せず定期処理の失敗にもしない",
     async (blank) => {
       const { userId, listId } = await createFixtureList();
       createdUserIds.push(userId);
       const scheduleId = await insertSchedule({
         listId,
-        rrule: `DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=YEARLY;INTERVAL=1;${blank}`,
+        rrule: `DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:${blank}`,
         created: new Date("2026-01-01T00:00:00.000Z"),
       });
 
