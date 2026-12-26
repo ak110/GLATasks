@@ -237,7 +237,7 @@ export async function updateTimer(
       const seconds = updates.remaining_seconds;
       const next =
         state.kind === "running"
-          ? { ...state, remainingSeconds: seconds }
+          ? initialTimerState(seconds, now)
           : transitionTimer(state, { kind: "set", seconds }, now);
       Object.assign(updates, timerStateColumns(next));
     }

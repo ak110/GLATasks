@@ -121,6 +121,10 @@ const actions = [
       ),
   ],
   ["updateTimer(name)", () => updateTimer(1, 1, { name: "renamed" })],
+  [
+    "updateTimer(target)",
+    () => updateTimer(1, 1, { targetMinutes: 2, tzOffsetMinutes: 0 }),
+  ],
   ["deleteTimer", () => deleteTimer(1, 1)],
 ] as const;
 
@@ -260,6 +264,19 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
                       expect(after.started_at, trace).toBeNull();
                     }
                     const nextState = savedState(after);
+                    if (
+                      name === "updateTimer(target)" &&
+                      before?.mode === "alarm" &&
+                      before.running
+                    ) {
+                      expect(after, trace).toMatchObject({
+                        running: 1,
+                        target_minutes: 2,
+                        started_at: new Date(),
+                        remaining_seconds: 120 - elapsed - index,
+                      });
+                      scenarios.add("動作中の目標時刻の更新");
+                    }
                     if (before && nextState !== savedState(before))
                       savedStates.add(nextState);
                     if (
@@ -305,7 +322,7 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
       savedStates: [...savedStates].sort(),
       scenarios: [...scenarios].sort(),
     });
-    expect(checked).toBe(5408);
+    expect(checked).toBe(6272);
     expect(successfulActions).toEqual(new Set(actions.map(([name]) => name)));
     expect(savedStates).toEqual(
       new Set([
@@ -323,6 +340,7 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
     expect(scenarios).toEqual(
       new Set([
         "削除後の更新を拒否",
+        "動作中の目標時刻の更新",
         "実行中の setTimerTime(0) を拒否",
         "実行中の setTimerTime(60) を拒否",
         "実行中の updateTimer(mode) を拒否",
