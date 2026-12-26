@@ -73,16 +73,6 @@
             ? deleteState
             : undefined,
     );
-    const statusMessage = $derived(
-        [createState, deleteState]
-            .flatMap((state) =>
-                state.kind === "success" || state.kind === "failure"
-                    ? [state.message]
-                    : [],
-            )
-            .join("。"),
-    );
-
     function toApiDate(value: string): string {
         return value.replaceAll("-", "/");
     }
@@ -190,6 +180,21 @@
     }
 </script>
 
+{#snippet result(state: ResultState | { kind: "sending" | "confirm" })}
+    {#if state.kind === "success" || state.kind === "failure"}
+        <p
+            id={state.kind === "failure" ? "calorie-bulk-failure" : undefined}
+            class="sm:col-span-full {state.kind === 'failure'
+                ? errorTextClass
+                : leadTextClass}"
+            role={state.kind === "failure" ? "alert" : "status"}
+            data-testid="calorie-bulk-status"
+        >
+            {state.message}
+        </p>
+    {/if}
+{/snippet}
+
 <section class={cardClass} aria-labelledby="calorie-bulk-title">
     <h2 id="calorie-bulk-title" class="mb-3 {sectionTitleClass}">一括操作</h2>
     <datalist id="calorie-bulk-item-options">
@@ -286,6 +291,7 @@
                 />
             </span>
         </div>
+        {@render result(createState)}
     </form>
 
     <h3 class="mb-2 {subsectionTitleClass}">期間内の品目の記録を削除</h3>
@@ -355,17 +361,8 @@
                 />
             </span>
         </div>
+        {@render result(deleteState)}
     </form>
-
-    {#if statusMessage}
-        <p
-            class="mt-3 {leadTextClass}"
-            role="status"
-            data-testid="calorie-bulk-status"
-        >
-            {statusMessage}
-        </p>
-    {/if}
 </section>
 
 <ConfirmDialog

@@ -250,6 +250,9 @@
             {exportState.message}
         </p>{/if}
     {#if resultMessage}<p
+            id={importState.kind === "failure"
+                ? "calorie-csv-failure"
+                : undefined}
             class="mt-3 {importState.kind === 'failure'
                 ? errorTextClass
                 : leadTextClass}"

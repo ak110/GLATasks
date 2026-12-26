@@ -3,6 +3,7 @@ import {
   QueryClient,
   QueryCache,
   MutationCache,
+  type MutationMeta,
   type Query,
 } from "@tanstack/svelte-query";
 import { tick } from "svelte";
@@ -26,7 +27,10 @@ const queryCache = new QueryCache({
 
 export const queryClient = new QueryClient({
   queryCache,
-  mutationCache: new MutationCache({ onError: (error) => handleError(error) }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _result, mutation) =>
+      handleError(error, mutation.meta),
+  }),
   defaultOptions: {
     queries: {
       // svelte-query 6.2.3以降はSSR中もqueryを購読して取得を始める。
@@ -112,8 +116,20 @@ function dismissQueryToast(query: object) {
   queryToasts.delete(query);
 }
 
-function handleError(error: unknown): void {
+// pyfltr: allow-comment — 失敗を画面の中にも出す操作は、`meta.failureShownIn`にその文の要素のIDを持つ。文が見える位置にない時は、失敗に気付けるよう共通の通知を出す。
+function isShownInline(meta: MutationMeta | undefined): boolean {
+  const id = meta?.failureShownIn;
+  const element = typeof id === "string" && document.getElementById(id);
+  if (!element) return false;
+  const { top, bottom, height } = element.getBoundingClientRect();
+  return height > 0 && top >= 0 && bottom <= window.innerHeight;
+}
+
+function handleError(error: unknown, meta: MutationMeta | undefined): void {
   void (async () => {
-    if (await shouldNotifyFailure()) showErrorToast(extractErrorMessage(error));
+    if (!(await shouldNotifyFailure())) return;
+    await tick();
+    if (isShownInline(meta)) return;
+    showErrorToast(extractErrorMessage(error));
   })();
 }

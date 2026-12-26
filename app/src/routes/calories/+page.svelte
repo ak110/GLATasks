@@ -229,11 +229,13 @@
         onSuccess: invalidatePreferences,
     }));
     const importItemsMutation = createMutation(() => ({
+        meta: { failureShownIn: "calorie-csv-failure" },
         mutationFn: (rows: RouterInputs["calories"]["importItems"]["rows"]) =>
             trpc.calories.importItems.mutate({ rows }),
         onSuccess: invalidateCalories,
     }));
     const importRecordsMutation = createMutation(() => ({
+        meta: { failureShownIn: "calorie-csv-failure" },
         mutationFn: (rows: RouterInputs["calories"]["importRecords"]["rows"]) =>
             trpc.calories.importRecords.mutate({
                 rows,
@@ -243,11 +245,13 @@
     }));
 
     const bulkCreateMutation = createMutation(() => ({
+        meta: { failureShownIn: "calorie-bulk-failure" },
         mutationFn: (input: RouterInputs["calories"]["bulkCreateRecords"]) =>
             trpc.calories.bulkCreateRecords.mutate(input),
         onSuccess: invalidateCalories,
     }));
     const bulkDeleteMutation = createMutation(() => ({
+        meta: { failureShownIn: "calorie-bulk-failure" },
         mutationFn: (input: RouterInputs["calories"]["bulkDeleteRecords"]) =>
             trpc.calories.bulkDeleteRecords.mutate(input),
         onSuccess: invalidateCalories,
