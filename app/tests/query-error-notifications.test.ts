@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { advanceClockUntilVisible } from "./helpers/common";
 
 const timerFailure = `タイマー取得失敗。${"接続状態を確認してから再試行してください。".repeat(8)}`;
 const searchFailure = `検索取得失敗。${"接続状態を確認してから再試行してください。".repeat(8)}`;
@@ -97,6 +98,7 @@ test("Query通知: cached dataの再取得失敗を通知する", async ({ page 
 test("Query通知: hashなし320px検索は失敗を結果の欄に示し、通知を重ねない", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.setViewportSize({ width: 320, height: 800 });
   const failures = new Set(["lists.list", "tasks.searchPage"]);
   await routeFailures(page, failures);
@@ -104,13 +106,15 @@ test("Query通知: hashなし320px検索は失敗を結果の欄に示し、通�
   const listsFailure = page
     .getByRole("alert")
     .filter({ hasText: "リストを取得できませんでした" });
-  await expect(listsFailure).toBeVisible();
+  await advanceClockUntilVisible(page, listsFailure, 1_000);
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   await page.getByTestId("search-input").fill('未表示"[検索]');
-  await expect(
+  await advanceClockUntilVisible(
+    page,
     page.locator("main").getByText("検索結果を取得できませんでした。"),
-  ).toBeVisible();
+    1_000,
+  );
   await expect(listsFailure).toHaveCount(0);
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
   await page.getByTestId("search-input").fill("");
@@ -122,6 +126,7 @@ test("Query通知: hashなし320px検索は失敗を結果の欄に示し、通�
 test("Query通知: 320pxでリストを開いた後に表示範囲を変えても、リストの取得失敗を本文に示す", async ({
   page,
 }) => {
+  await page.clock.install();
   await page.setViewportSize({ width: 320, height: 800 });
   const failures = new Set<string>();
   await routeFailures(page, failures);
@@ -134,7 +139,7 @@ test("Query通知: 320pxでリストを開いた後に表示範囲を変えて�
     .locator("main")
     .getByRole("alert")
     .filter({ hasText: "リストを取得できませんでした" });
-  await expect(failure).toBeVisible();
+  await advanceClockUntilVisible(page, failure, 1_000);
   await expect(failure.getByRole("button", { name: "再試行" })).toBeVisible();
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
 });
@@ -244,13 +249,14 @@ test("Query通知: ScheduleDialogのeditorだけを閉じても可視inlineへ�
 test("Query通知: 画面外timerの旧toastを到達と復旧で回収しmutationは残す", async ({
   page,
 }) => {
+  await page.clock.install();
   const failures = new Set(["timers.list"]);
   await routeFailures(page, failures);
   await page.goto("/");
   const timerToast = page
     .getByTestId("toast-error")
     .filter({ hasText: "タイマー取得失敗" });
-  await expect(timerToast).toBeVisible();
+  await advanceClockUntilVisible(page, timerToast, 1_000);
   await page.getByPlaceholder("新しいリスト").fill("通知確認");
   await page.getByPlaceholder("新しいリスト").press("Enter");
   const mutationToast = page
@@ -259,7 +265,7 @@ test("Query通知: 画面外timerの旧toastを到達と復旧で回収しmutati
   await expect(mutationToast).toBeVisible();
   await page.getByRole("link", { name: "タイマー", exact: true }).click();
   const retry = page.getByRole("button", { name: "再試行" });
-  await expect(retry).toBeVisible();
+  await advanceClockUntilVisible(page, retry, 1_000);
   await expect(timerToast).toHaveCount(0);
   await expect(mutationToast).toBeVisible();
   failures.clear();

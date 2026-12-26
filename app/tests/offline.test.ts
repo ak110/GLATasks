@@ -1,4 +1,5 @@
 import {
+  advanceClockUntilVisible,
   cleanupTestList,
   restoreDraftButton,
   setupTestList,
@@ -53,6 +54,7 @@ test("オフライン画面は接続回復時に自動再読み込みする", as
 test("オフライン画面はonlineイベントなしでも回復から5秒以内に再読み込みする", async ({
   page,
 }) => {
+  await page.clock.install();
   const marker = `offline-poll-${uniqueTestName("e2e")}`;
   let blocked = 0;
   await page.route("**/healthcheck", async (route) => {
@@ -64,14 +66,17 @@ test("オフライン画面はonlineイベントなしでも回復から5秒以�
     (window as typeof window & { __offlineMarker?: string }).__offlineMarker =
       value;
   }, marker);
-  await expect
-    .poll(() => blocked, { timeout: 15_000 })
-    .toBeGreaterThanOrEqual(3);
+  for (const count of [2, 3]) {
+    await page.clock.fastForward(5_000);
+    await expect.poll(() => blocked).toBeGreaterThanOrEqual(count);
+  }
 
   await page.unroute("**/healthcheck");
-  const recoveredAt = Date.now();
-  await page.waitForEvent("load", { timeout: 7_000 });
-  expect(Date.now() - recoveredAt).toBeLessThan(6_500);
+  const reloaded = page.waitForEvent("load");
+  const checked = page.waitForRequest("**/healthcheck", { timeout: 1_500 });
+  await page.clock.fastForward(5_000);
+  await checked;
+  await reloaded;
   await expect
     .poll(() =>
       page.evaluate(
@@ -88,6 +93,7 @@ test("通信断で可視復帰しても、オフライン画面へ移らず表�
   page,
   context,
 }) => {
+  await page.clock.install();
   await Promise.all([
     page.goto("/"),
     page.waitForResponse((res) => res.url().includes("/api/trpc")),
@@ -103,9 +109,11 @@ test("通信断で可視復帰しても、オフライン画面へ移らず表�
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await expect(
-    page.locator('[data-testid="connectivity-recovery-banner"]'),
-  ).toBeVisible({ timeout: 15_000 });
+  await advanceClockUntilVisible(
+    page,
+    page.getByTestId("connectivity-recovery-banner"),
+    2_000,
+  );
   await expect(page.getByText("オフラインです")).toHaveCount(0);
   expect(page.url()).toBe(url);
   expect(
@@ -128,6 +136,7 @@ test("到達不能の案内は再読み込みを促さず、回復すると可�
   page,
   context,
 }) => {
+  await page.clock.install();
   await Promise.all([
     page.goto("/"),
     page.waitForResponse((res) => res.url().includes("/api/trpc")),
@@ -138,7 +147,7 @@ test("到達不能の案内は再読み込みを促さず、回復すると可�
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await expect(banner).toBeVisible({ timeout: 15_000 });
+  await advanceClockUntilVisible(page, banner, 2_000);
   await expect(banner.getByRole("button", { name: "再読み込み" })).toHaveCount(
     0,
   );
@@ -169,6 +178,7 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
   test(`記録追加欄の品目名を接続回復で守る（${scenario}）`, async ({
     page,
   }) => {
+    await page.clock.install();
     await openCalories(page);
     const input = page.locator("#calorie-record-item");
     const draft = `認証前の品目名_${uniqueTestName("e2e")}`;
@@ -211,9 +221,11 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
 
     const banner = page.getByTestId("connectivity-recovery-banner");
     if (scenario === "期間切替後・退避不能") {
-      await expect(banner).toContainText("Wi-Fiなどの認証が必要です。", {
-        timeout: 15_000,
-      });
+      await advanceClockUntilVisible(
+        page,
+        banner.getByText("Wi-Fiなどの認証が必要です。"),
+        1_500,
+      );
       await expect(
         banner.getByRole("button", { name: "再読み込み" }),
       ).toHaveCount(0);
@@ -227,9 +239,11 @@ for (const scenario of ["期間切替なし", "期間切替後", "期間切替�
       await expect(input).toHaveValue(draft);
       return;
     }
-    await expect(page.getByText("認証画面", { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+    await advanceClockUntilVisible(
+      page,
+      page.getByText("認証画面", { exact: true }),
+      1_500,
+    );
     await page.unrouteAll();
     const reloadedAt = Date.now();
     await page.reload();
@@ -265,6 +279,7 @@ test.describe("入力中の応答の横取り", () => {
         page,
         context,
       }) => {
+        await page.clock.install();
         await Promise.all([
           page.goto("/"),
           page.waitForResponse((res) => res.url().includes("/api/trpc")),
@@ -314,7 +329,7 @@ test.describe("入力中の応答の横取り", () => {
         await failedQuery;
         const banner = page.getByTestId("connectivity-recovery-banner");
         const message = banner.getByText("Wi-Fiなどの認証が必要です。");
-        await expect(message).toBeVisible({ timeout: 15_000 });
+        await advanceClockUntilVisible(page, message, 1_500);
         await expect(banner).not.toContainText("再読み込み");
         await expect(page.getByTestId("toast-error")).toHaveCount(0);
         expect(context.pages()).toHaveLength(1);
@@ -327,6 +342,7 @@ test.describe("入力中の応答の横取り", () => {
         await expect(popup).toHaveURL(/\/healthcheck$/);
 
         await context.unroute("**/healthcheck**");
+        await page.clock.fastForward(2_000);
         await expect(banner).toHaveCount(0, { timeout: 10_000 });
         await expect
           .poll(() => popup.isClosed(), { timeout: 10_000 })
@@ -340,6 +356,7 @@ test.describe("入力中の応答の横取り", () => {
     test(`認証画面への自動再読み込みと復元（入力${dirty ? "あり" : "なし"}）`, async ({
       page,
     }) => {
+      await page.clock.install();
       await page.goto("/");
       await page.click(
         `[data-testid="list-select-btn"]:has-text("${listName}")`,
@@ -366,9 +383,11 @@ test.describe("入力中の応答の横取り", () => {
         },
       );
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
-      await expect(page.getByText("認証画面", { exact: true })).toBeVisible({
-        timeout: 15_000,
-      });
+      await advanceClockUntilVisible(
+        page,
+        page.getByText("認証画面", { exact: true }),
+        1_500,
+      );
       await page.unrouteAll();
       await page.reload();
       await expect(page).toHaveURL(original);
@@ -386,6 +405,7 @@ test.describe("入力中の応答の横取り", () => {
     test(`タスク追加フォームが${searching ? "検索中で隠れていても" : "検索をやめた後でも"}、認証画面への自動再読み込みの後に下書きを戻す`, async ({
       page,
     }) => {
+      await page.clock.install();
       await page.goto("/");
       await page.click(
         `[data-testid="list-select-btn"]:has-text("${listName}")`,
@@ -420,9 +440,11 @@ test.describe("入力中の応答の横取り", () => {
         },
       );
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
-      await expect(page.getByText("認証画面", { exact: true })).toBeVisible({
-        timeout: 15_000,
-      });
+      await advanceClockUntilVisible(
+        page,
+        page.getByText("認証画面", { exact: true }),
+        1_500,
+      );
       await page.unrouteAll();
       await page.reload();
       await expect(page).toHaveURL(original);

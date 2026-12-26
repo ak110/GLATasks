@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import {
   addTask,
+  advanceClockUntilVisible,
   cleanupTestList,
   failClipboardWrite,
   createListFromPage,
@@ -348,7 +349,7 @@ test.describe("通信できない間のタスク", () => {
     page,
     context,
   }) => {
-    test.setTimeout(90_000);
+    await page.clock.install();
     const stamp = uniqueTestName("e2e");
     await openList(page, listName);
     await addTask(page, `元_${stamp}`);
@@ -362,9 +363,11 @@ test.describe("通信できない間のタスク", () => {
       },
     );
     await editTask(page, `元_${stamp}`, `変更_${stamp}`);
-    await expect(page.getByTestId("unsent-failures")).toBeVisible({
-      timeout: 60_000,
-    });
+    await advanceClockUntilVisible(
+      page,
+      page.getByTestId("unsent-failures"),
+      2_000,
+    );
     await expect(taskRow(page, `元_${stamp}`)).toHaveCount(1);
     await expect(taskRow(page, `変更_${stamp}`)).toHaveCount(0);
   });

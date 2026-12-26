@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { COPY_FAILED_TEXT, failClipboardWrite } from "./helpers/common";
-import { getState, openStubbedPage } from "./helpers/translate-page";
+import {
+  fillAndStopTyping,
+  getState,
+  openStubbedPage,
+} from "./helpers/translate-page";
 
 test.describe("translate mobile", () => {
   test("狭い画面で入力欄を1列に並べて主要操作へ到達できる", async ({
@@ -18,7 +22,7 @@ test.describe("translate mobile", () => {
     expect(sourceBox.height).toBeGreaterThanOrEqual(256);
     expect(targetBox.height).toBeGreaterThanOrEqual(256);
 
-    await source.fill("こんにちは");
+    await fillAndStopTyping(source, "こんにちは");
     await expect(target).toHaveValue("[ja>en] こんにちは", { timeout: 5000 });
     await page
       .context()
@@ -44,7 +48,10 @@ test.describe("translate mobile", () => {
       detectorAvailability: "downloadable",
       translatorAvailability: "downloadable",
     });
-    await page.getByTestId("translate-source-input").fill("こんにちは");
+    await fillAndStopTyping(
+      page.getByTestId("translate-source-input"),
+      "こんにちは",
+    );
     await expect(page.getByTestId("translate-status")).toContainText(
       "準備が必要です",
     );

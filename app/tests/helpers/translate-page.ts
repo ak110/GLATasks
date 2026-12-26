@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export type Availability =
   "available" | "downloadable" | "downloading" | "unavailable";
@@ -401,9 +401,18 @@ export async function openStubbedPage(
   page: Page,
   options: StubOptions = {},
 ): Promise<void> {
+  await page.clock.install();
   await installAiStubs(page, options);
   await page.goto("/translate");
   await expectStubbedPageReady(page, options);
+}
+
+export async function fillAndStopTyping(
+  field: Locator,
+  text: string,
+): Promise<void> {
+  await field.fill(text);
+  await field.page().clock.fastForward(600);
 }
 
 export async function expectStubbedPageReady(
@@ -503,7 +512,7 @@ export async function translateAutomatically(
   text: string,
   expectedText: string,
 ): Promise<void> {
-  await page.getByTestId("translate-source-input").fill(text);
+  await fillAndStopTyping(page.getByTestId("translate-source-input"), text);
   await expect(page.getByTestId("translate-prepare-btn")).toHaveCount(0);
   await expect(page.getByTestId("translate-target-output")).toHaveValue(
     expectedText,
@@ -516,7 +525,7 @@ export async function prepareTranslator(
   text: string,
   expectedText: string,
 ): Promise<void> {
-  await page.getByTestId("translate-source-input").fill(text);
+  await fillAndStopTyping(page.getByTestId("translate-source-input"), text);
   const prepareButton = page.getByTestId("translate-prepare-btn");
   await expect(prepareButton).toBeVisible({ timeout: 5000 });
   await prepareButton.click();

@@ -1,4 +1,5 @@
 import {
+  advanceClockUntilVisible,
   uniqueTestName,
   requireBoundingBox,
   restoreDraftButton,
@@ -206,11 +207,12 @@ test.describe("calories", () => {
       "calories.updateItem",
       "calories.createRecord",
     ];
+    let saving = Promise.withResolvers<void>();
     await page.route(
       (url) =>
         slowProcedures.some((procedure) => isTrpcUrl(url.href, procedure)),
       async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await saving.promise;
         await route.continue();
       },
     );
@@ -228,6 +230,7 @@ test.describe("calories", () => {
     }
     await expect(page.getByTestId("busy-indicator").first()).toBeVisible();
     await expect(page.getByText("完了まで追加・変更できません")).toHaveCount(0);
+    saving.resolve();
     for (const name of names)
       await expect(
         page.getByTestId("calorie-item-row").filter({ hasText: name }),
@@ -237,16 +240,19 @@ test.describe("calories", () => {
     const recordAdd = recordItem
       .locator("..")
       .getByRole("button", { name: "記録を追加", exact: true });
+    saving = Promise.withResolvers<void>();
     for (const name of names) {
       await recordItem.fill(name);
       await recordAdd.click();
       await expect(recordItem).toHaveValue("");
     }
+    saving.resolve();
     for (const name of names)
       await expect(
         page.getByTestId("calorie-record-row").filter({ hasText: name }),
       ).toHaveCount(1);
 
+    saving = Promise.withResolvers<void>();
     for (const [index, name] of names.slice(0, 2).entries()) {
       const itemRow = page
         .getByTestId("calorie-item-row")
@@ -260,6 +266,7 @@ test.describe("calories", () => {
         .click();
       await expect(itemDialog).toHaveCount(0);
     }
+    saving.resolve();
     await expect(
       page.getByTestId("calorie-item-row").filter({ hasText: names[0] }),
     ).toContainText("200");
@@ -313,12 +320,13 @@ test.describe("calories", () => {
   }) => {
     const prefix = `失敗_${uniqueTestName("e2e")}`;
     let created = 0;
+    const failing = Promise.withResolvers<void>();
     await page.route(
       (url) => isTrpcUrl(url.href, "calories.createItem"),
       async (route) => {
         created++;
         if (created === 1) {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await failing.promise;
           await route.abort();
           return;
         }
@@ -337,6 +345,7 @@ test.describe("calories", () => {
       await expect(itemName).toHaveValue("");
     }
     await itemName.fill(`${prefix}_3`);
+    failing.resolve();
     const unsaved = page.getByTestId("calorie-unsaved");
     await expect(unsaved.getByRole("alert")).toHaveText(
       `${failed}を保存できませんでした`,
@@ -881,6 +890,7 @@ test.describe("calories", () => {
   test("記録の取得だけが自動再試行も含めて失敗したとき、キーボードだけで再試行して記録欄の操作を続けられる", async ({
     page,
   }) => {
+    await page.clock.install();
     const itemName = `取得失敗_${uniqueTestName("e2e")}`;
     await addItem(page, itemName);
     const pastDateTime = await page.evaluate(() => {
@@ -927,7 +937,7 @@ test.describe("calories", () => {
 
     failRecords = true;
     await previous.press("Enter");
-    await expect(alert).toBeVisible();
+    await advanceClockUntilVisible(page, alert, 1_000);
     await expect(
       alert.getByText("記録を取得できませんでした。", { exact: true }),
     ).toBeVisible();
@@ -938,7 +948,11 @@ test.describe("calories", () => {
     const failedBeforeRetry = failedRequests;
     await page.keyboard.press("Enter");
     await expect.poll(() => failedRequests).toBeGreaterThan(failedBeforeRetry);
-    await expect(retry).toBeEnabled();
+    await advanceClockUntilVisible(
+      page,
+      alert.getByRole("button", { name: "再試行", disabled: false }),
+      1_000,
+    );
     await expect(retry).toBeFocused();
 
     failRecords = false;
@@ -961,7 +975,7 @@ test.describe("calories", () => {
     await expectCalorieRecordPeriod(page, 2, reloadedAt);
     failRecords = true;
     await next.press("Enter");
-    await expect(alert).toBeVisible();
+    await advanceClockUntilVisible(page, alert, 1_000);
     await expect(retry).toBeFocused();
     failRecords = false;
     const forwardAt = Date.now();
@@ -1009,6 +1023,7 @@ test.describe("calories", () => {
   test("記録の取得の最終失敗より前に別の入力欄へ移った利用者は、失敗の表示後もその欄で入力を続けられる", async ({
     page,
   }) => {
+    await page.clock.install();
     let failRecords = false;
     let failedRequests = 0;
     let hold: Promise<void> | undefined;
@@ -1047,7 +1062,7 @@ test.describe("calories", () => {
       await field.press("ControlOrMeta+a");
       await page.keyboard.type(typed);
       release();
-      await expect(alert).toBeVisible();
+      await advanceClockUntilVisible(page, alert, 1_000);
       expect(failedRequests).toBeGreaterThanOrEqual(before + 2);
       await expect(field).toBeFocused();
       await expect(field).toHaveValue(typed);
@@ -1071,6 +1086,7 @@ test.describe("calories", () => {
   test("記録の取得の失敗中は前回取得した記録だと示し、期間ボタンは要求した期間から動き、期間の端で復旧しても有効な期間ボタンで操作を続けられる", async ({
     page,
   }) => {
+    await page.clock.install();
     let failRecords = false;
     let failedRequests = 0;
     await page.route(
@@ -1094,6 +1110,7 @@ test.describe("calories", () => {
 
     failRecords = true;
     await previous.press("Enter");
+    await advanceClockUntilVisible(page, alert, 1_000);
     await expect(alert).toContainText(
       `表示中の記録は、前回取得した${initialPeriod}のものです。`,
     );
@@ -1110,9 +1127,12 @@ test.describe("calories", () => {
     await expect
       .poll(() => failedRequests)
       .toBeGreaterThan(failedBeforePrevious);
-    await expect(alert).toBeVisible();
-    await expect(alert).toContainText(
-      "取得できなかった期間: 直近30日より2区間前の30日。",
+    await advanceClockUntilVisible(
+      page,
+      alert.filter({
+        hasText: "取得できなかった期間: 直近30日より2区間前の30日。",
+      }),
+      1_000,
     );
     await expect(alert).toContainText(
       `表示中の記録は、前回取得した${initialPeriod}のものです。`,
@@ -1131,6 +1151,7 @@ test.describe("calories", () => {
     await expectCalorieRecordPeriod(page, 1, reloadedAt);
     failRecords = true;
     await next.press("Enter");
+    await advanceClockUntilVisible(page, retry, 1_000);
     await expect(retry).toBeFocused();
     failRecords = false;
     const recoveredAt = Date.now();

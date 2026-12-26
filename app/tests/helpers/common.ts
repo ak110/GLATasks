@@ -95,6 +95,23 @@ export async function toggleTaskAndWaitForUpdate(
   }
 }
 
+// pyfltr: allow-comment — 1回で大きく進めると、次の待ちが予約される前に時計だけが進む。表示されるまで少しずつ進める。
+export async function advanceClockUntilVisible(
+  page: Page,
+  target: Locator,
+  stepMs: number,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await page.clock.fastForward(stepMs);
+        return target.isVisible();
+      },
+      { intervals: [100], timeout: 10_000 },
+    )
+    .toBe(true);
+}
+
 export function restoreDraftButton(scope: Page | Locator): Locator {
   return scope.getByRole("button", { name: "前回の書きかけを戻す" });
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   expectStubbedPageReady,
+  fillAndStopTyping,
   getState,
   installAiStubs,
   openStubbedPage,
@@ -35,13 +36,10 @@ test.describe("translate", () => {
   });
 
   test.describe("スタブを注入した環境", () => {
-    test.beforeEach(async ({ page }) => {
-      await openStubbedPage(page);
-    });
-
     test("availableのTranslator APIは入力停止後に自動翻訳する", async ({
       page,
     }) => {
+      await openStubbedPage(page);
       await translateAutomatically(page, "こんにちは", "[ja>en] こんにちは");
       const state = await getState(page);
       expect(state.detectorCreateCount).toBe(1);
@@ -53,13 +51,14 @@ test.describe("translate", () => {
     test("detector downloadable時は方向を選択した1クリックで翻訳する", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "downloadable",
         translatorAvailability: "downloadable",
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       const directionSelect = page.getByTestId("translate-direction-select");
       await expect(directionSelect).toBeVisible({ timeout: 5000 });
       await expect(directionSelect.locator("option")).toHaveCount(2);
@@ -116,7 +115,7 @@ test.describe("translate", () => {
     test("選べる方向が1つの時は、準備前は準備ボタン、準備後は方向の表示だけで方向を示す", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "downloadable",
         translatorAvailabilityByDirection: {
           nativeToForeign: "downloadable",
@@ -124,9 +123,10 @@ test.describe("translate", () => {
         },
         blockTranslatorCreate: true,
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       const prepareButton = page.getByTestId("translate-prepare-btn");
       await expect(prepareButton).toHaveText(
         "モデルを準備する（母語 → 相手言語）",
@@ -165,7 +165,7 @@ test.describe("translate", () => {
     test("detector available時はTranslator準備後も次の入力を自動検出する", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "available",
         detectorLanguages: ["ja", "ja", "en"],
         translatorAvailabilityByDirection: {
@@ -174,10 +174,11 @@ test.describe("translate", () => {
         },
         includePrompt: false,
       });
-      await page.reload();
-      await expectStubbedPageReady(page, { includePrompt: false });
 
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       await expect(page.getByTestId("translate-prepare-btn")).toBeVisible({
         timeout: 5000,
       });
@@ -190,7 +191,10 @@ test.describe("translate", () => {
         { timeout: 5000 },
       );
 
-      await page.getByTestId("translate-source-input").fill("hello");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "hello",
+      );
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[en>ja] hello",
         { timeout: 5000 },
@@ -206,11 +210,11 @@ test.describe("translate", () => {
     test("段落を空行で分割し単一改行と訳文間の空行を保持する", async ({
       page,
     }) => {
-      await page
-        .getByTestId("translate-source-input")
-        .fill(
-          "  一つ目の行\r\n二つ目の行\r\n \r\n\t\r\n  二つ目の段落  \n\n\n  三つ目の行\r\n最後の行  ",
-        );
+      await openStubbedPage(page);
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "  一つ目の行\r\n二つ目の行\r\n \r\n\t\r\n  二つ目の段落  \n\n\n  三つ目の行\r\n最後の行  ",
+      );
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[ja>en] 一つ目の行\n二つ目の行\n\n[ja>en] 二つ目の段落\n\n[ja>en] 三つ目の行\n最後の行",
         { timeout: 5000 },
@@ -224,7 +228,7 @@ test.describe("translate", () => {
     });
 
     test("段落途中の準備後に後続方向から再開する", async ({ page }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "available",
         detectorLanguages: ["ja", "en", "en", "en"],
         translatorAvailabilityByDirection: {
@@ -233,12 +237,11 @@ test.describe("translate", () => {
         },
         includePrompt: false,
       });
-      await page.reload();
-      await expectStubbedPageReady(page, { includePrompt: false });
 
-      await page
-        .getByTestId("translate-source-input")
-        .fill("最初の段落\n\n後続の段落\n\n最後の段落");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "最初の段落\n\n後続の段落\n\n最後の段落",
+      );
       const prepareButton = page.getByTestId("translate-prepare-btn");
       await expect(prepareButton).toBeVisible({ timeout: 5000 });
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
@@ -260,7 +263,7 @@ test.describe("translate", () => {
     });
 
     test("段落途中の利用不可で完了済み訳文を保持する", async ({ page }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "available",
         detectorLanguages: ["ja", "en", "en"],
         translatorAvailabilityByDirection: {
@@ -269,12 +272,11 @@ test.describe("translate", () => {
         },
         includePrompt: false,
       });
-      await page.reload();
-      await expectStubbedPageReady(page, { includePrompt: false });
 
-      await page
-        .getByTestId("translate-source-input")
-        .fill("最初の段落\n\n利用できない段落\n\n未開始の段落");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "最初の段落\n\n利用できない段落\n\n未開始の段落",
+      );
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[ja>en] 最初の段落",
         { timeout: 5000 },
@@ -287,7 +289,7 @@ test.describe("translate", () => {
     });
 
     test("段落途中の例外で受信済み訳文を保持する", async ({ page }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "available",
         detectorLanguages: ["ja", "en", "en"],
         translatorAvailabilityByDirection: {
@@ -296,8 +298,6 @@ test.describe("translate", () => {
         },
         includePrompt: false,
       });
-      await page.reload();
-      await expectStubbedPageReady(page, { includePrompt: false });
       await page.evaluate(() => {
         type TranslatorPrototype = {
           prototype: {
@@ -346,9 +346,10 @@ test.describe("translate", () => {
         };
       });
 
-      await page
-        .getByTestId("translate-source-input")
-        .fill("最初の段落\n\n途中で失敗\n\n未開始の段落");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "最初の段落\n\n途中で失敗\n\n未開始の段落",
+      );
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[ja>en] 最初の段落\n\n[en>ja] 途中まで",
         { timeout: 5000 },
@@ -363,12 +364,10 @@ test.describe("translate", () => {
     test("downloadingのTranslator APIは自動経路で翻訳する", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "downloading",
         translatorAvailability: "downloading",
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
       await translateAutomatically(page, "こんにちは", "[ja>en] こんにちは");
       const state = await getState(page);
       expect(state.detectorCreateCount).toBe(1);
@@ -378,14 +377,16 @@ test.describe("translate", () => {
     });
 
     test("母語以外の文章を母語へ自動翻訳する", async ({ page }) => {
-      await installAiStubs(page, { detectorLanguage: "en" });
-      await page.reload();
-      await expectStubbedPageReady(page);
+      await openStubbedPage(page, { detectorLanguage: "en" });
       await translateAutomatically(page, "hello", "[en>ja] hello");
     });
 
     test("言語設定を保存して再訪時に復元する", async ({ page }) => {
-      await page.getByTestId("translate-foreign-input").fill("フランス語");
+      await openStubbedPage(page);
+      await fillAndStopTyping(
+        page.getByTestId("translate-foreign-input"),
+        "フランス語",
+      );
       await page.reload();
       await expect(page.getByTestId("translate-foreign-input")).toHaveValue(
         "フランス語",
@@ -393,6 +394,7 @@ test.describe("translate", () => {
     });
 
     test("Prompt APIの選択を保存して自動実行する", async ({ page }) => {
+      await openStubbedPage(page);
       const engineSelect = page.getByTestId("translate-engine-select");
       await engineSelect.selectOption("prompt");
       await page.reload();
@@ -408,16 +410,20 @@ test.describe("translate", () => {
     test("準備中の原文変更後は最新の原文を1回の準備で翻訳する", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "downloadable",
         translatorAvailability: "downloadable",
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("最初");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "最初",
+      );
       const prepareButton = page.getByTestId("translate-prepare-btn");
       await expect(prepareButton).toBeVisible();
-      await page.getByTestId("translate-source-input").fill("変更後");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "変更後",
+      );
       await expect(prepareButton).toBeEnabled({ timeout: 5000 });
       await prepareButton.click();
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
@@ -427,13 +433,14 @@ test.describe("translate", () => {
     });
 
     test("準備中の言語設定変更後は最新の翻訳先を使う", async ({ page }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "downloadable",
         translatorAvailability: "downloadable",
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       const prepareButton = page.getByTestId("translate-prepare-btn");
       await expect(
         page
@@ -441,7 +448,10 @@ test.describe("translate", () => {
           .locator("option:checked"),
       ).toHaveText("母語 → 相手言語");
       await expect(prepareButton).toHaveText("モデルを準備する");
-      await page.getByTestId("translate-foreign-input").fill("フランス語");
+      await fillAndStopTyping(
+        page.getByTestId("translate-foreign-input"),
+        "フランス語",
+      );
       await expect(prepareButton).toBeEnabled({ timeout: 5000 });
       await prepareButton.click();
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
@@ -451,12 +461,7 @@ test.describe("translate", () => {
     });
 
     test("Prompt APIだけが利用可能でも選択状態を表示する", async ({ page }) => {
-      await installAiStubs(page, {
-        includeTranslator: false,
-        includePrompt: true,
-      });
-      await page.reload();
-      await expectStubbedPageReady(page, {
+      await openStubbedPage(page, {
         includeTranslator: false,
         includePrompt: true,
       });
@@ -472,15 +477,10 @@ test.describe("translate", () => {
     test("downloadableのPrompt APIは準備ボタン1回で実行する", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         includeTranslator: false,
         includePrompt: true,
         promptAvailability: "downloadable",
-      });
-      await page.reload();
-      await expectStubbedPageReady(page, {
-        includeTranslator: false,
-        includePrompt: true,
       });
       await prepareTranslator(page, "hello", "[prompt] hello");
       const state = await getState(page);
@@ -489,6 +489,7 @@ test.describe("translate", () => {
     });
 
     test("Promptセッションを実行ごとに分離する", async ({ page }) => {
+      await openStubbedPage(page);
       await page.getByTestId("translate-engine-select").selectOption("prompt");
       await translateAutomatically(page, "最初の文章", "[prompt] 最初の文章");
       await translateAutomatically(page, "次の文章", "[prompt] 次の文章");
@@ -499,14 +500,18 @@ test.describe("translate", () => {
     });
 
     test("前回の翻訳をAbortSignalで中断する", async ({ page }) => {
-      await installAiStubs(page, { blockFirstTranslation: true });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("最初の文章");
+      await openStubbedPage(page, { blockFirstTranslation: true });
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "最初の文章",
+      );
       await expect
         .poll(async () => (await getState(page)).translationInputs.length)
         .toBe(1);
-      await page.getByTestId("translate-source-input").fill("次の文章");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "次の文章",
+      );
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[ja>en] 次の文章",
         { timeout: 5000 },
@@ -517,12 +522,16 @@ test.describe("translate", () => {
     });
 
     test("Prompt API非対応の言語設定ではPromptを隠す", async ({ page }) => {
+      await openStubbedPage(page);
       const availabilityCount = (await getState(page)).promptAvailabilityCount;
       for (const [foreignLanguage, status] of [
         ["中国語", "en・ja・es・de・fr"],
         ["存在しない言語", "言語タグ（en・fr）"],
       ] as const) {
-        await page.getByTestId("translate-foreign-input").fill(foreignLanguage);
+        await fillAndStopTyping(
+          page.getByTestId("translate-foreign-input"),
+          foreignLanguage,
+        );
         await expect(page.getByTestId("translate-engine-select")).toHaveCount(
           0,
         );
@@ -536,10 +545,11 @@ test.describe("translate", () => {
     });
 
     test("対応外のTranslator言語ペアをエラー表示する", async ({ page }) => {
-      await installAiStubs(page, { translatorAvailability: "unavailable" });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await openStubbedPage(page, { translatorAvailability: "unavailable" });
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       await expect(page.getByTestId("translate-status")).toContainText(
         "この言語ペア",
         { timeout: 5000 },
@@ -548,14 +558,15 @@ test.describe("translate", () => {
     });
 
     test("Translatorの作成失敗を利用者向け状態へ表示する", async ({ page }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "available",
         translatorAvailability: "downloadable",
         translatorCreateError: "translator creation failed",
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       await page.getByTestId("translate-prepare-btn").click();
       await expect(page.getByTestId("translate-status")).toContainText(
         "translator creation failed",
@@ -565,14 +576,15 @@ test.describe("translate", () => {
     test("準備が完了しない場合は翻訳先の変更で中断し再操作で翻訳する", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "available",
         translatorAvailability: "downloadable",
         blockTranslatorCreate: true,
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       const prepareButton = page.getByTestId("translate-prepare-btn");
       await expect(prepareButton).toBeVisible({ timeout: 5000 });
       await prepareButton.click();
@@ -580,7 +592,10 @@ test.describe("translate", () => {
         .poll(async () => (await getState(page)).translatorCreateCount)
         .toBe(1);
 
-      await page.getByTestId("translate-foreign-input").fill("フランス語");
+      await fillAndStopTyping(
+        page.getByTestId("translate-foreign-input"),
+        "フランス語",
+      );
       await expect(prepareButton).toBeEnabled({ timeout: 5000 });
       await prepareButton.click();
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
@@ -595,18 +610,22 @@ test.describe("translate", () => {
     test("検出器の準備が完了しない場合は母語の変更で復帰する", async ({
       page,
     }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         blockDetectorCreate: true,
         detectorLanguage: "fr",
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("bonjour");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "bonjour",
+      );
       await expect
         .poll(async () => (await getState(page)).detectorCreateBlocked)
         .toBe(true);
 
-      await page.getByTestId("translate-native-input").fill("フランス語");
+      await fillAndStopTyping(
+        page.getByTestId("translate-native-input"),
+        "フランス語",
+      );
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[fr>en] bonjour",
         { timeout: 5000 },
@@ -620,15 +639,19 @@ test.describe("translate", () => {
     test("検出器の準備が完了しない場合は相手言語の変更で復帰する", async ({
       page,
     }) => {
-      await installAiStubs(page, { blockDetectorCreate: true });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await openStubbedPage(page, { blockDetectorCreate: true });
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       await expect
         .poll(async () => (await getState(page)).detectorCreateBlocked)
         .toBe(true);
 
-      await page.getByTestId("translate-foreign-input").fill("フランス語");
+      await fillAndStopTyping(
+        page.getByTestId("translate-foreign-input"),
+        "フランス語",
+      );
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[ja>fr] こんにちは",
         { timeout: 5000 },
@@ -642,15 +665,17 @@ test.describe("translate", () => {
     test("検出器の準備が完了しない場合はエンジンの変更で復帰する", async ({
       page,
     }) => {
-      await installAiStubs(page, { blockDetectorCreate: true });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await openStubbedPage(page, { blockDetectorCreate: true });
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       await expect
         .poll(async () => (await getState(page)).detectorCreateBlocked)
         .toBe(true);
 
       await page.getByTestId("translate-engine-select").selectOption("prompt");
+      await page.clock.fastForward(600);
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[prompt] こんにちは",
         { timeout: 5000 },
@@ -662,14 +687,15 @@ test.describe("translate", () => {
     });
 
     test("準備中の原文変更では同じモデル作成を継続する", async ({ page }) => {
-      await installAiStubs(page, {
+      await openStubbedPage(page, {
         detectorAvailability: "available",
         translatorAvailability: "downloadable",
         blockTranslatorCreate: true,
       });
-      await page.reload();
-      await expectStubbedPageReady(page);
-      await page.getByTestId("translate-source-input").fill("こんにちは");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは",
+      );
       const prepareButton = page.getByTestId("translate-prepare-btn");
       await expect(prepareButton).toBeVisible({ timeout: 5000 });
       await prepareButton.click();
@@ -677,7 +703,10 @@ test.describe("translate", () => {
         .poll(async () => (await getState(page)).translatorCreateCount)
         .toBe(1);
 
-      await page.getByTestId("translate-source-input").fill("こんにちは、世界");
+      await fillAndStopTyping(
+        page.getByTestId("translate-source-input"),
+        "こんにちは、世界",
+      );
       await expect(page.getByTestId("translate-status")).toContainText(
         "準備が必要です",
         { timeout: 5000 },
@@ -698,6 +727,7 @@ test.describe("translate", () => {
     test("Prompt APIへ設定外の対応言語を入力言語として宣言する", async ({
       page,
     }) => {
+      await openStubbedPage(page);
       await page.getByTestId("translate-engine-select").selectOption("prompt");
       await translateAutomatically(page, "hola", "[prompt] hola");
       const state = await getState(page);

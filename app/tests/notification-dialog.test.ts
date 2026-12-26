@@ -131,8 +131,8 @@ test.describe("ダイアログを開いている時の通知", () => {
 
   test("タイマー完了の通知が、ダイアログを重ねて開き閉めした後も残り、閉じられる", async ({
     page,
+    context,
   }) => {
-    test.setTimeout(60_000);
     const timer = uniqueTestName("重ねる");
     await Promise.all([
       page.goto("/timers"),
@@ -140,13 +140,12 @@ test.describe("ダイアログを開いている時の通知", () => {
     ]);
     await page.getByTestId("timer-add-btn").click();
     await page.getByTestId("timer-name-input").fill(timer);
-    await page.getByTestId("timer-base-time-input").fill("00:00:15");
+    await page.getByTestId("timer-base-time-input").fill("00:00:03");
     await page.getByTestId("timer-ring-seconds-input").fill("1");
     await page.getByTestId("timer-submit-btn").click();
     const card = page.getByTestId("timer-card").filter({ hasText: timer });
-    await card.getByTestId("timer-start-btn").click();
     try {
-      await expect(card.getByTestId("timer-pause-btn")).toBeVisible();
+      await expect(card).toBeVisible();
       await openList(page);
       await openSchedules(page);
       await page.getByTestId("schedule-add-btn").click();
@@ -159,8 +158,16 @@ test.describe("ダイアログを開いている時の通知", () => {
       await page.getByTestId("recur-submit-btn").click();
       await page.getByTestId("schedule-delete-btn").click();
       await expect(page.locator("dialog[open]")).toHaveCount(2);
+      const otherTab = await context.newPage();
+      await otherTab.goto("/timers");
+      await otherTab
+        .getByTestId("timer-card")
+        .filter({ hasText: timer })
+        .getByTestId("timer-start-btn")
+        .click();
       const alarm = page.getByRole("link", { name: `${timer} 完了` });
-      await expect(alarm).toBeVisible({ timeout: 20_000 });
+      await expect(alarm).toBeVisible({ timeout: 10_000 });
+      await otherTab.close();
       expect(await spokenText(page)).toContain(`${timer} 完了`);
       await page.keyboard.press("Escape");
       await expect(page.locator("dialog[open]")).toHaveCount(1);

@@ -108,7 +108,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
     }
   });
 
-  test("タスク追加が2秒遅延下でも500ms以内に一覧へ反映される", async ({
+  test("タスク追加が応答の前でも500ms以内に一覧へ反映される", async ({
     browser,
   }) => {
     const listName = `楽観追加_${STAMP}`;
@@ -131,13 +131,14 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
         .locator('[data-testid="task-add-form"]')
         .waitFor({ timeout: 15000 });
 
+      const responding = Promise.withResolvers<void>();
       await ctx.route("**/api/trpc/**", async (route) => {
         const url = route.request().url();
         if (url.includes("/api/events")) {
           await route.continue();
           return;
         }
-        await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+        await responding.promise;
         await route.continue();
       });
 
@@ -155,6 +156,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
           .locator('[data-testid="task-item"]')
           .filter({ hasText: taskTitle }),
       ).toBeVisible({ timeout: 500 });
+      responding.resolve();
 
       const createResponse = await createResponsePromise;
       if (!createResponse.ok()) {
@@ -228,7 +230,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
     }
   });
 
-  test("タスク編集（completed化）が2秒遅延下でも500ms以内に打ち消し線が表示される", async ({
+  test("タスク編集（completed化）が応答の前でも500ms以内に打ち消し線が表示される", async ({
     browser,
   }) => {
     const listName = `楽観編集_${STAMP}`;
@@ -262,13 +264,14 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
 
       await toggleTaskAndWaitForUpdate(page, checkbox);
 
+      const responding = Promise.withResolvers<void>();
       await ctx.route("**/api/trpc/**", async (route) => {
         const url = route.request().url();
         if (!url.includes("/api/trpc/tasks.update")) {
           await route.continue();
           return;
         }
-        await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+        await responding.promise;
         await route.continue();
       });
 
@@ -278,6 +281,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
       await expect(
         taskRow.locator('[data-testid="task-text"].line-through'),
       ).toBeVisible({ timeout: 500 });
+      responding.resolve();
       const response = await updateResponse;
       if (!response.ok()) {
         throw new Error(`tasks.updateがHTTP ${response.status()}で失敗した`);
