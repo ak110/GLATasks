@@ -5,9 +5,10 @@ import {
   createFixtureList,
   cleanupFixtures,
   describeDb,
+  waitForRunningQuery,
 } from "./db-test-helpers";
 import { getDb } from "./db";
-import { schedules, tasks } from "./schema";
+import { lists, schedules, tasks } from "./schema";
 import { processSchedules } from "./scheduler";
 
 async function insertSchedule(params: {
@@ -259,6 +260,70 @@ describeDb("processSchedules", () => {
       await processSchedules(new Date(now));
       expect(await countTodoTasks(listId)).toBe(expectedCount);
       expect(await getLastFired(scheduleId)).toBe(expectedLastFired);
+    },
+  );
+
+  it.each([
+    { label: "削除", expected: [] },
+    { label: "無効化", expected: [] },
+    { label: "リストごと削除", expected: [] },
+    { label: "別の時刻へ変更", expected: ["変更後", "変更後"] },
+  ])(
+    "候補を読んだ後に変わった予定は、古い内容のタスクを作らない（$label）",
+    async ({ label, expected }) => {
+      const { userId, listId } = await createFixtureList();
+      createdUserIds.push(userId);
+      const scheduleId = await insertSchedule({
+        listId,
+        rrule: "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY",
+        created: new Date("2026-01-01T00:00:00.000Z"),
+      });
+      const isTarget = eq(schedules.id, scheduleId);
+
+      let running: Promise<boolean> | undefined;
+      try {
+        await getDb().transaction(async (blocker) => {
+          await blocker
+            .select({ id: lists.id })
+            .from(lists)
+            .where(eq(lists.id, listId))
+            .for("update");
+          running = processSchedules(new Date("2026-01-05T00:00:00.000Z"));
+          await waitForRunningQuery(
+            (query) =>
+              query.includes(`\`list\`.\`id\` = ${listId}`) &&
+              query.endsWith("for update"),
+          );
+          if (label === "無効化") {
+            await blocker.update(schedules).set({ enabled: 0 }).where(isTarget);
+          } else if (label === "別の時刻へ変更") {
+            await blocker
+              .update(schedules)
+              .set({
+                title: "変更後",
+                rrule:
+                  "DTSTART;TZID=Asia/Tokyo:20260104T080000\nRRULE:FREQ=DAILY",
+              })
+              .where(isTarget);
+          } else {
+            await blocker.delete(schedules).where(isTarget);
+            if (label === "リストごと削除") {
+              await blocker.delete(lists).where(eq(lists.id, listId));
+            }
+          }
+        });
+      } finally {
+        await running;
+      }
+
+      expect(
+        (
+          await getDb()
+            .select({ text: tasks.text })
+            .from(tasks)
+            .where(eq(tasks.list_id, listId))
+        ).map(({ text }) => text),
+      ).toEqual(expected);
     },
   );
 

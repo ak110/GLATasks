@@ -1,5 +1,5 @@
 import { logFailure } from "#lib/server/service-log.ts";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { rrulestr } from "rrule";
 import {
   formatLocalIso,
@@ -130,32 +130,62 @@ function fromRRuleDate(date: Date): Date {
   );
 }
 
+function collectDueRun(schedule: typeof schedules.$inferSelect, now: Date) {
+  const occurrences = collectDueOccurrences(
+    schedule.rrule,
+    schedule.last_fired ?? schedule.created,
+    now,
+    schedule.last_fired === null,
+  );
+  if (occurrences.length === 0) return undefined;
+  const lastRRuleDate = parseStoredRRule(schedule.rrule).before(
+    toRRuleDate(now),
+    true,
+  );
+  return {
+    count: occurrences.length,
+    lastFired: lastRRuleDate ? fromRRuleDate(lastRRuleDate) : now,
+  };
+}
+
 export async function processSchedules(now: Date): Promise<boolean> {
   const db = getDb();
-  const rows = await db
+  const candidates = await db
     .select({ schedule: schedules, userId: lists.user_id })
     .from(schedules)
     .innerJoin(lists, eq(schedules.list_id, lists.id))
     .where(eq(schedules.enabled, 1));
 
   let succeeded = true;
-  for (const { schedule, userId } of rows) {
+  for (const { schedule: candidate, userId } of candidates) {
     try {
-      const after = schedule.last_fired ?? schedule.created;
-      const occurrences = collectDueOccurrences(
-        schedule.rrule,
-        after,
-        now,
-        schedule.last_fired === null,
-      );
-      if (occurrences.length === 0) continue;
+      if (!collectDueRun(candidate, now)) continue;
 
-      const tagList = parseTags(schedule.tags);
-      const rule = parseStoredRRule(schedule.rrule);
-      const lastRRuleDate = rule.before(toRRuleDate(now), true);
-      const lastOccurrence = lastRRuleDate && fromRRuleDate(lastRRuleDate);
-      await db.transaction(async (tx) => {
-        for (const _occurrence of occurrences) {
+      const executed = await db.transaction(async (tx) => {
+        // pyfltr: allow-comment — 候補を読んだ後に削除・無効化・変更された予定を古い内容で実行しないよう、行を確保して読み直す。
+        // pyfltr: allow-comment — リストの削除・統合と同じく、予定よりリストを先にロックする。統合で別のリストへ移った予定は、次の走査で実行する。
+        const [list] = await tx
+          .select({ id: lists.id })
+          .from(lists, { forceIndex: "PRIMARY" })
+          .where(eq(lists.id, candidate.list_id))
+          .for("update");
+        if (!list) return false;
+        const [schedule] = await tx
+          .select()
+          .from(schedules, { forceIndex: "PRIMARY" })
+          .where(
+            and(
+              eq(schedules.id, candidate.id),
+              eq(schedules.list_id, list.id),
+              eq(schedules.enabled, 1),
+            ),
+          )
+          .for("update");
+        const run = schedule && collectDueRun(schedule, now);
+        if (!run) return false;
+
+        const tagList = parseTags(schedule.tags);
+        for (let i = 0; i < run.count; i++) {
           await createTask(
             userId,
             schedule.list_id,
@@ -167,14 +197,15 @@ export async function processSchedules(now: Date): Promise<boolean> {
         }
         await tx
           .update(schedules)
-          .set({ last_fired: lastOccurrence ?? now, updated: now })
+          .set({ last_fired: run.lastFired, updated: now })
           .where(eq(schedules.id, schedule.id));
+        return true;
       });
 
-      notifyScheduleExecution(userId);
+      if (executed) notifyScheduleExecution(userId);
     } catch {
       succeeded = false;
-      logFailure("schedule", schedule.id);
+      logFailure("schedule", candidate.id);
     }
   }
   return succeeded;

@@ -6,7 +6,22 @@ const state = vi.hoisted(() => ({
   pending: [] as string[],
 }));
 const db = vi.hoisted(() => {
+  const schedule = {
+    id: 1,
+    list_id: 7,
+    title: "定期TODO",
+    tags: "[]",
+    rrule: "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY",
+    created: new Date("2026-01-01T00:00:00Z"),
+    last_fired: null,
+  };
+  const lockedRows = (rows: unknown[]) => ({
+    from: () => ({ where: () => ({ for: async () => rows }) }),
+  });
   const tx = {
+    select: vi.fn((columns?: object) =>
+      lockedRows(columns ? [{ id: schedule.list_id }] : [schedule]),
+    ),
     update: vi.fn(() => ({
       set: vi.fn(() => ({
         where: vi.fn(async () => {
@@ -21,29 +36,16 @@ const db = vi.hoisted(() => {
     select: vi.fn(() => ({
       from: vi.fn(() => ({
         innerJoin: vi.fn(() => ({
-          where: vi.fn(async () => [
-            {
-              userId: 42,
-              schedule: {
-                id: 1,
-                list_id: 7,
-                title: "定期TODO",
-                tags: "[]",
-                rrule:
-                  "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY",
-                created: new Date("2026-01-01T00:00:00Z"),
-                last_fired: null,
-              },
-            },
-          ]),
+          where: vi.fn(async () => [{ userId: 42, schedule }]),
         })),
       })),
     })),
     transaction: vi.fn(
-      async (callback: (connection: typeof tx) => Promise<void>) => {
+      async (callback: (connection: typeof tx) => Promise<boolean>) => {
         state.pending = [];
-        await callback(tx);
+        const result = await callback(tx);
         state.committed.push(...state.pending);
+        return result;
       },
     ),
   };

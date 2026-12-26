@@ -545,6 +545,70 @@ describeDb("カロリー計算API", () => {
     expect(await getCalorieAutoRecords(userId)).toEqual([]);
   });
 
+  it.each(["削除", "無効化", "時刻変更"])(
+    "候補を読んだ後に自動記録を%sしたら、古い設定の記録を作らず、変更後の次回の時刻を保つ",
+    async (operation) => {
+      const userId = await createFixtureUser();
+      userIds.push(userId);
+      const item = await createFixtureItem(userId, "牛乳");
+      await createCalorieAutoRecord(
+        userId,
+        {
+          timeOfDay: "08:00",
+          itemId: item.id,
+          quantity: 1,
+          enabled: true,
+          tzOffsetMinutes: 540,
+        },
+        new Date("2026-08-01T00:00:00.000Z"),
+      );
+      const [autoRecord] = await getCalorieAutoRecords(userId);
+      const isTarget = eq(calorieAutoRecords.id, autoRecord.id);
+      const changedNextRunAt = new Date("2026-08-02T03:00:00.000Z");
+
+      let running: ReturnType<typeof processCalorieAutoRecords> | undefined;
+      try {
+        await getDb().transaction(async (blocker) => {
+          await blocker
+            .select({ id: calorieAutoRecords.id })
+            .from(calorieAutoRecords)
+            .where(isTarget)
+            .for("update");
+          running = processCalorieAutoRecords(
+            new Date("2026-08-01T23:00:00.000Z"),
+          );
+          await waitForRunningQuery((query) =>
+            query.includes(`\`calorie_auto_record\`.\`id\` = ${autoRecord.id}`),
+          );
+          if (operation === "削除") {
+            await blocker.delete(calorieAutoRecords).where(isTarget);
+          } else {
+            await blocker
+              .update(calorieAutoRecords)
+              .set({
+                next_run_at: changedNextRunAt,
+                ...(operation === "無効化"
+                  ? { enabled: 0 }
+                  : { time_of_day: "12:00" }),
+              })
+              .where(isTarget);
+          }
+        });
+      } finally {
+        await running;
+      }
+
+      expect((await running)?.userIds).not.toContain(userId);
+      expect(await getAllCalorieRecords(userId)).toEqual([]);
+      expect(
+        await getDb()
+          .select({ nextRunAt: calorieAutoRecords.next_run_at })
+          .from(calorieAutoRecords)
+          .where(isTarget),
+      ).toEqual(operation === "削除" ? [] : [{ nextRunAt: changedNextRunAt }]);
+    },
+  );
+
   it("自動記録は保存した地域の現地の時刻に、時差が変わった後も追加する", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);
