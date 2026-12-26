@@ -37,6 +37,16 @@ export function pickTagColor(
   return pool[hashString(name) % pool.length];
 }
 
+export function withTag(
+  tags: TagInfo[],
+  input: string,
+  presetColor?: TagColorKey,
+): TagInfo[] {
+  const name = input.trim();
+  if (!name || tags.some((tag) => tag.name === name)) return tags;
+  return [...tags, { name, color: presetColor ?? resolveTagColor(name, tags) }];
+}
+
 export function resolveTagColor(
   name: string,
   existing: readonly TagInfo[],

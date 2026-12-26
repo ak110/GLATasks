@@ -19,7 +19,7 @@
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import TagEditor from "#lib/components/tasks/TagEditor.svelte";
     import { TagsSchema, type TagInfo } from "#lib/schemas.ts";
-    import { resolveTagColor } from "#lib/tag-palette.ts";
+    import { withTag } from "#lib/tag-palette.ts";
 
     interface Props {
         data: PageData;
@@ -36,11 +36,7 @@
     );
     let tags = $state<TagInfo[]>(failedInput?.tags ?? []);
     let input = $state("");
-    const submittedTags = $derived.by(() => {
-        const name = input.trim();
-        if (!name || tags.some((tag) => tag.name === name)) return tags;
-        return [...tags, { name, color: resolveTagColor(name, tags) }];
-    });
+    const submittedTags = $derived(withTag(tags, input));
     const validTags = $derived(TagsSchema.safeParse(submittedTags).success);
     const defaultText = failedInput?.text ?? untrack(() => data.initialText);
     const addedListTitle = $derived.by(() => {

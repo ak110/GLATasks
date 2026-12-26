@@ -3,7 +3,7 @@
     import { chipClass, inputClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import type { TagInfo, TagColorKey } from "#lib/types.ts";
-    import { getTagColorClass, resolveTagColor } from "#lib/tag-palette.ts";
+    import { getTagColorClass, withTag } from "#lib/tag-palette.ts";
 
     interface Props {
         tags: TagInfo[];
@@ -22,11 +22,7 @@
     );
 
     function addTag(name: string, presetColor?: TagColorKey) {
-        const trimmed = name.trim();
-        if (!trimmed) return;
-        if (tags.some((t) => t.name === trimmed)) return;
-        const color = presetColor ?? resolveTagColor(trimmed, tags);
-        tags = [...tags, { name: trimmed, color }];
+        tags = withTag(tags, name, presetColor);
     }
 
     function removeTag(name: string) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { withTag } from "#lib/tag-palette.ts";
     import Icon from "#lib/components/ui/Icon.svelte";
     import {
         choiceInputClass,
@@ -137,6 +138,7 @@
                 title: splitTitle(value.text),
                 notes: splitNotes(value.text),
             }),
+            tags: withTag(value.tags, value.tagInput),
             tagInput: "",
         }),
     });
@@ -210,7 +212,7 @@
             text: localText,
             moveTo: localMoveTo,
             completed: localCompleted,
-            tags: localTags.map((tag) => ({ ...tag })),
+            tags: withTag(localTags, localTagInput).map((tag) => ({ ...tag })),
             kind: localKind,
             closeAfter,
             draft: submission,
@@ -227,7 +229,21 @@
                 unchanged = isCurrent();
                 return saved;
             });
-            if (success && closeAfter && unchanged) onClose();
+            if (success && unchanged && isCurrent()) {
+                if (closeAfter) onClose();
+                else if (localTagInput)
+                    draft.open(
+                        {
+                            text: localText,
+                            tags: data.tags,
+                            tagInput: "",
+                            kind: localKind,
+                            completed: localCompleted,
+                            moveTo: localMoveTo,
+                        },
+                        "edit",
+                    );
+            }
         } catch (error) {
             if (
                 open &&

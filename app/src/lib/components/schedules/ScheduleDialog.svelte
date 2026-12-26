@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { withTag } from "#lib/tag-palette.ts";
     import { tick } from "svelte";
     import {
         errorTextClass,
@@ -90,6 +91,7 @@
         normalize: (value) => ({
             ...value,
             title: value.title.trim(),
+            tags: withTag(value.tags, value.tagInput),
             tagInput: "",
         }),
     });
@@ -222,7 +224,7 @@
         const submission = draft.submission();
         const target = formTarget;
         const targetListId = listId;
-        const tags = formTags.map((tag) => ({ ...tag }));
+        const tags = withTag(formTags, formTagInput).map((tag) => ({ ...tag }));
         pending = true;
         try {
             let unchanged = false;

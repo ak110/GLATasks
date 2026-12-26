@@ -399,6 +399,30 @@ test.describe("tasks", () => {
     expect(copied).toBe(`${title}\n\n${notes}`);
   });
 
+  test("入力途中のタグをタスクの追加と編集で保存する", async ({ page }) => {
+    const title = uniqueTestName("入力途中");
+    const form = page.getByTestId("task-add-form");
+    await form.locator("textarea").fill(title);
+    await form.getByTestId("tag-editor-input").fill("  仕事  ");
+    await form.locator("button[type=submit]").click();
+    const row = page.getByTestId("task-item").filter({ hasText: title });
+    await waitForPersistedTask(row);
+    await expect(row.getByTestId("task-tags")).toHaveText("仕事");
+    await row.getByTestId("task-edit-btn").click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByTestId("tag-editor-input").fill("急ぎ");
+    await dialog.getByTestId("task-edit-save-btn").click();
+    await expect(dialog.getByTestId("tag-editor-input")).toHaveValue("");
+    await dialog.getByTestId("tag-editor-input").fill("提出");
+    await dialog.getByTestId("task-edit-save-close-btn").click();
+    await expect(dialog).toHaveCount(0);
+    await row.getByTestId("task-edit-btn").click();
+    await expect(dialog.getByTestId("tag-editor-current")).toHaveText([
+      "仕事",
+      "急ぎ",
+      "提出",
+    ]);
+  });
   test("新規タスクにタグを付けると一覧にバッジが表示される", async ({
     page,
   }) => {

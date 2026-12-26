@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { withTag } from "#lib/tag-palette.ts";
     import { untrack } from "svelte";
     import {
         choiceInputClass,
@@ -122,7 +123,7 @@
         const ok = await submitDraft(submission, () =>
             onSubmit({
                 text: text.trimEnd(),
-                tags,
+                tags: withTag(tags, tagInput),
                 attachments: selectedAttachments,
                 kind: isTodo ? "todo" : "normal",
                 draft: submission,

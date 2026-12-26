@@ -179,6 +179,25 @@ test.describe("schedule", () => {
     }
   });
 
+  test("入力途中のタグを定期TODOの追加と編集で保存する", async ({ page }) => {
+    await openScheduleDialog(page);
+    const title = uniqueTestName("タグの保存");
+    await page.getByTestId("schedule-add-btn").click();
+    await page.getByTestId("schedule-title-input").fill(title);
+    await page
+      .locator('[data-testid="recur-weekday-group"] button')
+      .first()
+      .click();
+    const item = page.getByTestId("schedule-item").filter({ hasText: title });
+    for (const tag of ["朝", "昼"]) {
+      await page.getByTestId("tag-editor-input").fill(tag);
+      await page.getByTestId("recur-submit-btn").click();
+      await item.getByTestId("schedule-edit-btn").click();
+      await expect(
+        page.getByTestId("tag-editor-current").filter({ hasText: tag }),
+      ).toHaveCount(1);
+    }
+  });
   test("定期TODOの作成とスケジュール一覧への表示", async ({ page }) => {
     const title = `週次TODO_${uniqueTestName("e2e")}`;
     await openScheduleDialog(page);
