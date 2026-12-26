@@ -172,9 +172,9 @@ test.describe("schedule", () => {
       for (const value of ["DAILY", "MONTHLY", "YEARLY", "WEEKLY"]) {
         await frequency.selectOption(value);
         expect(
-          await requireBoundingBox(frequency),
+          await Promise.all([frequency, interval].map(requireBoundingBox)),
           `${width}px ${value}`,
-        ).toEqual(before[0]);
+        ).toEqual(before.slice(0, 2));
       }
     }
   });

@@ -91,7 +91,9 @@
                     bind:value={fields.interval}
                     class="w-16 {inputClass}"
                 />
-                <span class={leadTextClass}>{INTERVAL_UNITS[fields.freq]}</span>
+                <span class="min-w-16 {leadTextClass}">
+                    {INTERVAL_UNITS[fields.freq]}
+                </span>
             </div>
         </div>
 
