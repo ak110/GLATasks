@@ -7,6 +7,7 @@ import { defineConfig } from "vitest/config";
 const libAlias = {
   "#lib": path.resolve(import.meta.dirname, "src/lib"),
 };
+const globCompatibility = "src/glob-compatibility.test.ts";
 
 export default defineConfig({
   test: {
@@ -24,12 +25,22 @@ export default defineConfig({
           globals: true,
           include: ["src/**/*.test.{js,ts}", "scripts/**/*.test.ts"],
           exclude: [
+            globCompatibility,
             "**/node_modules/**",
             "tests/**",
             "**/.{cache,build,svelte-kit}/**",
             "src/**/*.svelte.test.{js,ts}",
             "src/**/*.dom.test.{js,ts}",
           ],
+        },
+      },
+      {
+        test: {
+          name: "glob-compatibility",
+          root: import.meta.dirname,
+          environment: "node",
+          testTimeout: 30_000,
+          include: [globCompatibility],
         },
       },
       {

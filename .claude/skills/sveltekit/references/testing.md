@@ -7,7 +7,6 @@
 Node環境とDOM環境のテストを独立して実行する。
 
 設定の実体は`app/vitest.config.ts`に置き、ルートの`vitest.config.ts`から再エクスポートする。
-`test.projects`で`node`と`dom`の2プロジェクトへ分割する。
 DOM環境を要するテストは`dom`プロジェクトに置き、Node環境のテストへ影響を与えない構成を維持する。
 
 テストファイルの命名規則:
@@ -15,6 +14,8 @@ DOM環境を要するテストは`dom`プロジェクトに置き、Node環境�
 - Svelteコンポーネントのテスト: `*.svelte.test.ts`（`dom`プロジェクトで実行）
 - その他のDOM環境テスト: `*.dom.test.ts`（`dom`プロジェクトで実行）
 - Node環境テスト: `*.test.ts`（`node`プロジェクトで実行）
+
+`src/glob-compatibility.test.ts`だけは、DB統合テストの両時刻帯での重複を省くため、Node環境の`glob-compatibility`プロジェクトで実行する。
 
 ### `onMount`を含むユーティリティのテスト戦略
 

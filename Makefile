@@ -187,7 +187,7 @@ test:  # 全チェック実行（これを通過すればコミット可能）
 	$(MAKE) test-db
 	$(MAKE) test-e2e
 
-test-unit:  # vitestによるユニットテスト実行（node/domの両プロジェクトを実行）
+test-unit:  # Vitestの全プロジェクトで単体テストを実行
 	$(call RUN_NODE, pnpm run test:unit)
 
 migrate:  # DBマイグレーション実行
