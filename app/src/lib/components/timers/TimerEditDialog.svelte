@@ -79,7 +79,12 @@
     let localTargetTime = $state("");
     let localAdjustMinutes = $state(TIMER_DEFAULT_ADJUST_MINUTES);
     let localRingSeconds = $state(TIMER_DEFAULT_RING_SECONDS);
-    let timeError = $state("");
+    let timeError = $state(false);
+    const timeErrorMessage = $derived(
+        localTimerMode === "alarm"
+            ? "目標時刻を入力してください。"
+            : "ベース時間は、00:10:00のように、1秒以上99:59:59以下で入力してください。",
+    );
     let timeInputEl = $state<HTMLInputElement | null>(null);
     const draft = createDraft({
         key: () => draftKey,
@@ -119,7 +124,7 @@
     $effect(() => {
         void session;
         if (open) {
-            timeError = "";
+            timeError = false;
             draft.open(
                 {
                     name: initialName,
@@ -192,10 +197,7 @@
     }
 
     function showTimeError() {
-        timeError =
-            localTimerMode === "alarm"
-                ? "目標時刻を入力してください。"
-                : "ベース時間は、00:10:00のように、1秒以上99:59:59以下で入力してください。";
+        timeError = true;
         timeInputEl?.focus();
     }
 
@@ -256,7 +258,7 @@
             <ToggleButton
                 onclick={() => {
                     localTimerMode = "countdown";
-                    timeError = "";
+                    timeError = false;
                 }}
                 selected={localTimerMode === "countdown"}
                 data-testid="timer-mode-countdown"
@@ -266,7 +268,7 @@
             <ToggleButton
                 onclick={() => {
                     localTimerMode = "alarm";
-                    timeError = "";
+                    timeError = false;
                 }}
                 selected={localTimerMode === "alarm"}
                 data-testid="timer-mode-alarm"
@@ -275,14 +277,14 @@
             </ToggleButton>
         </div>
 
-        {#if localTimerMode === "countdown"}
-            <div>
+        <div>
+            {#if localTimerMode === "countdown"}
                 <label for="timer-base-time" class={fieldLabelClass}>
                     ベース時間
                 </label>
                 <input
                     bind:this={timeInputEl}
-                    oninput={() => (timeError = "")}
+                    oninput={() => (timeError = false)}
                     aria-invalid={timeError ? "true" : undefined}
                     aria-describedby={timeError
                         ? "timer-time-error"
@@ -294,22 +296,13 @@
                     placeholder="HH:MM:SS"
                     data-testid="timer-base-time-input"
                 />
-                {#if timeError}<p
-                        id="timer-time-error"
-                        role="alert"
-                        class="mt-1 {errorTextClass}"
-                    >
-                        {timeError}
-                    </p>{/if}
-            </div>
-        {:else}
-            <div>
+            {:else}
                 <label for="timer-target-time" class={fieldLabelClass}>
                     目標時刻
                 </label>
                 <input
                     bind:this={timeInputEl}
-                    oninput={() => (timeError = "")}
+                    oninput={() => (timeError = false)}
                     aria-invalid={timeError ? "true" : undefined}
                     aria-describedby={timeError
                         ? "timer-time-error"
@@ -320,15 +313,17 @@
                     class="w-full font-mono {inputClass}"
                     data-testid="timer-target-time-input"
                 />
-                {#if timeError}<p
-                        id="timer-time-error"
-                        role="alert"
-                        class="mt-1 {errorTextClass}"
-                    >
-                        {timeError}
-                    </p>{/if}
-            </div>
-        {/if}
+            {/if}
+
+            <p
+                id="timer-time-error"
+                role={timeError ? "alert" : undefined}
+                class="mt-1 {errorTextClass}"
+                class:invisible={!timeError}
+            >
+                {timeErrorMessage}
+            </p>
+        </div>
 
         <div>
             <label for="timer-adjust" class={fieldLabelClass}>
