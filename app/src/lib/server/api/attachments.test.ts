@@ -313,24 +313,27 @@ describeDb("downloadAttachment", () => {
     await cleanupFixtures(createdUserIds);
   });
 
-  it("追加したファイルをbase64で復元できる", async () => {
-    const { userId, taskId } = await createFixtureTask();
-    createdUserIds.push(userId);
-    const original = Buffer.from("hello attachment");
-    const { attachmentId } = await createAttachment({
-      userId,
-      taskId,
-      filename: "download.txt",
-      mimeType: "text/plain",
-      data: original.toString("base64"),
-    });
+  it.each(["", "A", "AB", "ABC", "hello attachment"])(
+    "追加したファイル「%s」をbase64で復元できる",
+    async (text) => {
+      const { userId, taskId } = await createFixtureTask();
+      createdUserIds.push(userId);
+      const original = Buffer.from(text);
+      const { attachmentId } = await createAttachment({
+        userId,
+        taskId,
+        filename: "download.txt",
+        mimeType: "text/plain",
+        data: original.toString("base64"),
+      });
 
-    const downloaded = await downloadAttachment({ userId, attachmentId });
+      const downloaded = await downloadAttachment({ userId, attachmentId });
 
-    expect(downloaded.filename).toBe("download.txt");
-    expect(downloaded.mimeType).toBe("text/plain");
-    expect(Buffer.from(downloaded.data, "base64")).toEqual(original);
-  });
+      expect(downloaded.filename).toBe("download.txt");
+      expect(downloaded.mimeType).toBe("text/plain");
+      expect(Buffer.from(downloaded.data, "base64")).toEqual(original);
+    },
+  );
 
   it("他ユーザーのattachmentIdを渡すと attachment_not_found をスローする", async () => {
     const owner = await createFixtureTask();

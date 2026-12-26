@@ -353,8 +353,13 @@ export async function updateTaskFromBase(
     writes({ base: base.status, current: task.status, next: status })
   ) {
     merged.status = status;
-    if (completed !== undefined) merged.completed = completed;
   }
+  if (
+    completed !== undefined &&
+    (merged.status !== undefined ||
+      (status === undefined && task.status === base.status))
+  )
+    merged.completed = completed;
   if (
     tags !== undefined &&
     writes({

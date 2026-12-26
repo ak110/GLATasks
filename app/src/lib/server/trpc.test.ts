@@ -103,6 +103,22 @@ describe("attachmentsルーターのSSE通知", () => {
     vi.clearAllMocks();
   });
 
+  it.each(["!!!!", "QQ==Qg==", "Q==="])(
+    "壊れた添付%sを保存も通知もせず拒否する",
+    async (data) => {
+      const caller = appRouter.createCaller(makeCtx(42, null));
+      await expect(
+        caller.attachments.create({
+          taskId: 1,
+          filename: "memo",
+          mimeType: "text/plain",
+          data,
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(createAttachment).not.toHaveBeenCalled();
+      expect(sendEvent).not.toHaveBeenCalled();
+    },
+  );
   it("createで対象userIdへtasksUpdatedイベントが送出される", async () => {
     const caller = appRouter.createCaller(makeCtx(42, "tab-1"));
 

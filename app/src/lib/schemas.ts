@@ -726,7 +726,7 @@ export const CreateAttachmentSchema = z.object({
   taskId: z.number().int().positive(),
   filename: z.string().min(1).max(255),
   mimeType: z.string().max(255),
-  data: z.string().max(MAX_ATTACHMENT_BASE64_LENGTH),
+  data: z.base64().max(MAX_ATTACHMENT_BASE64_LENGTH),
 });
 
 export const DeleteAttachmentSchema = z.object({

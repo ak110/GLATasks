@@ -1,3 +1,4 @@
+import { tasks as taskOperations } from "#lib/server/operations/tasks.ts";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
@@ -133,6 +134,84 @@ describeDb("タスク更新と差分同期", () => {
     }
   });
 
+  it.each([true, false])(
+    "種別変更で完了日時を指定・消去・省略できる（編集前の値あり: %s）",
+    async (withBase) => {
+      const { userId, listId } = await createFixtureList();
+      userIds.push(userId);
+      const original = "2026-08-01T00:00:00.000Z";
+      const base = {
+        text: "提出",
+        status: "completed",
+        tags: [],
+        kind: "normal" as const,
+      };
+      for (const patch of [
+        { completed: "2026-09-01T00:00:00.000Z" },
+        { completed: null },
+        {},
+      ]) {
+        const taskId = await createTask(userId, listId, base.text);
+        await updateTask(userId, listId, taskId, {
+          status: "completed",
+          completed: original,
+          keepOrder: true,
+        });
+        await taskOperations.update(
+          { userId },
+          {
+            listId,
+            taskId,
+            kind: "todo",
+            ...patch,
+            base: withBase ? base : undefined,
+          },
+        );
+        const [row] = await getDb()
+          .select()
+          .from(tasks)
+          .where(eq(tasks.id, taskId));
+        expect(row).toMatchObject({
+          kind: "todo",
+          status: "completed",
+          completed:
+            patch.completed === null
+              ? null
+              : new Date(patch.completed ?? original),
+        });
+      }
+    },
+  );
+  it("別端末が完了した後の種別変更では完了日時を消さない", async () => {
+    const { userId, listId } = await createFixtureList();
+    userIds.push(userId);
+    const taskId = await createTask(userId, listId, "提出");
+    const completed = "2026-09-01T00:00:00.000Z";
+    await updateTask(userId, listId, taskId, {
+      status: "completed",
+      completed,
+      keepOrder: true,
+    });
+    await taskOperations.update(
+      { userId },
+      {
+        listId,
+        taskId,
+        kind: "todo",
+        completed: null,
+        base: { text: "提出", kind: "normal", status: "active", tags: [] },
+      },
+    );
+    const [row] = await getDb()
+      .select()
+      .from(tasks)
+      .where(eq(tasks.id, taskId));
+    expect(row).toMatchObject({
+      kind: "todo",
+      status: "completed",
+      completed: new Date(completed),
+    });
+  });
   it("部分更新・完了日時・移動を反映し、他の利用者のリストへは移動しない", async () => {
     const source = await createFixtureList();
     const target = await createFixtureList(source.userId);
