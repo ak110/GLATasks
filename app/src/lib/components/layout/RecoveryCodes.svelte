@@ -28,7 +28,7 @@
         再表示できません。安全な場所に保存してください。各コードは1回だけ使えます。
     </p>
     <pre
-        class="rounded-control bg-page overflow-x-auto p-3 text-base">{displayedCodes}</pre>
+        class="rounded-control bg-page p-3 text-base break-all whitespace-pre-wrap max-sm:text-sm">{displayedCodes}</pre>
     <label class={choiceLabelClass}>
         <input
             class={choiceInputClass}

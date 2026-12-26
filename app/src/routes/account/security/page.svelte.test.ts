@@ -89,7 +89,9 @@ it("別タブでのパスキーの追加と削除を、無効化のボタンと�
       within(dialog).queryByTestId("verification-method-passkey"),
     ).not.toBeInTheDocument(),
   );
-  expect(within(dialog).getByTestId("current-password")).toBeVisible();
+  const password = within(dialog).getByTestId("current-password");
+  expect(password).toBeVisible();
+  await waitFor(() => expect(password).toHaveFocus());
   await fireEvent.click(
     within(dialog).getByRole("button", { name: "キャンセル" }),
   );

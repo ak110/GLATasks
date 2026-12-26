@@ -10,6 +10,7 @@
     import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
+    import { tick } from "svelte";
     import { startAuthentication } from "@simplewebauthn/browser";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import { trpc } from "#lib/client/trpc.ts";
@@ -42,6 +43,14 @@
             error = "";
         }
         prevOpen = open;
+    });
+
+    // pyfltr: allow-comment — 選んでいたパスキーが別のタブで消えると選択肢ごとなくなるため、代わりに出るパスワード欄へフォーカスを移す。
+    $effect(() => {
+        if (open && passwordEnabled && !hasPasskeys && method === "passkey") {
+            method = "password";
+            void tick().then(() => passwordEl?.focus());
+        }
     });
 
     async function submit(event: SubmitEvent) {
