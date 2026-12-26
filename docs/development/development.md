@@ -8,7 +8,7 @@ Codexでは`codex plugin marketplace add ak110/dotfiles`を実行し、`/plugins
 `agent-basics@ak110-dotfiles`をインストールする。
 リポジトリの`.claude/settings.json`と`.codex/config.toml`は導入済みプラグインを有効化する共有設定である。
 Codexでは信頼したプロジェクトの設定が読み込まれる。
-AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するreferencesを読む。
+AGENTS.mdが指定するスキルのうち、作業に当たるものを読む。
 個人用のagent-toolkitは任意で利用できる。
 導入仕様は[Claude Code](https://code.claude.com/docs/en/discover-plugins)と
 [Codex](https://developers.openai.com/plugins/build/plugins)の公式資料を参照する。
@@ -70,7 +70,7 @@ AGENTS.mdが指定する`writing-standards`・`review-standards`と該当するr
 
 レーン以外の新しいworktreeでは `pnpm install --frozen-lockfile` で依存を導入し、
 `pnpm --dir app exec svelte-kit sync` で型を生成する。
-ルートの`pnpm run check`と`pnpm run test:unit`はアプリで`sync`スクリプトを実行してから検証する。
+ルートの`pnpm run check`と`pnpm run test:unit`はアプリで`svelte-kit sync`を実行してから検証する。
 `pyfltr run <path>`でアプリの検証に該当するファイルを指定すると、`app-verify`が`svelte-kit sync`を一度呼び、`svelte-check`でアプリ全体の型を確認する。
 単体テストは、明示したテストファイルと、指定した実装ファイルを静的に参照するテストが選ばれたときだけ並行して実行する。
 たとえば`app/vitest.config.ts`だけを指定すると型の確認だけになり、Markdownだけを指定すると`app-verify`は起動しない。
@@ -318,7 +318,7 @@ Composeのmigrate、migrate-devとMakeは同じマイグレーションスクリ
 DBが半端な状態になった場合は`make sql`から`__drizzle_migrations`テーブルと実DB状態を整合させる。
 整合手順を実行する前に必ず`make backup`を取得する。
 
-典型例として、`make start`時に`migrate-dev`がexit 1で失敗し
+典型例として、`make start`時に`migrate-dev`が終了コード1で失敗し
 `ALTER TABLE ... ADD ... Duplicate column name`が出る場合がある。
 `drizzle-kit push`でスキーマを先行適用すると実スキーマは最新だが
 `__drizzle_migrations`に先行適用したマイグレーションが記録されず、再適用で重複エラーになる。
