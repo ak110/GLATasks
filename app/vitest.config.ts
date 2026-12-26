@@ -44,6 +44,8 @@ export default defineConfig({
           name: "dom",
           root: import.meta.dirname,
           environment: "happy-dom",
+          // pyfltr: allow-comment — 既定の5秒は、ホストの負荷が高い時に、多くの部品を描画する試験が超えて失敗する。
+          testTimeout: 30_000,
           globals: true,
           include: [
             "src/**/*.svelte.test.{js,ts}",

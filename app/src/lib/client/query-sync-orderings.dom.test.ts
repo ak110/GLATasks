@@ -84,16 +84,17 @@ async function settle() {
 type Step = { kind: "operation" } | { kind: "resolve"; index: number };
 
 type CaseResult = {
+  steps: Step[];
   shown: (number | undefined)[];
   latest: number;
-  pending: number;
-  operationsLeft: number;
+  untried: Step[][];
 };
 
+// pyfltr: allow-comment — 途中の状態ごとに最初からやり直さないよう、`prefix`の後は最初に選べる手で最後まで進め、選ばなかった手で始まる手順を`untried`で返す。
 async function runCase(
   target: Target,
   operations: readonly Operation[],
-  steps: readonly Step[],
+  prefix: readonly Step[],
 ): Promise<CaseResult> {
   queryClient.clear();
   let server = 0;
@@ -109,11 +110,26 @@ async function runCase(
   const shown: (number | undefined)[] = [];
   const record = () =>
     shown.push(target.versionOf(queryClient.getQueryData(target.queryKey)));
+  const steps: Step[] = [];
+  const untried: Step[][] = [];
   let next = 0;
   try {
     await settle();
     record();
-    for (const step of steps) {
+    while (next < operations.length || pending.length > 0) {
+      let step = prefix[steps.length];
+      if (step === undefined) {
+        const choices: Step[] = pending.map((_, index) => ({
+          kind: "resolve",
+          index,
+        }));
+        if (next < operations.length) choices.unshift({ kind: "operation" });
+        step = choices[0];
+        for (const choice of choices.slice(1).reverse()) {
+          untried.push([...steps, choice]);
+        }
+      }
+      steps.push(step);
       if (step.kind === "resolve") {
         pending.splice(step.index, 1)[0]?.resolve();
       } else {
@@ -134,12 +150,7 @@ async function runCase(
       await settle();
       record();
     }
-    return {
-      shown,
-      latest: server,
-      pending: pending.length,
-      operationsLeft: operations.length - next,
-    };
+    return { steps, shown, latest: server, untried };
   } finally {
     for (const item of pending) item.resolve();
     unsubscribe();
@@ -162,11 +173,18 @@ function describeSteps(
 async function exploreSchedules(
   target: Target,
   operations: readonly Operation[],
-  prefix: readonly Step[],
   failures: string[],
 ): Promise<number> {
-  const result = await runCase(target, operations, prefix);
-  if (result.pending === 0 && result.operationsLeft === 0) {
+  let count = 0;
+  const remaining: Step[][] = [[]];
+  for (
+    let prefix = remaining.pop();
+    prefix !== undefined;
+    prefix = remaining.pop()
+  ) {
+    const result = await runCase(target, operations, prefix);
+    remaining.push(...result.untried);
+    count++;
     const shownVersions = result.shown.filter(
       (version): version is number => version !== undefined,
     );
@@ -176,27 +194,9 @@ async function exploreSchedules(
     const last = result.shown.at(-1);
     if (regressed || last !== result.latest) {
       failures.push(
-        `${describeSteps(operations, prefix)}: 表示の推移v${result.shown.join(",v")} 最新v${result.latest}`,
+        `${describeSteps(operations, result.steps)}: 表示の推移v${result.shown.join(",v")} 最新v${result.latest}`,
       );
     }
-    return 1;
-  }
-  let count = 0;
-  if (result.operationsLeft > 0) {
-    count += await exploreSchedules(
-      target,
-      operations,
-      [...prefix, { kind: "operation" }],
-      failures,
-    );
-  }
-  for (let index = 0; index < result.pending; index++) {
-    count += await exploreSchedules(
-      target,
-      operations,
-      [...prefix, { kind: "resolve", index }],
-      failures,
-    );
   }
   return count;
 }
@@ -219,7 +219,7 @@ describe(`通知・重複・再接続・通信回復の${SEQUENCES.length}通り
       const failures: string[] = [];
       let cases = 0;
       for (const operations of SEQUENCES) {
-        cases += await exploreSchedules(target, operations, [], failures);
+        cases += await exploreSchedules(target, operations, failures);
       }
       console.info(
         `${target.name}: ${SEQUENCES.length}並び・${cases}通りを確かめた`,
