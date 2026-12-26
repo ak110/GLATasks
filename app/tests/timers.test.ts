@@ -724,7 +724,7 @@ test.describe("timers", () => {
       await adjustInput.fill("10");
       const baseInput = page.getByTestId("timer-base-time-input");
       const baseTimeError = page.getByRole("alert");
-      for (const value of ["5分", "", "00:00:00", "100:00:00"]) {
+      for (const value of ["5分", "", "00:00:00", "100:00:00", "1::30"]) {
         await baseInput.fill(value);
         await expect(baseTimeError).toHaveCount(0);
         await page.click('[data-testid="timer-save-default-btn"]');
@@ -733,6 +733,9 @@ test.describe("timers", () => {
         await expect(baseInput).toHaveValue(value);
       }
 
+      await page.getByTestId("timer-submit-btn").click();
+      await expect(baseTimeError).toContainText("ベース時間は");
+      await expect(baseInput).toBeFocused();
       expect(trpcMutationCount).toBe(0);
     } finally {
       page.off("request", countTrpcMutation);

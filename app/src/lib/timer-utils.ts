@@ -47,10 +47,8 @@ export function calcSecondsUntilTarget(targetMinutes: number): number {
 }
 
 export function parseTimeInput(input: string): number | null {
-  const trimmed = input.trim();
-  if (trimmed === "") return null;
-  const parts = trimmed.split(":");
-  if (parts.length < 1 || parts.length > 3) return null;
+  const parts = input.split(":");
+  if (parts.length > 3 || parts.some((part) => part.trim() === "")) return null;
   const nums = parts.map(Number);
   if (nums.some((n) => !Number.isFinite(n) || n < 0 || n !== Math.floor(n))) {
     return null;

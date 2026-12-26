@@ -115,8 +115,13 @@ describe("parseTimeInput", () => {
     expect(parseTimeInput("  01:00:00  ")).toBe(3600);
   });
 
-  it("空文字列は null を返す", () => {
-    expect(parseTimeInput("")).toBeNull();
+  it.each(["", ":30", "1::30", "1: :30", "1:30:"])(
+    "数字が抜けた時間「%s」は受け付けない",
+    (value) => expect(parseTimeInput(value)).toBeNull(),
+  );
+
+  it.each(["1:30", "00:01:30"])("%s は90秒になる", (value) => {
+    expect(parseTimeInput(value)).toBe(90);
   });
 
   it("不正な文字列は null を返す", () => {
