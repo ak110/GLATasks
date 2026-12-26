@@ -10,7 +10,7 @@ import type { OutboxLocks, OutboxStore, ResolvedId } from "./store.ts";
 
 // pyfltr: allow-comment — 画面へ重ねる操作。`sentId`があれば送信済みで、一覧の取り直しを待っている。
 export type OutboxEntry = { operation: Operation; sentId?: number };
-export type SubmitResult = { queued: boolean; id: number };
+export type SubmitResult = { queued: boolean; id: number; conflict?: true };
 
 export interface OutboxDependencies {
   store: OutboxStore;
@@ -275,7 +275,15 @@ export function createOutbox(dependencies: OutboxDependencies) {
         dependencies.send(added, target, false),
       );
     } catch (error) {
-      if (dependencies.classify(error) === "retry") {
+      const failure = dependencies.classify(error);
+      if (failure === "conflict") {
+        await markFailed(added, {
+          conflict: true,
+          message: dependencies.describeError(error),
+        });
+        return { queued: false, id: target, conflict: true };
+      }
+      if (failure === "retry") {
         const result = await queue();
         dependencies.onQueued?.();
         return result;

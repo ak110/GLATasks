@@ -336,7 +336,7 @@
                 : {};
 
         try {
-            await updateTaskMutation.mutateAsync({
+            const result = await updateTaskMutation.mutateAsync({
                 taskId,
                 input: {
                     listId,
@@ -351,6 +351,11 @@
                 draft: data.draft,
             });
 
+            if (result.conflict) {
+                if (state.dialogs.editDialog === session && isCurrent())
+                    session.open = false;
+                return true;
+            }
             if (state.dialogs.editDialog === session && session.open) {
                 session.listId = Number(data.moveTo);
                 session.savedCompleted = data.completed;

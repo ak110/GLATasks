@@ -207,6 +207,7 @@
             }),
         onSuccess: async (result, { input, previous }) => {
             await refreshUnlessQueued(result);
+            if (result.conflict) return;
             recordRebaser.accept(
                 outbox.resolveId(input.recordId),
                 recordBase(previous.record),

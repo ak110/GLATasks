@@ -18,9 +18,11 @@ import {
   setupTestList,
   toggleTaskAndWaitForUpdate,
   uniqueTestName,
+  waitForSuccessfulMutationResponse,
 } from "./helpers/common";
 import {
   addItem,
+  addRecordNow,
   openCalories,
   openCaloriesAsNewUser,
   openRecordMenu,
@@ -70,7 +72,7 @@ async function openOtherDevice(
   return { context, page: await context.newPage() };
 }
 
-test.describe("通信できない間のタスク", () => {
+test.describe("タスクの送信", () => {
   const listName = `通信断編集_${uniqueTestName("e2e")}`;
 
   test.beforeAll(async ({ browser }) => {
@@ -78,6 +80,54 @@ test.describe("通信できない間のタスク", () => {
   });
   test.afterAll(async ({ browser }) => {
     await cleanupTestList(browser, listName);
+  });
+
+  test("編集中に別の端末で変えた本文はタグの保存で残り、本文の衝突時は選べる", async ({
+    page,
+    browser,
+  }) => {
+    const stamp = uniqueTestName("e2e");
+    const original = `元_${stamp}`;
+    const remote = `別端末_${stamp}`;
+    const local = `自分_${stamp}`;
+    await openList(page, listName);
+    const row = await addTask(page, original);
+    const other = await openOtherDevice(browser);
+    try {
+      await openList(other.page, listName);
+      await row.getByTestId("task-edit-btn").click();
+      const editor = page.getByRole("dialog", { name: "タスクの編集" });
+      await expect(editor.getByLabel("内容")).toHaveValue(original);
+      await editTask(other.page, original, remote);
+      await editor.getByTestId("tag-editor-input").fill("確認用");
+      await editor.getByTestId("tag-editor-add").click();
+      const saved = waitForSuccessfulMutationResponse(page, "tasks.update");
+      await editor.getByTestId("task-edit-save-btn").click();
+      await saved;
+      await expect(taskRow(other.page, remote)).toContainText("確認用");
+
+      await editor.getByLabel("内容").fill(local);
+      await editor.getByTestId("task-edit-save-btn").click();
+      await expect(editor).toHaveCount(0);
+      await page
+        .getByTestId("unsent-failures")
+        .getByRole("button", { name: "確認する" })
+        .click();
+      await expect(page.getByTestId("unsent-failure-content")).toContainText(
+        local,
+      );
+      await expect(page.getByTestId("unsent-failure-current")).toContainText(
+        remote,
+      );
+      await page.getByRole("button", { name: /^この内容で上書き/ }).click();
+      await page
+        .getByRole("dialog", { name: "変更の上書き" })
+        .getByRole("button", { name: "上書き", exact: true })
+        .click();
+      await expect(taskRow(other.page, local)).toContainText("確認用");
+    } finally {
+      await other.context.close();
+    }
   });
 
   test("追加・編集・完了を受け付け、通信が戻ると別の端末に1件ずつ表示する", async ({
@@ -421,6 +471,57 @@ test.describe("通信できない間のタスク", () => {
     await expect(form).toContainText("memo.txt");
     await context.setOffline(false);
   });
+});
+
+test("編集中に別の端末で変えたカロリーの数量を残し、衝突した数量を選べる", async ({
+  browser,
+}) => {
+  const { context, page } = await openCaloriesAsNewUser(browser);
+  const other = await openOtherDevice(browser, context);
+  try {
+    await addItem(page, "米", "200");
+    await addRecordNow(page, "米");
+    await openCalories(other.page);
+    for (const target of [page, other.page]) {
+      const row = target.getByTestId("calorie-record-row");
+      await openRecordMenu(row);
+      await row.getByRole("menuitem", { name: "編集" }).click();
+      await target
+        .getByRole("dialog", { name: "記録の編集" })
+        .locator("#calorie-record-quantity")
+        .fill(target === page ? "2" : "3");
+    }
+    const save = (target: Page) =>
+      target
+        .getByRole("dialog", { name: "記録の編集" })
+        .getByRole("button", { name: "保存", exact: true })
+        .click();
+    await Promise.all([
+      waitForSuccessfulMutationResponse(other.page, "calories.updateRecord"),
+      save(other.page),
+    ]);
+    await save(page);
+    await page
+      .getByTestId("unsent-failures")
+      .getByRole("button", { name: "確認する" })
+      .click();
+    await expect(page.getByTestId("unsent-failure-content")).toContainText(
+      "米 2個",
+    );
+    await expect(page.getByTestId("unsent-failure-current")).toContainText(
+      "米 3個",
+    );
+    await page.getByRole("button", { name: /^破棄:/ }).click();
+    await page
+      .getByRole("dialog", { name: "変更の破棄" })
+      .getByRole("button", { name: "破棄", exact: true })
+      .click();
+    await expect(page.getByTestId("unsent-failures")).toHaveCount(0);
+    await expect(page.getByTestId("calorie-record-row")).toContainText("600");
+  } finally {
+    await other.context.close();
+    await context.close();
+  }
 });
 
 test("通信できない間のカロリーの記録を、通信が戻ると別の端末に1件ずつ表示する", async ({
