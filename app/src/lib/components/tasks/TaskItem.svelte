@@ -27,7 +27,7 @@
         copyToClipboard,
     } from "#lib/client/ui/clipboard.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
-    import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+    import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
 
     interface Props {
         task: TaskListItem;
@@ -103,7 +103,7 @@
         try {
             await downloadAttachment(attachmentId);
         } catch (error) {
-            showErrorToast(extractErrorMessage(error));
+            showErrorToast(describeFailedOperation(error));
         }
     }
 

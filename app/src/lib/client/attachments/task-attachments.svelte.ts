@@ -1,7 +1,7 @@
 import { createThumbnailManager } from "#lib/client/attachments/image-attachment-utils.svelte.ts";
 import { extractImageFilesFromClipboard } from "#lib/client/attachments/attachment-utils.ts";
 import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
-import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
 
 export function createTaskThumbnails(getIds: () => number[]) {
   const thumbnails = createThumbnailManager();
@@ -10,7 +10,7 @@ export function createTaskThumbnails(getIds: () => number[]) {
     try {
       await open(id);
     } catch (error) {
-      showErrorToast(extractErrorMessage(error));
+      showErrorToast(describeFailedOperation(error));
     }
   };
   $effect(() => thumbnails.sync(getIds()));

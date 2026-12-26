@@ -1,8 +1,14 @@
-import { createTRPCClient, httpBatchLink, type TRPCLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  httpBatchLink,
+  TRPCClientError,
+  type TRPCLink,
+} from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "#lib/server/trpc.ts";
 import { encrypt, decrypt } from "#lib/crypto.ts";
+import { rememberFailedOperation } from "#lib/client/failed-operation.ts";
 import { notifyRequestStarted } from "#lib/client/request-start.ts";
 
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
@@ -29,6 +35,21 @@ let pageUserId: number | null = null;
 export function setPageUser(userId: number | null) {
   pageUserId = userId;
 }
+
+const failedOperationLink: TRPCLink<AppRouter> =
+  () =>
+  ({ next, op }) =>
+    observable((observer) =>
+      next(op).subscribe({
+        next: (value) => observer.next(value),
+        error: (cause) => {
+          const error = TRPCClientError.from<AppRouter>(cause);
+          rememberFailedOperation(error, op);
+          observer.error(error);
+        },
+        complete: () => observer.complete(),
+      }),
+    );
 
 const encryptionLink: TRPCLink<AppRouter> = () => {
   return ({ next, op }) => {
@@ -144,6 +165,7 @@ async function encryptedFetch(
 
 export const trpc = createTRPCClient<AppRouter>({
   links: [
+    failedOperationLink,
     encryptionLink,
     httpBatchLink({
       url: "/api/trpc",

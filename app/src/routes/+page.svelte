@@ -21,7 +21,7 @@
     import { useQueryClient } from "@tanstack/svelte-query";
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
-    import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+    import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
     import { uploadAttachment } from "#lib/client/attachments/attachment-utils.ts";
     import type { TaskStatus } from "#lib/schemas.ts";
     import type {
@@ -278,7 +278,7 @@
             try {
                 await uploadAttachment(taskId, file);
             } catch (error) {
-                showErrorToast(extractErrorMessage(error));
+                showErrorToast(describeFailedOperation(error));
             }
         }
         if (files.length > 0) handleAttachmentChange();
@@ -568,7 +568,7 @@
                     taskId,
                 }));
             } catch (error) {
-                showErrorToast(extractErrorMessage(error));
+                showErrorToast(describeFailedOperation(error));
             }
             if (
                 navigation !== searchResultNavigation ||

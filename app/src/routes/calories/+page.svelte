@@ -59,6 +59,7 @@
         type RouterInputs,
         type RouterOutputs,
     } from "#lib/client/trpc.ts";
+    import { operationContext } from "#lib/client/failed-operation.ts";
 
     type RecordsData = RouterOutputs["calories"]["records"];
     type RecordRow = RecordsData["records"][number];
@@ -225,13 +226,21 @@
             calorieGoalKcal: NonNullable<
                 RouterInputs["users"]["updatePreferences"]["calorieGoalKcal"]
             >,
-        ) => trpc.users.updatePreferences.mutate({ calorieGoalKcal }),
+        ) =>
+            trpc.users.updatePreferences.mutate(
+                { calorieGoalKcal },
+                operationContext("1日目標の保存"),
+            ),
         onSuccess: invalidatePreferences,
     }));
     const exportRecordsMutation = createMutation(() => ({
         networkMode: "always" as const,
         meta: { failureShownIn: "calorie-csv-export-failure" },
-        mutationFn: () => trpc.calories.allRecords.query(),
+        mutationFn: () =>
+            trpc.calories.allRecords.query(
+                undefined,
+                operationContext("記録のエクスポート"),
+            ),
     }));
     const importItemsMutation = createMutation(() => ({
         meta: { failureShownIn: "calorie-csv-failure" },

@@ -32,7 +32,7 @@
     import { outbox } from "#lib/client/outbox/index.ts";
     import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
-    import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+    import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
     import { trackPendingWrite } from "#lib/client/ui/pending-writes.ts";
     import {
         uploadAttachment,
@@ -234,7 +234,7 @@
                 sessionId === request.sessionId &&
                 taskId === request.taskId
             )
-                showErrorToast(extractErrorMessage(error));
+                showErrorToast(describeFailedOperation(error));
         } finally {
             if (
                 saving?.sessionId === request.sessionId &&
@@ -273,7 +273,7 @@
                         sessionId === targetSessionId &&
                         taskId === openTaskId
                     )
-                        showErrorToast(extractErrorMessage(error));
+                        showErrorToast(describeFailedOperation(error));
                 }
             }
         } finally {
@@ -317,7 +317,7 @@
                 sessionId === targetSessionId &&
                 taskId === targetTaskId
             )
-                showErrorToast(extractErrorMessage(error));
+                showErrorToast(describeFailedOperation(error));
         } finally {
             if (sessionId === targetSessionId && taskId === targetTaskId)
                 attachmentOperations -= 1;

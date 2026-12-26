@@ -13,7 +13,7 @@ import {
 } from "#lib/client/ui/toast-store.svelte.ts";
 import { shouldNotifyFailure } from "#lib/client/operation-error-notice.ts";
 import { CONNECTIVITY_RECOVERED_EVENT } from "#lib/client/sse/connection-recovery.svelte.ts";
-import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
+import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
 import { refetchLatest } from "#lib/client/query-refetch.ts";
 
 type NotificationQuery = Query<unknown, unknown, unknown>;
@@ -105,7 +105,7 @@ async function presentQueryError(error: unknown, query: NotificationQuery) {
   dismissQueryToast(query);
   if (query.meta?.dismissToastOnDeactivate && !query.isActive()) return;
   if (!hasVisibleInline(query.queryHash)) {
-    queryToasts.set(query, showErrorToast(extractErrorMessage(error)));
+    queryToasts.set(query, showErrorToast(describeFailedOperation(error)));
   }
 }
 
@@ -130,6 +130,6 @@ function handleError(error: unknown, meta: MutationMeta | undefined): void {
     if (!(await shouldNotifyFailure())) return;
     await tick();
     if (isShownInline(meta)) return;
-    showErrorToast(extractErrorMessage(error));
+    showErrorToast(describeFailedOperation(error));
   })();
 }

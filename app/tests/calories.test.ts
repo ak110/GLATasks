@@ -1290,7 +1290,7 @@ test.describe("calories", () => {
     const goal = page.getByLabel("1日目標");
     await goal.click();
     failRequest();
-    await expect(toast).toBeVisible();
+    await expect(toast).toContainText("記録のエクスポート: 通信に失敗しました");
     await expect(goal).toBeInViewport({ ratio: 1 });
     await expect(goal).toBeFocused();
     await toast.getByRole("button", { name: "エラー通知を閉じる" }).click();

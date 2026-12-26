@@ -418,7 +418,10 @@ export function createTranslationController() {
       statusMessage = "";
     } catch (error) {
       if (sequence === requestSequence && !controller.signal.aborted) {
-        statusMessage = extractErrorMessage(error);
+        statusMessage = extractErrorMessage(
+          error,
+          "通信状況を確かめてから、原文を少し書き換えると翻訳をやり直せます",
+        );
       }
     } finally {
       const current = work.phase === "refreshing" ? work.latest : work;
@@ -496,7 +499,10 @@ export function createTranslationController() {
     } catch (error) {
       const current = currentPreparation();
       if (current?.phase === "preparing" && isCurrentRequest(pending.request)) {
-        statusMessage = extractErrorMessage(error);
+        statusMessage = extractErrorMessage(
+          error,
+          "通信状況を確かめてから、もう一度準備してください",
+        );
         transition({ phase: "waiting", pending, stale: false });
       }
     } finally {
@@ -530,7 +536,10 @@ export function createTranslationController() {
         if (sequence !== availabilitySequence) return;
         availableEngines = [];
         availability = "ready";
-        statusMessage = extractErrorMessage(error);
+        statusMessage = extractErrorMessage(
+          error,
+          "通信状況を確かめてから、画面を開き直してください",
+        );
       });
   });
 

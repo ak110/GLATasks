@@ -19,6 +19,7 @@
         useQueryClient,
     } from "@tanstack/svelte-query";
     import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
+    import { operationContext } from "#lib/client/failed-operation.ts";
     import { createDragReorder } from "#lib/actions/dnd-reorder.svelte.ts";
     import {
         TIMER_DEFAULT_BASE_MINUTES,
@@ -76,7 +77,10 @@
 
     const updatePreferencesMutation = createMutation(() => ({
         mutationFn: (input: RouterInputs["users"]["updatePreferences"]) =>
-            trpc.users.updatePreferences.mutate(input),
+            trpc.users.updatePreferences.mutate(
+                input,
+                operationContext("タイマーの既定値の保存"),
+            ),
         onSuccess: () =>
             queryClient.invalidateQueries({ queryKey: queryKeys.preferences }),
     }));

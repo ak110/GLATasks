@@ -130,6 +130,18 @@ it.each(["source", "language", "destroy"] as const)(
   },
 );
 
+it("翻訳の通信失敗では、反映の確認を求めずに次の操作を伝える", async () => {
+  run.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  controller.handleSourceInput("原文");
+  await debounce();
+  await vi.waitFor(() =>
+    expect(controller.displayedStatus).toMatch(
+      /^通信に失敗しました。.*原文を少し書き換える/,
+    ),
+  );
+  expect(controller.displayedStatus).not.toContain("反映");
+});
+
 it("同じ原文を伝える入力イベントが続いても予約を取り消さない", async () => {
   run.mockResolvedValueOnce({ status: "translated" });
   controller.handleSourceInput("原文");
