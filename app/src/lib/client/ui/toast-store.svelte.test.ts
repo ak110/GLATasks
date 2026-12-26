@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import Toast from "#lib/components/ui/Toast.svelte";
 vi.mock("#lib/client/ui/notification-layer.ts", () => ({
-  notificationLayer: () => undefined,
+  dialogNoticeLayer: () => undefined,
 }));
 
 import {

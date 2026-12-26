@@ -1,15 +1,21 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   addTask,
   cleanupTestList,
   isTrpcUrl,
+  requireBoundingBox,
   setupTestList,
   uniqueTestName,
   waitForSuccessfulMutationResponse,
 } from "./helpers/common";
 
 const LIST_NAME = `通知とダイアログ_${uniqueTestName("e2e")}`;
-const WIDTHS = [1280, 393, 320];
+const SIZES = [
+  { width: 1280, height: 800 },
+  { width: 1280, height: 640 },
+  { width: 393, height: 800 },
+  { width: 320, height: 640 },
+];
 
 async function openList(page: Page) {
   await Promise.all([
@@ -48,6 +54,26 @@ async function spokenText(page: Page): Promise<string> {
     .join("\n");
 }
 
+async function failByPressing(page: Page, button: Locator) {
+  await button.scrollIntoViewIfNeeded();
+  const before = await requireBoundingBox(button);
+  const x = before.x + before.width / 2;
+  const y = before.y + before.height / 2;
+  await page.mouse.click(x, y);
+  await expect(page.getByTestId("toast-error")).toHaveCount(1);
+  const pressable = () =>
+    button.evaluate(
+      (element, [x, y]) => element.contains(document.elementFromPoint(x, y)),
+      [x, y] as const,
+    );
+  expect(await pressable()).toBe(true);
+  const retried = page.waitForResponse((response) => response.status() === 500);
+  await page.mouse.click(x, y);
+  await retried;
+  await expect(page.getByTestId("toast-error")).toHaveCount(1);
+  expect(await pressable()).toBe(true);
+}
+
 async function expectUsable(page: Page, dialogs: number) {
   const toast = page.getByTestId("toast-error");
   await expect(toast).toHaveCount(1);
@@ -81,9 +107,9 @@ test.describe("ダイアログを開いている時の通知", () => {
       .getByRole("dialog", { name: "タスクの編集" })
       .locator("#edit-text");
     await text.fill(`${title}の変更`);
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.getByTestId("task-edit-save-close-btn").click();
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await failByPressing(page, page.getByTestId("task-edit-save-close-btn"));
       await expectUsable(page, 1);
       await expect(text).toHaveValue(`${title}の変更`);
     }
@@ -92,19 +118,13 @@ test.describe("ダイアログを開いている時の通知", () => {
     await text.press("Control+s");
     const close = page.getByRole("button", { name: "エラー通知を閉じる" });
     await expect(close).toBeVisible();
-    const scrolled = await text.evaluate((element) => {
-      const body = element.closest(".overflow-y-auto")!;
-      body.scrollTop = body.scrollHeight;
-      return body.scrollTop;
-    });
-    expect(scrolled).toBeGreaterThan(0);
+    const save = page.getByTestId("task-edit-save-close-btn");
+    await save.scrollIntoViewIfNeeded();
+    const scrolled = await requireBoundingBox(save);
     await close.click();
     await expect(text).toBeFocused();
-    expect(
-      await text.evaluate(
-        (element) => element.closest(".overflow-y-auto")!.scrollTop,
-      ),
-    ).toBe(scrolled);
+    const restored = await requireBoundingBox(save);
+    expect(Math.abs(restored.y - scrolled.y)).toBeLessThanOrEqual(1);
   });
 
   test("定期TODOの保存に失敗した通知を、入力を保ったまま閉じられる", async ({
@@ -122,9 +142,9 @@ test.describe("ダイアログを開いている時の通知", () => {
       .first()
       .click();
     const dialogs = await page.locator("dialog[open]").count();
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.getByTestId("recur-submit-btn").click();
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await failByPressing(page, page.getByTestId("recur-submit-btn"));
       await expectUsable(page, dialogs);
       await expect(title).toHaveValue("保存できない予定");
     }

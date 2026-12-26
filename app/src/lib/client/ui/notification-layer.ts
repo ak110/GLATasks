@@ -8,6 +8,63 @@ export function setTopDialog(dialog: HTMLElement | undefined): void {
 }
 
 export function notificationLayer(node: HTMLElement) {
+  return attachLayer(node, false);
+}
+
+// pyfltr: allow-comment — 失敗の通知は、押し直すボタンに重ならないよう、ダイアログの見出しと本文の間に入れる。
+export function dialogNoticeLayer(node: HTMLElement) {
+  return attachLayer(node, true);
+}
+
+// pyfltr: allow-comment — 通知の分だけ上へ広げるか本文を縮め、本文の見えている位置を保つ。押したボタンが動くと、続けて押し直せない。
+function insertAboveBody(node: HTMLElement, body: HTMLElement) {
+  const dialog = body.parentElement!;
+  const bottom = Math.max(
+    0,
+    window.innerHeight - dialog.getBoundingClientRect().bottom,
+  );
+  let height = body.clientHeight;
+  let top = body.scrollTop;
+
+  function keepPosition() {
+    const next = body.clientHeight;
+    if (next === height) return;
+    body.scrollTop = top + height - next;
+    height = next;
+    top = body.scrollTop;
+  }
+  function rememberScroll() {
+    if (body.clientHeight === height) top = body.scrollTop;
+  }
+  function unpin() {
+    dialog.style.marginBottom = "";
+    dialog.style.maxHeight = "";
+  }
+
+  dialog.style.marginBottom = `${bottom}px`;
+  dialog.style.maxHeight = `calc(100dvh - 1rem - ${bottom}px)`;
+  node.removeAttribute("popover");
+  node.dataset.inDialog = "";
+  body.before(node);
+  keepPosition();
+  const observer = new ResizeObserver(keepPosition);
+  observer.observe(node);
+  body.addEventListener("scroll", rememberScroll);
+  window.addEventListener("resize", unpin);
+  return () => {
+    observer.disconnect();
+    body.removeEventListener("scroll", rememberScroll);
+    window.removeEventListener("resize", unpin);
+    node.remove();
+    unpin();
+    keepPosition();
+    delete node.dataset.inDialog;
+    node.setAttribute("popover", "manual");
+  };
+}
+
+function attachLayer(node: HTMLElement, aboveBody: boolean) {
+  let takeOut: (() => void) | undefined;
   const home = document.createComment("");
   node.before(home);
   let focusOrigin =
@@ -16,7 +73,16 @@ export function notificationLayer(node: HTMLElement) {
       : undefined;
 
   function place() {
+    takeOut?.();
+    takeOut = undefined;
     if (node.matches(":popover-open")) node.hidePopover();
+    const body = aboveBody
+      ? topDialog?.querySelector<HTMLElement>(":scope > [data-dialog-body]")
+      : undefined;
+    if (body) {
+      takeOut = insertAboveBody(node, body);
+      return;
+    }
     if (topDialog) topDialog.append(node);
     else home.after(node);
     if (node.isConnected) node.showPopover();
@@ -44,6 +110,7 @@ export function notificationLayer(node: HTMLElement) {
     layers.delete(place);
     document.removeEventListener("focusin", rememberFocus);
     home.remove();
+    takeOut?.();
     if (node.matches(":popover-open")) node.hidePopover();
   };
 }

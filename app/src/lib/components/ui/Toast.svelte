@@ -6,7 +6,7 @@
         getToasts,
         dismissToast,
     } from "#lib/client/ui/toast-store.svelte.ts";
-    import { notificationLayer } from "#lib/client/ui/notification-layer.ts";
+    import { dialogNoticeLayer } from "#lib/client/ui/notification-layer.ts";
 
     // pyfltr: allow-comment — 同じ失敗を続けた時に積み重なると、押し直すボタンを隠す。文が同じ通知は最後の1件だけを出す。
     const toasts = $derived([
@@ -22,8 +22,8 @@
 {#if toasts.length > 0}
     <div
         popover="manual"
-        {@attach notificationLayer}
-        class="pointer-events-none fixed inset-auto right-0 bottom-0 m-0 flex max-h-dvh max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 {UI_LAYERS.notification}"
+        {@attach dialogNoticeLayer}
+        class="pointer-events-none fixed inset-auto right-0 bottom-0 m-0 flex max-h-dvh max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 data-in-dialog:static data-in-dialog:mx-6 data-in-dialog:mb-3 data-in-dialog:max-h-[40dvh] data-in-dialog:shrink-0 data-in-dialog:p-0 data-in-dialog:first:mt-6 {UI_LAYERS.notification}"
     >
         {#each toasts as toast (toast.id)}
             <div

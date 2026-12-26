@@ -12,6 +12,7 @@
         actions?: Snippet;
         fill?: boolean;
         wide?: boolean;
+        failure?: Snippet;
         children: Snippet;
     }
 
@@ -21,6 +22,7 @@
         actions,
         fill = false,
         wide = false,
+        failure,
         children,
     }: Props = $props();
 </script>
@@ -49,3 +51,13 @@
         {@render children()}
     </main>
 </PageScrollArea>
+{#if failure}
+    <div
+        class={[
+            "mx-auto w-full shrink-0 px-3 py-2 sm:px-4",
+            wide ? "max-w-7xl" : "xl:max-w-285",
+        ]}
+    >
+        {@render failure()}
+    </div>
+{/if}

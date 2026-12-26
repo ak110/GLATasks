@@ -71,6 +71,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 | 保存などの操作の失敗         | `showErrorToast(describeFailedOperation(error))`。書きかけの入力は残す                                                                     |
 | 前回の書きかけが残っている   | `ui/DraftRestore.svelte`を欄の上に置く。残す手順は、ダイアログ以外のフォームでも`dialogs.md`「ダイアログ」の`createDraft`の項目に従う      |
 | 書きかけの後に内容が変わった | `ui/DraftChoice.svelte`。両方を並べて選ばせる                                                                                              |
+| 自動で始まる処理の失敗       | `PageBody`の`failure`に`errorBoxClass`の文を渡す。本文の下に場所を取るので、入力欄を覆わない                                               |
 | 保存や取得の途中             | `ui/BusyIndicator.svelte`。ダイアログでは`DialogActions`の`busy`に渡し、左寄せのボタンと見出しでは右に置き、二重に送る操作だけを無効にする |
 | 2つの内容を並べて見比べる枠  | `comparedTextClass`                                                                                                                        |
 | 失敗を表す面の色             | `errorToneClass`                                                                                                                           |

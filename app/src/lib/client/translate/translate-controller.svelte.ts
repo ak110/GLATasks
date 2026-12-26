@@ -62,7 +62,7 @@ export function createTranslationController() {
     availability === "checking" || availability === "ready",
   );
   const availabilityReady = $derived(availability === "ready");
-  let statusMessage = $state("");
+  let status = $state.raw({ message: "", failed: false });
   let availabilityFailure = $state("");
   type TranslationWork =
     | { phase: "idle" }
@@ -133,6 +133,14 @@ export function createTranslationController() {
   let requestSequence = 0;
   let availabilitySequence = 0;
 
+  function showStatus(message: string): void {
+    status = { message, failed: false };
+  }
+
+  function showFailure(message: string): void {
+    status = { message, failed: true };
+  }
+
   function cancelTranslation(previous: Work): void {
     if (previous.phase === "scheduled") clearTimeout(previous.timer);
     if (previous.phase === "translating") previous.controller.abort();
@@ -170,7 +178,7 @@ export function createTranslationController() {
     return "";
   });
   const displayedStatus = $derived.by(() => {
-    if (statusMessage) return statusMessage;
+    if (status.message) return status.message;
     if (!initialized || !availabilityReady) return "";
     if (availabilityFailure) return availabilityFailure;
     if (availableEngines.length === 0) {
@@ -179,6 +187,11 @@ export function createTranslationController() {
     if (pendingPreparationStale) return "";
     return languageStatus;
   });
+  const translationFailed = $derived(
+    status.message
+      ? status.failed
+      : initialized && availabilityReady && availableEngines.length === 0,
+  );
   const busyLabel = $derived.by(() => {
     if (!initialized) return "";
     if (!availabilityReady) return "翻訳機能を確認中";
@@ -243,7 +256,7 @@ export function createTranslationController() {
   function resetSettings(): void {
     selectedDirection = undefined;
     directionPreparations = [];
-    statusMessage = "";
+    showStatus("");
     invalidatePendingPreparation();
     saveSettings();
   }
@@ -269,7 +282,7 @@ export function createTranslationController() {
   function handleSourceInput(value: string): void {
     if (sourceText === value) return;
     sourceText = value;
-    statusMessage = "";
+    showStatus("");
     markPendingPreparationStale();
     if (!sourceText.trim()) targetText = "";
   }
@@ -304,7 +317,7 @@ export function createTranslationController() {
     selectedDirection = selectedTarget.direction;
     if (availabilityReady)
       scheduleTranslation(makeCurrentRequest(selectedDirection));
-    statusMessage = "";
+    showStatus("");
   }
 
   function updateDirectionPreparations(
@@ -346,7 +359,7 @@ export function createTranslationController() {
     const startIndex = resume?.translationIndex ?? 0;
     let translatedText = resume?.translatedText ?? "";
     targetText = translatedText;
-    statusMessage = "";
+    showStatus("");
 
     try {
       for (let index = startIndex; index < translationUnits.length; index++) {
@@ -409,20 +422,22 @@ export function createTranslationController() {
             translatedText,
           };
           transitionTranslation({ phase: "waiting", pending, stale: false });
-          statusMessage = "準備が必要です";
+          showStatus("準備が必要です");
           return;
         }
         if (result.status === "unavailable") {
-          statusMessage = result.message;
+          showFailure(result.message);
           return;
         }
       }
-      statusMessage = "";
+      showStatus("");
     } catch (error) {
       if (sequence === requestSequence && !controller.signal.aborted) {
-        statusMessage = extractErrorMessage(
-          error,
-          "通信状況を確かめてから、原文を少し書き換えると翻訳をやり直せます",
+        showFailure(
+          extractErrorMessage(
+            error,
+            "通信状況を確かめてから、原文を少し書き換えると翻訳をやり直せます",
+          ),
         );
       }
     } finally {
@@ -453,7 +468,7 @@ export function createTranslationController() {
       navigator.userActivation &&
       !navigator.userActivation.isActive
     ) {
-      statusMessage = "準備するにはこのボタンをもう一度押してください";
+      showStatus("準備するにはこのボタンをもう一度押してください");
       return;
     }
 
@@ -464,7 +479,7 @@ export function createTranslationController() {
       progress: 0,
       token,
     });
-    statusMessage = "";
+    showStatus("");
     const currentPreparation = () =>
       (work.phase === "preparing" || work.phase === "refreshing") &&
       work.token === token
@@ -501,9 +516,11 @@ export function createTranslationController() {
     } catch (error) {
       const current = currentPreparation();
       if (current?.phase === "preparing" && isCurrentRequest(pending.request)) {
-        statusMessage = extractErrorMessage(
-          error,
-          "通信状況を確かめてから、もう一度準備してください",
+        showFailure(
+          extractErrorMessage(
+            error,
+            "通信状況を確かめてから、もう一度準備してください",
+          ),
         );
         transition({ phase: "waiting", pending, stale: false });
       }
@@ -517,7 +534,7 @@ export function createTranslationController() {
   async function copyTranslation(): Promise<void> {
     if (!targetText) return;
     const copied = await copyToClipboard(targetText);
-    statusMessage = copied ? "訳文をコピーしました" : "";
+    showStatus(copied ? "訳文をコピーしました" : "");
     if (!copied) showErrorToast(COPY_FAILED_MESSAGE);
   }
 
@@ -556,7 +573,7 @@ export function createTranslationController() {
 
   function scheduleTranslation(request: TranslationRequest): void {
     const sequence = ++requestSequence;
-    statusMessage = "";
+    showStatus("");
     if (
       !request.sourceText.trim() ||
       !availableEngines.includes(request.engine)
@@ -649,6 +666,9 @@ export function createTranslationController() {
     },
     get displayedStatus() {
       return displayedStatus;
+    },
+    get translationFailed() {
+      return translationFailed;
     },
     get busyLabel() {
       return busyLabel;
