@@ -5,6 +5,7 @@ import {
   isTrpcUrl,
   setupTestList,
   uniqueTestName,
+  waitForSuccessfulMutationResponse,
 } from "./helpers/common";
 
 const LIST_NAME = `通知とダイアログ_${uniqueTestName("e2e")}`;
@@ -160,14 +161,19 @@ test.describe("ダイアログを開いている時の通知", () => {
       await expect(page.locator("dialog[open]")).toHaveCount(2);
       const otherTab = await context.newPage();
       await otherTab.goto("/timers");
+      const started = waitForSuccessfulMutationResponse(
+        otherTab,
+        "timers.start",
+      );
       await otherTab
         .getByTestId("timer-card")
         .filter({ hasText: timer })
         .getByTestId("timer-start-btn")
         .click();
+      await started;
+      await otherTab.close();
       const alarm = page.getByRole("link", { name: `${timer} 完了` });
       await expect(alarm).toBeVisible({ timeout: 10_000 });
-      await otherTab.close();
       expect(await spokenText(page)).toContain(`${timer} 完了`);
       await page.keyboard.press("Escape");
       await expect(page.locator("dialog[open]")).toHaveCount(1);

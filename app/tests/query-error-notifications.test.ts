@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { advanceClockUntilVisible } from "./helpers/common";
+import { advanceClockUntilVisible, isTrpcUrl } from "./helpers/common";
 
 const timerFailure = `タイマー取得失敗。${"接続状態を確認してから再試行してください。".repeat(8)}`;
 const searchFailure = `検索取得失敗。${"接続状態を確認してから再試行してください。".repeat(8)}`;
@@ -134,6 +134,12 @@ test("Query通知: 320pxでリストを開いた後に表示範囲を変えて�
   await page.getByTestId("list-select-btn").first().click();
   await expect(page).toHaveURL(/#91001$/);
   failures.add("lists.list");
+  const listInputs: string[] = [];
+  page.on("request", (request) => {
+    if (isTrpcUrl(request.url(), "lists.list"))
+      listInputs.push(new URL(request.url()).searchParams.get("input") ?? "");
+  });
+  const checked = page.waitForResponse("**/healthcheck");
   await page.getByLabel("表示範囲").selectOption({ label: "すべて" });
   const failure = page
     .locator("main")
@@ -141,6 +147,9 @@ test("Query通知: 320pxでリストを開いた後に表示範囲を変えて�
     .filter({ hasText: "リストを取得できませんでした" });
   await advanceClockUntilVisible(page, failure, 1_000);
   await expect(failure.getByRole("button", { name: "再試行" })).toBeVisible();
+  expect(listInputs.join()).toContain('"all"');
+  expect(listInputs.join()).not.toContain('"active"');
+  await checked;
   // pyfltr: allow-comment — 通知は5秒で自動的に消える。消えるのを待って合格にしない。
   await expect(page.getByTestId("toast-error")).toHaveCount(0, {
     timeout: 1_000,
@@ -268,7 +277,7 @@ test("Query通知: 画面外timerの旧toastを到達と復旧で回収しmutati
   await expect(mutationToast).toBeVisible();
   await page.getByRole("link", { name: "タイマー", exact: true }).click();
   const retry = page.getByRole("button", { name: "再試行" });
-  await advanceClockUntilVisible(page, retry, 1_000);
+  await expect(retry).toBeVisible();
   await expect(timerToast).toHaveCount(0);
   await expect(mutationToast).toBeVisible();
   failures.clear();
