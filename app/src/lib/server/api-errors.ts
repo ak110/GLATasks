@@ -215,11 +215,17 @@ export function getPublicError(error: unknown): {
   return { code: internal.code, message: formatApiErrorMessage(internal) };
 }
 
-export function getErrorStatus(error: unknown): 400 | 404 | 500 {
-  if (error instanceof ApiError) {
-    const code = API_ERRORS[error.code].code;
-    if (code === "NOT_FOUND") return 404;
-    if (code === "BAD_REQUEST") return 400;
-  }
-  return 500;
+const ERROR_STATUS = {
+  NOT_FOUND: 404,
+  BAD_REQUEST: 400,
+  CONFLICT: 409,
+  INTERNAL_SERVER_ERROR: 500,
+} as const satisfies Record<ApiErrorDefinition["code"], number>;
+
+export function getErrorStatus(
+  error: unknown,
+): (typeof ERROR_STATUS)[ApiErrorDefinition["code"]] {
+  return error instanceof ApiError
+    ? ERROR_STATUS[API_ERRORS[error.code].code]
+    : 500;
 }

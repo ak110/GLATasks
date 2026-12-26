@@ -5,6 +5,7 @@ import type { PublicPasskeySchema } from "#lib/passkey-schemas.ts";
 import { getDb } from "../db";
 import { users, passkeys, recoveryCodes } from "../schema";
 import { ApiError } from "../api-errors";
+import { insertUser } from "./auth";
 import {
   consumeChallenge,
   lockUser,
@@ -91,15 +92,12 @@ export async function publicPasskey(
         challenge,
         input.response,
       );
-      const [{ id }] = await tx
-        .insert(users)
-        .values({
-          user: challenge.user_name!,
-          webauthn_handle: challenge.handle,
-          joined: new Date(),
-          last_login: new Date(),
-        })
-        .$returningId();
+      const id = await insertUser(tx, {
+        user: challenge.user_name!,
+        webauthn_handle: challenge.handle,
+        joined: new Date(),
+        last_login: new Date(),
+      });
       await insertPasskey(
         tx,
         id,

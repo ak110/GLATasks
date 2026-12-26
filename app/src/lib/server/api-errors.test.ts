@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   API_ERRORS,
   ApiError,
+  getErrorStatus,
   getPublicError,
   type ApiErrorCode,
 } from "./api-errors";
@@ -27,6 +28,15 @@ describe("API_ERRORS", () => {
       expect(message).toContain(nextAction);
     },
   );
+
+  it.each([
+    ["not_found_or_forbidden", 404],
+    ["user_id_conflict", 400],
+    ["edit_conflict", 409],
+    ["internal_error", 500],
+  ] as const)("%s のHTTPステータスは%iになる", (code, status) => {
+    expect(getErrorStatus(new ApiError(code))).toBe(status);
+  });
 
   it("未知の例外はinternal_errorの理由と次の操作を返す", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

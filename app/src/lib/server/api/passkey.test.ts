@@ -23,7 +23,7 @@ import {
 } from "../session";
 import { getSessionGeneration } from "./passkey-common";
 import { readRecoveryCookie, setRecoveryCookie } from "../passkey-cookies";
-import { loginWithPassword } from "./auth";
+import { loginWithPassword, registerUser } from "./auth";
 import { security } from "../operations/security";
 import { sendEvent } from "../sse";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
@@ -371,6 +371,22 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
         .from(passkeys)
         .where(eq(passkeys.user_id, user.id)),
     ).toHaveLength(1);
+  });
+  it("登録の開始後に同じユーザーIDが登録されたら、ユーザーIDの重複を返し資格情報を残さない", async () => {
+    const f = await begin();
+    ids.push((await registerUser(f.name, "password-1")).id);
+    await expect(
+      publicPasskey(
+        {
+          action: "finishRegister",
+          response: f.key.register(f.options.challenge),
+        },
+        f.jar.cookies,
+      ),
+    ).rejects.toMatchObject({ code: "user_id_conflict" });
+    expect(
+      await getDb().select().from(passkeys).where(eq(passkeys.id, f.key.id)),
+    ).toEqual([]);
   });
   it("別アカウントの資格情報・user handle・origin・RP IDを拒否する", async () => {
     const a = await registered();

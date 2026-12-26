@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 import { cleanupFixtures, describeDb } from "../db-test-helpers";
 import { getDb } from "../db";
 import { users } from "../schema";
@@ -44,6 +44,30 @@ describeDb("利用者の登録と認証", () => {
       (await getDb().select().from(users).where(eq(users.id, registered.id)))[0]
         .last_login,
     ).toBeInstanceOf(Date);
+  });
+  it("同じユーザーIDを同時に登録すると1件だけ成功し、残りはユーザーIDの重複になる", async () => {
+    const name = `auth${randomUUID().replaceAll("-", "").slice(0, 24)}`;
+    // pyfltr: allow-comment — 全員が事前の重複確認を終えるまで待たせ、DBの一意制約だけで判定される状態を作る。
+    const allChecked = Promise.withResolvers<void>();
+    let waiting = 0;
+    const hash = vi.spyOn(bcrypt, "hash").mockImplementation(async () => {
+      if (++waiting === 4) allChecked.resolve();
+      await allChecked.promise;
+      return "dummy";
+    });
+    const results = await Promise.allSettled(
+      Array.from({ length: 4 }, () => registerUser(name, "password-1")),
+    ).finally(() => hash.mockRestore());
+    const succeeded = results.filter((r) => r.status === "fulfilled");
+    userIds.push(...succeeded.map((r) => r.value.id));
+    expect(succeeded).toHaveLength(1);
+    expect(
+      results.filter((r) => r.status === "rejected").map((r) => r.reason),
+    ).toEqual(
+      Array.from({ length: 3 }, () =>
+        expect.objectContaining({ code: "user_id_conflict" }),
+      ),
+    );
   });
   it("ユーザーIDの大文字・小文字や末尾の空白を変えても、同じアカウントの失敗として数える", async () => {
     const name = `auth${randomUUID().replaceAll("-", "").slice(0, 24)}`;

@@ -12,7 +12,12 @@ export const GET: RequestHandler = () =>
   json({ available: true }, { headers: { "Cache-Control": "no-store" } });
 export const POST: RequestHandler = async ({ request, cookies }) => {
   try {
-    const parsed = PublicPasskeySchema.safeParse(await request.json());
+    const parsed = PublicPasskeySchema.safeParse(
+      await request.json().catch((error: unknown) => {
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+      }),
+    );
     if (!parsed.success)
       return json(
         {
