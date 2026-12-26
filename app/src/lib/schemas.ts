@@ -156,7 +156,8 @@ export const SendTaskCreateSchema = CreateTaskSchema.extend({
 
 export const TaskBaseSchema = z.object({
   text: z.string(),
-  status: TaskStatusSchema,
+  // pyfltr: allow-comment — 比較にはDBに残る旧状態も使う。書き込む状態はUpdateTaskSchemaで制限する。
+  status: z.string(),
   tags: TagsSchema,
   kind: TaskKindSchema,
 });

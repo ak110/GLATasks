@@ -10,7 +10,8 @@ import type { OutboxLocks, OutboxStore, ResolvedId } from "./store.ts";
 
 // pyfltr: allow-comment — 画面へ重ねる操作。`sentId`があれば送信済みで、一覧の取り直しを待っている。
 export type OutboxEntry = { operation: Operation; sentId?: number };
-export type SubmitResult = { queued: boolean; id: number };
+export type SubmitResult = { queued: boolean; id: number; conflict?: true };
+type StatusRollback = { optimistic: string; before: string };
 
 export interface OutboxDependencies {
   store: OutboxStore;
@@ -69,6 +70,7 @@ function withTimeout<T>(
 export function createOutbox(dependencies: OutboxDependencies) {
   const { store, locks } = dependencies;
   let stored = $state.raw<StoredOperation[]>([]);
+  let volatile = $state.raw<StoredOperation[]>([]);
   let settling = $state.raw<OutboxEntry[]>([]);
   const entries = $derived<OutboxEntry[]>([
     ...settling,
@@ -87,7 +89,10 @@ export function createOutbox(dependencies: OutboxDependencies) {
   let retryDelay = RETRY_BASE_MS;
   const resolvedIds = new SvelteMap<number, number>();
   const createdTasks = new SvelteMap<number, number>();
-  const directByTarget = new SvelteMap<number, Promise<unknown>>();
+  const directByTarget = new SvelteMap<
+    string,
+    Promise<StatusRollback | undefined>
+  >();
 
   const resolveId = (id: number) => resolvedIds.get(id) ?? id;
   const targetOf = (operation: Operation) =>
@@ -133,7 +138,12 @@ export function createOutbox(dependencies: OutboxDependencies) {
         operation.state === "sending" &&
         !(await locks.isHeld(operationLock(operation)))
       ) {
-        const orphan = { ...operation, state: "queued" as const };
+        // pyfltr: allow-comment — 一覧を読んでからロックを調べる間に、別のタブで送信や破棄が済むことがある。
+        const current = (await store.list(userId)).find(
+          ({ seq }) => seq === operation.seq,
+        );
+        if (current?.state !== "sending") continue;
+        const orphan = { ...current, state: "queued" as const };
         await store.put([orphan]);
         if (currentUser === userId) dependencies.onAdopted?.(orphan);
         await changed();
@@ -240,25 +250,64 @@ export function createOutbox(dependencies: OutboxDependencies) {
     void drain();
   }
 
-  async function submitStored(
-    operation: Operation,
-    previous: Promise<unknown> | undefined,
-  ): Promise<SubmitResult> {
-    let added: StoredOperation;
-    let waiting: boolean;
+  // pyfltr: allow-comment — 保存先を使えない時も衝突した変更をこのタブで選べるようにする。IndexedDBの自動採番と区別するためseqは0にする。
+  async function sendUnstored(operation: Operation): Promise<SubmitResult> {
+    const target = targetOf(operation);
     try {
-      added = await store.add(operation);
-      // pyfltr: allow-comment — 同じ対象への先の操作が応答待ちの間に後の操作を送ると、時間切れで送り直した先の操作が後の操作を巻き戻す。
-      await previous;
-      waiting = (await store.list(operation.userId)).some(
-        ({ state }) => state === "queued",
-      );
-    } catch {
-      const target = targetOf(operation);
       return {
         queued: false,
         id: await dependencies.send(operation, target, false),
       };
+    } catch (error) {
+      if (
+        dependencies.classify(error) !== "conflict" ||
+        currentUser !== operation.userId
+      )
+        throw error;
+      volatile = [
+        ...volatile,
+        {
+          ...operation,
+          state: "failed",
+          seq: 0,
+          failure: {
+            conflict: true,
+            message: dependencies.describeError(error),
+          },
+        },
+      ];
+      return { queued: false, id: target, conflict: true };
+    }
+  }
+
+  async function submitDirect(
+    operation: Operation,
+    previous: Promise<StatusRollback | undefined> | undefined,
+    persist: boolean,
+  ): Promise<SubmitResult> {
+    const added = persist
+      ? await store.add(operation).catch(() => undefined)
+      : undefined;
+    const rollback = await previous;
+    if (
+      operation.kind === "task.update" &&
+      operation.input.status !== undefined &&
+      operation.base.status === rollback?.optimistic
+    ) {
+      operation.base = { ...operation.base, status: rollback.before };
+      if (added?.kind === "task.update") {
+        added.base = operation.base;
+        await store.put([added]);
+      }
+    }
+    if (!added) return sendUnstored(operation);
+    let waiting: boolean;
+    try {
+      waiting = (await store.list(operation.userId)).some(
+        ({ state }) => state === "queued",
+      );
+    } catch {
+      return sendUnstored(operation);
     }
     const target = targetOf(added);
     const queue = async (): Promise<SubmitResult> => {
@@ -275,7 +324,15 @@ export function createOutbox(dependencies: OutboxDependencies) {
         dependencies.send(added, target, false),
       );
     } catch (error) {
-      if (dependencies.classify(error) === "retry") {
+      const failure = dependencies.classify(error);
+      if (failure === "conflict") {
+        await markFailed(added, {
+          conflict: true,
+          message: dependencies.describeError(error),
+        });
+        return { queued: false, id: target, conflict: true };
+      }
+      if (failure === "retry") {
         const result = await queue();
         dependencies.onQueued?.();
         return result;
@@ -297,21 +354,27 @@ export function createOutbox(dependencies: OutboxDependencies) {
       state: "sending",
       attempts: 0,
     };
-    if (currentUser === undefined || !dependencies.isAvailable())
-      return {
-        queued: false,
-        id: await dependencies.send(operation, targetOf(operation), false),
-      };
+    const persist = currentUser !== undefined && dependencies.isAvailable();
     directSends++;
     let result: SubmitResult | undefined;
-    let settled: Promise<unknown> | undefined;
-    const key = resolveId(targetOf(operation));
+    let settled: Promise<StatusRollback | undefined> | undefined;
+    const key = `${operation.userId}:${operation.kind.startsWith("task.") ? "task" : "record"}:${resolveId(targetOf(operation))}`;
     try {
       const previous = directByTarget.get(key);
-      const sending = locks.hold(operationLock(operation), () =>
-        submitStored(operation, previous),
+      const send = () => submitDirect(operation, previous, persist);
+      const sending = persist
+        ? locks.hold(operationLock(operation), send)
+        : send();
+      // pyfltr: allow-comment — 後続操作が失敗した切り替えの仮表示を見ていた場合に備え、状態を変えない操作を越えて元の値を引き継ぐ。
+      const status =
+        operation.kind === "task.update" ? operation.input.status : undefined;
+      settled = sending.then(
+        () => (status === undefined ? previous : undefined),
+        () =>
+          operation.kind === "task.update" && status !== undefined
+            ? { optimistic: status, before: operation.base.status }
+            : previous,
       );
-      settled = sending.catch(() => undefined);
       directByTarget.set(key, settled);
       result = await sending;
       return result;
@@ -336,7 +399,9 @@ export function createOutbox(dependencies: OutboxDependencies) {
     },
     createdTasks,
     get failures() {
-      const failed = stored.filter(({ state }) => state === "failed");
+      const failed = stored
+        .filter(({ state }) => state === "failed")
+        .concat(volatile);
       const grouped = failed.flatMap(dependentsOf);
       return failed
         .filter((operation) => !grouped.includes(operation))
@@ -349,6 +414,17 @@ export function createOutbox(dependencies: OutboxDependencies) {
     kick,
     resolveId,
     async retry(operation: StoredOperation, overwrite = false) {
+      if (operation.seq === 0) {
+        await dependencies.send(
+          { ...operation, overwrite },
+          targetOf(operation),
+          false,
+        );
+        volatile = volatile.filter((item) => item !== operation);
+        if (currentUser === operation.userId)
+          await dependencies.refresh([operation]);
+        return;
+      }
       await store.put(
         [operation, ...dependentsOf(operation)].map((target) => ({
           ...target,
@@ -362,6 +438,10 @@ export function createOutbox(dependencies: OutboxDependencies) {
       kick();
     },
     async discard(operation: StoredOperation) {
+      if (operation.seq === 0) {
+        volatile = volatile.filter((item) => item !== operation);
+        return;
+      }
       await store.remove(
         [operation, ...dependentsOf(operation)].map(({ seq }) => seq),
       );
@@ -378,6 +458,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
         currentUser = undefined;
         clearTimeout(retryTimer);
         stored = [];
+        volatile = [];
         settling = [];
       };
     },

@@ -292,6 +292,45 @@ describe("送信の開始と停止", () => {
     expect(world.rows.size).toBe(0);
   });
 
+  it("本文を保存する前後で状態変更が失敗しても次の変更は元の状態と比べる", async () => {
+    for (const persist of [true, false]) {
+      const seen: string[] = [];
+      const { outbox } = createWorld().openPage(1, {
+        isAvailable: () => persist,
+        send: async (operation, target) => {
+          if (operation.kind === "task.update" && operation.input.status) {
+            seen.push(operation.base.status);
+            if (seen.length < 3) throw new Rejection("server");
+          }
+          return target;
+        },
+      });
+      const toggle = (
+        from: string,
+        status: "completed" | "active" | "running",
+      ) =>
+        outbox.submit({
+          kind: "task.update",
+          target: 7,
+          input: { listId: 1, status },
+          base: { ...base, status: from },
+        });
+      const results = await Promise.allSettled([
+        toggle("archived", "completed"),
+        update(7, "変更"),
+        toggle("completed", "active"),
+        toggle("active", "running"),
+      ]);
+      expect(results.map((result) => result.status)).toEqual([
+        "rejected",
+        "fulfilled",
+        "rejected",
+        "fulfilled",
+      ]);
+      expect(seen).toEqual(["archived", "archived", "archived"]);
+    }
+  });
+
   it("別の利用者の操作は見せず、送らない", async () => {
     const world = createWorld();
     const first = world.openPage(1);
@@ -325,6 +364,32 @@ describe("送信の開始と停止", () => {
 });
 
 describe("送れなかった操作", () => {
+  it("送信中の操作を読んだ別タブは、ロックの確認前に衝突して破棄された操作を送り直さない", async () => {
+    const world = createWorld();
+    const reply = Promise.withResolvers<number>();
+    const first = world.openPage(1, { send: () => reply.promise });
+    const sending = first.outbox.submit(update(7, "破棄する変更"));
+    await vi.advanceTimersByTimeAsync(0);
+    const checked = Promise.withResolvers<boolean>();
+    const isHeld = vi.fn(() => checked.promise);
+    world.openPage(1, {
+      locks: {
+        hold: (_name, run) => run(),
+        tryHold: (_name, run) => run(),
+        isHeld,
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isHeld).toHaveBeenCalledOnce();
+    reply.reject(new Rejection("conflict"));
+    await sending;
+    await first.outbox.discard(first.outbox.failures[0].operation);
+    checked.resolve(false);
+    await settle();
+    expect(world.server.order).toEqual([]);
+    expect(world.rows.size).toBe(0);
+  });
+
   it("すぐに拒否された操作は端末に残さず、呼び出し元へエラーを返す", async () => {
     const { rows, outcomes, openPage } = createWorld();
     const { outbox } = openPage();

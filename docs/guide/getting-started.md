@@ -156,9 +156,9 @@ Chrome拡張の埋め込み画面では「新しいタブで認証する」を�
 設定例の`app_backend`はこの転送先を指す。
 転送先に既定の自己署名証明書を使う場合は、外部nginxの`proxy_ssl_verify`を既定の無効のままにする。
 
-添付の送信時に413（Content Too Large）が返る場合は、外部nginxの`client_max_body_size`を確認する。
+添付の送信や長いタスクの編集で413（Content Too Large）が返る場合は、外部nginxの`client_max_body_size`を確認する。
 外部nginxが既定の1 MiBのままでは、通常の添付送信は元ファイルで約575 KiBを超えると制限にかかる。
-`client_max_body_size 32m;`でリクエスト本文の上限を32 MiBにそろえる。
+タスクの編集では変更前と変更後の本文を一緒に送るため、`client_max_body_size 64m;`でリクエスト本文の上限を64 MiBにそろえる。
 これは送信時の本文全体に対する上限で、添付ファイル自体の上限は10 MiBである。
 
 他のタブや端末への変更通知が遅れる場合は、外部nginxのSSE用の`/api/events`を確認する。
@@ -171,7 +171,7 @@ Chrome拡張の埋め込み画面では「新しいタブで認証する」を�
 最小サンプル（要点のみ）:
 
 ```nginx
-client_max_body_size 32m;
+client_max_body_size 64m;
 keepalive_requests 100000;
 keepalive_time 1d;
 

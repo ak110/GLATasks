@@ -23,7 +23,7 @@ type TaskCreateRequest = Pick<
 > & { queueable: boolean; draft: DraftSubmission };
 type TaskUpdateRequest = Pick<
   Extract<OperationDraft, { kind: "task.update" }>,
-  "input" | "base"
+  "input" | "base" | "moveToTitle"
 > & { taskId: number; draft?: DraftSubmission };
 
 export function createMainMutations(
@@ -122,11 +122,18 @@ export function createMainMutations(
 
   const updateTaskMutation = createMutation(() => ({
     networkMode: "always" as const,
-    mutationFn: ({ taskId, input, base, draft }: TaskUpdateRequest) =>
+    mutationFn: ({
+      taskId,
+      input,
+      base,
+      draft,
+      moveToTitle,
+    }: TaskUpdateRequest) =>
       trackTaskWrite([taskId], () =>
         outbox.submit({
           kind: "task.update",
           target: taskId,
+          moveToTitle,
           input,
           base,
           draft,
@@ -151,9 +158,10 @@ export function createMainMutations(
       refetchFrom(context?.previousUpdated);
       void refreshTasks();
     },
-    onSuccess: ({ queued }, _variables, context) => {
-      if (queued) refetchFrom(context?.previousUpdated);
-      else void refreshTasks();
+    onSuccess: ({ queued, conflict }, { draft }, context) => {
+      // pyfltr: allow-comment — 編集中に取得済みの別端末の変更を仮の表示で隠した場合、保存が成功しても更新日時が進まないことがある。
+      if (queued || conflict || draft) refetchFrom(context?.previousUpdated);
+      if (!queued) void refreshTasks();
     },
   }));
 
