@@ -16,7 +16,7 @@ test.describe("translate", () => {
   test("ブラウザ内蔵AIに非対応の環境では入力を無効にする", async ({ page }) => {
     await openUnsupportedPage(page);
     await expect(page.getByTestId("translate-source-input")).toBeDisabled();
-    await expect(page.getByTestId("translate-status")).toContainText(
+    await expect(page.getByTestId("translate-failure")).toContainText(
       "ブラウザ内蔵の翻訳機能に対応していません",
     );
   });
@@ -281,7 +281,7 @@ test.describe("translate", () => {
         "[ja>en] 最初の段落",
         { timeout: 5000 },
       );
-      await expect(page.getByTestId("translate-status")).toContainText(
+      await expect(page.getByTestId("translate-failure")).toContainText(
         "この言語ペア",
       );
       const state = await getState(page);
@@ -354,7 +354,7 @@ test.describe("translate", () => {
         "[ja>en] 最初の段落\n\n[en>ja] 途中まで",
         { timeout: 5000 },
       );
-      await expect(page.getByTestId("translate-status")).toContainText(
+      await expect(page.getByTestId("translate-failure")).toContainText(
         "段落翻訳失敗",
       );
       const state = await getState(page);
@@ -550,7 +550,7 @@ test.describe("translate", () => {
         page.getByTestId("translate-source-input"),
         "こんにちは",
       );
-      await expect(page.getByTestId("translate-status")).toContainText(
+      await expect(page.getByTestId("translate-failure")).toContainText(
         "この言語ペア",
         { timeout: 5000 },
       );
@@ -568,7 +568,7 @@ test.describe("translate", () => {
         "こんにちは",
       );
       await page.getByTestId("translate-prepare-btn").click();
-      await expect(page.getByTestId("translate-status")).toContainText(
+      await expect(page.getByTestId("translate-failure")).toContainText(
         "translator creation failed",
       );
     });
@@ -631,9 +631,7 @@ test.describe("translate", () => {
         { timeout: 5000 },
       );
       expect((await getState(page)).detectorCreateCount).toBe(2);
-      await expect(page.getByTestId("translate-status")).not.toContainText(
-        "翻訳準備が中断されました",
-      );
+      await expect(page.getByTestId("translate-failure")).toHaveCount(0);
     });
 
     test("検出器の準備が完了しない場合は相手言語の変更で復帰する", async ({
@@ -657,9 +655,7 @@ test.describe("translate", () => {
         { timeout: 5000 },
       );
       expect((await getState(page)).detectorCreateCount).toBe(2);
-      await expect(page.getByTestId("translate-status")).not.toContainText(
-        "翻訳準備が中断されました",
-      );
+      await expect(page.getByTestId("translate-failure")).toHaveCount(0);
     });
 
     test("検出器の準備が完了しない場合はエンジンの変更で復帰する", async ({
@@ -681,9 +677,7 @@ test.describe("translate", () => {
         { timeout: 5000 },
       );
       expect((await getState(page)).promptCreateCount).toBe(1);
-      await expect(page.getByTestId("translate-status")).not.toContainText(
-        "翻訳準備が中断されました",
-      );
+      await expect(page.getByTestId("translate-failure")).toHaveCount(0);
     });
 
     test("準備中の原文変更では同じモデル作成を継続する", async ({ page }) => {

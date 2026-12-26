@@ -1,12 +1,13 @@
 <script lang="ts">
     import {
+        errorBoxClass,
         hintTextClass,
         inputClass,
         labelTextClass,
     } from "#lib/components/ui/styles.ts";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { onDestroy, onMount } from "svelte";
+    import { onDestroy, onMount, untrack } from "svelte";
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
@@ -17,6 +18,7 @@
     import type { TranslateEngine } from "#lib/client/translate/translate.ts";
 
     const translation = createTranslationController();
+    let prepareButtonEl = $state<HTMLButtonElement | null>(null);
     let sourceEl = $state<HTMLTextAreaElement>();
     const draft = createDraft({
         key: () => draftKeys.translateSource,
@@ -28,6 +30,11 @@
         draft.open({ text: "" }, "add");
     });
     onDestroy(translation.destroy);
+
+    // pyfltr: allow-comment — 失敗の文の分だけ本文の領域が縮む。押し直すボタンを、その領域の外に残さない。
+    function keepPrepareButtonVisible() {
+        untrack(() => prepareButtonEl)?.scrollIntoView({ block: "nearest" });
+    }
 
     function handleNativeLanguageInput(event: Event): void {
         translation.handleNativeLanguageInput(
@@ -83,11 +90,23 @@
 
 <Header page="translate" isLoading={false} />
 
+{#snippet failure()}
+    <p
+        {@attach keepPrepareButtonVisible}
+        role="alert"
+        class={errorBoxClass}
+        data-testid="translate-failure"
+    >
+        {translation.displayedStatus}
+    </p>
+{/snippet}
+
 <PageBody
     title="翻訳"
     description="入力を止めると、ブラウザ内蔵AIで自動的に翻訳します。"
     fill
     wide
+    failure={translation.translationFailed ? failure : undefined}
 >
     <div class="mb-4 grid shrink-0 gap-3 sm:grid-cols-2">
         <label class="grid gap-1 {labelTextClass}">
@@ -180,9 +199,12 @@
     </div>
 
     <div class="mt-3 flex min-h-9 shrink-0 flex-wrap items-center gap-3">
-        <div class="flex items-center gap-2">
+        <div
+            class="flex items-center gap-2"
+            hidden={translation.translationFailed}
+        >
             <p
-                class="text-hint text-sm"
+                class={hintTextClass}
                 aria-live="polite"
                 data-testid="translate-status"
             >
@@ -224,6 +246,7 @@
         {/if}
         {#if showsPrepareButton}
             <Button
+                bind:element={prepareButtonEl}
                 onclick={translation.handlePrepare}
                 disabled={translation.isPreparing ||
                     translation.pendingPreparationStale}
