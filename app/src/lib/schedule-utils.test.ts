@@ -24,13 +24,24 @@ describe("describeSchedule", () => {
     expect(describeSchedule(rrule)).toBe("毎週月曜日・水曜日・金曜日");
   });
 
-  it("N週間毎の要約文を生成する", () => {
+  it("曜日を指定しないN週間ごとのルールに起点の日の曜日を表示する", () => {
     const rrule = `${DTSTART}\nRRULE:FREQ=WEEKLY;INTERVAL=2`;
-    expect(describeSchedule(rrule)).toBe("2週間ごと");
+    expect(describeSchedule(rrule)).toBe("2週間ごとの水曜日");
   });
 
-  it("曜日を指定しない週次ルールを毎週と表示する", () => {
+  it("曜日を指定しない毎週のルールに起点の日の曜日を表示する", () => {
     const rrule = `${DTSTART}\nRRULE:FREQ=WEEKLY;INTERVAL=1`;
+    expect(describeSchedule(rrule)).toBe("毎週水曜日");
+  });
+
+  it("日本時間の未明に始まる毎週のルールに日本の曜日を表示する", () => {
+    const rrule =
+      "DTSTART;TZID=Asia/Tokyo:20261227T003000\nRRULE:FREQ=WEEKLY;INTERVAL=1";
+    expect(describeSchedule(rrule)).toBe("毎週日曜日");
+  });
+
+  it("曜日でなく日で決まる週次ルールには曜日を付けない", () => {
+    const rrule = `${DTSTART}\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYMONTHDAY=15`;
     expect(describeSchedule(rrule)).toBe("毎週");
   });
 

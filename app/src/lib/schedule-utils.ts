@@ -28,10 +28,10 @@ export function describeSchedule(rrule: string): string {
       return interval > 1 ? `${interval}日ごと` : "毎日";
 
     case RRule.WEEKLY: {
-      if (orig.byweekday !== undefined) {
-        const days = rule.options.byweekday
-          .map((d) => `${WEEKDAY_JA[d]}曜日`)
-          .join("・");
+      // pyfltr: allow-comment — 曜日の指定がなければ起点の日の曜日が入り、BYMONTHDAYなどで日を決めるルールではnullになる。
+      const weekdays = rule.options.byweekday as number[] | null;
+      if (weekdays) {
+        const days = weekdays.map((d) => `${WEEKDAY_JA[d]}曜日`).join("・");
         return interval > 1 ? `${interval}週間ごとの${days}` : `毎週${days}`;
       }
       return interval > 1 ? `${interval}週間ごと` : "毎週";
