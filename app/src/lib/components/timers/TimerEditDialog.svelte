@@ -325,36 +325,38 @@
             </p>
         </div>
 
-        <div>
-            <label for="timer-adjust" class={fieldLabelClass}>
-                延長/削減の単位（分）
-            </label>
-            <input
-                id="timer-adjust"
-                type="number"
-                bind:value={localAdjustMinutes}
-                min="1"
-                max="999"
-                required
-                class="w-24 text-center {inputClass}"
-                data-testid="timer-adjust-input"
-            />
-        </div>
+        <div class="grid grid-cols-2 items-end gap-4">
+            <div>
+                <label for="timer-adjust" class={fieldLabelClass}>
+                    延長/削減の単位（分）
+                </label>
+                <input
+                    id="timer-adjust"
+                    type="number"
+                    bind:value={localAdjustMinutes}
+                    min="1"
+                    max="999"
+                    required
+                    class="w-full text-center {inputClass}"
+                    data-testid="timer-adjust-input"
+                />
+            </div>
 
-        <div>
-            <label for="timer-ring-seconds" class={fieldLabelClass}>
-                鳴らす時間（秒）
-            </label>
-            <input
-                id="timer-ring-seconds"
-                type="number"
-                bind:value={localRingSeconds}
-                min="1"
-                max="3600"
-                required
-                class="w-24 text-center {inputClass}"
-                data-testid="timer-ring-seconds-input"
-            />
+            <div>
+                <label for="timer-ring-seconds" class={fieldLabelClass}>
+                    鳴らす時間（秒）
+                </label>
+                <input
+                    id="timer-ring-seconds"
+                    type="number"
+                    bind:value={localRingSeconds}
+                    min="1"
+                    max="3600"
+                    required
+                    class="w-full text-center {inputClass}"
+                    data-testid="timer-ring-seconds-input"
+                />
+            </div>
         </div>
 
         <DialogActions busy={submitting}>

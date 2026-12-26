@@ -722,6 +722,10 @@ test.describe("timers", () => {
       ).toBe(true);
 
       await adjustInput.fill("10");
+      await page.setViewportSize({ width: 320, height: 640 });
+      const submit = page.getByTestId("timer-submit-btn");
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      const before = await submit.boundingBox();
       const baseInput = page.getByTestId("timer-base-time-input");
       const baseTimeError = page.getByRole("alert");
       for (const value of ["5分", "", "00:00:00", "100:00:00", "1::30"]) {
@@ -731,6 +735,8 @@ test.describe("timers", () => {
         await expect(baseTimeError).toContainText("ベース時間は");
         await expect(baseInput).toBeFocused();
         await expect(baseInput).toHaveValue(value);
+        await expect(submit).toBeInViewport({ ratio: 1 });
+        expect(await submit.boundingBox()).toEqual(before);
       }
 
       await page.getByTestId("timer-submit-btn").click();
