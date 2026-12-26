@@ -78,6 +78,17 @@ it("まとめて送った操作が一緒に失敗しても、それぞれの名�
   ]);
 });
 
+it("中継が返したJSONでない応答は、内部の文を出さずに通信の失敗として伝える", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () => new Response("bad gateway", { status: 502 }),
+  );
+  await mutate(() => trpc.lists.create.mutate({ title: "買い物" }));
+  expect(await toastMessage()).toMatch(
+    /^リストの追加: 通信に失敗しました。反映されたかを確かめて/,
+  );
+});
+
 it("サーバーが失敗を返した時も、操作の名前を付けて伝える", async () => {
   vi.stubGlobal("fetch", async () => new Response("", { status: 500 }));
   await mutate(() => trpc.lists.create.mutate({ title: "買い物" }));

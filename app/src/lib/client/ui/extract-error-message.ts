@@ -8,10 +8,12 @@ const CHECK_CHANGES = "反映されたかを確かめてから操作をやり直
 const CHECK_CONNECTION =
   "通信状況を確かめてから、操作をやり直すか画面を開き直してください";
 
+// pyfltr: allow-comment — 中継の502など、JSONでない応答はtRPCが解析の失敗（SyntaxError）として返す。サーバーの処理の成否が分からないため、通信の失敗として扱う。
 export function isNetworkError(error: unknown): boolean {
   return (
     error instanceof TypeError ||
-    (error instanceof Error && error.cause instanceof TypeError)
+    (error instanceof Error &&
+      (error.cause instanceof TypeError || error.cause instanceof SyntaxError))
   );
 }
 
