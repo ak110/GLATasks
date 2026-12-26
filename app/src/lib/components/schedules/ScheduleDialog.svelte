@@ -344,8 +344,14 @@
                         {titleError}
                     </p>{/if}
             </div>
-            <div class="mb-4">
-                <span class={fieldLabelClass}> タグ </span>
+            <div
+                class="mb-4"
+                role="group"
+                aria-labelledby="schedule-tags-label"
+            >
+                <span id="schedule-tags-label" class={fieldLabelClass}>
+                    タグ
+                </span>
                 <TagEditor
                     bind:tags={formTags}
                     bind:input={formTagInput}

@@ -239,7 +239,7 @@
                 {#if missingFiles.length > 0}
                     <p
                         role="status"
-                        class="mb-2 wrap-anywhere {hintTextClass}"
+                        class="mb-1 wrap-anywhere {hintTextClass}"
                         data-testid="draft-missing-files"
                     >
                         添付ファイルは残せないため、付け直してください（{missingFiles.join(

@@ -706,7 +706,7 @@
                     </div>
                 </div>
                 {#if temporary}
-                    <div class="mt-3">{@render temporaryNotice(true)}</div>
+                    <div class="mt-4">{@render temporaryNotice(true)}</div>
                     {#if fields.keepTemporary && !matchedItem}
                         <p class="text-sub mt-2 text-base">
                             通常項目に変換するには、品目表にある名前を選択してください。

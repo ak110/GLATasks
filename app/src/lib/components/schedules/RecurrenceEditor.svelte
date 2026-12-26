@@ -2,6 +2,8 @@
     import {
         choiceInputClass,
         choiceLabelClass,
+        inlineFieldClass,
+        inlineFieldsClass,
         inputClass,
         labelTextClass,
         leadTextClass,
@@ -53,8 +55,8 @@
     class="flex flex-col gap-3"
     data-testid="recurrence-editor"
 >
-    <div class="flex flex-wrap items-center gap-2 whitespace-nowrap">
-        <div class="flex items-center gap-2">
+    <div class={inlineFieldsClass}>
+        <div class={inlineFieldClass}>
             <label class={labelTextClass} for="recur-freq"> 頻度 </label>
             <select
                 id="recur-freq"
@@ -68,7 +70,7 @@
                 <option value="YEARLY">毎年</option>
             </select>
         </div>
-        <div class="flex items-center gap-2">
+        <div class={inlineFieldClass}>
             <label class={labelTextClass} for="recur-interval"> 間隔 </label>
             <input
                 id="recur-interval"
@@ -95,31 +97,35 @@
     {/if}
 
     {#if fields.freq === "MONTHLY" || fields.freq === "YEARLY"}
-        <div class="flex items-center gap-2">
+        <div class={inlineFieldsClass}>
             {#if fields.freq === "YEARLY"}
-                <label class={labelTextClass} for="recur-month"> 月 </label>
+                <div class={inlineFieldClass}>
+                    <label class={labelTextClass} for="recur-month"> 月 </label>
+                    <input
+                        id="recur-month"
+                        type="number"
+                        min="1"
+                        max="12"
+                        bind:value={fields.yearMonth}
+                        class="w-16 {inputClass}"
+                    />
+                </div>
+            {/if}
+            <div class={inlineFieldClass}>
+                <label class={labelTextClass} for="recur-day"> 日 </label>
                 <input
-                    id="recur-month"
+                    id="recur-day"
                     type="number"
                     min="1"
-                    max="12"
-                    bind:value={fields.yearMonth}
+                    max="31"
+                    bind:value={fields.monthDay}
                     class="w-16 {inputClass}"
                 />
-            {/if}
-            <label class={labelTextClass} for="recur-day"> 日 </label>
-            <input
-                id="recur-day"
-                type="number"
-                min="1"
-                max="31"
-                bind:value={fields.monthDay}
-                class="w-16 {inputClass}"
-            />
+            </div>
         </div>
     {/if}
 
-    <div class="flex items-center gap-2">
+    <div class={inlineFieldClass}>
         <label class={labelTextClass} for="recur-time"> 時刻 </label>
         <input
             id="recur-time"
@@ -129,8 +135,12 @@
         />
     </div>
 
-    <div class="flex flex-col gap-1.5">
-        <span class={labelTextClass}> 終了条件 </span>
+    <div
+        class="flex flex-col gap-1.5"
+        role="radiogroup"
+        aria-labelledby="recur-end-label"
+    >
+        <span id="recur-end-label" class={labelTextClass}> 終了条件 </span>
         <label class={choiceLabelClass}>
             <input
                 class={choiceInputClass}
