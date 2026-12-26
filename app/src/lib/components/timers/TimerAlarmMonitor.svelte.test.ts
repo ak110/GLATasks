@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { expect, it, vi } from "vitest";
 import { setServerOffset } from "#lib/client/timers/time-sync.ts";
 import TimerAlarmMonitor from "./TimerAlarmMonitor.svelte";
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
         name: "作業",
         startedAt: "2026-01-01T00:00:00.000Z",
         running: true,
+        expired: false,
         remainingSeconds: 2,
         ringSeconds: 2,
       },
@@ -80,6 +82,48 @@ it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知�
   } finally {
     setServerOffset(0);
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("タイマー一覧の後にファビコンの画像が届いても、満了済みのタイマーがあれば通知バッジを付ける", async () => {
+  const images: { onload?: () => void }[] = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      onload?: () => void;
+      constructor() {
+        images.push(this);
+      }
+    },
+  );
+  const badge = "data:image/png;base64,badge";
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    drawImage: vi.fn(),
+    beginPath: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
+  } as unknown as RenderingContext);
+  vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(badge);
+  const link = document.createElement("link");
+  link.rel = "icon";
+  link.href = "/img/favicon-32.png";
+  document.head.append(link);
+  const timers = mocks.data.timers;
+  mocks.data.timers = [{ ...timers[0]!, running: false, expired: true }];
+  try {
+    const { unmount } = render(TimerAlarmMonitor);
+    await tick();
+    expect(link.getAttribute("href")).toBe("/img/favicon-32.png");
+    expect(images).toHaveLength(1);
+    images[0]!.onload!();
+    await tick();
+    expect(link.getAttribute("href")).toBe(badge);
+    unmount();
+  } finally {
+    mocks.data.timers = timers;
+    link.remove();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }
 });

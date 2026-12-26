@@ -61,7 +61,7 @@
         runs = [];
     });
 
-    let originalFaviconImg: HTMLImageElement | null = null;
+    let originalFaviconImg = $state.raw<HTMLImageElement | null>(null);
     let badgeFaviconUrl: string | null = null;
     const FAVICON_PATH = "/img/favicon-32.png";
 
