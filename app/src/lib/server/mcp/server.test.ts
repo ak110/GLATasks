@@ -147,7 +147,10 @@ const TOOL_CONTRACTS: Record<string, readonly [ToolKind, readonly string[]]> = {
   "timers.stop": ["destructive", ["startedAt", "timerId"]],
   "timers.reorder": ["destructive", ["timerIds"]],
   "calories.summary": ["readOnly", ["tzOffsetMinutes"]],
-  "calories.listRecords": ["readOnly", ["tzOffsetMinutes", "windowOffset"]],
+  "calories.listRecords": [
+    "readOnly",
+    ["timeZone", "tzOffsetMinutes", "windowOffset"],
+  ],
   "calories.listItems": ["readOnly", []],
   "users.getPreferences": ["readOnly", []],
   "users.updatePreferences": [

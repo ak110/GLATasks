@@ -308,9 +308,7 @@ const LocalMinuteSchema = z
     "日時はyyyy/MM/dd HH:mm形式で入力してください",
   )
   .refine((value) => {
-    const [datePart, timePart] = value.split(" ");
-    const [year, month, day] = datePart.split("/").map(Number);
-    const [hour, minute] = timePart.split(":").map(Number);
+    const [year, month, day, hour, minute] = value.split(/[/ :]/).map(Number);
     return isRealDateTime(year, month, day, hour, minute);
   }, "実在する日時を入力してください")
   .refine(
@@ -414,8 +412,11 @@ export const ListCalorieRecordsSchema = z.object({
     .describe(
       "取得する30日単位の期間。0 は今日までの30日、1 はその前の30日（0～120）。期間は現地時刻の0時で区切る。省略時は 0",
     ),
+  timeZone: DeviceTimeZoneFields.timeZone.describe(
+    "端末の地域名。例: America/New_York",
+  ),
   tzOffsetMinutes: TimezoneOffsetSchema.describe(
-    "期間の日境界を決めるUTCからの時差（分）。日本時間は540",
+    "地域名を使えない場合のUTCからの時差（分）。日本時間は540",
   ),
 });
 

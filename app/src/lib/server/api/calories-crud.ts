@@ -2,7 +2,6 @@ import { ApiError } from "../api-errors";
 
 import { and, desc, eq, gte, isNotNull, lt, or, sql } from "drizzle-orm";
 import {
-  calculateWindow,
   countDays,
   localMinuteToUtc,
   parseLocalDate,
@@ -10,10 +9,11 @@ import {
 } from "#lib/calorie-date.ts";
 import type { z } from "zod";
 import {
+  calculateWindow,
   createZonedClock,
   nextRunAt,
   resolveTimeZone,
-} from "../zoned-clock.ts";
+} from "#lib/zoned-clock.ts";
 import { recordTotalKcal } from "#lib/calorie-summary.ts";
 import {
   type BulkCreateCalorieRecordsInput,
@@ -224,7 +224,7 @@ export async function getCalorieRecords(
   input: ListCalorieRecordsInput,
   now = new Date(),
 ) {
-  const range = calculateWindow(input.windowOffset, input.tzOffsetMinutes, now);
+  const range = calculateWindow(input.windowOffset, input, now);
   return {
     records: await selectRecords(userId, range),
     windowOffset: input.windowOffset,

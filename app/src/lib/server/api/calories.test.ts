@@ -253,6 +253,41 @@ describeDb("カロリー計算API", () => {
     ).rejects.toThrow("calorie_item_name_conflict");
   });
 
+  it.each([
+    ["2026-03-20", -240, "2026/02/18", "2026/02/19", -300],
+    ["2026-11-20", -300, "2026/10/21", "2026/10/22", -240],
+  ] as const)(
+    "夏時間の切り替えをまたぐ%sの記録を現地の0時で分ける",
+    async (date, offset, previous, first, tzOffsetMinutes) => {
+      const userId = await createFixtureUser();
+      userIds.push(userId);
+      for (const [consumedAt, quantity] of [
+        [previous + " 23:59", 1],
+        [first + " 00:00", 2],
+        [first + " 00:01", 3],
+      ] as const)
+        await createCalorieRecord(userId, {
+          consumedAt,
+          temporaryName: "食品",
+          quantity,
+          tzOffsetMinutes,
+        });
+      const list = async (windowOffset: number) =>
+        (
+          await getCalorieRecords(
+            userId,
+            {
+              windowOffset,
+              tzOffsetMinutes: offset,
+              timeZone: "America/New_York",
+            },
+            new Date(date + "T16:00Z"),
+          )
+        ).records.map((row) => row.quantity);
+      expect(await list(0)).toEqual([3, 2]);
+      expect(await list(1)).toEqual([1]);
+    },
+  );
   it("30日窓を端点込みで分割し、全記録取得は窓外も含める", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);

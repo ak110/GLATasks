@@ -2,7 +2,8 @@ import * as api from "../api/calories-crud";
 import { runOnce } from "../api/client-operations";
 import { getCalorieSummary } from "../api/calories-summary";
 import { notify, type OperationContext } from "./context";
-import { DAY_MS, formatLocalDate, toLocalDate } from "#lib/calorie-date.ts";
+import { createZonedClock, resolveTimeZone } from "#lib/zoned-clock.ts";
+import { formatLocalDate } from "#lib/calorie-date.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 import type { z } from "zod";
 import type {
@@ -77,14 +78,14 @@ export const calories = {
       ctx.userId,
       input,
     );
-    const dateLabel = (date: Date) =>
-      formatLocalDate(toLocalDate(date, input.tzOffsetMinutes));
+    const clock = createZonedClock(resolveTimeZone(input));
+    const dateLabel = (date: Date) => formatLocalDate(clock.toLocalDate(date));
     return {
       records,
       windowOffset,
       period: {
         startDate: dateLabel(range.start),
-        endDate: dateLabel(new Date(range.endExclusive.getTime() - DAY_MS)),
+        endDate: dateLabel(new Date(range.endExclusive.getTime() - 1)),
       },
     };
   },

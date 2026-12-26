@@ -192,6 +192,21 @@ describe("カロリー計算スキーマ", () => {
     }
   });
 
+  it.each(["", "2026/02/28"])(
+    "時刻のない記録%sを入力エラーにする",
+    (consumedAt) => {
+      const input = {
+        consumedAt,
+        itemId: 1,
+        quantity: 1,
+        tzOffsetMinutes: 540,
+      };
+      expect(CreateCalorieRecordSchema.safeParse(input).success).toBe(false);
+      expect(
+        UpdateCalorieRecordSchema.safeParse({ ...input, recordId: 1 }).success,
+      ).toBe(false);
+    },
+  );
   it("記録の0以上の整数数量を受け入れ、小数と負数と非有限値と上限超過を拒否する", () => {
     expect(
       CreateCalorieRecordSchema.parse({

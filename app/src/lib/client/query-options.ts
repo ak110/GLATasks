@@ -31,14 +31,8 @@ export const queryKeys = {
   calories: ["calories"] as const,
   calorieItems: ["calories", "items"] as const,
   calorieAutoRecords: ["calories", "auto-records"] as const,
-  calorieRecords: (
-    windowOffset: NonNullable<
-      RouterInputs["calories"]["records"]["windowOffset"]
-    >,
-    tzOffset: NonNullable<
-      RouterInputs["calories"]["summary"]["tzOffsetMinutes"]
-    >,
-  ) => ["calories", "records", windowOffset, tzOffset] as const,
+  calorieRecords: (input: RouterInputs["calories"]["records"]) =>
+    ["calories", "records", input] as const,
   calorieSummary: ["calories", "summary"] as const,
   calorieSummaryAt: (
     tzOffset: NonNullable<
@@ -157,17 +151,10 @@ export const calorieAutoRecordsOptions = () => ({
   queryFn: () => trpc.calories.autoRecords.query(),
 });
 export const calorieRecordsOptions = (
-  windowOffset: NonNullable<
-    RouterInputs["calories"]["records"]["windowOffset"]
-  >,
-  tzOffset: NonNullable<RouterInputs["calories"]["summary"]["tzOffsetMinutes"]>,
+  input: RouterInputs["calories"]["records"],
 ) => ({
-  queryKey: queryKeys.calorieRecords(windowOffset, tzOffset),
-  queryFn: () =>
-    trpc.calories.records.query({
-      windowOffset: windowOffset,
-      tzOffsetMinutes: tzOffset,
-    }),
+  queryKey: queryKeys.calorieRecords(input),
+  queryFn: () => trpc.calories.records.query(input),
 });
 export const calorieSummaryOptions = (
   tzOffset: NonNullable<RouterInputs["calories"]["summary"]["tzOffsetMinutes"]>,

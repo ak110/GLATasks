@@ -248,6 +248,40 @@ describe("overlayRecords", () => {
     quantity: 1,
   };
 
+  it.each([
+    ["2026-03-20", -240, "2026/02/19", -300],
+    ["2026-11-20", -300, "2026/10/22", -240],
+  ] as const)(
+    "夏時間の切り替えをまたぐ%sの未送信記録を現地の初日から表示する",
+    (date, offset, first, tzOffsetMinutes) => {
+      const zone = {
+        now: new Date(date + "T16:00Z"),
+        tzOffsetMinutes: offset,
+        timeZone: "America/New_York",
+      };
+      const entries = [
+        {
+          operation: operation({
+            kind: "record.create",
+            localId: -5,
+            input: {
+              consumedAt: first + " 00:00",
+              itemId: 2,
+              quantity: 1,
+              tzOffsetMinutes,
+            },
+            view,
+          }),
+        },
+      ];
+      expect(
+        overlayRecords([], entries, { ...zone, offset: 0 }).rows,
+      ).toMatchObject([{ id: -5 }]);
+      expect(overlayRecords([], entries, { ...zone, offset: 1 }).rows).toEqual(
+        [],
+      );
+    },
+  );
   it("追加と変更をkcalまで計算して日時の新しい順に重ね、期間の外へ移した記録を除く", () => {
     const add = operation({
       kind: "record.create",

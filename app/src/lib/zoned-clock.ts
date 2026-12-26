@@ -6,6 +6,24 @@ import {
 } from "#lib/calorie-date.ts";
 import { pad2 } from "#lib/date-time.ts";
 
+export function calculateWindow(
+  windowOffset: number,
+  zone: { tzOffsetMinutes: number; timeZone?: string },
+  now: Date,
+): { start: Date; endExclusive: Date } {
+  const clock = createZonedClock(resolveTimeZone(zone));
+  const today = clock.toLocalDate(now);
+  const boundary = (offset: number) =>
+    clock.toUtc(
+      { ...today, day: today.day + 1 - offset * 30 },
+      { hour: 0, minute: 0 },
+    );
+  return {
+    start: boundary(windowOffset + 1),
+    endExclusive: boundary(windowOffset),
+  };
+}
+
 type ZonedClock = ReturnType<typeof createZonedClock>;
 
 export function offsetTimeZone(offsetMinutes: number): string {

@@ -6,7 +6,7 @@ import {
   createZonedClock,
   nextRunAt as followingRunAt,
   offsetTimeZone,
-} from "./zoned-clock.ts";
+} from "#lib/zoned-clock.ts";
 
 export function collectDueCalorieAutoRecordRuns(
   nextRunAt: Date,

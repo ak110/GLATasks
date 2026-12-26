@@ -1,4 +1,5 @@
-import { calculateWindow, localMinuteToUtc } from "#lib/calorie-date.ts";
+import { calculateWindow } from "#lib/zoned-clock.ts";
+import { localMinuteToUtc } from "#lib/calorie-date.ts";
 import { recordTotalKcal } from "#lib/calorie-summary.ts";
 import {
   applyTaskCreate,
@@ -77,12 +78,17 @@ function toRecordRow(
 export function overlayRecords(
   records: readonly CalorieRecordRow[],
   entries: readonly OutboxEntry[],
-  window: { offset: number; tzOffsetMinutes: number; now: Date },
+  window: {
+    offset: number;
+    tzOffsetMinutes: number;
+    timeZone?: string;
+    now: Date;
+  },
 ): Overlay<CalorieRecordRow> {
   const unsentIds = new Set<number>();
   const { start, endExclusive } = calculateWindow(
     window.offset,
-    window.tzOffsetMinutes,
+    window,
     window.now,
   );
   let rows = [...records];

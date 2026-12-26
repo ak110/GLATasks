@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  calculateWindow,
   countDays,
   dayStartOf,
   localMinuteToUtc,
   parseLocalDate,
 } from "#lib/calorie-date.ts";
 
+import { calculateWindow } from "#lib/zoned-clock.ts";
 describe("現地日時とカロリー記録の期間", () => {
   it.each([
     ["2026/01/01 00:00", 540, "2025-12-31T15:00:00.000Z"],
@@ -19,8 +19,8 @@ describe("現地日時とカロリー記録の期間", () => {
 
   it("現地の翌日0時を終端とする30日窓を、年と月を越えて接続する", () => {
     const now = new Date("2025-12-31T20:00:00.000Z");
-    const first = calculateWindow(0, 540, now);
-    const previous = calculateWindow(1, 540, now);
+    const first = calculateWindow(0, { tzOffsetMinutes: 540 }, now);
+    const previous = calculateWindow(1, { tzOffsetMinutes: 540 }, now);
     expect(first.start.toISOString()).toBe("2025-12-02T15:00:00.000Z");
     expect(first.endExclusive.toISOString()).toBe("2026-01-01T15:00:00.000Z");
     expect(previous.endExclusive).toEqual(first.start);

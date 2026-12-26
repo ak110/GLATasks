@@ -213,6 +213,29 @@ describe("caloriesルーター", () => {
     vi.clearAllMocks();
   });
 
+  it("夏時間の終了をまたぐ期間を端末の日付で返す", async () => {
+    const caller = appRouter.createCaller(makeCtx(42, null));
+    vi.mocked(getCalorieRecords).mockResolvedValueOnce({
+      records: [],
+      windowOffset: 0,
+      range: {
+        start: new Date("2026-10-22T04:00Z"),
+        endExclusive: new Date("2026-11-21T05:00Z"),
+      },
+    });
+    const input = {
+      windowOffset: 0,
+      timeZone: "America/New_York",
+      tzOffsetMinutes: -300,
+    };
+    await caller.calories.records(input);
+    expect(getCalorieRecords).toHaveBeenCalledWith(42, input);
+    expect(encryptObject).toHaveBeenCalledWith({
+      records: [],
+      windowOffset: 0,
+      period: { startDate: "2026/10/22", endDate: "2026/11/20" },
+    });
+  });
   it("30日窓入力をAPIへ渡し、caloriesUpdatedを送出する", async () => {
     const caller = appRouter.createCaller(makeCtx(42, "tab-calorie"));
 

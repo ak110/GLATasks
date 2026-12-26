@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { parseLocalDate, parseLocalTime } from "#lib/calorie-date.ts";
-import { createZonedClock, nextRunAt, resolveTimeZone } from "./zoned-clock.ts";
+import {
+  createZonedClock,
+  nextRunAt,
+  resolveTimeZone,
+} from "#lib/zoned-clock.ts";
 
 describe("地域のタイムゾーンでの日時の変換", () => {
   it.each([

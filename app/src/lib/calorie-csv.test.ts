@@ -160,6 +160,16 @@ describe("記録CSV", () => {
     expect(parseCalorieRecordsCsv(csv)).toEqual(rows);
   });
 
+  it.each([
+    ",食品,1,1",
+    "2026/02/28,食品,1,1",
+    "2026/02/28 12:00,,1,1",
+    "2026/02/28 12:00,食品,x,1",
+  ])("必須欄が不正な行を示す: %s", (row) => {
+    expect(() =>
+      parseCalorieRecordsCsv("日時,品目,数量,一時項目\r\n" + row),
+    ).toThrow("2行目");
+  });
   it("不正日時と負数と小数を拒否する", () => {
     expect(() =>
       parseCalorieRecordsCsv("日時,品目,数量\r\n2026/02/30 12:00,食品,1\r\n"),

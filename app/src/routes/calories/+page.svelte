@@ -23,7 +23,7 @@
         invalidateEventQueries,
         subscribeQueryEvents,
     } from "#lib/client/query-sync.ts";
-    import { getDeviceTimeZone, getUtcOffsetMinutes } from "#lib/date-time.ts";
+    import { getDeviceTimeZone } from "#lib/date-time.ts";
 
     import { outbox } from "#lib/client/outbox/index.ts";
     import { recordBase } from "#lib/client/outbox/operations.ts";
@@ -110,11 +110,13 @@
         recordAddItemName = "";
         itemAddName = "";
     }
-    const tzOffsetMinutes = getUtcOffsetMinutes();
+    const zone = getDeviceTimeZone();
+    const { tzOffsetMinutes } = zone;
+    const recordsInput = $derived({ windowOffset, ...zone });
 
     const itemsQuery = createQuery(() => calorieItemsOptions());
     const recordsQuery = createQuery(() => ({
-        ...calorieRecordsOptions(windowOffset, tzOffsetMinutes),
+        ...calorieRecordsOptions(recordsInput),
         placeholderData: keepPreviousData,
     }));
     const autoRecordsQuery = createQuery(() => calorieAutoRecordsOptions());
@@ -317,7 +319,7 @@
     const recordOverlay = $derived(
         overlayRecords(recordsView?.records ?? [], outbox.entries, {
             offset: windowOffset,
-            tzOffsetMinutes,
+            ...zone,
             now: new Date(),
         }),
     );
@@ -493,7 +495,7 @@
             {@render queryStatus(
                 "記録",
                 recordsQuery,
-                queryKeys.calorieRecords(windowOffset, tzOffsetMinutes),
+                queryKeys.calorieRecords(recordsInput),
                 recordsRetryFocus,
                 staleRecordsNotice,
             )}

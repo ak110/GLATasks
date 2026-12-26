@@ -54,26 +54,6 @@ export function countDays(start: LocalDate, end: LocalDate): number {
   );
 }
 
-export function calculateWindow(
-  windowOffset: number,
-  offsetMinutes: number,
-  now: Date,
-): { start: Date; endExclusive: Date } {
-  const localToday = toLocalDate(now, offsetMinutes);
-  const localTomorrow = localToUtc(
-    { ...localToday, day: localToday.day + 1 },
-    { hour: 0, minute: 0 },
-    offsetMinutes,
-  );
-  const endExclusive = new Date(
-    localTomorrow.getTime() - windowOffset * 30 * DAY_MS,
-  );
-  return {
-    start: new Date(endExclusive.getTime() - 30 * DAY_MS),
-    endExclusive,
-  };
-}
-
 export function dayStartOf(value: Date, offsetMinutes: number): Date {
   const shifted = new Date(value.getTime() - DAY_BOUNDARY_HOUR * 60 * 60_000);
   return localToUtc(
