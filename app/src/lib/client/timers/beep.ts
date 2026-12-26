@@ -82,8 +82,8 @@ async function runLoop(timerId: number, handle: LoopHandle): Promise<void> {
   const cycleGap = 1500;
   while (!handle.stopped) {
     for (let i = 0; i < count; i++) {
-      if (handle.stopped) return;
       if (i > 0) await sleep(interval);
+      if (handle.stopped) return;
       const osc = handle.ctx.createOscillator();
       const gain = handle.ctx.createGain();
       osc.frequency.value = freq;

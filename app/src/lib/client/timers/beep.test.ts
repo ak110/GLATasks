@@ -62,6 +62,40 @@ describe("startLoopBeep / stopLoopBeep", () => {
     expect(MockAudioContext).toHaveBeenCalledTimes(2);
   });
 
+  it("音と音の間に停止すると、閉じた AudioContext で次の音を作らない", async () => {
+    let closed = false;
+    const createOscillator = vi.fn(() => {
+      if (closed) throw new DOMException("closed", "InvalidStateError");
+      return {
+        frequency: { value: 0 },
+        connect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      };
+    });
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn().mockImplementation(function () {
+        return {
+          currentTime: 0,
+          destination: {},
+          createOscillator,
+          createGain: () => ({ gain: { value: 0 }, connect: vi.fn() }),
+          close: async () => {
+            closed = true;
+          },
+        };
+      }),
+    );
+
+    startLoopBeep(9, 3600);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(createOscillator).toHaveBeenCalledOnce();
+    stopLoopBeep(9);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(createOscillator).toHaveBeenCalledOnce();
+  });
+
   it("ringSeconds 経過で自動的に停止する", async () => {
     const closeFn = vi.fn().mockResolvedValue(undefined);
     const MockAudioContext = vi.fn().mockImplementation(function () {

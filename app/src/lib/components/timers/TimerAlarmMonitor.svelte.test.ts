@@ -127,3 +127,38 @@ it("タイマー一覧の後にファビコンの画像が届いても、満了�
     vi.unstubAllGlobals();
   }
 });
+
+it("2つのタイマーが満了したら、デスクトップ通知を互いに置き換えない別のタグで出す", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+  const notify = vi.fn();
+  vi.stubGlobal(
+    "Notification",
+    class {
+      static permission = "granted";
+      constructor(title: string, options: NotificationOptions) {
+        notify(title, options.tag);
+      }
+    },
+  );
+  mocks.refetch.mockResolvedValue(undefined);
+  const timers = mocks.data.timers;
+  mocks.data.timers = [
+    timers[0]!,
+    { ...timers[0]!, id: 2, name: "休憩", remainingSeconds: 3 },
+  ];
+  try {
+    const { unmount } = render(TimerAlarmMonitor);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(notify.mock.calls.map(([title]) => title)).toEqual([
+      "作業 完了",
+      "休憩 完了",
+    ]);
+    expect(new Set(notify.mock.calls.map(([, tag]) => tag)).size).toBe(2);
+    unmount();
+  } finally {
+    mocks.data.timers = timers;
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

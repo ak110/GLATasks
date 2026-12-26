@@ -154,7 +154,7 @@
         return calcTimerRemainingMs(timer, localOffset);
     }
 
-    function showNotification(timerName: TimerInfo["name"]) {
+    function showNotification({ timerId, timerName }: AlarmRun) {
         if (
             typeof Notification === "undefined" ||
             Notification.permission !== "granted"
@@ -163,7 +163,7 @@
         }
         const title = timerName ? `${timerName} 完了` : "タイマー完了";
         const notification = new Notification(title, {
-            tag: "timer",
+            tag: `timer-${timerId}`,
         });
         notification.onclick = () => {
             window.focus();
@@ -216,7 +216,7 @@
         void import("#lib/client/timers/beep.ts").then((m) => {
             if (isCurrent(run)) m.startLoopBeep(run.timerId, ringSeconds);
         });
-        showNotification(run.timerName);
+        showNotification(run);
 
         void trpc.timers.stop
             .mutate({ timerId: run.timerId, startedAt: run.startedAt })
