@@ -19,6 +19,7 @@ import { passkeys, users } from "../schema";
 import { ApiError } from "../api-errors";
 import {
   consumeChallenge,
+  generateRecoveryCodes,
   lockUser,
   randomToken,
   recoveryDigest,
@@ -279,7 +280,7 @@ export async function manageSecurity(
     }
     if (input.action === "codes")
       return { codes: await replaceRecoveryCodes(tx, userId) };
-    const codes = Array.from({ length: 10 }, () => randomToken().slice(0, 32));
+    const codes = generateRecoveryCodes();
     const id = await saveChallenge(
       {
         purpose: "disable",

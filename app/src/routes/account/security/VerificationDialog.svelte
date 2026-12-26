@@ -30,7 +30,9 @@
     let error = $state("");
     let busy = $state(false);
     let passwordEl = $state<HTMLInputElement | null>(null);
-    const usePassword = $derived(passwordEnabled && method === "password");
+    const usePassword = $derived(
+        passwordEnabled && (method === "password" || !hasPasskeys),
+    );
 
     let prevOpen = $state(false);
     $effect(() => {

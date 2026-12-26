@@ -7,8 +7,13 @@
     import Button from "#lib/components/ui/Button.svelte";
     let {
         codes,
+        busy = false,
         onSaved,
-    }: { codes: string[]; onSaved: () => void | Promise<void> } = $props();
+    }: {
+        codes: string[];
+        busy?: boolean;
+        onSaved: () => void | Promise<void>;
+    } = $props();
     let savedCodes = $state<string>();
     const displayedCodes = $derived(codes.join("\n"));
 </script>
@@ -40,6 +45,7 @@
     <Button
         variant="primary"
         disabled={savedCodes !== displayedCodes}
+        {busy}
         onclick={onSaved}
         data-testid="codes-continue"
     >

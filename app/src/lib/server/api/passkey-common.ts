@@ -84,13 +84,15 @@ export function recoveryDigest(code: string) {
     .digest("hex");
 }
 
+export function generateRecoveryCodes(): string[] {
+  return Array.from({ length: 10 }, () => randomBytes(16).toString("hex"));
+}
+
 export async function replaceRecoveryCodes(
   tx: AuthTransaction,
   userId: number,
 ) {
-  const codes = Array.from({ length: 10 }, () =>
-    randomBytes(16).toString("hex"),
-  );
+  const codes = generateRecoveryCodes();
   await storeRecoveryDigests(tx, userId, codes.map(recoveryDigest));
   return codes;
 }

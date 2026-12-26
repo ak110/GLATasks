@@ -128,6 +128,7 @@
         });
     }
     async function run(operation: () => Promise<string | undefined>) {
+        if (busy) return;
         busy = true;
         error = "";
         message = "";
@@ -469,7 +470,7 @@
                     </p>
                     <Button
                         variant="danger"
-                        disabled={busy || !data.passkeys.length}
+                        disabled={busy || !passkeys.length}
                         onclick={() => run(disablePassword)}
                         data-testid="password-disable"
                     >
@@ -498,7 +499,7 @@
                 tabindex="-1"
                 class={cardClass}
             >
-                <RecoveryCodes {codes} onSaved={() => run(saved)} />
+                <RecoveryCodes {codes} {busy} onSaved={() => run(saved)} />
             </div>{/if}
     </div>
 </PageBody>
@@ -595,7 +596,7 @@
 <VerificationDialog
     open={pendingVerification !== undefined}
     passwordEnabled={data.passwordEnabled}
-    hasPasskeys={data.passkeys.length > 0}
+    hasPasskeys={passkeys.length > 0}
     onVerify={(proof) => pendingVerification!.verify(proof)}
     onCancel={() => pendingVerification?.cancel()}
 />

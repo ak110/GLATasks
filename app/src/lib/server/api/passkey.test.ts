@@ -388,6 +388,21 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       await getDb().select().from(passkeys).where(eq(passkeys.id, f.key.id)),
     ).toEqual([]);
   });
+  it("登録・再発行・パスワード無効化の復旧コードは、どれも32文字の小文字16進数になる", async () => {
+    const f = await registered();
+    for (const action of ["codes", "prepareDisable"] as const) {
+      const result = await manageSecurity(f.user.id, f.jar.cookies, {
+        action,
+        proof: await proof(f),
+      });
+      if (!("codes" in result) || !result.codes)
+        throw new Error("復旧コードがない。");
+      for (const codes of [f.codes, result.codes]) {
+        expect(new Set(codes).size).toBe(10);
+        expect(codes.every((code) => /^[0-9a-f]{32}$/.test(code))).toBe(true);
+      }
+    }
+  });
   it("別アカウントの資格情報・user handle・origin・RP IDを拒否する", async () => {
     const a = await registered();
     const b = await registered();
