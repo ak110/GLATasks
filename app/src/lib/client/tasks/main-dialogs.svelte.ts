@@ -1,4 +1,5 @@
-import type { TaskBase, TaskKind } from "#lib/schemas.ts";
+import type { TaskSnapshot } from "#lib/client/outbox/operations.ts";
+import type { TaskKind } from "#lib/schemas.ts";
 import type { TagInfo } from "#lib/types.ts";
 
 export function createMainDialogs() {
@@ -7,7 +8,7 @@ export function createMainDialogs() {
     open: boolean;
     listId: number;
     taskId: number;
-    base: TaskBase;
+    base: TaskSnapshot;
     text: string;
     moveTo: string;
     completed: boolean;

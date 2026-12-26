@@ -283,62 +283,85 @@ test.describe("task-optimistic", () => {
     }
   });
 
-  test("単独の更新失敗で楽観値を変更前へ復元する", async ({
-    page,
-    browser,
-  }) => {
-    const listName = "単独更新失敗_" + uniqueTestName("e2e");
-    await createListFromPage(page, listName);
-    let releaseUpdate!: () => void;
-    const updateReleased = new Promise<void>((resolve) => {
-      releaseUpdate = resolve;
-    });
-    const refetch = Promise.withResolvers<void>();
-    let failed = false;
-    try {
-      const title = "更新失敗復元_" + uniqueTestName("e2e");
-      await addTask(page, title);
-      let notifyUpdateIntercepted!: () => void;
-      const updateIntercepted = new Promise<void>((resolve) => {
-        notifyUpdateIntercepted = resolve;
-      });
-      await page.route("**/api/trpc/**", async (route) => {
-        if (failed && isTrpcUrl(route.request().url(), "tasks.listActive"))
-          await refetch.promise;
-        if (!failed && isTrpcUrl(route.request().url(), "tasks.update")) {
-          failed = true;
-          notifyUpdateIntercepted();
-          await updateReleased;
-          await route.fulfill({ status: 500 });
-          return;
+  for (const storage of ["通常", "保存先なし"]) {
+    for (const count of [1, 2]) {
+      test(`${count === 1 ? "単独" : "連続"}の更新失敗で楽観値を変更前へ復元する（${storage}）`, async ({
+        page,
+        browser,
+      }) => {
+        if (storage === "保存先なし") {
+          await page.addInitScript(() =>
+            Reflect.deleteProperty(Navigator.prototype, "locks"),
+          );
+          await page.reload();
         }
-        await route.continue();
+        const listName = "更新失敗_" + uniqueTestName("e2e");
+        await createListFromPage(page, listName);
+        let releaseUpdate!: () => void;
+        const updateReleased = new Promise<void>((resolve) => {
+          releaseUpdate = resolve;
+        });
+        const refetch = Promise.withResolvers<void>();
+        let failures = 0;
+        try {
+          const title = "更新失敗復元_" + uniqueTestName("e2e");
+          await addTask(page, title);
+          let notifyUpdateIntercepted!: () => void;
+          const updateIntercepted = new Promise<void>((resolve) => {
+            notifyUpdateIntercepted = resolve;
+          });
+          await page.route("**/api/trpc/**", async (route) => {
+            if (
+              failures > 0 &&
+              isTrpcUrl(route.request().url(), "tasks.listActive")
+            )
+              await refetch.promise;
+            if (
+              failures < count &&
+              isTrpcUrl(route.request().url(), "tasks.update")
+            ) {
+              failures++;
+              notifyUpdateIntercepted();
+              await updateReleased;
+              await route.fulfill({ status: 500 });
+              return;
+            }
+            await route.continue();
+          });
+
+          const taskRow = page
+            .getByTestId("task-item")
+            .filter({ hasText: title });
+          const checkbox = taskRow.getByRole("checkbox");
+          const updateResponse = page.waitForResponse((response) =>
+            isTrpcUrl(response.url(), "tasks.update"),
+          );
+          await checkbox.dispatchEvent("click");
+          await updateIntercepted;
+          await expect(checkbox).toHaveJSProperty("indeterminate", true);
+          if (count === 2) {
+            await checkbox.dispatchEvent("click");
+            await expect(checkbox).toBeChecked();
+            expect(failures).toBe(1);
+          }
+          releaseUpdate();
+          expect((await updateResponse).status()).toBe(500);
+          await expect(page.getByTestId("toast-error").first()).toBeVisible();
+          await expect(checkbox).not.toBeChecked();
+          await expect(checkbox).toHaveJSProperty("indeterminate", false);
+          expect(failures).toBe(count);
+          await toggleTaskAndWaitForUpdate(page, checkbox);
+          await toggleTaskAndWaitForUpdate(page, checkbox);
+          await expect(checkbox).toBeChecked();
+        } finally {
+          refetch.resolve();
+          releaseUpdate();
+          await page.unrouteAll({ behavior: "wait" });
+          await cleanupTestList(browser, listName);
+        }
       });
-
-      const taskRow = page.getByTestId("task-item").filter({ hasText: title });
-      const checkbox = taskRow.getByRole("checkbox");
-      const updateResponse = page.waitForResponse((response) =>
-        isTrpcUrl(response.url(), "tasks.update"),
-      );
-      await checkbox.dispatchEvent("click");
-      await updateIntercepted;
-      await expect(checkbox).toHaveJSProperty("indeterminate", true);
-      releaseUpdate();
-      expect((await updateResponse).status()).toBe(500);
-      await expect(page.getByTestId("toast-error")).toBeVisible();
-      await expect(checkbox).not.toBeChecked();
-      await expect(checkbox).toHaveJSProperty("indeterminate", false);
-      await toggleTaskAndWaitForUpdate(page, checkbox);
-      await toggleTaskAndWaitForUpdate(page, checkbox);
-      await expect(checkbox).toBeChecked();
-    } finally {
-      refetch.resolve();
-      releaseUpdate();
-      await page.unrouteAll({ behavior: "wait" });
-      await cleanupTestList(browser, listName);
     }
-  });
-
+  }
   test("同期から時間が経過した既存タスクでも更新失敗で楽観値を復元する", async ({
     page,
     browser,

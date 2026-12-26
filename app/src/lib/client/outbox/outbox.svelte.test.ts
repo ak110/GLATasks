@@ -3,6 +3,7 @@ import {
   SendTimeoutError,
   type Operation,
   type OperationDraft,
+  type TaskSnapshot,
   type SendFailure,
   type StoredOperation,
 } from "./operations.ts";
@@ -306,7 +307,7 @@ describe("送信の開始と停止", () => {
         },
       });
       const toggle = (
-        from: string,
+        from: TaskSnapshot["status"],
         status: "completed" | "active" | "running",
       ) =>
         outbox.submit({

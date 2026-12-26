@@ -14,6 +14,8 @@ export type CalorieRecordRow =
 type SendFields = "requestId" | "base" | "overwrite";
 type RecordView = Pick<CalorieRecordRow, "itemName" | "itemKcal">;
 
+export type TaskSnapshot = TaskBase & Pick<TaskListItem, "status">;
+
 export type OperationDraft =
   | {
       kind: "task.create";
@@ -26,7 +28,7 @@ export type OperationDraft =
       target: number;
       moveToTitle?: string;
       input: Omit<RouterInputs["tasks"]["update"], SendFields | "taskId">;
-      base: TaskBase;
+      base: TaskSnapshot;
     }
   | {
       kind: "record.create";
@@ -137,7 +139,7 @@ export function taskText(task: Pick<TaskListItem, "title" | "notes">): string {
   return task.notes ? `${task.title}\n\n${task.notes}` : task.title;
 }
 
-export function taskBase(task: TaskListItem): TaskBase {
+export function taskBase(task: TaskListItem): TaskSnapshot {
   return {
     text: taskText(task),
     status: task.status,

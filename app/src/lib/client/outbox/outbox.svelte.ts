@@ -2,6 +2,7 @@ import { SvelteDate, SvelteMap, SvelteSet } from "svelte/reactivity";
 import {
   SendTimeoutError,
   type Operation,
+  type TaskSnapshot,
   type SubmittedOperation,
   type SendFailure,
   type StoredOperation,
@@ -11,7 +12,7 @@ import type { OutboxLocks, OutboxStore, ResolvedId } from "./store.ts";
 // pyfltr: allow-comment — 画面へ重ねる操作。`sentId`があれば送信済みで、一覧の取り直しを待っている。
 export type OutboxEntry = { operation: Operation; sentId?: number };
 export type SubmitResult = { queued: boolean; id: number; conflict?: true };
-type StatusRollback = { optimistic: string; before: string };
+type StatusRollback = { optimistic: string; before: TaskSnapshot["status"] };
 
 export interface OutboxDependencies {
   store: OutboxStore;
@@ -346,7 +347,10 @@ export function createOutbox(dependencies: OutboxDependencies) {
     return { queued: false, id };
   }
 
-  async function submit(draft: SubmittedOperation): Promise<SubmitResult> {
+  async function submit(
+    draft: SubmittedOperation,
+    onStatusFailure?: (before: TaskSnapshot["status"]) => void,
+  ): Promise<SubmitResult> {
     const operation: Operation = {
       requestId: crypto.randomUUID(),
       ...draft,
@@ -379,6 +383,13 @@ export function createOutbox(dependencies: OutboxDependencies) {
       directByTarget.set(key, settled);
       result = await sending;
       return result;
+    } catch (error) {
+      if (
+        operation.kind === "task.update" &&
+        operation.input.status !== undefined
+      )
+        onStatusFailure?.(operation.base.status);
+      throw error;
     } finally {
       directSends--;
       if (directByTarget.get(key) === settled) directByTarget.delete(key);

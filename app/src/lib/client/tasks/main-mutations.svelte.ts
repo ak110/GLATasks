@@ -120,6 +120,7 @@ export function createMainMutations(
     );
   }
 
+  const latestStatus = new SvelteMap<number, TaskUpdateRequest["input"]>();
   const updateTaskMutation = createMutation(() => ({
     networkMode: "always" as const,
     mutationFn: ({
@@ -130,17 +131,36 @@ export function createMainMutations(
       moveToTitle,
     }: TaskUpdateRequest) =>
       trackTaskWrite([taskId], () =>
-        outbox.submit({
-          kind: "task.update",
-          target: taskId,
-          moveToTitle,
-          input,
-          base,
-          draft,
-        }),
+        outbox.submit(
+          {
+            kind: "task.update",
+            target: taskId,
+            moveToTitle,
+            input,
+            base,
+            draft,
+          },
+          (status) => {
+            // pyfltr: allow-comment — 連続失敗時は先行の仮表示ではなく送信時の比較元へ戻す。後続の切り替えは残す。
+            if (latestStatus.get(taskId) !== input) return;
+            queryClient.setQueryData<ActiveTasksCache>(
+              queryKeys.activeTasks,
+              (old) =>
+                old && {
+                  ...old,
+                  tasks: old.tasks.map((task) =>
+                    task.id === taskId && task.status === input.status
+                      ? { ...task, status }
+                      : task,
+                  ),
+                },
+            );
+          },
+        ),
       ),
     onMutate: async ({ taskId, input }: TaskUpdateRequest) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
+      if (input.status !== undefined) latestStatus.set(taskId, input);
       const previous = queryClient
         .getQueryData<ActiveTasksCache>(queryKeys.activeTasks)
         ?.tasks.find((t) => t.id === taskId);
@@ -152,27 +172,12 @@ export function createMainMutations(
             tasks: applyTaskUpdate(old.tasks, { ...input, taskId }),
           },
       );
-      return {
-        previousUpdated: previous?.updated,
-        previousStatus: previous?.status,
-      };
+      return { previousUpdated: previous?.updated };
     },
-    onError: (_error, { taskId, input }, context) => {
-      // pyfltr: allow-comment — 一覧の再取得を待つ間にも次の切り替えができる。後続の操作で変わった表示は保つ。
-      const status = context?.previousStatus;
-      if (input.status !== undefined && status !== undefined)
-        queryClient.setQueryData<ActiveTasksCache>(
-          queryKeys.activeTasks,
-          (old) =>
-            old && {
-              ...old,
-              tasks: old.tasks.map((task) =>
-                task.id === taskId && task.status === input.status
-                  ? { ...task, status }
-                  : task,
-              ),
-            },
-        );
+    onSettled: (_data, _error, { taskId, input }) => {
+      if (latestStatus.get(taskId) === input) latestStatus.delete(taskId);
+    },
+    onError: (_error, _variables, context) => {
       refetchFrom(context?.previousUpdated);
       void refreshTasks();
     },
