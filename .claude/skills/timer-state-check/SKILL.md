@@ -1,5 +1,5 @@
 ---
-verified-digest: 31138ffb0200bd5fe90f28aec8090ed771853828049790710ec81d831faa1fdf
+verified-digest: 5bf69618fead8dc377c9d926aa8dc0bd5a9309bb85d5bb66b295825355bec2d4
 name: timer-state-check
 user-invocable: false
 description: >
@@ -23,7 +23,7 @@ verifies:
   期限超過を差し引く`timerRemainingSeconds`の中間値は対象外。
 - 実行中の`setTimerTime`と`updateTimer`のモード変更は`timer_is_running`で拒否し、保存値を変えない。
   拒否されなければ、動いているタイマーのカウントが不意に変わる。
-- 動作中のアラームの目標時刻と時差を保存すると、開始時刻は保存時刻、残り秒数はそこから目標時刻までの秒数になる。
+- 動作中のアラームの目標時刻を保存すると、開始時刻は保存時刻、残り秒数はそこから目標時刻までの秒数になる。
   開始時刻が古いと、経過時間を二重に引いて早く鳴る。
 - `startedAt`が保存中の実行と異なる`stopTimer`はその実行を満了にしない。
   破れると前の実行の遅延要求が再開したタイマーを止める。引数のない`stopTimer`と`updateTimer`は開始時刻の比較対象外である。

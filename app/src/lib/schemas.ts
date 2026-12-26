@@ -542,7 +542,7 @@ export const UpdateTimerSchema = z
         "アラームの目標時刻を0時からの分数で表す（0～1439。7時30分は450）",
       ),
     tzOffsetMinutes: TimezoneOffsetSchema.optional().describe(
-      "目標時刻を解釈するUTCからの時差（分）。日本時間は540。アラームで targetMinutes と一緒に渡すと、残り時間を新しい目標時刻から計算し直す",
+      "目標時刻を解釈するUTCからの時差（分）。日本時間は540。アラームで targetMinutes と一緒に渡すと残り時間を計算し直す。動作中に mode と時差を省いて目標時刻を変更すると、現在のアラームの時差を使う",
     ),
     adjustMinutes: TimerAdjustMinutesSchema.optional().describe(
       "画面の延長・短縮ボタン1回分の分数（1～999）",

@@ -22,9 +22,20 @@ describeDb("タイマーAPIの状態遷移", () => {
   afterEach(() => vi.useRealTimers());
   afterAll(async () => cleanupFixtures(userIds));
 
-  it.each([60, 90])(
-    "動作中に名前と目標時刻（0時から%i分）を保存するとその時刻に満了する",
-    async (targetMinutes) => {
+  it.each([
+    {
+      targetMinutes: 600,
+      settings: { mode: "alarm" as const, tzOffsetMinutes: 540 },
+    },
+    {
+      targetMinutes: 630,
+      settings: { mode: "alarm" as const, tzOffsetMinutes: 540 },
+    },
+    { targetMinutes: 630, settings: { tzOffsetMinutes: 540 } },
+    { targetMinutes: 630, settings: {} },
+  ])(
+    "動作中に名前と目標時刻を保存するとその時刻に満了する: %o",
+    async ({ targetMinutes, settings }) => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const midnight = Date.parse("2026-01-01T00:00:00Z");
       vi.setSystemTime(midnight);
@@ -34,8 +45,8 @@ describeDb("タイマーAPIの状態遷移", () => {
         userId,
         name: "アラーム",
         mode: "alarm",
-        targetMinutes: 60,
-        tzOffsetMinutes: 0,
+        targetMinutes: 600,
+        tzOffsetMinutes: 540,
         baseSeconds: 0,
         adjustMinutes: 1,
         ringSeconds: 1,
@@ -46,17 +57,16 @@ describeDb("タイマーAPIの状態遷移", () => {
       vi.setSystemTime(midnight + 30 * 60_000);
       await updateTimer(userId, id, {
         name: "変更後",
-        mode: "alarm",
         targetMinutes,
-        tzOffsetMinutes: 0,
+        ...settings,
       });
       expect(await read()).toMatchObject({
         name: "変更後",
         running: true,
-        remainingSeconds: (targetMinutes - 30) * 60,
+        remainingSeconds: (targetMinutes - 570) * 60,
         startedAt: "2026-01-01T00:30:00.000Z",
       });
-      const target = midnight + targetMinutes * 60_000;
+      const target = midnight + (targetMinutes - 540) * 60_000;
       vi.setSystemTime(target - 1000);
       expect((await read()).running).toBe(true);
       vi.setSystemTime(target);
