@@ -165,10 +165,15 @@ Chrome拡張の埋め込み画面では「新しいタブで認証する」を�
 `proxy_buffering off`で応答をためず、`proxy_read_timeout 86400`、`proxy_http_version 1.1`、`Connection ''`を指定する。
 設定例では`X-Accel-Buffering: no`も応答に付ける。
 
+長く開いた画面で、まれに「エラー 500」が出る場合は、外部nginxの`keepalive_requests`と`keepalive_time`を確認する。
+既定の1000件か1時間に達すると接続が閉じ、同時に送った要求が失敗することがあるため、設定例のように上限を上げる。
+
 最小サンプル（要点のみ）:
 
 ```nginx
 client_max_body_size 32m;
+keepalive_requests 100000;
+keepalive_time 1d;
 
 location /api/events {
     proxy_pass https://app_backend;
