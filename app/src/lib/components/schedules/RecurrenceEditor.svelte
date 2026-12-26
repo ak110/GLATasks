@@ -74,6 +74,7 @@
             <label class={labelTextClass} for="recur-interval"> 間隔 </label>
             <input
                 id="recur-interval"
+                required
                 type="number"
                 min="1"
                 bind:value={fields.interval}
@@ -103,6 +104,7 @@
                     <label class={labelTextClass} for="recur-month"> 月 </label>
                     <input
                         id="recur-month"
+                        required
                         type="number"
                         min="1"
                         max="12"
@@ -115,6 +117,7 @@
                 <label class={labelTextClass} for="recur-day"> 日 </label>
                 <input
                     id="recur-day"
+                    required
                     type="number"
                     min="1"
                     max="31"
@@ -129,6 +132,7 @@
         <label class={labelTextClass} for="recur-time"> 時刻 </label>
         <input
             id="recur-time"
+            required
             type="time"
             bind:value={fields.timeStr}
             class={inputClass}
@@ -162,6 +166,7 @@
                 type="number"
                 min="1"
                 bind:value={fields.count}
+                aria-label="繰り返す回数"
                 disabled={fields.endCondition !== "count"}
                 required
                 class="w-16 {inputClass}"
@@ -179,6 +184,7 @@
             <input
                 type="date"
                 bind:value={fields.untilDateStr}
+                aria-label="終了日"
                 disabled={fields.endCondition !== "until"}
                 required
                 class={inputClass}

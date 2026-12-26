@@ -78,6 +78,26 @@ test.describe("schedule", () => {
     await expect(endDate).toHaveValue("2099-12-31");
   });
 
+  test("定期TODOの繰り返しの条件が空欄なら、保存せずその欄へ移る", async ({
+    page,
+  }) => {
+    await openScheduleDialog(page);
+    await page.getByTestId("schedule-add-btn").click();
+    await page.getByTestId("schedule-title-input").fill(uniqueTestName("空欄"));
+    await page.getByTestId("recur-freq-select").selectOption("YEARLY");
+    const editor = page.getByTestId("recurrence-editor");
+    await editor.getByRole("radio", { name: "回数指定" }).check();
+    for (const label of ["間隔", "月", "日", "時刻", "繰り返す回数"]) {
+      const field = editor.getByLabel(label, { exact: true });
+      const value = await field.inputValue();
+      await field.fill("");
+      await page.getByTestId("recur-submit-btn").click();
+      await expect(field).toBeFocused();
+      await expect(editor).toBeVisible();
+      await field.fill(value);
+    }
+  });
+
   test("定期TODOの作成とスケジュール一覧への表示", async ({ page }) => {
     const title = `週次TODO_${uniqueTestName("e2e")}`;
     await openScheduleDialog(page);
