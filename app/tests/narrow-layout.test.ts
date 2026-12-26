@@ -160,22 +160,25 @@ test.describe("狭い画面の共通ヘッダー", () => {
     }
   });
 
-  test("読み込み待機の前後でヘッダーの操作が移動しない", async ({
-    browser,
-  }) => {
-    const ctx = await browser.newContext(
-      makeContextOptions({ serviceWorkers: "block", reducedMotion: "reduce" }),
-    );
-    try {
-      const page = await ctx.newPage();
-      for (const [name, width] of [
-        ["tasks", 320],
-        ["tasks", 360],
-        ["tasks", 390],
-        ["tasks", 412],
-        ["timers", 320],
-        ["calories", 320],
-      ] as const) {
+  for (const [name, width] of [
+    ["tasks", 320],
+    ["tasks", 360],
+    ["tasks", 390],
+    ["tasks", 412],
+    ["timers", 320],
+    ["calories", 320],
+  ] as const) {
+    test(`${name}の${width}pxで、読み込み待機の前後でヘッダーの操作が移動しない`, async ({
+      browser,
+    }) => {
+      const ctx = await browser.newContext(
+        makeContextOptions({
+          serviceWorkers: "block",
+          reducedMotion: "reduce",
+        }),
+      );
+      try {
+        const page = await ctx.newPage();
         await page.setViewportSize({ width, height: NARROW.height });
         const gate = Promise.withResolvers<void>();
         const handler = async (route: Route) => {
@@ -221,11 +224,11 @@ test.describe("狭い画面の共通ヘッダー", () => {
           gate.resolve();
           await page.unrouteAll({ behavior: "ignoreErrors" });
         }
+      } finally {
+        await ctx.close();
       }
-    } finally {
-      await ctx.close();
-    }
-  });
+    });
+  }
 
   test("タスク画面の検索と表示切替がどの状態でも画面内で操作できる", async ({
     page,
