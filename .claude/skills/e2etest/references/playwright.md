@@ -9,6 +9,7 @@
 - `BASE_URL`はテスト対象のベースURL（環境変数`BASE_URL`優先、指定が無ければ`https://localhost:38180`）
 - `makeContextOptions(overrides?)`は認証状態、接続先、HTTPSと画面サイズの共通オプションを返す
 - `uniqueTestName(prefix)`はテスト用の名前を一意にする
+- `advanceClockUntilVisible(page, target, stepMs)`は`page.clock.install()`の後に、再送や再確認の間隔を待たずに画面の時計を進め、対象が表示されるまで繰り返す。サーバーの時計で決まる待ち（タイマーの満了、ログインの待ち時間）は進められない
 - `requireBoundingBox(locator)`は要素の位置と寸法を取得し、取得できなければ失敗する
 - `createListFromPage(page, listName, select = true)`は画面からリストを作成し、必要に応じて選択する
 - `addTask(page, text, { todo?, openEdit? })`はタスクを追加し、その行のLocatorを返す

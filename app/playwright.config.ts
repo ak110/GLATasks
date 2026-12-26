@@ -17,14 +17,18 @@ if (shard !== undefined && !shards.includes(shard)) {
 
 // pyfltr: allow-comment — 所要の長いファイルだけを1番目と2番目に置く。ここにないファイルは、新しく足したものも含めて3番目で動く。
 const longFileShards: Record<string, "1/3" | "2/3"> = {
+  auth: "1/3",
   calories: "1/3",
+  drafts: "1/3",
   offline: "1/3",
   passkey: "1/3",
+  share: "1/3",
   translate: "1/3",
   "list-sync-recovery": "2/3",
   "narrow-layout": "2/3",
   "notification-dialog": "2/3",
   "offline-edit": "2/3",
+  "page-scroll": "2/3",
   "query-error-notifications": "2/3",
   search: "2/3",
   "task-scroll": "2/3",
