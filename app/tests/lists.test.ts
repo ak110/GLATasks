@@ -276,6 +276,7 @@ test.describe("lists", () => {
   }) => {
     const kept = uniqueTestName("残すリスト");
     const removed = uniqueTestName("選択中の削除");
+    const remaining = [removed, kept];
     try {
       await createListFromPage(page, kept);
       await createListFromPage(page, removed);
@@ -284,11 +285,12 @@ test.describe("lists", () => {
       await expect(
         page.getByTestId("list-item").filter({ hasText: removed }),
       ).toHaveCount(0);
+      remaining.shift();
       await expect(page).not.toHaveURL(removedUrl);
       await expect(page).toHaveURL(/#\d+$/);
       await expect(page.getByTestId("task-add-form")).toBeVisible();
     } finally {
-      await cleanupTestLists(browser, [kept, removed]);
+      await cleanupTestLists(browser, remaining);
     }
   });
 
