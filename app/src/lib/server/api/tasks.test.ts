@@ -315,6 +315,10 @@ describeDb("タスク更新と差分同期", () => {
     expect(expanded.tasks.map((t) => t.title).sort()).toEqual(
       ["アーカイブ", "非activeリスト"].sort(),
     );
+    const moved = await listActiveTasks(own.userId, since, own.listId);
+    expect(moved.tasks.map((t) => t.title).sort()).toEqual(
+      ["アーカイブ", "非activeリスト"].sort(),
+    );
     const delta = await listActiveTasks(own.userId, since);
     expect(delta).toMatchObject({
       mode: "delta",

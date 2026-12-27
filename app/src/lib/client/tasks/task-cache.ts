@@ -56,6 +56,7 @@ export function mergeActiveTasks(
   prev: ActiveTasksCache | undefined,
   response: GetActiveTasksResult,
   pendingTaskIds: ReadonlySet<number> = new Set(),
+  retainedIds?: ReadonlySet<number>,
 ): ActiveTasksCache {
   if (!prev) {
     return {
@@ -73,6 +74,7 @@ export function mergeActiveTasks(
         response.mode === "delta" ||
         responseMap.has(t.id) ||
         pendingTaskIds.has(t.id) ||
+        retainedIds?.has(t.id) ||
         isTempTaskId(t.id),
     )
     .map((t) => {

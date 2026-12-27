@@ -90,6 +90,23 @@ describe("mergeActiveTasks", () => {
     expect(result.serverTime).toBe("2024-01-02T01:00:00.000Z");
   });
 
+  it("範囲を変えても未送信の移動元を残し、確定後は移動先の1件に置き換える", () => {
+    const serverTime = "2026-01-01T00:00:00Z";
+    const before = makeTask({ id: 5, listId: 1, status: "archived" });
+    const retained = mergeActiveTasks(
+      { tasks: [before], serverTime },
+      { tasks: [], serverTime, mode: "full" },
+      new Set(),
+      new Set([5]),
+    );
+    expect(retained.tasks).toEqual([before]);
+    const moved = { ...before, listId: 2 };
+    expect(
+      mergeActiveTasks(retained, { tasks: [moved], serverTime, mode: "delta" })
+        .tasks,
+    ).toEqual([moved]);
+  });
+
   it("delta モードは既存タスクを upsert し新規タスクを追加する", () => {
     const prev: ActiveTasksCache = {
       tasks: [makeTask({ id: 1, title: "旧タイトル" }), makeTask({ id: 2 })],

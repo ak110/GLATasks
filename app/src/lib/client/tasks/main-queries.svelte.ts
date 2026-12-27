@@ -1,3 +1,5 @@
+import { SvelteSet } from "svelte/reactivity";
+import { outbox } from "#lib/client/outbox/index.ts";
 import { createQuery, type QueryClient } from "@tanstack/svelte-query";
 import {
   activeTasksOptions,
@@ -17,7 +19,18 @@ export function createMainQueries(queryClient: QueryClient, state: MainState) {
       : undefined,
   );
   const tasksQuery = createQuery(() =>
-    activeTasksOptions(queryClient, () => archiveListId),
+    activeTasksOptions(
+      queryClient,
+      () => archiveListId,
+      () =>
+        new SvelteSet(
+          outbox.entries.flatMap(({ operation }) =>
+            operation.kind === "task.update" && operation.state !== "failed"
+              ? [operation.target]
+              : [],
+          ),
+        ),
+    ),
   );
   $effect(() => {
     if (

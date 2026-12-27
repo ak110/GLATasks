@@ -680,7 +680,7 @@ export const GetActiveTasksSchema = z.object({
     .positive()
     .optional()
     .describe(
-      "指定したリストはアーカイブ済みでも対象にし、タスクもアーカイブ済みを含める。範囲を変えるときは since を省略する",
+      "指定したリストはアーカイブ済みでも対象にし、タスクもアーカイブ済みを含める。範囲を変えるときは since を省略する。差分では移動を反映するため、全リストの変更を返す",
     ),
   since: z
     .string()

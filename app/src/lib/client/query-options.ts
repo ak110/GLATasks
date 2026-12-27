@@ -48,6 +48,7 @@ export const listsOptions = (showType: ShowType) => ({
 export const activeTasksOptions = (
   client: QueryClient,
   getArchiveListId: () => number | undefined = () => undefined,
+  getRetainedIds?: () => ReadonlySet<number>,
 ) => ({
   queryKey: queryKeys.activeTasks,
   queryFn: async () => {
@@ -66,6 +67,7 @@ export const activeTasksOptions = (
       client.getQueryData<ActiveTasksCache>(queryKeys.activeTasks),
       response,
       writingTaskIds(),
+      getRetainedIds?.(),
     );
     return archiveListId === undefined ? data : { ...data, archiveListId };
   },

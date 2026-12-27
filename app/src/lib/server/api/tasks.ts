@@ -90,10 +90,14 @@ export async function listActiveTasks(
     .where(
       and(
         eq(lists.user_id, userId),
-        or(
-          eq(lists.status, "active"),
-          archiveListId === undefined ? undefined : eq(lists.id, archiveListId),
-        ),
+        since && archiveListId !== undefined
+          ? undefined
+          : or(
+              eq(lists.status, "active"),
+              archiveListId === undefined
+                ? undefined
+                : eq(lists.id, archiveListId),
+            ),
       ),
     );
   const listIds = userLists.map((l) => l.id);
