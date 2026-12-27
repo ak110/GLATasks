@@ -94,8 +94,25 @@ test.describe("translate", () => {
 
       await expect(directionSelect).toBeVisible();
       await directionSelect.selectOption("0");
-      await expect(page.getByTestId("translate-prepare-btn")).toBeVisible();
-      await page.getByTestId("translate-prepare-btn").click();
+      await page.clock.fastForward(600);
+      const prepareButton = page.getByTestId("translate-prepare-btn");
+      await expect(prepareButton).toBeVisible();
+      const output = page.getByTestId("translate-target-output");
+      await expect(output).toHaveValue("");
+
+      await directionSelect.press("ArrowDown");
+      await page.clock.fastForward(600);
+      await expect(output).toHaveValue("[en>ja] こんにちは");
+      await expect(directionSelect.locator("option:checked")).toHaveText(
+        "相手言語 → 母語",
+      );
+      await expect(prepareButton).toHaveCount(0);
+      expect((await getState(page)).translatorCreatePairs).toEqual(["en>ja"]);
+
+      await directionSelect.selectOption("0");
+      await page.clock.fastForward(600);
+      await expect(prepareButton).toBeVisible();
+      await prepareButton.click();
       await expect(page.getByTestId("translate-target-output")).toHaveValue(
         "[ja>en] こんにちは",
         { timeout: 5000 },

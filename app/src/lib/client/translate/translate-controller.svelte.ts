@@ -310,8 +310,8 @@ export function createTranslationController() {
           ...work,
           pending: { ...work.pending, selectedIndex: pendingIndex },
         };
+        return;
       }
-      return;
     }
 
     selectedDirection = selectedTarget.direction;
