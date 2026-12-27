@@ -1,10 +1,11 @@
 <script lang="ts">
+    import { keepFocusVisible } from "#lib/actions/keep-focus-visible.ts";
     import { emptyTextClass } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import type { QueryKey } from "@tanstack/svelte-query";
     import Button from "#lib/components/ui/Button.svelte";
     import type { TaskStatus } from "#lib/schemas.ts";
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import type { TaskListItem } from "#lib/types.ts";
     import { createDragReorder } from "#lib/actions/dnd-reorder.svelte.ts";
     import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
@@ -57,6 +58,30 @@
         if (scrollElement) scrollElement.scrollTop = 0;
     }
 
+    $effect.pre(() => {
+        if (!archivePageActions) return;
+        const count = tasks.length;
+        const list = scrollElement;
+        const focused = document.activeElement;
+        const row = focused?.closest('[role="listitem"]');
+        if (!list || !row || !list.contains(row)) return;
+        const index = [...list.querySelectorAll('[role="listitem"]')].indexOf(
+            row,
+        );
+        void tick().then(() => {
+            if (
+                row.isConnected ||
+                !list.isConnected ||
+                document.activeElement !== document.body
+            )
+                return;
+            const boxes = list.querySelectorAll<HTMLInputElement>(
+                'input[type="checkbox"]',
+            );
+            (boxes[Math.min(index, count - 1)] ?? list).focus();
+        });
+    });
+
     const dnd = createDragReorder(
         () => tasks,
         (ids) => onReorder?.(ids),
@@ -73,6 +98,9 @@
 
 <div
     bind:this={scrollElement}
+    {@attach keepFocusVisible}
+    data-retry-focus
+    tabindex="-1"
     class="min-h-0 flex-1 overflow-y-auto sm:[scrollbar-gutter:stable]"
     data-testid="task-list-scroll"
 >

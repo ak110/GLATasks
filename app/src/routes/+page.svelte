@@ -659,6 +659,7 @@
         state.pendingResult = undefined;
         if (
             document.activeElement === document.body ||
+            document.activeElement?.matches("[data-retry-focus]") ||
             document.activeElement?.closest("[data-query-error-key]")
         )
             row?.querySelector<HTMLInputElement>(
@@ -780,6 +781,8 @@
 
     <main
         bind:this={mainEl}
+        tabindex="-1"
+        data-retry-focus
         class="flex-1 flex-col sm:flex {isSearching ? 'bg-surface' : 'bg-page'}"
         class:flex={shownView === "tasks"}
         class:hidden={shownView !== "tasks"}

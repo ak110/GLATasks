@@ -299,14 +299,28 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     const moved = page.getByRole("button", {
       name: `前のページの末尾へ移す: ${titleAt(50)}`,
     });
-    await moved.click();
+    await expect(moved).toBeEnabled();
+    await moved.press("Enter");
     await expect(rows.first()).toContainText(titleAt(49));
+    await expect(rows.first().getByRole("checkbox")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(rows.first().getByTestId("task-edit-btn")).toBeFocused();
     await prev.click();
     await expect(rows.last()).toContainText(titleAt(50));
-    await page
-      .getByRole("button", { name: `次のページの先頭へ移す: ${titleAt(50)}` })
-      .click();
+    const moveNext = page.getByRole("button", {
+      name: `次のページの先頭へ移す: ${titleAt(50)}`,
+    });
+    await expect(moveNext).toBeEnabled();
+    await moveNext.press("Enter");
     await expect(rows.last()).toContainText(titleAt(49));
+    await expect(rows.last().getByRole("checkbox")).toBeFocused();
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 540 });
+    await expect(rows.last().getByRole("checkbox")).toBeInViewport();
+    await page.keyboard.press("Tab");
+    await expect(rows.last().getByTestId("task-edit-btn")).toBeFocused();
+    await expect(rows.last().getByTestId("task-edit-btn")).toBeInViewport();
+    await page.setViewportSize(viewport);
 
     const search = page.getByTestId("search-input");
     const lastResult = page.getByRole("button", {
@@ -529,10 +543,12 @@ test("検索結果を開いた後に一覧を再試行しても選んだ行に�
       const retry = page.getByRole("button", { name: "再試行" });
       await expect(retry).toBeVisible({ timeout: 10000 });
       failing = "";
-      await retry.click();
-      await expect(
-        page.getByTestId("task-item").filter({ hasText: name }),
-      ).toBeInViewport({ ratio: 1 });
+      await retry.press("Enter");
+      const row = page.getByTestId("task-item").filter({ hasText: name });
+      await expect(row).toBeInViewport({ ratio: 1 });
+      await expect(row.getByRole("checkbox")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(row.getByTestId("task-edit-btn")).toBeFocused();
     }
   } finally {
     await db.end();

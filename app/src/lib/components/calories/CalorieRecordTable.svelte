@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { keepFocusVisible } from "#lib/actions/keep-focus-visible.ts";
     import Icon from "#lib/components/ui/Icon.svelte";
     import {
         cardClass,
@@ -683,7 +684,7 @@
         focus={() =>
             addForm?.querySelector<HTMLElement>("#calorie-record-item")}
     />
-    <table class={stackedTableClass}>
+    <table class={stackedTableClass} {@attach keepFocusVisible}>
         <colgroup>
             <col class="w-36" /><col /><col class="w-16" /><col
                 class="w-16"

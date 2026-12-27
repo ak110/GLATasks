@@ -72,6 +72,8 @@
 </script>
 
 <aside
+    tabindex="-1"
+    data-retry-focus
     class="border-line bg-surface flex-col border-r sm:flex sm:w-56 sm:shrink-0"
     data-list-pane={mobileView === "lists" ? "" : undefined}
     class:flex={mobileView === "lists"}

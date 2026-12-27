@@ -38,7 +38,12 @@
         variant="secondary"
         class="mt-2"
         disabled={isFetching}
-        onclick={() => void onRetry()}
+        onclick={(event) => {
+            event.currentTarget
+                .closest<HTMLElement>("[data-retry-focus]")
+                ?.focus();
+            void onRetry();
+        }}
     >
         再試行
     </Button>

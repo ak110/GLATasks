@@ -44,6 +44,19 @@ async function routeFailures(page: Page, failures: Set<string>) {
               data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
             },
           };
+        if (procedure === "tasks.searchPage")
+          return {
+            result: {
+              data: {
+                tasks: [],
+                page: 0,
+                pageSize: 50,
+                total: 0,
+                hasPrevious: false,
+                hasNext: false,
+              },
+            },
+          };
         const data =
           procedure === "timers.list"
             ? { timers: [], serverTime: new Date().toISOString() }
@@ -94,8 +107,13 @@ test("すべての取得に失敗したら旧範囲の空表示に代えて再�
   await expect(retry).toBeVisible({ timeout: 15000 });
   await expect(empty).toHaveCount(0);
   failures.clear();
-  await retry.click();
+  await retry.press("Enter");
   await expect(empty).toBeVisible();
+  await expect(page.getByTestId("task-list-scroll")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(
+    page.getByTestId("task-add-form").locator("textarea"),
+  ).toBeFocused();
 });
 
 test("Query通知: cached dataの再取得失敗を通知する", async ({ page }) => {
@@ -138,10 +156,20 @@ test("Query通知: hashなし320px検索は失敗を結果の欄に示し、通�
   );
   await expect(listsFailure).toHaveCount(0);
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  failures.delete("tasks.searchPage");
+  const main = page.locator("main");
+  await main.getByRole("button", { name: "再試行" }).press("Enter");
+  await expect(main.getByText("該当するタスクはありません")).toBeVisible();
+  await expect(main).toBeFocused();
+  await expect(main).toHaveCSS("outline-offset", "-2px");
   await page.getByTestId("search-input").fill("");
   failures.delete("lists.list");
-  await listsFailure.getByRole("button", { name: "再試行" }).click();
+  await listsFailure.getByRole("button", { name: "再試行" }).press("Enter");
   await expect(page.getByTestId("list-item")).toBeVisible();
+  await expect(page.locator("aside")).toBeFocused();
+  await expect(page.locator("aside")).toHaveCSS("outline-offset", "-2px");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("list-select-btn")).toBeFocused();
 });
 
 test("Query通知: 320pxでリストを開いた後に表示範囲を変えても、リストの取得失敗を本文に示す", async ({
@@ -214,7 +242,8 @@ test("Query通知: ScheduleDialog再表示は既存observerの切替で旧通知
 }) => {
   const gate = Promise.withResolvers<void>();
   const intercepted = Promise.withResolvers<void>();
-  await routeFailures(page, new Set(["schedules.list"]));
+  const failures = new Set(["schedules.list"]);
+  await routeFailures(page, failures);
   await page.route("**/api/trpc/**", async (route) => {
     if (new URL(route.request().url()).pathname.includes("schedules.list")) {
       intercepted.resolve();
@@ -238,6 +267,10 @@ test("Query通知: ScheduleDialog再表示は既存observerの切替で旧通知
     await page.getByTestId("list-schedules-btn").click();
     await expect(dialog.getByRole("alert")).toBeVisible();
     await expect(toast).toHaveCount(0);
+    failures.clear();
+    await dialog.getByRole("button", { name: "再試行" }).press("Enter");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await expect(dialog.getByTestId("schedule-add-btn")).toBeFocused();
   } finally {
     gate.resolve();
   }

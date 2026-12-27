@@ -378,7 +378,10 @@
                 message="定期TODOを取得できませんでした。"
                 queryKey={queryKeys.listSchedules(listId)}
                 isFetching={schedulesQuery.isFetching}
-                onRetry={() => schedulesQuery.refetch()}
+                onRetry={() => {
+                    addButtonEl?.focus();
+                    return schedulesQuery.refetch();
+                }}
             />
         {:else if !schedulesQuery.isPending}
             <div bind:this={listEl}>

@@ -129,6 +129,10 @@
   :focus-visible {
     outline: 2px solid var(--color-focus);
   }
+
+  [data-retry-focus]:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 @layer components {
