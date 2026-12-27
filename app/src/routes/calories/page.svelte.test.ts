@@ -130,4 +130,28 @@ describe("カロリー画面の取得状態", () => {
       }
     },
   );
+
+  it("データ取得済みの再取得が失敗しても画面内のエラー枠を出さない", async () => {
+    queries.items.mockResolvedValue([]);
+    queries.records.mockResolvedValue(currentRecords);
+    queries.autoRecords.mockResolvedValue([]);
+    queries.summary.mockResolvedValue(summary);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    clients.push(client);
+    render(CaloriePageFixture, { client });
+    await waitFor(() => {
+      for (const query of Object.values(queries)) {
+        expect(query).toHaveBeenCalledTimes(1);
+      }
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    for (const query of Object.values(queries)) {
+      query.mockRejectedValueOnce(new Error("一時失敗"));
+    }
+    await client.refetchQueries();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

@@ -106,7 +106,7 @@
                 <legend class={fieldLabelClass}>タグ</legend>
                 {#if candidates.isLoading}
                     <p role="status">タグ候補を読み込んでいます。</p>
-                {:else if candidates.isError}
+                {:else if candidates.isError && candidates.data === undefined}
                     <QueryError
                         message="タグ候補を取得できませんでした。タグは手入力できます。"
                         queryKey={candidateOptions.queryKey}

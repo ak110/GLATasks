@@ -325,7 +325,7 @@
         </Button>
     {/snippet}
 
-    {#if timersQuery.isError}
+    {#if timersQuery.isError && timersQuery.data === undefined}
         <QueryError
             message="タイマーを取得できませんでした。"
             queryKey={queryKeys.timers}

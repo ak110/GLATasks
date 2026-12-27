@@ -479,7 +479,14 @@ test("Query通知: 一時的な接続断では個別通知を出さず、6秒以
 
   unreachable = true;
   listTitle = "回復後のリスト";
-  const failedTimer = page.waitForResponse(
+  const firstFailedTimer = page.waitForResponse(
+    (response) =>
+      response.url().includes("timers.list") && response.status() === 502,
+  );
+  await page.clock.fastForward(60_001);
+  await firstFailedTimer;
+
+  const retriedFailedTimer = page.waitForResponse(
     (response) =>
       response.url().includes("timers.list") && response.status() === 502,
   );
@@ -487,8 +494,8 @@ test("Query通知: 一時的な接続断では個別通知を出さず、6秒以
     (response) =>
       response.url().includes("/healthcheck") && response.status() === 502,
   );
-  await page.clock.fastForward(60_001);
-  await failedTimer;
+  await page.clock.fastForward(1_500);
+  await retriedFailedTimer;
   await failedHealth;
   await expect(page.getByTestId("toast-error")).toHaveCount(0);
   await expect(page.getByTestId("connectivity-recovery-banner")).toHaveCount(0);
@@ -521,5 +528,121 @@ test("Query通知: 接続中に複数のデータ取得が失敗したら右下�
   await expect(page.getByTestId("toast-error")).toHaveCount(1);
   await expect(page.getByTestId("toast-error")).toContainText(
     "複数のデータの取得",
+  );
+});
+
+test("Query通知: タイマー画面でデータ表示後の短い接続断ではカードと表示を保ち、接続中の再取得失敗は右下通知で伝える", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let mode: "ok" | "unreachable" | "server-error" = "ok";
+
+  await page.route("**/healthcheck", async (route) => {
+    if (mode === "unreachable") {
+      await route.fulfill({ status: 502, body: "bad gateway" });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ status: "ok" }),
+    });
+  });
+  await page.route("**/api/events", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: ": test\n\n",
+    }),
+  );
+  await page.route("**/api/trpc/**", async (route) => {
+    if (mode === "unreachable") {
+      await route.fulfill({ status: 502, body: "bad gateway" });
+      return;
+    }
+    const procedures = new URL(route.request().url()).pathname
+      .split("/")
+      .at(-1)!
+      .split(",");
+    const responses = procedures.map((procedure) => {
+      if (mode === "server-error" && procedure === "timers.list") {
+        return {
+          error: {
+            message: timerFailure,
+            code: -32603,
+            data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+          },
+        };
+      }
+      const data =
+        procedure === "timers.list"
+          ? {
+              timers: [
+                {
+                  id: 92001,
+                  name: "洗濯",
+                  durationSeconds: 300,
+                  remainingSeconds: 180,
+                  ringSeconds: 30,
+                  running: true,
+                  startedAt: new Date().toISOString(),
+                  expired: false,
+                  ephemeral: false,
+                  sortOrder: 1,
+                },
+              ],
+              serverTime: new Date().toISOString(),
+            }
+          : {};
+      return { result: { data } };
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(responses),
+    });
+  });
+
+  await page.goto("/timers");
+  await expect(page.getByText("洗濯")).toBeVisible();
+
+  mode = "unreachable";
+  const first502 = page.waitForResponse(
+    (response) =>
+      response.url().includes("timers.list") && response.status() === 502,
+  );
+  await page.clock.fastForward(60_001);
+  await first502;
+  const retry502 = page.waitForResponse(
+    (response) =>
+      response.url().includes("timers.list") && response.status() === 502,
+  );
+  const health502 = page.waitForResponse(
+    (response) =>
+      response.url().includes("/healthcheck") && response.status() === 502,
+  );
+  await page.clock.fastForward(1_500);
+  await retry502;
+  await health502;
+
+  await expect(page.getByText("洗濯")).toBeVisible();
+  await expect(page.getByText("タイマーを取得できませんでした。")).toHaveCount(
+    0,
+  );
+  await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  await expect(page.getByTestId("connectivity-recovery-banner")).toHaveCount(0);
+
+  mode = "ok";
+  await page.clock.fastForward(2_000);
+  await expect(page.getByText("洗濯")).toBeVisible();
+
+  mode = "server-error";
+  await page.clock.fastForward(60_001);
+  await expect(page.getByText("洗濯")).toBeVisible();
+  await expect(page.getByText("タイマーを取得できませんでした。")).toHaveCount(
+    0,
+  );
+  await expect(page.getByTestId("toast-error")).toContainText(
+    "タイマー取得失敗",
   );
 });
