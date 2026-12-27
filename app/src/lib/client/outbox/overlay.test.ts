@@ -13,7 +13,6 @@ import {
   overlayTasks,
 } from "./overlay.ts";
 import type { OutboxEntry } from "./outbox.svelte.ts";
-import { confirmTaskCreate } from "#lib/client/tasks/task-cache.ts";
 
 const operation = (
   draft: OperationDraft,
@@ -121,11 +120,6 @@ describe("overlayTasks", () => {
       expect(ids([waiting(-5), arrived(8), arrived(9)])).toEqual([-5, 9]);
     });
 
-    it("応答で仮の行が確定すると、別の端末の同じ内容の行も見せる", () => {
-      const confirmed = confirmTaskCreate([waiting(-5), arrived(7)], -5, 8);
-      expect(ids(confirmed)).toEqual([8, 7]);
-    });
-
     it.each([
       ["追加の前からある行", { id: 1 }],
       ["アーカイブ済みの行", { status: "archived" }],
@@ -149,13 +143,6 @@ describe("overlayTasks", () => {
     });
 
     it("同じ内容を続けて追加しても、この端末の追加として確定した行を隠さない", () => {
-      const confirmed = confirmTaskCreate(
-        [waiting(-5), waiting(-6), arrived(8)],
-        -5,
-        8,
-      );
-      expect(ids(confirmed)).toEqual([8, -6]);
-
       const rows = (
         tasks: TaskListItem[],
         entries: OutboxEntry[],
@@ -208,6 +195,35 @@ describe("overlayTasks", () => {
       const sent = overlayTasks(tasks, [{ ...entry, sentId: 7 }]);
       expect(sent.rows.map(({ id }) => id)).toEqual([1, 7]);
     });
+  });
+
+  it("送信中のタスク操作は一覧に重ねるが未送信の印は付けない", () => {
+    const sendingCreate = operation(
+      {
+        kind: "task.create",
+        localId: -5,
+        input: { listId: 1, text: "送信中" },
+      },
+      "sending",
+    );
+    const sendingUpdate = operation(
+      {
+        kind: "task.update",
+        target: 1,
+        input: { listId: 1, text: "更新中", keepOrder: true },
+        base,
+      },
+      "sending",
+    );
+    const { rows, unsentIds } = overlayTasks(
+      [task],
+      [{ operation: sendingCreate }, { operation: sendingUpdate }],
+    );
+    expect(rows).toMatchObject([
+      { id: 1, title: "更新中" },
+      { id: -5, title: "送信中" },
+    ]);
+    expect(unsentIds.size).toBe(0);
   });
 
   it("送れなかった変更は、サーバーの今の内容を隠さない", () => {

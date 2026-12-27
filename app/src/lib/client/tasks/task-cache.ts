@@ -171,21 +171,6 @@ export function hideUnconfirmedDuplicates(
   return tasks.filter((task) => !hidden.has(task));
 }
 
-// pyfltr: allow-comment — 追加の応答より先に、別の取り直しが同じタスクを届けることがある。仮の行と届いた行を1行にまとめる。
-export function confirmTaskCreate(
-  tasks: readonly TaskListItem[],
-  localId: number,
-  id: number,
-): TaskListItem[] {
-  const local = tasks.find((task) => task.id === localId);
-  if (!local) return [...tasks];
-  const fetched = tasks.find((task) => task.id === id);
-  const confirmed = { ...(fetched ?? local), id, _key: local._key };
-  return tasks.flatMap((task) =>
-    task === local ? [confirmed] : task === fetched ? [] : [task],
-  );
-}
-
 export function applyTaskUpdate(
   tasks: readonly TaskListItem[],
   input: RouterInputs["tasks"]["update"],

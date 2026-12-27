@@ -73,14 +73,26 @@ export function createOutbox(dependencies: OutboxDependencies) {
   let stored = $state.raw<StoredOperation[]>([]);
   let volatile = $state.raw<StoredOperation[]>([]);
   let settling = $state.raw<OutboxEntry[]>([]);
-  const entries = $derived<OutboxEntry[]>([
-    ...settling,
-    ...stored
-      .filter(
-        ({ seq }) => !settling.some(({ operation }) => operation.seq === seq),
-      )
-      .map((operation) => ({ operation })),
-  ]);
+  let sending = $state.raw<Operation[]>([]);
+  const entries = $derived.by<OutboxEntry[]>(() => {
+    const seen = new SvelteSet<string>();
+    const list: OutboxEntry[] = [];
+    for (const entry of settling) {
+      seen.add(entry.operation.requestId);
+      list.push(entry);
+    }
+    for (const operation of stored) {
+      if (seen.has(operation.requestId)) continue;
+      seen.add(operation.requestId);
+      list.push({ operation });
+    }
+    for (const operation of sending) {
+      if (seen.has(operation.requestId)) continue;
+      seen.add(operation.requestId);
+      list.push({ operation });
+    }
+    return list;
+  });
 
   let currentUser: number | undefined;
   let directSends = 0;
@@ -254,14 +266,42 @@ export function createOutbox(dependencies: OutboxDependencies) {
     void drain();
   }
 
+  function removeSending(requestId: string): void {
+    if (sending.some((item) => item.requestId === requestId)) {
+      sending = sending.filter((item) => item.requestId !== requestId);
+    }
+  }
+
+  function settleDirect(operation: Operation, id: number): void {
+    if (operation.kind === "task.create") {
+      createdTasks.set(id, operation.localId);
+      resolvedIds.set(operation.localId, id);
+      if (currentUser === operation.userId) {
+        dependencies.onResolved?.(operation, {
+          localId: operation.localId,
+          id,
+        });
+      }
+    }
+    removeSending(operation.requestId);
+    if (
+      operation.kind.startsWith("task.") &&
+      currentUser === operation.userId
+    ) {
+      settling = [...settling, { operation, sentId: id }];
+      void settle().then(() => {
+        if (settling.length > 0) schedule();
+      });
+    }
+  }
+
   // pyfltr: allow-comment — 保存先を使えない時も衝突した変更をこのタブで選べるようにする。IndexedDBの自動採番と区別するためseqは0にする。
   async function sendUnstored(operation: Operation): Promise<SubmitResult> {
-    const target = targetOf(operation);
+    const target = resolveId(targetOf(operation));
     try {
-      return {
-        queued: false,
-        id: await dependencies.send(operation, target, false),
-      };
+      const id = await dependencies.send(operation, target, false);
+      settleDirect(operation, id);
+      return { queued: false, id };
     } catch (error) {
       if (
         dependencies.classify(error) !== "conflict" ||
@@ -314,7 +354,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
       // pyfltr: allow-comment — 保存済みの操作をメモリーでも扱うと、破棄後に保存先から再送される。
       waiting = true;
     }
-    const target = targetOf(added);
+    const target = resolveId(targetOf(added));
     const queue = async (): Promise<SubmitResult> => {
       await store.put([{ ...added, state: "queued" }]);
       await changed();
@@ -345,14 +385,13 @@ export function createOutbox(dependencies: OutboxDependencies) {
       await store.remove([added.seq]);
       throw error;
     }
-    if (added.kind === "task.create") createdTasks.set(id, added.localId);
+    settleDirect(added, id);
     await store.remove([added.seq]).catch(() => undefined);
     return { queued: false, id };
   }
 
   async function submit(
     draft: SubmittedOperation & { directOnly?: true },
-    onStatusFailure?: (before: TaskSnapshot["status"]) => void,
   ): Promise<SubmitResult> {
     const operation: Operation = {
       requestId: crypto.randomUUID(),
@@ -366,6 +405,9 @@ export function createOutbox(dependencies: OutboxDependencies) {
       !draft.directOnly &&
       currentUser !== undefined &&
       dependencies.isAvailable();
+    if (operation.kind.startsWith("task.")) {
+      sending = [...sending, operation];
+    }
     directSends++;
     let result: SubmitResult | undefined;
     let settled: Promise<StatusRollback | undefined> | undefined;
@@ -373,13 +415,13 @@ export function createOutbox(dependencies: OutboxDependencies) {
     try {
       const previous = directByTarget.get(key);
       const send = () => submitDirect(operation, previous, persist);
-      const sending = persist
+      const sendingPromise = persist
         ? locks.hold(operationLock(operation), send)
         : send();
       // pyfltr: allow-comment — 後続操作が失敗した切り替えの仮表示を見ていた場合に備え、状態を変えない操作を越えて元の値を引き継ぐ。
       const status =
         operation.kind === "task.update" ? operation.input.status : undefined;
-      settled = sending.then(
+      settled = sendingPromise.then(
         () => (status === undefined ? previous : undefined),
         () =>
           operation.kind === "task.update" && status !== undefined
@@ -387,16 +429,10 @@ export function createOutbox(dependencies: OutboxDependencies) {
             : previous,
       );
       directByTarget.set(key, settled);
-      result = await sending;
+      result = await sendingPromise;
       return result;
-    } catch (error) {
-      if (
-        operation.kind === "task.update" &&
-        operation.input.status !== undefined
-      )
-        onStatusFailure?.(operation.base.status);
-      throw error;
     } finally {
+      removeSending(operation.requestId);
       directSends--;
       if (directByTarget.get(key) === settled) directByTarget.delete(key);
       if (result?.queued) kick();
@@ -478,6 +514,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
         stored = [];
         volatile = [];
         settling = [];
+        sending = [];
       };
     },
   };

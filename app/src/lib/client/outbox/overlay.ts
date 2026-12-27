@@ -33,19 +33,21 @@ export function overlayTasks(
   createdBy?: ReadonlyMap<number, number>,
 ): Overlay<TaskListItem> {
   const unsentIds = new Set<number>();
+  const sentLocalIds = new Map<number, number>();
   let rows = [...tasks];
   for (const { operation, sentId } of visibleEntries(entries)) {
     let id: number;
     if (operation.kind === "task.create") {
       const { localId, afterId } = operation;
       id = sentId ?? localId;
+      if (sentId !== undefined) sentLocalIds.set(localId, sentId);
       if (!rows.some((task) => task.id === id || task._key === localId))
         rows = applyTaskCreate(rows, operation.input, id, localId, afterId);
     } else if (operation.kind === "task.update") {
-      id = operation.target;
+      id = sentLocalIds.get(operation.target) ?? operation.target;
       rows = applyTaskUpdate(rows, { ...operation.input, taskId: id });
     } else continue;
-    if (sentId === undefined) unsentIds.add(id);
+    if (sentId === undefined && operation.state === "queued") unsentIds.add(id);
   }
   return { rows: hideUnconfirmedDuplicates(rows, createdBy), unsentIds };
 }
@@ -109,6 +111,7 @@ export function overlayRecords(
     : calculateWindow(window.offset, window, window.now);
   let rows = [...records];
   for (const { operation, sentId } of visibleEntries(entries)) {
+    if (operation.state === "sending" && sentId === undefined) continue;
     let id: number;
     if (operation.kind === "record.create") {
       id = sentId ?? operation.localId;

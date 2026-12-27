@@ -12,6 +12,7 @@ import {
   type OutboxDependencies,
   type SubmitResult,
 } from "./outbox.svelte.ts";
+import { overlayTasks } from "./overlay.ts";
 import { retarget, type ResolvedId } from "./store.ts";
 
 const base = {
@@ -295,7 +296,7 @@ describe("送信の開始と停止", () => {
     first.stop();
   });
 
-  it("通信できる時は直接送り、操作を残さない", async () => {
+  it("通信できる時は直接送り、取り直しが終わると操作を残さない", async () => {
     const { rows, server, openPage } = createWorld();
     const { outbox } = openPage();
     await expect(outbox.submit(create(-1, "追加"))).resolves.toEqual({
@@ -304,7 +305,92 @@ describe("送信の開始と停止", () => {
     });
     expect(rows.size).toBe(0);
     expect(server.late).toEqual([false]);
+    await vi.advanceTimersByTimeAsync(0);
     expect(outbox.entries).toEqual([]);
+  });
+
+  it("直接送信の追加・更新（directOnly含む）は送信中から一覧に重ね、応答・取り直し・失敗のどの並びでも行が消えず二重に出ず失敗だけ元に戻る", async () => {
+    const makeTask = (id: number, title: string) => ({
+      _key: id,
+      id,
+      listId: 1,
+      title,
+      notes: "",
+      status: "active" as const,
+      kind: "normal" as const,
+      tags: [],
+      sortOrder: 0,
+      updated: "2026-01-01T00:00:00.000Z",
+      attachments: [],
+    });
+
+    for (const directOnly of [false, true] as const) {
+      let cache = [makeTask(1, "既存")];
+      let sendGate = Promise.withResolvers<number>();
+      let refreshGate = Promise.withResolvers<boolean>();
+      const { openPage } = createWorld();
+      const { outbox, stop } = openPage(1, {
+        send: () => sendGate.promise,
+        refresh: () => refreshGate.promise,
+      });
+
+      const shown = () =>
+        overlayTasks(cache, outbox.entries, outbox.createdTasks);
+
+      const creating = outbox.submit({
+        kind: "task.create",
+        localId: -1,
+        afterId: 1,
+        input: { listId: 1, text: "新規" },
+        ...(directOnly ? { directOnly: true as const } : {}),
+      });
+      expect(shown().rows.map((t) => [t.id, t.title])).toEqual([
+        [1, "既存"],
+        [-1, "新規"],
+      ]);
+      expect(shown().unsentIds.size).toBe(0);
+
+      cache = [makeTask(1, "既存"), makeTask(100, "新規")];
+      expect(shown().rows.map((t) => [t.id, t.title])).toEqual([
+        [1, "既存"],
+        [-1, "新規"],
+      ]);
+
+      sendGate.resolve(100);
+      await expect(creating).resolves.toEqual({ queued: false, id: 100 });
+      expect(shown().rows.map((t) => [t.id, t.title])).toEqual([
+        [1, "既存"],
+        [100, "新規"],
+      ]);
+
+      refreshGate.resolve(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outbox.entries).toEqual([]);
+      expect(shown().rows.map((t) => [t.id, t.title])).toEqual([
+        [1, "既存"],
+        [100, "新規"],
+      ]);
+
+      sendGate = Promise.withResolvers<number>();
+      refreshGate = Promise.withResolvers<boolean>();
+      const failing = outbox.submit({
+        ...update(1, "失敗する変更", "既存"),
+        ...(directOnly ? { directOnly: true as const } : {}),
+      });
+      expect(shown().rows.map((t) => [t.id, t.title])).toEqual([
+        [1, "失敗する変更"],
+        [100, "新規"],
+      ]);
+      sendGate.reject(new Rejection("rejected"));
+      await expect(failing).rejects.toThrow("rejected");
+      expect(outbox.entries).toEqual([]);
+      expect(shown().rows.map((t) => [t.id, t.title])).toEqual([
+        [1, "既存"],
+        [100, "新規"],
+      ]);
+
+      stop();
+    }
   });
 
   it("応答が無いまま時間が過ぎたら未送信として受け付け、後から送り直す", async () => {

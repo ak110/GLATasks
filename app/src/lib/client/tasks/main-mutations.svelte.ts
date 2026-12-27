@@ -5,9 +5,6 @@ import { queryKeys } from "#lib/client/query-options.ts";
 import { createMutation, type QueryClient } from "@tanstack/svelte-query";
 import { trpc, type RouterInputs } from "#lib/client/trpc.ts";
 import {
-  applyTaskCreate,
-  applyTaskUpdate,
-  confirmTaskCreate,
   rewindServerTime,
   trackTaskWrite,
   type ActiveTasksCache,
@@ -61,66 +58,23 @@ export function createMainMutations(
 
   const createTaskMutation = createMutation(() => ({
     networkMode: "always" as const,
-    mutationFn: async ({
+    mutationFn: ({
       localId,
       afterId,
       input,
       queueable,
       draft,
-    }: TaskCreateRequest) => {
-      if (queueable)
-        return outbox.submit({
-          kind: "task.create",
-          localId,
-          afterId,
-          input,
-          draft,
-        });
-      const { taskId } = await trpc.tasks.create.mutate(input);
-      return { queued: false, id: taskId };
-    },
-    onMutate: async ({ localId, afterId, input }: TaskCreateRequest) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
-      queryClient.setQueryData<ActiveTasksCache>(
-        queryKeys.activeTasks,
-        (old) =>
-          old && {
-            ...old,
-            tasks: applyTaskCreate(old.tasks, input, localId, localId, afterId),
-          },
-      );
-    },
-    onError: (_error, { localId }) => removeTask(localId),
-    onSuccess: ({ queued, id }, { localId }) => {
-      if (queued) {
-        removeTask(localId);
-        return;
-      }
-      queryClient.setQueryData<ActiveTasksCache>(
-        queryKeys.activeTasks,
-        (old) =>
-          old && { ...old, tasks: confirmTaskCreate(old.tasks, localId, id) },
-      );
-      void refreshTasks();
-    },
+    }: TaskCreateRequest) =>
+      outbox.submit({
+        kind: "task.create",
+        localId,
+        afterId,
+        input,
+        draft,
+        ...(queueable ? {} : { directOnly: true as const }),
+      }),
   }));
 
-  function removeTask(id: number) {
-    queryClient.setQueryData<ActiveTasksCache>(
-      queryKeys.activeTasks,
-      (old) =>
-        old && { ...old, tasks: old.tasks.filter((task) => task.id !== id) },
-    );
-  }
-
-  function refetchFrom(previousUpdated: string | undefined) {
-    if (previousUpdated === undefined) return;
-    queryClient.setQueryData<ActiveTasksCache>(queryKeys.activeTasks, (old) =>
-      rewindServerTime(old, previousUpdated),
-    );
-  }
-
-  const latestStatus = new SvelteMap<number, TaskUpdateRequest["input"]>();
   const updateTaskMutation = createMutation(() => ({
     networkMode: "always" as const,
     mutationFn: ({
@@ -130,61 +84,16 @@ export function createMainMutations(
       draft,
       moveToTitle,
     }: TaskUpdateRequest) =>
-      trackTaskWrite([taskId], () =>
-        outbox.submit(
-          {
-            kind: "task.update",
-            target: taskId,
-            moveToTitle,
-            input,
-            base,
-            draft,
-          },
-          (status) => {
-            // pyfltr: allow-comment — 連続失敗時は先行の仮表示ではなく送信時の比較元へ戻す。後続の切り替えは残す。
-            if (latestStatus.get(taskId) !== input) return;
-            queryClient.setQueryData<ActiveTasksCache>(
-              queryKeys.activeTasks,
-              (old) =>
-                old && {
-                  ...old,
-                  tasks: old.tasks.map((task) =>
-                    task.id === taskId && task.status === input.status
-                      ? { ...task, status }
-                      : task,
-                  ),
-                },
-            );
-          },
-        ),
-      ),
-    onMutate: async ({ taskId, input }: TaskUpdateRequest) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.activeTasks });
-      if (input.status !== undefined) latestStatus.set(taskId, input);
-      const previous = queryClient
-        .getQueryData<ActiveTasksCache>(queryKeys.activeTasks)
-        ?.tasks.find((t) => t.id === taskId);
-      queryClient.setQueryData<ActiveTasksCache>(
-        queryKeys.activeTasks,
-        (old) =>
-          old && {
-            ...old,
-            tasks: applyTaskUpdate(old.tasks, { ...input, taskId }),
-          },
-      );
-      return { previousUpdated: previous?.updated };
-    },
-    onSettled: (_data, _error, { taskId, input }) => {
-      if (latestStatus.get(taskId) === input) latestStatus.delete(taskId);
-    },
-    onError: (_error, _variables, context) => {
-      refetchFrom(context?.previousUpdated);
-      void refreshTasks();
-    },
-    onSuccess: ({ queued, conflict }, { draft }, context) => {
-      // pyfltr: allow-comment — 編集中に取得済みの別端末の変更を仮の表示で隠した場合、保存が成功しても更新日時が進まないことがある。
-      if (queued || conflict || draft) refetchFrom(context?.previousUpdated);
-      if (!queued) void refreshTasks();
+      outbox.submit({
+        kind: "task.update",
+        target: taskId,
+        moveToTitle,
+        input,
+        base,
+        draft,
+      }),
+    onSuccess: ({ conflict }) => {
+      if (conflict) void refreshTasks();
     },
   }));
 
