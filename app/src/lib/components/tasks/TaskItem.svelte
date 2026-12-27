@@ -56,6 +56,14 @@
     }: Props = $props();
 
     const isLocked = $derived(isTempTask && !isUnsent);
+    const rowId = $props.id();
+    const todoId = `${rowId}-todo`;
+    const unsentId = `${rowId}-unsent`;
+    const describedBy = $derived(
+        [task.kind === "todo" && todoId, isUnsent && unsentId]
+            .filter(Boolean)
+            .join(" ") || undefined,
+    );
     let copyMessage = $state("");
     let copyMenuOpen = $state(false);
     let notesExpanded = $state(false);
@@ -134,6 +142,7 @@
         class="mt-1 {choiceInputClass}"
         type="checkbox"
         aria-label={taskName}
+        aria-describedby={describedBy}
         checked={isCompleted}
         indeterminate={isRunning}
         onclick={isLocked ? (event) => event.preventDefault() : undefined}
@@ -149,6 +158,7 @@
             <span
                 class="mb-0.5 {chipClass} bg-danger-quiet text-danger"
                 data-testid="task-kind-todo"
+                id={todoId}
             >
                 TODO
             </span>
@@ -232,6 +242,7 @@
             onclick={isLocked ? undefined : () => onEdit(task)}
             data-testid="task-edit-btn"
             aria-label={`タスクを編集: ${taskName}`}
+            aria-describedby={describedBy}
             disabled={isLocked}
             title="編集"
         >
@@ -248,6 +259,7 @@
                 onclick={() => (copyMenuOpen = !copyMenuOpen)}
                 data-testid="task-copy-btn"
                 aria-label={`タスクをコピー: ${taskName}`}
+                aria-describedby={describedBy}
                 title="コピー"
             >
                 <Icon name="copy" />
@@ -318,7 +330,7 @@
                 </span>
             {/if}
             {#if isUnsent}
-                <span class="-mx-1 flex"><UnsentIcon /></span>
+                <span id={unsentId} class="-mx-1 flex"><UnsentIcon /></span>
             {/if}
             {#if isRemoteUpdated}
                 <span

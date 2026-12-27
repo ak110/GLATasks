@@ -313,7 +313,16 @@ test.describe("タスクの送信", () => {
     await expect(rows.getByTestId("unsent-icon")).toBeVisible();
     const original = rows.filter({ hasNot: unsent });
     await expect(original).toBeVisible();
-    await original.getByTestId("task-edit-btn").press("Enter");
+    const added = rows.filter({ has: unsent });
+    for (const control of [
+      added.getByRole("checkbox"),
+      added.getByTestId("task-edit-btn"),
+      added.getByTestId("task-copy-btn"),
+    ])
+      await expect(control).toHaveAccessibleDescription(/TODO.*まだ送信/);
+    const edit = original.getByTestId("task-edit-btn");
+    await expect(edit).not.toHaveAccessibleDescription(/TODO|まだ送信/);
+    await edit.press("Enter");
     const editor = page.getByRole("dialog", { name: "タスクの編集" });
     await editor.getByLabel("内容").fill(edited);
     await editor.getByTestId("task-edit-save-close-btn").press("Enter");

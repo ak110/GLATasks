@@ -783,12 +783,11 @@
         bind:this={mainEl}
         tabindex="-1"
         data-retry-focus
-        class="flex-1 flex-col sm:flex {isSearching ? 'bg-surface' : 'bg-page'}"
+        class="flex-1 flex-col overflow-y-auto sm:flex {isSearching
+            ? 'bg-surface'
+            : 'bg-page'}"
         class:flex={shownView === "tasks"}
         class:hidden={shownView !== "tasks"}
-        class:min-h-0={!isSearching}
-        class:overflow-hidden={!isSearching}
-        class:overflow-y-auto={isSearching}
     >
         {#if selectedList && !isSearching}
             <TaskListHeader

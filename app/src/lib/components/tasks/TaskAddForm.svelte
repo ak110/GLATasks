@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { keepFocusVisible } from "#lib/actions/keep-focus-visible.ts";
     import { withTag } from "#lib/tag-palette.ts";
     import { untrack } from "svelte";
     import {
@@ -158,7 +159,8 @@
 />
 
 <div
-    class="max-h-[calc(100%-16rem)] shrink-0 overflow-y-auto px-3 pb-3 sm:[scrollbar-gutter:stable] sm:px-4 sm:pb-4 {attachmentInput.isDragOver
+    {@attach keepFocusVisible}
+    class="max-h-[max(12rem,100%-16rem)] shrink-0 overflow-y-auto px-3 pb-3 sm:[scrollbar-gutter:stable] sm:px-4 sm:pb-4 {attachmentInput.isDragOver
         ? FILE_DROP_HIGHLIGHT_CLASSES
         : ''}"
     data-testid="task-add-form"

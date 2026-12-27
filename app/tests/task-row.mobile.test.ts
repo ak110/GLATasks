@@ -48,6 +48,16 @@ for (const width of [320, 1280]) {
       await expect(long.getByTestId("task-tags")).toHaveText("週次");
       await expect(long.getByTestId("task-attachment-icon")).toBeVisible();
 
+      await page.setViewportSize({ width, height: 180 });
+      await form.locator("textarea").focus();
+      await expect(form.locator("textarea")).toBeInViewport();
+      for (const row of [long, short]) {
+        const button = row.getByTestId("task-edit-btn");
+        await button.focus();
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+      await page.setViewportSize({ width, height: 800 });
+
       const lineHeight = 24;
       const rowMaxHeight = 4 * lineHeight;
       const shortText = await requireBoundingBox(

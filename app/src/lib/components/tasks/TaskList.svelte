@@ -101,7 +101,7 @@
     {@attach keepFocusVisible}
     data-retry-focus
     tabindex="-1"
-    class="min-h-0 flex-1 overflow-y-auto sm:[scrollbar-gutter:stable]"
+    class="min-h-24 flex-1 overflow-y-auto sm:[scrollbar-gutter:stable]"
     data-testid="task-list-scroll"
 >
     <div class="relative flex" class:p-4={isLoading}>
