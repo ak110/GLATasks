@@ -302,7 +302,7 @@
                 localId,
                 afterId: Math.max(
                     0,
-                    ...(tasksQuery.data?.tasks ?? []).map(({ id }) => id),
+                    ...(activeTasksData?.tasks ?? []).map(({ id }) => id),
                 ),
                 input: { listId, text, tags: data.tags, kind: data.kind },
                 queueable: !directOnly && data.attachments.length === 0,

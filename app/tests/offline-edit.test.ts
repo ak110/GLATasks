@@ -275,6 +275,62 @@ test.describe("タスクの送信", () => {
     }
   });
 
+  test("再接続時の再取得に失敗しても同じ本文の追加後に元のタスクを編集できる", async ({
+    page,
+    context,
+  }) => {
+    const text = uniqueTestName("牛乳");
+    const edited = `編集済み_${text}`;
+    await openList(page, listName);
+    await addTask(page, text, { todo: false });
+    const connect = Promise.withResolvers<void>();
+    await page.route("**/api/events**", async (route) => {
+      await connect.promise;
+      await route.continue();
+    });
+    const rows = taskRow(page, text);
+    try {
+      await page.reload();
+      await expect(rows).toBeVisible();
+      await page.route(
+        (url) => isTrpcUrl(url.href, "tasks.listActive"),
+        (route) => route.abort(),
+      );
+      const failed = page.waitForEvent("requestfailed", (request) =>
+        isTrpcUrl(request.url(), "tasks.listActive"),
+      );
+      connect.resolve();
+      await failed;
+    } finally {
+      connect.resolve();
+    }
+    await context.setOffline(true);
+    const form = page.getByTestId("task-add-form");
+    await form.locator("textarea").fill(text);
+    await form.getByTestId("task-add-todo-checkbox").check();
+    await form.locator("textarea").press("Control+Enter");
+    const unsent = page.getByTestId("unsent-icon");
+    await expect(rows.getByTestId("unsent-icon")).toBeVisible();
+    const original = rows.filter({ hasNot: unsent });
+    await expect(original).toBeVisible();
+    await original.getByTestId("task-edit-btn").press("Enter");
+    const editor = page.getByRole("dialog", { name: "タスクの編集" });
+    await editor.getByLabel("内容").fill(edited);
+    await editor.getByTestId("task-edit-save-close-btn").press("Enter");
+    await expect(
+      taskRow(page, edited).getByTestId("unsent-icon"),
+    ).toBeVisible();
+
+    await page.unrouteAll();
+    await context.setOffline(false);
+    await expect(unsent).toHaveCount(0, SENT_TIMEOUT);
+    await page.reload();
+    await expect(rows).toHaveCount(2);
+    await expect(taskRow(page, edited)).toBeVisible();
+    await expect(rows.getByText(text, { exact: true })).toBeVisible();
+    await expect(rows.getByTestId("task-kind-todo")).toBeVisible();
+  });
+
   test("応答だけが失われた追加と、送る前に閉じた変更を、開き直した画面が1回だけ反映する", async ({
     page,
     context,
