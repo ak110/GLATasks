@@ -97,4 +97,18 @@ describe("showErrorToast", () => {
     vi.advanceTimersByTime(10_000);
     expect(getToasts().map((toast) => toast.message)).not.toContain(message);
   });
+  it("手動消去でも自動消去でも onDismiss が1回だけ呼ばれる", () => {
+    vi.useFakeTimers();
+    const onManualDismiss = vi.fn();
+    const onAutoDismiss = vi.fn();
+    const id = showErrorToast("手動消去", { onDismiss: onManualDismiss });
+    showErrorToast("自動消去", { onDismiss: onAutoDismiss });
+
+    dismissToast(id);
+    dismissToast(id);
+    expect(onManualDismiss).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(5000);
+    expect(onAutoDismiss).toHaveBeenCalledTimes(1);
+  });
 });

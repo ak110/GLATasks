@@ -5,7 +5,10 @@ import {
   getHealth,
   type HealthState,
 } from "#lib/client/sse/sse-client.ts";
-import { checkConnectivity } from "#lib/client/sse/connection-recovery.svelte.ts";
+import {
+  checkConnectivity,
+  isDisconnected,
+} from "#lib/client/sse/connection-recovery.svelte.ts";
 import { debugLog } from "#lib/client/debug-log.ts";
 import type { SseEventName } from "#lib/sse-events.ts";
 
@@ -32,13 +35,21 @@ export function setupSseSubscriptions(
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let running = false;
+  let disposed = false;
 
   const runFallbacks = async (): Promise<void> => {
-    if (running) return;
-    debugLog("fallback", "run", { count: fallbacks.length });
+    if (running || disposed) return;
     running = true;
     try {
+      const health = await checkConnectivity();
+      if (disposed || getHealth() === "healthy" || health !== "healthy") {
+        return;
+      }
+      debugLog("fallback", "run", { count: fallbacks.length });
       for (const fn of fallbacks) {
+        if (disposed || getHealth() === "healthy" || isDisconnected()) {
+          return;
+        }
         try {
           await fn();
         } catch {}
@@ -54,7 +65,7 @@ export function setupSseSubscriptions(
       intervalMs: FALLBACK_POLL_INTERVAL_MS,
     });
     pollTimer = setInterval(() => {
-      void runFallbacks();
+      if (!isDisconnected()) void runFallbacks();
     }, FALLBACK_POLL_INTERVAL_MS);
   };
 
@@ -69,7 +80,6 @@ export function setupSseSubscriptions(
   const handleHealth = (state: HealthState): void => {
     debugLog("fallback", "health", { state });
     if (state === "unhealthy") {
-      void checkConnectivity();
       void runFallbacks();
       startPolling();
     } else if (state === "healthy") {
@@ -81,6 +91,7 @@ export function setupSseSubscriptions(
   handleHealth(getHealth());
 
   return () => {
+    disposed = true;
     unsubHealth();
     stopPolling();
     for (const unsub of unsubs) {

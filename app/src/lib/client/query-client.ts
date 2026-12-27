@@ -13,11 +13,22 @@ import {
 } from "#lib/client/ui/toast-store.svelte.ts";
 import { shouldNotifyFailure } from "#lib/client/operation-error-notice.ts";
 import { CONNECTIVITY_RECOVERED_EVENT } from "#lib/client/sse/connection-recovery.svelte.ts";
-import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
+import {
+  describeFailedOperation,
+  extractErrorMessage,
+  isNetworkError,
+} from "#lib/client/ui/extract-error-message.ts";
 import { refetchLatest } from "#lib/client/query-refetch.ts";
 
 type NotificationQuery = Query<unknown, unknown, unknown>;
-const queryToasts = new WeakMap<object, number>();
+const mutationToasts = new WeakMap<object, number>();
+const activeQueryErrors = new Map<
+  object,
+  { message: string; detail: string }
+>();
+const networkRecoveredRetried = new WeakSet<object>();
+let queryToastId: number | undefined;
+
 const queryCache = new QueryCache({
   onError: (error, query) => {
     if (!browser) return;
@@ -31,7 +42,7 @@ export const queryClient = new QueryClient({
     onSuccess: (_data, _variables, _result, mutation) => {
       if (mutation.meta?.dismissOnSuccess) {
         pendingNotices.delete(mutation.meta);
-        dismissQueryToast(mutation.meta);
+        dismissMutationToast(mutation.meta);
       }
     },
     onError: (error, _variables, _result, mutation) =>
@@ -60,7 +71,13 @@ if (browser) {
 
 queryCache.subscribe((event) => {
   if (event.type === "updated" && event.action.type === "success") {
-    dismissQueryToast(event.query);
+    networkRecoveredRetried.delete(event.query);
+    removeQueryError(event.query);
+    return;
+  }
+  if (event.type === "removed") {
+    networkRecoveredRetried.delete(event.query);
+    removeQueryError(event.query);
     return;
   }
   if (!browser) return;
@@ -70,7 +87,7 @@ queryCache.subscribe((event) => {
     event.query.meta?.dismissToastOnDeactivate &&
     !event.query.isActive()
   ) {
-    dismissQueryToast(event.query);
+    removeQueryError(event.query);
   }
   if (
     event.type === "observerAdded" ||
@@ -90,7 +107,7 @@ export async function reconcileVisibleQueryErrorToasts(): Promise<void> {
       if (element.getClientRects().length === 0) return;
       const key = element.dataset.queryErrorKey;
       const query = key ? queryCache.get(key) : undefined;
-      if (query) dismissQueryToast(query);
+      if (query) removeQueryError(query);
     });
 }
 
@@ -104,22 +121,72 @@ function hasVisibleInline(queryHash: string): boolean {
   );
 }
 
-async function presentQueryError(error: unknown, query: NotificationQuery) {
-  if (!(await shouldNotifyFailure())) return;
-  await tick();
-  if (query.state.status !== "error" || query.state.error !== error) return;
-  dismissQueryToast(query);
-  if (query.meta?.dismissToastOnDeactivate && !query.isActive()) return;
-  if (!hasVisibleInline(query.queryHash)) {
-    queryToasts.set(query, showErrorToast(describeFailedOperation(error)));
+function formatQueryErrorToast(): string {
+  const entries = [...activeQueryErrors.values()];
+  const uniqueMessages = new Set(entries.map((entry) => entry.message));
+  if (uniqueMessages.size === 1) return entries[0].message;
+  const uniqueDetails = new Set(entries.map((entry) => entry.detail));
+  if (uniqueDetails.size === 1) {
+    return `複数のデータの取得: ${entries[0].detail}`;
   }
+  return "複数のデータの取得に失敗しました。時間をおいて画面を開き直してください";
 }
 
-function dismissQueryToast(query: object) {
-  const id = queryToasts.get(query);
+function syncQueryErrorToast(): void {
+  const previousId = queryToastId;
+  queryToastId = undefined;
+  if (previousId !== undefined) dismissToast(previousId);
+  if (activeQueryErrors.size === 0) return;
+  const id = showErrorToast(formatQueryErrorToast(), {
+    onDismiss: () => {
+      if (queryToastId === id) {
+        queryToastId = undefined;
+        activeQueryErrors.clear();
+      }
+    },
+  });
+  queryToastId = id;
+}
+
+function removeQueryError(query: object): void {
+  if (!activeQueryErrors.delete(query)) return;
+  if (activeQueryErrors.size === 0) syncQueryErrorToast();
+}
+
+async function presentQueryError(error: unknown, query: NotificationQuery) {
+  if (!(await shouldNotifyFailure("query"))) return;
+  await tick();
+  if (
+    query.state.status !== "error" ||
+    query.state.error !== error ||
+    query.state.fetchStatus === "fetching"
+  )
+    return;
+  if (query.meta?.dismissToastOnDeactivate && !query.isActive()) {
+    removeQueryError(query);
+    return;
+  }
+  if (hasVisibleInline(query.queryHash)) {
+    removeQueryError(query);
+    return;
+  }
+  if (isNetworkError(error) && !networkRecoveredRetried.has(query)) {
+    networkRecoveredRetried.add(query);
+    void refetchLatest(queryClient, [query.queryKey]);
+    return;
+  }
+  activeQueryErrors.set(query, {
+    message: describeFailedOperation(error),
+    detail: extractErrorMessage(error),
+  });
+  syncQueryErrorToast();
+}
+
+function dismissMutationToast(key: object) {
+  const id = mutationToasts.get(key);
   if (id === undefined) return;
   dismissToast(id);
-  queryToasts.delete(query);
+  mutationToasts.delete(key);
 }
 
 // pyfltr: allow-comment — 失敗を画面の中にも出す操作は、`meta.failureShownIn`にその文の要素のIDを持つ。文が見える位置にない時は、失敗に気付けるよう共通の通知を出す。
@@ -141,8 +208,8 @@ function handleError(error: unknown, meta: MutationMeta | undefined): void {
     if (isShownInline(meta)) return;
     if (key) {
       if (!pendingNotices.has(key) || pendingNotices.get(key) !== error) return;
-      dismissQueryToast(key);
-      queryToasts.set(key, showErrorToast(describeFailedOperation(error)));
+      dismissMutationToast(key);
+      mutationToasts.set(key, showErrorToast(describeFailedOperation(error)));
     } else showErrorToast(describeFailedOperation(error));
   })();
 }

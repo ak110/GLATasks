@@ -16,8 +16,20 @@ describe("操作失敗の通知可否", () => {
     ["intercepted", false],
     ["healthy", true],
     ["unreachable", true],
-  ])("接続の判定が%sなら通知可否は%s", async (health, expected) => {
+  ])("接続の判定が%sなら操作失敗の通知可否は%s", async (health, expected) => {
     checkConnectivity.mockResolvedValue(health);
     expect(await shouldNotifyFailure()).toBe(expected);
   });
+
+  it.each([
+    ["intercepted", false],
+    ["healthy", true],
+    ["unreachable", false],
+  ])(
+    "接続の判定が%sなら自動取得失敗の通知可否は%s",
+    async (health, expected) => {
+      checkConnectivity.mockResolvedValue(health);
+      expect(await shouldNotifyFailure("query")).toBe(expected);
+    },
+  );
 });

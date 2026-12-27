@@ -7,6 +7,7 @@ const hoisted = vi.hoisted(() => ({
   healthListeners: [] as Array<(state: HealthState) => void>,
   mockHealth: "initial" as HealthState,
   checkConnectivityMock: vi.fn(),
+  disconnected: false,
 }));
 
 vi.mock("#lib/client/sse/sse-client.ts", () => ({
@@ -23,6 +24,7 @@ vi.mock("#lib/client/sse/sse-client.ts", () => ({
 
 vi.mock("#lib/client/sse/connection-recovery.svelte.ts", () => ({
   checkConnectivity: () => hoisted.checkConnectivityMock(),
+  isDisconnected: () => hoisted.disconnected,
 }));
 
 function setHealth(state: HealthState): void {
@@ -36,7 +38,9 @@ describe("setupSseSubscriptions", () => {
     vi.resetModules();
     hoisted.healthListeners = [];
     hoisted.mockHealth = "initial";
+    hoisted.disconnected = false;
     hoisted.checkConnectivityMock.mockReset();
+    hoisted.checkConnectivityMock.mockResolvedValue("healthy");
   });
 
   afterEach(() => {
@@ -224,6 +228,112 @@ describe("setupSseSubscriptions", () => {
     setHealth("unhealthy");
     await vi.advanceTimersByTimeAsync(0);
     expect(hoisted.checkConnectivityMock).toHaveBeenCalledTimes(1);
+
+    cleanup();
+  });
+
+  it.each(["unreachable", "intercepted"] as const)(
+    "接続判定が %s のときは unhealthy 遷移直後のフォールバックを実行しない",
+    async (health) => {
+      hoisted.checkConnectivityMock.mockResolvedValue(health);
+      const { setupSseSubscriptions } =
+        await import("#lib/client/sse/sse-subscribe.ts");
+      const fallback = vi.fn().mockResolvedValue(undefined);
+      const cleanup = setupSseSubscriptions({
+        "lists:updated": { handler: vi.fn(), fallback },
+      });
+
+      setHealth("unhealthy");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hoisted.checkConnectivityMock).toHaveBeenCalledTimes(1);
+      expect(fallback).not.toHaveBeenCalled();
+
+      cleanup();
+    },
+  );
+
+  it("接続断の間は定期ポーリングでもフォールバックを抑え、回復後もSSEが不調なら再開する", async () => {
+    hoisted.disconnected = true;
+    hoisted.checkConnectivityMock.mockResolvedValue("unreachable");
+    const { setupSseSubscriptions } =
+      await import("#lib/client/sse/sse-subscribe.ts");
+    const fallback = vi.fn().mockResolvedValue(undefined);
+    const cleanup = setupSseSubscriptions({
+      "lists:updated": { handler: vi.fn(), fallback },
+    });
+
+    setHealth("unhealthy");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fallback).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(hoisted.checkConnectivityMock).toHaveBeenCalledTimes(1);
+
+    hoisted.disconnected = false;
+    hoisted.checkConnectivityMock.mockResolvedValue("healthy");
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
+    expect(fallback).toHaveBeenCalledTimes(1);
+
+    cleanup();
+  });
+
+  it("接続判定の待機中に healthy へ戻ったらフォールバックを実行しない", async () => {
+    const check = Promise.withResolvers<"healthy">();
+    hoisted.checkConnectivityMock.mockReturnValue(check.promise);
+    const { setupSseSubscriptions } =
+      await import("#lib/client/sse/sse-subscribe.ts");
+    const fallback = vi.fn().mockResolvedValue(undefined);
+    const cleanup = setupSseSubscriptions({
+      "lists:updated": { handler: vi.fn(), fallback },
+    });
+
+    setHealth("unhealthy");
+    setHealth("healthy");
+    check.resolve("healthy");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fallback).not.toHaveBeenCalled();
+
+    cleanup();
+  });
+
+  it("接続判定の待機中に cleanup されたらフォールバックを実行しない", async () => {
+    const check = Promise.withResolvers<"healthy">();
+    hoisted.checkConnectivityMock.mockReturnValue(check.promise);
+    const { setupSseSubscriptions } =
+      await import("#lib/client/sse/sse-subscribe.ts");
+    const fallback = vi.fn().mockResolvedValue(undefined);
+    const cleanup = setupSseSubscriptions({
+      "lists:updated": { handler: vi.fn(), fallback },
+    });
+
+    setHealth("unhealthy");
+    cleanup();
+    check.resolve("healthy");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it("複数フォールバックの途中で接続断になったら残りを実行しない", async () => {
+    const first = Promise.withResolvers<void>();
+    const fb1 = vi.fn().mockReturnValue(first.promise);
+    const fb2 = vi.fn().mockResolvedValue(undefined);
+    const { setupSseSubscriptions } =
+      await import("#lib/client/sse/sse-subscribe.ts");
+    const cleanup = setupSseSubscriptions({
+      "lists:updated": { handler: vi.fn(), fallback: fb1 },
+      "tasks:updated": { handler: vi.fn(), fallback: fb2 },
+    });
+
+    setHealth("unhealthy");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fb1).toHaveBeenCalledTimes(1);
+    expect(fb2).not.toHaveBeenCalled();
+
+    hoisted.disconnected = true;
+    first.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fb2).not.toHaveBeenCalled();
 
     cleanup();
   });

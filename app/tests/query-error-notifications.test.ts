@@ -404,3 +404,122 @@ test("Query通知は画面内の復旧と現在pathを尊重し、未指定Query
   await page.getByTestId("timer-submit-btn").click();
   await expect(page.getByTestId("toast-error")).toContainText("保存失敗");
 });
+
+test("Query通知: 一時的な接続断では個別通知を出さず、6秒以内の回復なら案内も出さずに最新を取り直す", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let unreachable = false;
+  let listTitle = "接続断前のリスト";
+
+  await page.route("**/healthcheck", async (route) => {
+    if (unreachable) {
+      await route.fulfill({ status: 502, body: "bad gateway" });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ status: "ok" }),
+    });
+  });
+  await page.route("**/api/events", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: ": test\n\n",
+    }),
+  );
+  await page.route("**/api/trpc/**", async (route) => {
+    if (unreachable) {
+      await route.fulfill({ status: 502, body: "bad gateway" });
+      return;
+    }
+    const procedures = new URL(route.request().url()).pathname
+      .split("/")
+      .at(-1)!
+      .split(",");
+    const responses = procedures.map((procedure) => {
+      const data =
+        procedure === "timers.list"
+          ? { timers: [], serverTime: new Date().toISOString() }
+          : procedure === "users.getPreferences"
+            ? {}
+            : procedure === "lists.list"
+              ? [
+                  {
+                    id: 91001,
+                    title: listTitle,
+                    sortOrder: 1,
+                    status: "active",
+                    todoCount: 0,
+                    lastUpdated: new Date().toISOString(),
+                  },
+                ]
+              : procedure === "tasks.listActive"
+                ? {
+                    mode: "full",
+                    tasks: [],
+                    serverTime: new Date().toISOString(),
+                  }
+                : [];
+      return { result: { data } };
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(responses),
+    });
+  });
+
+  await page.goto("/");
+  await expect(
+    page.getByTestId("list-item").filter({ hasText: "接続断前のリスト" }),
+  ).toBeVisible();
+
+  unreachable = true;
+  listTitle = "回復後のリスト";
+  const failedTimer = page.waitForResponse(
+    (response) =>
+      response.url().includes("timers.list") && response.status() === 502,
+  );
+  const failedHealth = page.waitForResponse(
+    (response) =>
+      response.url().includes("/healthcheck") && response.status() === 502,
+  );
+  await page.clock.fastForward(60_001);
+  await failedTimer;
+  await failedHealth;
+  await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  await expect(page.getByTestId("connectivity-recovery-banner")).toHaveCount(0);
+
+  unreachable = false;
+  await page.clock.fastForward(2_000);
+  await expect(
+    page.getByTestId("list-item").filter({ hasText: "回復後のリスト" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("toast-error")).toHaveCount(0);
+  await expect(page.getByTestId("connectivity-recovery-banner")).toHaveCount(0);
+});
+
+test("Query通知: 接続中に複数のデータ取得が失敗したら右下の通知を1件にまとめる", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const failures = new Set<string>();
+  await routeFailures(page, failures);
+  await page.goto("/");
+  await expect(
+    page.getByTestId("list-item").filter({ hasText: "通知確認リスト" }),
+  ).toBeVisible();
+
+  failures.add("lists.list");
+  failures.add("timers.list");
+  await page.clock.fastForward(60_001);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+  await expect(page.getByTestId("toast-error")).toHaveCount(1);
+  await expect(page.getByTestId("toast-error")).toContainText(
+    "複数のデータの取得",
+  );
+});
