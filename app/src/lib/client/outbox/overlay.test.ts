@@ -277,6 +277,18 @@ describe("overlayRecords", () => {
       expect(
         overlayRecords([], entries, { ...zone, offset: 0 }).rows,
       ).toMatchObject([{ id: -5 }]);
+      const tomorrow = new Date(zone.now.getTime() + 86400000);
+      expect(
+        overlayRecords([], entries, {
+          ...zone,
+          now: tomorrow,
+          offset: 0,
+          period: { startDate: first, endDate: date.replaceAll("-", "/") },
+        }).rows,
+      ).toMatchObject([{ id: -5 }]);
+      expect(
+        overlayRecords([], entries, { ...zone, now: tomorrow, offset: 0 }).rows,
+      ).toEqual([]);
       expect(overlayRecords([], entries, { ...zone, offset: 1 }).rows).toEqual(
         [],
       );

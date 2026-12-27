@@ -1,5 +1,9 @@
-import { calculateWindow } from "#lib/zoned-clock.ts";
-import { localMinuteToUtc } from "#lib/calorie-date.ts";
+import {
+  calculateWindow,
+  createZonedClock,
+  resolveTimeZone,
+} from "#lib/zoned-clock.ts";
+import { localMinuteToUtc, parseLocalDate } from "#lib/calorie-date.ts";
 import { recordTotalKcal } from "#lib/calorie-summary.ts";
 import {
   applyTaskCreate,
@@ -75,6 +79,19 @@ function toRecordRow(
   };
 }
 
+function periodRange(
+  period: { startDate: string; endDate: string },
+  zone: { tzOffsetMinutes: number; timeZone?: string },
+) {
+  const clock = createZonedClock(resolveTimeZone(zone));
+  const end = parseLocalDate(period.endDate);
+  const midnight = { hour: 0, minute: 0 };
+  return {
+    start: clock.toUtc(parseLocalDate(period.startDate), midnight),
+    endExclusive: clock.toUtc({ ...end, day: end.day + 1 }, midnight),
+  };
+}
+
 export function overlayRecords(
   records: readonly CalorieRecordRow[],
   entries: readonly OutboxEntry[],
@@ -83,14 +100,13 @@ export function overlayRecords(
     tzOffsetMinutes: number;
     timeZone?: string;
     now: Date;
+    period?: { startDate: string; endDate: string };
   },
 ): Overlay<CalorieRecordRow> {
   const unsentIds = new Set<number>();
-  const { start, endExclusive } = calculateWindow(
-    window.offset,
-    window,
-    window.now,
-  );
+  const { start, endExclusive } = window.period
+    ? periodRange(window.period, window)
+    : calculateWindow(window.offset, window, window.now);
   let rows = [...records];
   for (const { operation, sentId } of visibleEntries(entries)) {
     let id: number;
