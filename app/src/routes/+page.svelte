@@ -596,10 +596,11 @@
         if (!row && !target.check) {
             target.check = "pending";
             if (target.showType === "archived") {
-                void trpc.tasks.findArchivePage
-                    .query({ listId: target.listId, taskId: target.taskId })
-                    .then(({ page }) => {
+                void locateArchive(target.listId, target.taskId)
+                    .then((page) => {
                         if (state.pendingResult !== target) return;
+                        if (page === target.page)
+                            return archivedTasksQuery.refetch();
                         state.archivePage = target.page = page;
                     })
                     .catch((error) =>
@@ -622,19 +623,35 @@
             )?.focus({ preventScroll: true });
         row?.scrollIntoView({ block: "center" });
     });
+    async function locateArchive(listId: number, taskId: number) {
+        const { page } = await trpc.tasks.findArchivePage.query({
+            listId,
+            taskId,
+        });
+        await queryClient.invalidateQueries({
+            queryKey: [...queryKeys.archivedTasks(listId), page],
+            exact: true,
+            refetchType: "none",
+        });
+        return page;
+    }
     let searchResultNavigation = 0;
     async function goToSearchResult(listId: number, taskId?: number) {
         const navigation = ++searchResultNavigation;
         let page = 0;
-        if (taskId !== undefined && state.showType === "archived") {
+        if (taskId !== undefined) {
             const { searchQuery, showType, selectedListId, searchPage } = state;
-            try {
-                ({ page } = await trpc.tasks.findArchivePage.query({
-                    listId,
-                    taskId,
-                }));
-            } catch (error) {
-                showErrorToast(describeFailedOperation(error));
+            if (listsQuery.data && !lists.some((list) => list.id === listId)) {
+                const result = await listsQuery.refetch();
+                if (!result.data?.some((list) => list.id === listId)) return;
+            }
+            if (showType === "archived") {
+                try {
+                    page = await locateArchive(listId, taskId);
+                } catch (error) {
+                    showErrorToast(describeFailedOperation(error));
+                    return;
+                }
             }
             if (
                 navigation !== searchResultNavigation ||
@@ -700,7 +717,11 @@
         openMenuId={state.openMenuId}
         dragOverListId={state.dragOverListId}
         bind:addListTitle={state.addListTitle}
-        onSelect={selectList}
+        onSelect={(id) => {
+            searchResultNavigation++;
+            state.pendingResult = undefined;
+            selectList(id);
+        }}
         onToggleMenu={(listId) => {
             state.openMenuId = state.openMenuId === listId ? null : listId;
         }}

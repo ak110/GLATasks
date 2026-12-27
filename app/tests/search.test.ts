@@ -400,7 +400,9 @@ test("検索後の一覧で未通知の追加とページ判定後の移動を�
   page,
   browser,
 }) => {
+  test.setTimeout(60000);
   const list = uniqueTestName("再確認");
+  const extra = uniqueTestName("新着リスト");
   const keyword = uniqueTestName("順序");
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL が必要です");
@@ -442,9 +444,24 @@ test("検索後の一覧で未通知の追加とページ判定後の移動を�
       { times: 1 },
     );
     await jump(names[49]);
+    const later = uniqueTestName("同じページ");
+    const insert = async (title: string, name: string) =>
+      db.query(
+        "INSERT INTO task(list_id,text,sort_order,status,created,updated) SELECT id,?,99,'archived',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP FROM list WHERE title=?",
+        [name, title],
+      );
+    await insert(list, later);
+    await jump(later);
+    await db.query(
+      "INSERT INTO list(user_id,title,last_updated) SELECT user_id,?,CURRENT_TIMESTAMP FROM list WHERE title=?",
+      [extra, list],
+    );
+    const foreign = uniqueTestName("別リストの行");
+    await insert(extra, foreign);
+    await jump(foreign);
   } finally {
     await db.end();
-    await cleanupTestLists(browser, [list]);
+    await cleanupTestLists(browser, [list, extra]);
   }
 });
 
