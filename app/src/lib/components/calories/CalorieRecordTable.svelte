@@ -682,8 +682,8 @@
     />
     <table class={stackedTableClass}>
         <colgroup>
-            <col class="w-14 sm:w-36" /><col /><col class="w-12 sm:w-16" /><col
-                class="w-14 sm:w-16"
+            <col class="w-36" /><col /><col class="w-16" /><col
+                class="w-16"
             /><col class="w-10" />
         </colgroup>
         <thead class={tableHeadClass}>
@@ -703,7 +703,7 @@
             {#each visibleRecords as record (record.id)}
                 <tr class={tableRowClass} data-testid="calorie-record-row">
                     <td class="p-2 whitespace-nowrap">
-                        <span class="grid gap-x-1 max-[360px]:flex sm:hidden">
+                        <span class="flex gap-x-1 sm:hidden">
                             <span>
                                 {formatLocalMonthDay(
                                     new Date(record.consumedAt),

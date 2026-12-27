@@ -657,12 +657,46 @@ test.describe("calories", () => {
     await expect(cells.nth(3)).toHaveText("3600");
   });
 
-  test("スクロールバーを除いた幅が305pxでも、記録・自動記録・品目の表の品目名が縦に割れず2行までに収まる", async ({
+  test("狭い画面でも、記録・自動記録・品目の表の品目名と備考が過度に折り返さず、0件の案内が中央にそろう", async ({
     browser,
   }) => {
     const { context, page } = await openCaloriesAsNewUser(browser);
     try {
+      const expectEmptyCentered = async (regionNames: string[]) => {
+        for (const regionName of regionNames) {
+          const table = page
+            .getByRole("region", { name: regionName, exact: true })
+            .locator("table");
+          const cell = table.locator("tbody td[colspan]");
+          await expect(cell, regionName).toBeVisible();
+          const tableBox = await requireBoundingBox(table);
+          const cellBox = await requireBoundingBox(cell);
+          expect(
+            Math.abs(cellBox.width - tableBox.width),
+            `${regionName}: セル幅が表幅と一致`,
+          ).toBeLessThanOrEqual(2);
+          const textCenter = await cell.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const rect = range.getBoundingClientRect();
+            return rect.left + rect.width / 2;
+          });
+          const tableCenter = tableBox.x + tableBox.width / 2;
+          expect(
+            Math.abs(textCenter - tableCenter),
+            `${regionName}: 文字の中央が表の中央と一致`,
+          ).toBeLessThanOrEqual(2);
+        }
+      };
+
+      await page.setViewportSize({ width: 320, height: 800 });
+      await expectEmptyCentered(["記録", "品目", "自動記録"]);
+
       const itemName = "社食の日替わり定食";
+      const itemNote =
+        "主菜は日替わりで魚か肉を選べる。ご飯は大盛り無料、味噌汁と小鉢が2品付き。";
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.locator("#calorie-item-note").fill(itemNote);
       await addItem(page, itemName, "720");
       await addRecordNow(page, itemName);
       await page.locator("#calorie-auto-time").fill("08:15");
@@ -670,32 +704,55 @@ test.describe("calories", () => {
       await page
         .getByRole("button", { name: "自動記録を追加", exact: true })
         .click();
-      await page.setViewportSize({ width: 305, height: 800 });
-      for (const testId of [
-        "calorie-record-row",
-        "calorie-auto-record-row",
-        "calorie-item-row",
-      ]) {
-        const row = page.getByTestId(testId);
-        await expect(row).toHaveCount(1);
-        const lines = await row
-          .getByRole("cell", { name: itemName })
-          .first()
-          .evaluate((cell) => {
-            const range = document.createRange();
-            range.selectNodeContents(cell);
-            return new Set(
-              [...range.getClientRects()].map(({ bottom }) =>
-                Math.round(bottom),
-              ),
-            ).size;
-          });
-        expect(lines, testId).toBeLessThanOrEqual(2);
-        expect(
-          (await requireBoundingBox(row)).height,
-          testId,
-        ).toBeLessThanOrEqual(80);
+      await expect(page.getByTestId("calorie-auto-record-row")).toHaveCount(1);
+
+      for (const width of [305, 360, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const testId of [
+          "calorie-record-row",
+          "calorie-auto-record-row",
+          "calorie-item-row",
+        ]) {
+          const row = page.getByTestId(testId);
+          await expect(row).toHaveCount(1);
+          const lines = await row
+            .getByRole("cell", { name: itemName })
+            .first()
+            .evaluate((cell) => {
+              const range = document.createRange();
+              range.selectNodeContents(cell);
+              return new Set(
+                [...range.getClientRects()].map(({ bottom }) =>
+                  Math.round(bottom),
+                ),
+              ).size;
+            });
+          expect(lines, `${testId} w=${width}`).toBeLessThanOrEqual(2);
+          if (testId !== "calorie-item-row") {
+            expect(
+              (await requireBoundingBox(row)).height,
+              `${testId} w=${width}`,
+            ).toBeLessThanOrEqual(80);
+          }
+        }
+        const itemRow = page.getByTestId("calorie-item-row");
+        const noteCell = itemRow.getByRole("cell", { name: itemNote });
+        await expect(noteCell).toHaveText(itemNote);
+        const noteFits = await noteCell.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1,
+        );
+        expect(noteFits, `itemNote w=${width}`).toBe(true);
+        if (width >= 360) {
+          expect(
+            (await requireBoundingBox(itemRow)).height,
+            `calorie-item-row w=${width}`,
+          ).toBeLessThanOrEqual(160);
+        }
       }
+
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.locator("#calorie-item-name").fill("該当しない品目");
+      await expectEmptyCentered(["記録", "品目"]);
     } finally {
       await context.close();
     }

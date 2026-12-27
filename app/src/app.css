@@ -133,10 +133,11 @@
 
 @layer components {
   .stacked-table {
-    @media (width < 360px) {
+    @media (width < 40rem) {
       &,
       thead,
       tbody,
+      tr,
       td[colspan] {
         display: block;
       }
