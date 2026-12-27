@@ -7,7 +7,7 @@
     } from "#lib/components/ui/styles.ts";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { onDestroy, onMount, untrack } from "svelte";
+    import { onDestroy, onMount, tick, untrack } from "svelte";
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
@@ -20,6 +20,8 @@
     const translation = createTranslationController();
     let prepareButtonEl = $state<HTMLButtonElement | null>(null);
     let sourceEl = $state<HTMLTextAreaElement>();
+    let directionEl = $state<HTMLSelectElement>();
+    let targetEl = $state<HTMLTextAreaElement>();
     const draft = createDraft({
         key: () => draftKeys.translateSource,
         read: () => ({ text: translation.sourceText }),
@@ -82,6 +84,19 @@
                   ]
                 : undefined),
     );
+
+    $effect.pre(() => {
+        if (
+            showsPrepareButton ||
+            !prepareButtonEl ||
+            document.activeElement !== prepareButtonEl
+        )
+            return;
+        void tick().then(() => {
+            if (document.activeElement === document.body)
+                (directionEl ?? targetEl)?.focus();
+        });
+    });
 </script>
 
 <svelte:head>
@@ -191,6 +206,7 @@
             </div>
             <textarea
                 id="translate-target"
+                bind:this={targetEl}
                 value={translation.targetText}
                 readonly
                 class="min-h-64 flex-1 resize-none sm:min-h-0 {inputClass}"
@@ -199,22 +215,6 @@
     </div>
 
     <div class="mt-3 flex min-h-9 shrink-0 flex-wrap items-center gap-3">
-        <div
-            class="flex items-center gap-2"
-            hidden={translation.translationFailed}
-        >
-            <p
-                class={hintTextClass}
-                aria-live="polite"
-                data-testid="translate-status"
-            >
-                {translation.displayedStatus}
-            </p>
-            <BusyIndicator
-                busy={translation.busyLabel !== ""}
-                label={translation.busyLabel}
-            />
-        </div>
         {#if showsDirectionSelect}
             <label
                 class="flex items-center gap-2 {labelTextClass}"
@@ -222,6 +222,7 @@
             >
                 <span>翻訳方向</span>
                 <select
+                    bind:this={directionEl}
                     value={translation.selectedDirectionIndex}
                     onchange={handlePreparationDirectionChange}
                     disabled={translation.isPreparing ||
@@ -244,31 +245,53 @@
                 {describePreparationDirection(shownDirection)}
             </span>
         {/if}
-        {#if showsPrepareButton}
-            <Button
-                bind:element={prepareButtonEl}
-                onclick={translation.handlePrepare}
-                disabled={translation.isPreparing ||
-                    translation.pendingPreparationStale}
-                variant="primary"
-                data-testid="translate-prepare-btn"
-            >
-                {#if translation.isPreparing && translation.preparationProgress !== undefined}
-                    {#if translation.preparingTarget && !showsDirectionSelect}
-                        準備中（{describePreparationDirection(
-                            translation.preparingTarget,
-                        )}・{translation.preparationProgress}%）
+        <div
+            class="flex flex-wrap items-center gap-3 {showsDirectionSelect
+                ? 'min-h-9.5 min-w-40'
+                : ''}"
+        >
+            {#if showsPrepareButton}
+                <Button
+                    bind:element={prepareButtonEl}
+                    onclick={translation.handlePrepare}
+                    busy={translation.isPreparing ||
+                        translation.pendingPreparationStale}
+                    variant="primary"
+                    data-testid="translate-prepare-btn"
+                >
+                    {#if translation.isPreparing && translation.preparationProgress !== undefined}
+                        {#if translation.preparingTarget && !showsDirectionSelect}
+                            準備中（{describePreparationDirection(
+                                translation.preparingTarget,
+                            )}・{translation.preparationProgress}%）
+                        {:else}
+                            準備中（{translation.preparationProgress}%）
+                        {/if}
+                    {:else if shownDirection && !showsDirectionSelect}
+                        モデルを準備する（{describePreparationDirection(
+                            translation.preparingTarget ?? shownDirection,
+                        )}）
                     {:else}
-                        準備中（{translation.preparationProgress}%）
+                        モデルを準備する
                     {/if}
-                {:else if shownDirection && !showsDirectionSelect}
-                    モデルを準備する（{describePreparationDirection(
-                        translation.preparingTarget ?? shownDirection,
-                    )}）
-                {:else}
-                    モデルを準備する
-                {/if}
-            </Button>
-        {/if}
+                </Button>
+            {/if}
+            <div
+                class="flex items-center gap-2"
+                hidden={translation.translationFailed}
+            >
+                <p
+                    class={hintTextClass}
+                    aria-live="polite"
+                    data-testid="translate-status"
+                >
+                    {translation.displayedStatus}
+                </p>
+                <BusyIndicator
+                    busy={translation.busyLabel !== ""}
+                    label={translation.busyLabel}
+                />
+            </div>
+        </div>
     </div>
 </PageBody>

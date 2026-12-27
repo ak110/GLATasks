@@ -93,12 +93,15 @@ test.describe("translate", () => {
       );
 
       await expect(directionSelect).toBeVisible();
+      await expect(directionSelect).toBeFocused();
+      const directionBox = await directionSelect.boundingBox();
       await directionSelect.selectOption("0");
       await page.clock.fastForward(600);
       const prepareButton = page.getByTestId("translate-prepare-btn");
       await expect(prepareButton).toBeVisible();
       const output = page.getByTestId("translate-target-output");
       await expect(output).toHaveValue("");
+      expect(await directionSelect.boundingBox()).toEqual(directionBox);
 
       await directionSelect.press("ArrowDown");
       await page.clock.fastForward(600);
@@ -159,8 +162,9 @@ test.describe("translate", () => {
         0,
       );
 
-      await prepareButton.click();
+      await prepareButton.press("Enter");
       await expect(prepareButton).toBeDisabled();
+      await expect(prepareButton).toBeFocused();
       await expect(prepareButton).toContainText("母語 → 相手言語");
       await expect(page.getByTestId("translate-direction-status")).toHaveCount(
         0,
@@ -170,6 +174,7 @@ test.describe("translate", () => {
         "[ja>en] こんにちは",
         { timeout: 5000 },
       );
+      await expect(page.getByTestId("translate-target-output")).toBeFocused();
       await expect(page.getByTestId("translate-direction-status")).toHaveText(
         "母語 → 相手言語",
       );
