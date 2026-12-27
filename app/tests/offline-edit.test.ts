@@ -308,7 +308,47 @@ test.describe("タスクの送信", () => {
     await expect(taskRow(reopened, stamp)).toHaveCount(1);
   });
 
-  test("追加の応答を待つ間に閉じても、開き直した画面が追加を送り直す", async ({
+  test("同時刻に別タブで追加したタスクをそれぞれ編集できる", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const second = await context.newPage();
+    const stamp = uniqueTestName("同時");
+    const now = new Date();
+    for (const tab of [page, second]) {
+      await tab.clock.setFixedTime(now);
+      await openList(tab, listName);
+    }
+    await context.setOffline(true);
+    await submitTask(page, `A${stamp}`);
+    await expect(taskRow(second, `A${stamp}`)).toBeVisible();
+    await submitTask(second, `B${stamp}`);
+    await expect(taskRow(page, stamp)).toHaveCount(2);
+    for (const title of [`A${stamp}`, `B${stamp}`]) {
+      for (const action of ["編集", "コピー"])
+        await expect(
+          taskRow(page, title).getByRole("button", {
+            name: `タスクを${action}: ${title}`,
+            exact: true,
+          }),
+        ).toBeVisible();
+    }
+    await editTask(page, `B${stamp}`, `変更2${stamp}`);
+    await editTask(second, `A${stamp}`, `変更1${stamp}`);
+    await context.setOffline(false);
+    await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+    const other = await openOtherDevice(browser);
+    try {
+      await openList(other.page, listName);
+      await expect(taskRow(other.page, `変更1${stamp}`)).toHaveCount(1);
+      await expect(taskRow(other.page, `変更2${stamp}`)).toHaveCount(1);
+    } finally {
+      await other.context.close();
+    }
+  });
+
+  test("追加の応答を待つ間に閉じても、開いているタブが追加を送り直す", async ({
     page,
     context,
   }) => {
@@ -317,7 +357,7 @@ test.describe("タスクの送信", () => {
     const requested = page.waitForRequest((request) =>
       isTrpcUrl(request.url(), "tasks.create"),
     );
-    await context.route("**/api/trpc/**", async (route) => {
+    await page.route("**/api/trpc/**", async (route) => {
       if (!isTrpcUrl(route.request().url(), "tasks.create"))
         await route.continue();
     });
@@ -325,14 +365,29 @@ test.describe("タスクの送信", () => {
     await form.locator("textarea").fill(text);
     await form.locator('button[type="submit"]').click();
     await requested;
-    await page.close();
-    await context.unrouteAll({ behavior: "ignoreErrors" });
-
     const reopened = await context.newPage();
-    const resent = reopened.waitForRequest((request) =>
-      isTrpcUrl(request.url(), "tasks.create"),
-    );
+    await reopened.addInitScript(() => {
+      const query = navigator.locks.query.bind(navigator.locks);
+      navigator.locks.query = async () => {
+        const snapshot = await query();
+        if (
+          snapshot.held?.some(({ name }) =>
+            name?.startsWith("glatasks-outbox:"),
+          )
+        ) {
+          document.documentElement.dataset.senderChecked = "true";
+        }
+        return snapshot;
+      };
+    });
+    await reopened.clock.install();
     await openList(reopened, listName);
+    await reopened.waitForFunction(
+      () => document.documentElement.dataset.senderChecked === "true",
+    );
+    const resent = waitForSuccessfulMutationResponse(reopened, "tasks.create");
+    await page.close();
+    await advanceClockUntilVisible(reopened, taskRow(reopened, text), 30_000);
     await resent;
     await expect(taskRow(reopened, text)).toHaveCount(1, SENT_TIMEOUT);
     await expect(reopened.getByTestId("unsent-icon")).toHaveCount(
@@ -654,10 +709,22 @@ test("通信できない間のカロリーの記録を、通信が戻ると別�
     await add("米", "1");
     await expect(row(page, "米")).toContainText("200");
 
+    const tasks = await context.newPage();
+    const list = uniqueTestName("食事");
+    await Promise.all([
+      tasks.goto("/"),
+      tasks.waitForResponse((response) => response.url().includes("/api/trpc")),
+    ]);
+    await createListFromPage(tasks, list);
+    const now = new Date();
+    await tasks.clock.setFixedTime(now);
+    await page.clock.setFixedTime(now);
     await context.setOffline(true);
+    await submitTask(tasks, "買い物");
     await add("間食", "150");
     await expect(row(page, "間食").getByTestId("unsent-icon")).toBeVisible();
     await change("間食", "180");
+    await editTask(tasks, "買い物", "米を買う");
     await expect(row(page, "間食")).toContainText("180");
     await change("米", "2");
     await change("米", "3");
@@ -673,6 +740,8 @@ test("通信できない間のカロリーの記録を、通信が戻ると別�
       await expect(row(target, "間食")).toContainText("180");
       await expect(row(target, "米")).toContainText("600");
     }
+    await openList(other.page, list);
+    await expect(taskRow(other.page, "米を買う")).toHaveCount(1);
   } finally {
     await other.context.close();
     await context.close();

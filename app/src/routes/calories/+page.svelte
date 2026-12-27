@@ -25,12 +25,11 @@
     } from "#lib/client/query-sync.ts";
     import { getDeviceTimeZone } from "#lib/date-time.ts";
 
-    import { outbox } from "#lib/client/outbox/index.ts";
+    import { createLocalId, outbox } from "#lib/client/outbox/index.ts";
     import { recordBase } from "#lib/client/outbox/operations.ts";
     import { createRecordRebaser } from "#lib/client/outbox/record-rebase.ts";
     import { overlayRecords } from "#lib/client/outbox/overlay.ts";
     import type { DraftSubmission } from "#lib/client/ui/drafts.svelte.ts";
-    import { createTempTaskId } from "#lib/client/tasks/task-cache.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import { onMount, tick, untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
@@ -169,13 +168,13 @@
         queued ? undefined : invalidateCalories();
     const createRecordMutation = createMutation(() => ({
         networkMode: "always" as const,
-        mutationFn: ({
+        mutationFn: async ({
             requestId,
             ...input
         }: RouterInputs["calories"]["createRecord"]) =>
             outbox.submit({
                 kind: "record.create",
-                localId: createTempTaskId(),
+                ...(await createLocalId()),
                 requestId: requestId ?? crypto.randomUUID(),
                 input,
                 view: recordView(input),

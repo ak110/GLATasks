@@ -9,13 +9,6 @@ export type ActiveTasksCache = Pick<GetActiveTasksResult, "serverTime"> & {
   archiveListId?: number;
 };
 
-let lastTempId = 0;
-
-export function createTempTaskId(): number {
-  lastTempId = Math.min(lastTempId - 1, -Date.now());
-  return lastTempId;
-}
-
 export function isTempTaskId(id: number): boolean {
   return id <= 0;
 }

@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { TaskListItem } from "#lib/types.ts";
 import {
   confirmTaskCreate,
-  createTempTaskId,
   mergeActiveTasks,
   sortByTaskOrder,
   filterByList,
@@ -32,12 +31,6 @@ function makeTask(overrides: Partial<TaskListItem> = {}): TaskListItem {
 }
 
 describe("仮ID", () => {
-  it("現在時刻の負値を仮IDとして採番する", () => {
-    const now = vi.spyOn(Date, "now").mockReturnValue(1700000000000);
-    expect(createTempTaskId()).toBe(-1700000000000);
-    now.mockRestore();
-  });
-
   it.each([
     [-1, true],
     [0, true],

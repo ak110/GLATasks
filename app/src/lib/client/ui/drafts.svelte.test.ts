@@ -6,6 +6,7 @@ import {
   moveDraft,
   setDraftUser,
   settleDraft,
+  settleAdoptedDraft,
   submitDraft,
 } from "./drafts.svelte.ts";
 import { getToasts } from "./toast-store.svelte.ts";
@@ -50,6 +51,25 @@ describe("書きかけの保存", () => {
       },
     };
   }
+
+  it("送信が済んだ操作を引き継いでも、同じ内容の新しい入力を残す", async () => {
+    const form = openForm("a", "");
+    form.draft.open({ text: "" }, "add");
+    form.write("追加");
+    const submission = form.draft.submission();
+    await submitDraft(submission, async () => true);
+    flushSync();
+    expect(form.text).toBe("");
+    form.write("追加");
+    settleAdoptedDraft(submission);
+    flushSync();
+    expect(form.text).toBe("追加");
+    expect(localStorage).toHaveLength(1);
+    settleAdoptedDraft(form.draft.submission());
+    flushSync();
+    expect(form.text).toBe("");
+    expect(localStorage).toHaveLength(0);
+  });
 
   it("応答待ちの間に書き足した分は、送信した内容からの変更として残す", () => {
     const form = openForm("a", "元");

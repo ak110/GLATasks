@@ -47,7 +47,9 @@ function openDatabase(): Promise<IDBDatabase> {
   return requestResult(request);
 }
 
-export function createIndexedDbStore(): OutboxStore {
+export function createIndexedDbStore(): OutboxStore & {
+  reserveLocalId(): Promise<number>;
+} {
   let opened: Promise<IDBDatabase> | undefined;
 
   async function run<T>(
@@ -97,6 +99,16 @@ export function createIndexedDbStore(): OutboxStore {
   }
 
   return {
+    reserveLocalId: () =>
+      run("readwrite", async (operations) => {
+        // pyfltr: allow-comment — 自動採番は1から始まる。0には全タブ共通の採番値だけを置き、userIdの索引から外す。
+        const last = await requestResult<{ localId: number } | undefined>(
+          operations.get(0),
+        );
+        const localId = Math.min((last?.localId ?? 0) - 1, -Date.now());
+        operations.put({ seq: 0, localId });
+        return localId;
+      }),
     add: (operation) =>
       run("readwrite", async (operations, resolved) => {
         const prepared = await prepare(operation, resolved);

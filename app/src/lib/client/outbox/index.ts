@@ -5,7 +5,7 @@ import {
   checkConnectivity,
   CONNECTIVITY_RECOVERED_EVENT,
 } from "#lib/client/sse/connection-recovery.svelte.ts";
-import { moveDraft, settleDraft } from "#lib/client/ui/drafts.svelte.ts";
+import { moveDraft, settleAdoptedDraft } from "#lib/client/ui/drafts.svelte.ts";
 import { draftKeys } from "#lib/client/ui/draft-keys.ts";
 import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
@@ -29,8 +29,23 @@ const targets = [
   },
 ] as const;
 
+const store = createIndexedDbStore();
+let fallbackId = 0;
+
+export async function createLocalId(): Promise<{
+  localId: number;
+  directOnly?: true;
+}> {
+  try {
+    return { localId: await store.reserveLocalId() };
+  } catch {
+    // pyfltr: allow-comment — タブ内の仮IDは保存先が復旧しても他のタブと共有できない。
+    return { localId: --fallbackId, directOnly: true };
+  }
+}
+
 export const outbox = createOutbox({
-  store: createIndexedDbStore(),
+  store,
   locks: webLocks,
   isAvailable: () => "indexedDB" in globalThis && "locks" in navigator,
   send: sendOperation,
@@ -55,7 +70,7 @@ export const outbox = createOutbox({
   },
   onQueued: () => void checkConnectivity(),
   onAdopted: ({ draft }) => {
-    if (draft) settleDraft(draft);
+    if (draft) settleAdoptedDraft(draft);
   },
   onResolved: ({ kind }, { localId, id }) => {
     const keyOf =

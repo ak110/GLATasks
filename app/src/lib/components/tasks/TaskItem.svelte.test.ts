@@ -149,7 +149,7 @@ describe("TaskItem", () => {
     });
 
     expect(
-      screen.getByRole("button", { name: "タスクを編集" }),
+      screen.getByRole("button", { name: "タスクを編集: テストタスク" }),
     ).toBeInTheDocument();
   });
 
@@ -166,7 +166,9 @@ describe("TaskItem", () => {
     });
 
     expect(screen.getByRole("checkbox")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "タスクを編集" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "タスクを編集: テストタスク" }),
+    ).toBeDisabled();
     expect(screen.getByTestId("task-drag-handle")).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -190,7 +192,9 @@ describe("TaskItem", () => {
     });
 
     expect(screen.getByRole("checkbox")).toBeEnabled();
-    expect(screen.getByRole("button", { name: "タスクを編集" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "タスクを編集: テストタスク" }),
+    ).toBeEnabled();
     expect(screen.getByTestId("task-item")).toHaveAttribute(
       "data-reorder-id",
       "1",

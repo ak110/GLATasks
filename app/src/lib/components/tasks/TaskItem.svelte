@@ -63,7 +63,7 @@
     const isCompleted = $derived(task.status === "completed");
     const isRunning = $derived(task.status === "running");
     const titleColorClass = $derived(taskTextColor(task.status));
-    const checkboxName = $derived(
+    const taskName = $derived(
         [task.title, ...task.notes.split("\n")]
             .map((line) => line.trim())
             .find((line) => line !== "") ?? "空のタスク",
@@ -133,7 +133,7 @@
     <input
         class="mt-1 {choiceInputClass}"
         type="checkbox"
-        aria-label={checkboxName}
+        aria-label={taskName}
         checked={isCompleted}
         indeterminate={isRunning}
         onclick={isLocked ? (event) => event.preventDefault() : undefined}
@@ -231,7 +231,7 @@
         <IconButton
             onclick={isLocked ? undefined : () => onEdit(task)}
             data-testid="task-edit-btn"
-            aria-label="タスクを編集"
+            aria-label={`タスクを編集: ${taskName}`}
             disabled={isLocked}
             title="編集"
         >
@@ -247,7 +247,7 @@
             <IconButton
                 onclick={() => (copyMenuOpen = !copyMenuOpen)}
                 data-testid="task-copy-btn"
-                aria-label="タスクをコピー"
+                aria-label={`タスクをコピー: ${taskName}`}
                 title="コピー"
             >
                 <Icon name="copy" />

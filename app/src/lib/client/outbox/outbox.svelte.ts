@@ -66,7 +66,7 @@ function withTimeout<T>(
 
 // pyfltr: allow-comment — 端末に操作を保存し、順に1件ずつ送る
 // pyfltr: allow-comment — 操作は送る前に保存し、成功か確定した拒否で消す。
-// pyfltr: allow-comment — 送信中にアプリが閉じても、操作ごとのロックが外れるため、次に開いた画面が未送信として送り直す。
+// pyfltr: allow-comment — 送信元のタブが閉じて操作のロックが外れたら、別のタブが未送信として送り直す。
 // pyfltr: allow-comment — サーバーは`requestId`で送り直しを見分ける。
 export function createOutbox(dependencies: OutboxDependencies) {
   const { store, locks } = dependencies;
@@ -124,8 +124,11 @@ export function createOutbox(dependencies: OutboxDependencies) {
   function schedule(): void {
     clearTimeout(retryTimer);
     if (currentUser === undefined) return;
-    if (!stored.some(({ state }) => state === "queued") && !settling.length)
+    if (!stored.some(({ state }) => state === "queued") && !settling.length) {
+      // pyfltr: allow-comment — 別タブが保存直後に閉じると通知も届かない。待機中も端末に残った操作を確認する。
+      retryTimer = setTimeout(() => void drain(), RETRY_MAX_MS);
       return;
+    }
     retryTimer = setTimeout(() => void drain(), retryDelay);
     retryDelay = Math.min(retryDelay * 2, RETRY_MAX_MS);
   }
@@ -348,7 +351,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
   }
 
   async function submit(
-    draft: SubmittedOperation,
+    draft: SubmittedOperation & { directOnly?: true },
     onStatusFailure?: (before: TaskSnapshot["status"]) => void,
   ): Promise<SubmitResult> {
     const operation: Operation = {
@@ -359,7 +362,10 @@ export function createOutbox(dependencies: OutboxDependencies) {
       state: "sending",
       attempts: 0,
     };
-    const persist = currentUser !== undefined && dependencies.isAvailable();
+    const persist =
+      !draft.directOnly &&
+      currentUser !== undefined &&
+      dependencies.isAvailable();
     directSends++;
     let result: SubmitResult | undefined;
     let settled: Promise<StatusRollback | undefined> | undefined;
@@ -464,7 +470,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
     start(userId: number): () => void {
       currentUser = userId;
       if (dependencies.isAvailable()) {
-        reload().then(kick, () => undefined);
+        reload().then(kick, schedule);
       }
       return () => {
         currentUser = undefined;

@@ -81,7 +81,11 @@ function createWorld() {
     return id;
   }
 
-  function openPage(userId = 1, overrides: Partial<OutboxDependencies> = {}) {
+  function openPage(
+    userId = 1,
+    overrides: Partial<OutboxDependencies> = {},
+    failRemove = false,
+  ) {
     const page = Symbol("page");
     let alive = true;
     const live = <T>(run: () => T): Promise<T> =>
@@ -126,7 +130,11 @@ function createWorld() {
           live(() =>
             operations.forEach((row) => rows.set(row.seq, prepare(row))),
           ),
-        remove: (seqs) => live(() => seqs.forEach((seq) => rows.delete(seq))),
+        remove: (seqs) =>
+          live(() => {
+            if (failRemove) throw new Error("削除失敗");
+            seqs.forEach((seq) => rows.delete(seq));
+          }),
         complete: (operation, resolved) =>
           live(() => {
             rows.delete(operation.seq);
@@ -240,6 +248,53 @@ describe("送り直しの順序と重複", () => {
 });
 
 describe("送信の開始と停止", () => {
+  it("共有の採番に失敗した追加は保存先が復旧しても別タブへ渡さない", async () => {
+    const world = createWorld();
+    const first = world.openPage();
+    const other = world.openPage();
+    world.outcomes.push("lostRequest");
+    await expect(
+      first.outbox.submit({ ...create(-1, "タブ内"), directOnly: true }),
+    ).rejects.toThrow("retry");
+    await settle();
+    expect(world.rows.size).toBe(0);
+    expect(world.server.order).toEqual([]);
+    first.stop();
+    other.stop();
+  });
+
+  it.each(["crashBefore", "crashAfter"] as const)(
+    "待機中の別タブが送信元の終了後に1件だけ反映する: %s",
+    async (outcome) => {
+      const world = createWorld();
+      const sender = world.openPage();
+      const other = world.openPage();
+      await vi.advanceTimersByTimeAsync(0);
+      world.outcomes.push(outcome);
+      void sender.outbox.submit(create(-1, "追加"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sender.isAlive()).toBe(false);
+      expect(world.rows.size).toBe(1);
+      await settle();
+      expect(world.server.order).toEqual(["追加"]);
+      expect(world.rows.size).toBe(0);
+      other.stop();
+    },
+  );
+
+  it("直接送信の成功後に削除できなかった操作を同じ要求IDで回収する", async () => {
+    const world = createWorld();
+    const first = world.openPage(1, {}, true);
+    const sending = first.outbox.submit(create(-1, "追加"));
+    await vi.advanceTimersByTimeAsync(0);
+    await sending;
+    expect(world.rows.size).toBe(1);
+    await settle();
+    expect(world.rows.size).toBe(0);
+    expect(world.server.order).toEqual(["追加"]);
+    first.stop();
+  });
+
   it("通信できる時は直接送り、操作を残さない", async () => {
     const { rows, server, openPage } = createWorld();
     const { outbox } = openPage();

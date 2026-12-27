@@ -7,8 +7,9 @@ import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
 // pyfltr: allow-comment — 利用者と`key`（画面と対象）ごとに分け、保存に成功した時と、書いた内容を元に戻した時に消す。
 // pyfltr: allow-comment — パスワードなどの秘密の値には使わない。
 
-type Stored = { base: unknown; value: unknown };
+type Stored = { revision?: string; base: unknown; value: unknown };
 export type DraftSubmission = {
+  revision?: string;
   key: string | undefined;
   value: string;
   // pyfltr: allow-comment — 残っている書きかけを戻さず、何も書かずに送った時は、その書きかけに触れない。
@@ -91,6 +92,16 @@ export function settleDraft({ key, value, untouched }: DraftSubmission): void {
   const rest = load(key);
   if (rest) save(key, { ...rest, base: JSON.parse(value) });
   for (const notify of mounted) notify(key, value, "saved", base);
+}
+
+// pyfltr: allow-comment — 送信済みの操作が端末に残っていても、同じ内容を新しく書いた下書きは消さない。
+export function settleAdoptedDraft(submission: DraftSubmission): void {
+  if (
+    submission.key &&
+    submission.revision &&
+    load(submission.key)?.revision === submission.revision
+  )
+    settleDraft(submission);
 }
 
 const requestId = ({ key, value }: DraftSubmission) => `${key}\n${value}`;
@@ -211,6 +222,7 @@ export function createDraft<T extends object>({
   // pyfltr: allow-comment — 保存先の書きかけを、この画面が消してよいか。開いた後に別のタブが残した書きかけは消さない。
   let owned = false;
   let persisted = false;
+  let revision: string | undefined;
   const current = $derived(JSON.stringify(read()));
   const dirty = $derived(
     session !== undefined &&
@@ -224,7 +236,9 @@ export function createDraft<T extends object>({
     if (dirty) {
       offered = false;
       owned = true;
+      revision = crypto.randomUUID();
       persisted = save(session.key, {
+        revision,
         base: parse(session.initial),
         value: parse(current),
       });
@@ -306,6 +320,7 @@ export function createDraft<T extends object>({
         show(parse(session.initial));
       else
         persisted = save(session.key, {
+          revision,
           base: parse(session.initial),
           value: parse(current),
         });
@@ -402,6 +417,7 @@ export function createDraft<T extends object>({
     submission(): DraftSubmission {
       return {
         key: session?.key,
+        revision,
         value: current,
         ...(offered && !dirty && { untouched: true }),
       };

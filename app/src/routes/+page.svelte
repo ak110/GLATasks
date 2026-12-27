@@ -31,13 +31,12 @@
     } from "#lib/client/tasks/task-form-types.ts";
     import type { TaskListItem } from "#lib/types.ts";
     import {
-        createTempTaskId,
         isTempTaskId,
         sortByTaskOrder,
         filterByList,
         type ActiveTasksCache,
     } from "#lib/client/tasks/task-cache.ts";
-    import { outbox } from "#lib/client/outbox/index.ts";
+    import { createLocalId, outbox } from "#lib/client/outbox/index.ts";
     import { taskBase } from "#lib/client/outbox/operations.ts";
     import { overlayTasks } from "#lib/client/outbox/overlay.ts";
     import { groupSearchResultsByList } from "#lib/client/search/search-grouping.ts";
@@ -298,14 +297,15 @@
         if (!text) return false;
         const listId = state.selectedListId;
         try {
+            const { localId, directOnly } = await createLocalId();
             const result = await createTaskMutation.mutateAsync({
-                localId: createTempTaskId(),
+                localId,
                 afterId: Math.max(
                     0,
                     ...(tasksQuery.data?.tasks ?? []).map(({ id }) => id),
                 ),
                 input: { listId, text, tags: data.tags, kind: data.kind },
-                queueable: data.attachments.length === 0,
+                queueable: !directOnly && data.attachments.length === 0,
                 draft: data.draft,
             });
             void uploadTaskAttachments(result.id, data.attachments);
