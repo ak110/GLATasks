@@ -34,12 +34,7 @@ export function overlayTasks(
 ): Overlay<TaskListItem> {
   const unsentIds = new Set<number>();
   const sentLocalIds = new Map<number, number>();
-  let rows = tasks.map((task) => {
-    const key = createdBy?.get(task.id);
-    return key !== undefined && key !== task._key
-      ? { ...task, _key: key }
-      : task;
-  });
+  let rows = [...tasks];
   for (const { operation, sentId } of visibleEntries(entries)) {
     let id: number;
     if (operation.kind === "task.create") {
@@ -54,7 +49,18 @@ export function overlayTasks(
     } else continue;
     if (sentId === undefined && operation.state === "queued") unsentIds.add(id);
   }
-  return { rows: hideUnconfirmedDuplicates(rows, createdBy), unsentIds };
+  const deduplicated = hideUnconfirmedDuplicates(rows, createdBy);
+  return {
+    rows: createdBy
+      ? deduplicated.map((task) => {
+          const key = createdBy.get(task.id);
+          return key !== undefined && key !== task._key
+            ? { ...task, _key: key }
+            : task;
+        })
+      : deduplicated,
+    unsentIds,
+  };
 }
 
 type RecordOperation = Extract<
