@@ -114,12 +114,23 @@
         () => `${state.selectedListId}:${state.archivePage}`,
     );
     const archivedTasksData = $derived(archivedTasksView.current);
+    const archivedPagingView = createLastValue(
+        () => archivedTasksQuery.data,
+        () => state.selectedListId,
+    );
+    const archivedPagingData = $derived(archivedPagingView.current);
     const searchResultsView = createLastValue(
         () => searchResultsQuery.data,
         () =>
             `${state.debouncedQuery}\0${state.showType}\0${state.selectedListId}\0${state.searchPage}`,
     );
     const searchResultsData = $derived(searchResultsView.current);
+    const searchPagingView = createLastValue(
+        () => searchResultsQuery.data,
+        () =>
+            `${state.debouncedQuery}\0${state.showType}\0${state.selectedListId}`,
+    );
+    const searchPagingData = $derived(searchPagingView.current);
     const taskOverlay = $derived(
         overlayTasks(
             activeTasksData?.tasks ?? [],
@@ -230,21 +241,26 @@
         )
             return undefined;
         const listId = state.selectedListId;
+        const disabled =
+            archivedTasksQuery.isFetching ||
+            restoreTaskMutation.isPending ||
+            reorderArchivePageMutation.isPending;
         return {
             previous: data.page > 0,
             next: (data.page + 1) * data.pageSize < data.total,
-            disabled:
-                archivedTasksQuery.isFetching ||
-                restoreTaskMutation.isPending ||
-                reorderArchivePageMutation.isPending,
-            restore: (taskId: number) =>
-                restoreTaskMutation.mutate({ listId, taskId }),
-            move: (taskId: number, kind: "previous" | "next") =>
+            disabled,
+            restore: (taskId: number) => {
+                if (disabled) return;
+                restoreTaskMutation.mutate({ listId, taskId });
+            },
+            move: (taskId: number, kind: "previous" | "next") => {
+                if (disabled) return;
                 reorderArchivePageMutation.mutate({
                     listId,
                     page: data.page,
                     change: { kind, taskId },
-                }),
+                });
+            },
         };
     });
     const searchResults = $derived(
@@ -794,9 +810,9 @@
             {/key}
         {/if}
         {#if isSearching}
-            {#if !waitingForSearch && searchResultsData}
+            {#if !waitingForSearch && searchPagingData}
                 <TaskPaging
-                    data={searchResultsData}
+                    data={{ ...searchPagingData, page: state.searchPage }}
                     onPage={(page) => {
                         state.searchPage = page;
                         document.querySelector("main")?.scrollTo({ top: 0 });
@@ -854,9 +870,9 @@
                 updatedTaskIds={state.updatedTaskIds}
                 unsentTaskIds={taskOverlay.unsentIds}
             />
-            {#if state.showType === "archived" && archivedTasksData}
+            {#if state.showType === "archived" && archivedPagingData}
                 <TaskPaging
-                    data={archivedTasksData}
+                    data={{ ...archivedPagingData, page: state.archivePage }}
                     onPage={(page) => {
                         state.archivePage = page;
                         state.taskList?.scrollToTop();

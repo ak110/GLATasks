@@ -126,7 +126,7 @@
                             <Button
                                 variant="secondary"
                                 aria-label={`完了済みのまま戻す: ${task.title || task.notes.slice(0, 40)}`}
-                                disabled={archivePageActions.disabled}
+                                busy={archivePageActions.disabled}
                                 onclick={() =>
                                     archivePageActions?.restore(task.id)}
                             >
@@ -136,7 +136,7 @@
                                 <Button
                                     variant="secondary"
                                     aria-label={`前のページの末尾へ移す: ${task.title}`}
-                                    disabled={archivePageActions.disabled}
+                                    busy={archivePageActions.disabled}
                                     onclick={() =>
                                         archivePageActions?.move(
                                             task.id,
@@ -150,7 +150,7 @@
                                 <Button
                                     variant="secondary"
                                     aria-label={`次のページの先頭へ移す: ${task.title}`}
-                                    disabled={archivePageActions.disabled}
+                                    busy={archivePageActions.disabled}
                                     onclick={() =>
                                         archivePageActions?.move(
                                             task.id,

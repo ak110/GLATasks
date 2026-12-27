@@ -34,16 +34,20 @@
     >
         <Button
             variant="secondary"
-            disabled={data.page === 0}
-            onclick={() => onPage(data.page - 1)}
+            busy={data.page === 0}
+            onclick={() => {
+                if (data.page > 0) onPage(data.page - 1);
+            }}
         >
             前のページ
         </Button>
         <span role="status">{data.page + 1} / {pageCount}</span>
         <Button
             variant="secondary"
-            disabled={data.page + 1 >= pageCount}
-            onclick={() => onPage(data.page + 1)}
+            busy={data.page + 1 >= pageCount}
+            onclick={() => {
+                if (data.page + 1 < pageCount) onPage(data.page + 1);
+            }}
         >
             次のページ
         </Button>
