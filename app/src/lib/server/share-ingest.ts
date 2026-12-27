@@ -10,7 +10,12 @@ export type FetchLike = (
 
 export type XPostRef = { screenName: string; id: string };
 
-export type XPostContent = { name: string; screenName: string; text: string };
+export type XPostContent = {
+  name: string;
+  screenName: string;
+  text: string;
+  isJapanese?: boolean;
+};
 
 export type ShareIngestOptions = {
   fetch: FetchLike;
@@ -142,6 +147,20 @@ const DEEPL_VERSION_WARNING =
   /older version of DeepL|ältere Version von DeepL|古いバージョンのDeepLを使用/iu;
 const JAPANESE_CHAR_PATTERN =
   /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+const KANA_CHAR_PATTERN = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const UNDETERMINED_LANGS = new Set(["und", "qme", "zxx", "qht", "qam", "art"]);
+
+function isJapaneseLanguage(
+  lang: string | undefined,
+  text: string,
+  fallbackPattern: RegExp,
+): boolean {
+  const normalized = lang?.trim().toLowerCase();
+  if (normalized && !UNDETERMINED_LANGS.has(normalized)) {
+    return normalized === "ja" || normalized.startsWith("ja-");
+  }
+  return fallbackPattern.test(text);
+}
 
 function leadingSentence(text: string): string {
   for (const match of text.matchAll(SENTENCE_END)) {
@@ -180,7 +199,11 @@ export function parseFxTwitter(
   const articleTitle = nonEmptyString(asRecord(tweet.article)?.title);
   const text = translation ?? original ?? articleTitle;
   if (!text) return undefined;
-  return { name, screenName, text };
+  const tweetLang = nonEmptyString(tweet.lang);
+  const isJapanese = translation
+    ? true
+    : isJapaneseLanguage(tweetLang, text, JAPANESE_CHAR_PATTERN);
+  return { name, screenName, text, isJapanese };
 }
 
 const HTML_ENTITIES: Record<string, string> = {
@@ -207,7 +230,7 @@ function decodeHtmlEntities(value: string): string {
 }
 
 const OEMBED_TRAILING_LINK =
-  /(?:\s*(?:https?:\/\/)?(?:t\.co|pic\.twitter\.com|pic\.x\.com)\/\S+)+$/iu;
+  /(?:\s*(?:https?:\/\/)?(?:t\.co|pic\.twitter\.com|pic\.x\.com)\/[A-Za-z0-9]+)+$/iu;
 
 export function parseOEmbed(
   body: unknown,
@@ -217,83 +240,87 @@ export function parseOEmbed(
   const name = nonEmptyString(root?.author_name);
   const html = nonEmptyString(root?.html);
   if (!name || !html) return undefined;
-  const paragraph = html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+  const paragraph = html.match(/<p\b([^>]*)>([\s\S]*?)<\/p>/i);
   if (!paragraph) return undefined;
+  const lang = paragraph[1].match(/\blang=["']([^"']+)["']/i)?.[1];
   const text = decodeHtmlEntities(
-    paragraph[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""),
+    paragraph[2].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""),
   )
     .replace(OEMBED_TRAILING_LINK, "")
     .trim();
   if (!text) return undefined;
-  return { name, screenName, text };
+  const isJapanese = isJapaneseLanguage(lang, text, KANA_CHAR_PATTERN);
+  return { name, screenName, text, isJapanese };
 }
 
+type SourceName = "oembed" | "fxtwitter";
+
 type SourceOutcome =
-  | { kind: "ready"; content: XPostContent }
-  | { kind: "fallback"; content: XPostContent }
+  | { kind: "ready"; source: SourceName; content: XPostContent }
+  | { kind: "fallback"; source: SourceName; content: XPostContent }
   | undefined;
 
+type SourceContext = {
+  fetch: FetchLike;
+  deeplApiKey?: string;
+  timeoutMs: number;
+  log: (message: string) => void;
+  signal: AbortSignal;
+  tryClaimDeepL: () => boolean;
+};
+
 async function finalizeSourceContent(
+  source: SourceName,
   content: XPostContent,
-  options: {
-    fetch: FetchLike;
-    deeplApiKey?: string;
-    timeoutMs: number;
-    log: (message: string) => void;
-    signal: AbortSignal;
-  },
+  context: SourceContext,
 ): Promise<SourceOutcome> {
-  if (JAPANESE_CHAR_PATTERN.test(content.text)) {
-    return { kind: "ready", content };
+  if (content.isJapanese ?? JAPANESE_CHAR_PATTERN.test(content.text)) {
+    return { kind: "ready", source, content };
   }
-  if (!options.deeplApiKey) {
-    return { kind: "fallback", content };
+  if (!context.deeplApiKey || !context.tryClaimDeepL()) {
+    return { kind: "fallback", source, content };
   }
   const translated = await translateWithDeepL(content.text, {
-    fetch: options.fetch,
-    apiKey: options.deeplApiKey,
-    timeoutMs: options.timeoutMs,
-    log: options.log,
-    signal: options.signal,
+    fetch: context.fetch,
+    apiKey: context.deeplApiKey,
+    timeoutMs: context.timeoutMs,
+    log: context.log,
+    signal: context.signal,
   });
-  if (options.signal.aborted) return undefined;
+  if (context.signal.aborted) return undefined;
   if (translated) {
-    return { kind: "ready", content: { ...content, text: translated } };
+    return {
+      kind: "ready",
+      source,
+      content: { ...content, text: translated, isJapanese: true },
+    };
   }
-  return { kind: "fallback", content };
+  return { kind: "fallback", source, content };
 }
 
 async function fetchFromOEmbed(
   post: XPostRef,
-  options: {
-    fetch: FetchLike;
-    deeplApiKey?: string;
-    timeoutMs: number;
-    log: (message: string) => void;
-    signal: AbortSignal;
-  },
+  context: SourceContext,
 ): Promise<SourceOutcome> {
   const canonical = `https://x.com/${post.screenName}/status/${post.id}`;
   const oembedUrl = `https://publish.x.com/oembed?url=${encodeURIComponent(canonical)}&omit_script=1`;
   try {
     const { status, body } = await fetchJson(
-      options.fetch,
+      context.fetch,
       oembedUrl,
-      options.timeoutMs,
-      { signal: options.signal },
+      context.timeoutMs,
+      { signal: context.signal },
     );
-    if (options.signal.aborted) return undefined;
+    if (context.signal.aborted) return undefined;
     const content =
       status === 200 ? parseOEmbed(body, post.screenName) : undefined;
-    if (content) return finalizeSourceContent(content, options);
-    options.log(
-      `X公式のoEmbedから投稿内容を取得できず、もう一方の取得結果で続行する（対応不要、HTTP ${status}）`,
+    if (content) return finalizeSourceContent("oembed", content, context);
+    context.log(
+      `X公式のoEmbedから投稿内容を取得できなかった（対応不要、HTTP ${status}）`,
     );
   } catch {
-    if (!options.signal.aborted) {
-      options.log(
-        `X公式のoEmbedの取得に失敗し、もう一方の取得結果で続行する（対応不要）`,
-      );
+    if (!context.signal.aborted) {
+      context.log(`X公式のoEmbedの取得に失敗した（対応不要）`);
     }
   }
   return undefined;
@@ -301,34 +328,26 @@ async function fetchFromOEmbed(
 
 async function fetchFromFxTwitter(
   post: XPostRef,
-  options: {
-    fetch: FetchLike;
-    deeplApiKey?: string;
-    timeoutMs: number;
-    log: (message: string) => void;
-    signal: AbortSignal;
-  },
+  context: SourceContext,
 ): Promise<SourceOutcome> {
   const fxUrl = `https://api.fxtwitter.com/${post.screenName}/status/${post.id}/ja`;
   try {
     const { status, body } = await fetchJson(
-      options.fetch,
+      context.fetch,
       fxUrl,
-      options.timeoutMs,
-      { signal: options.signal },
+      context.timeoutMs,
+      { signal: context.signal },
     );
-    if (options.signal.aborted) return undefined;
+    if (context.signal.aborted) return undefined;
     const content =
-      status === 200 ? parseFxTwitter(body, options.log) : undefined;
-    if (content) return finalizeSourceContent(content, options);
-    options.log(
-      `FxTwitter APIから投稿内容を取得できず、もう一方の取得結果で続行する（対応不要、HTTP ${status}）`,
+      status === 200 ? parseFxTwitter(body, context.log) : undefined;
+    if (content) return finalizeSourceContent("fxtwitter", content, context);
+    context.log(
+      `FxTwitter APIから投稿内容を取得できなかった（対応不要、HTTP ${status}）`,
     );
   } catch {
-    if (!options.signal.aborted) {
-      options.log(
-        `FxTwitter APIの取得に失敗し、もう一方の取得結果で続行する（対応不要）`,
-      );
+    if (!context.signal.aborted) {
+      context.log(`FxTwitter APIの取得に失敗した（対応不要）`);
     }
   }
   return undefined;
@@ -346,15 +365,21 @@ export async function fetchXPost(
   const timeoutMs = options.timeoutMs ?? X_FETCH_TIMEOUT_MS;
   const log = options.log ?? (() => {});
   const controller = new AbortController();
-  const sourceOptions = {
+  let deeplClaimed = false;
+  const context: SourceContext = {
     fetch: options.fetch,
     deeplApiKey: options.deeplApiKey,
     timeoutMs,
     log,
     signal: controller.signal,
+    tryClaimDeepL: () => {
+      if (deeplClaimed) return false;
+      deeplClaimed = true;
+      return true;
+    },
   };
 
-  let fallback: XPostContent | undefined;
+  let fallback: { source: SourceName; content: XPostContent } | undefined;
   let remaining = 2;
   let settled = false;
 
@@ -373,22 +398,25 @@ export async function fetchXPost(
             finish(outcome.content);
             return;
           }
-          if (outcome?.kind === "fallback" && !fallback) {
-            fallback = outcome.content;
+          if (
+            outcome?.kind === "fallback" &&
+            (!fallback || outcome.source === "fxtwitter")
+          ) {
+            fallback = { source: outcome.source, content: outcome.content };
           }
           remaining -= 1;
-          if (remaining === 0) finish(fallback);
+          if (remaining === 0) finish(fallback?.content);
         },
         () => {
           if (settled) return;
           remaining -= 1;
-          if (remaining === 0) finish(fallback);
+          if (remaining === 0) finish(fallback?.content);
         },
       );
     };
 
-    track(fetchFromOEmbed(post, sourceOptions));
-    track(fetchFromFxTwitter(post, sourceOptions));
+    track(fetchFromOEmbed(post, context));
+    track(fetchFromFxTwitter(post, context));
   });
 }
 
