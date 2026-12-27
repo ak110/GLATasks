@@ -44,16 +44,21 @@ export function subscribeMainSync(
     const oldCache = queryClient.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );
-    const oldRows = overlayTasks(
+    const keyOf = (t: { title: string; notes: string; status: string }) =>
+      `${t.title}\0${t.notes}\0${t.status}`;
+    const rawOldMap = new SvelteMap(
+      (oldCache?.tasks ?? []).map((t) => [t.id, keyOf(t)]),
+    );
+    const overlayRows = overlayTasks(
       oldCache?.tasks ?? [],
       outbox.entries,
       outbox.createdTasks,
     ).rows;
-    const oldMap = new SvelteMap(
-      oldRows.map((t) => [t.id, `${t.title}\0${t.notes}\0${t.status}`]),
+    const overlayOldMap = new SvelteMap(
+      overlayRows.map((t) => [t.id, keyOf(t)]),
     );
-    const oldByKey = new SvelteMap(
-      oldRows.map((t) => [t._key, `${t.title}\0${t.notes}\0${t.status}`]),
+    const overlayOldByKey = new SvelteMap(
+      overlayRows.map((t) => [t._key, keyOf(t)]),
     );
     await invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
     if (fromOwnTab) return;
@@ -61,14 +66,14 @@ export function subscribeMainSync(
       queryKeys.activeTasks,
     );
     for (const task of newCache?.tasks ?? []) {
+      const newKey = keyOf(task);
       const createdLocalId = outbox.createdTasks.get(task.id);
-      const oldKey =
-        oldMap.get(task.id) ??
-        (createdLocalId !== undefined
-          ? oldByKey.get(createdLocalId)
-          : undefined);
-      const newKey = `${task.title}\0${task.notes}\0${task.status}`;
-      if (oldKey === undefined || oldKey !== newKey) {
+      const matchesRaw = rawOldMap.get(task.id) === newKey;
+      const matchesOverlay =
+        overlayOldMap.get(task.id) === newKey ||
+        (createdLocalId !== undefined &&
+          overlayOldByKey.get(createdLocalId) === newKey);
+      if (!matchesRaw && !matchesOverlay) {
         state.updatedTaskIds.add(task.id);
       }
     }

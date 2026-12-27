@@ -25,7 +25,14 @@ describe("ActionMenu", () => {
     await fireEvent.keyDown(logout, { key: "Home" });
     expect(link).toHaveFocus();
 
-    await fireEvent.keyDown(document, { key: "Escape" });
+    await fireEvent.keyDown(link, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveFocus();
+
+    await fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    trigger.focus();
+    await fireEvent.keyDown(trigger, { key: "Escape" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(trigger).toHaveFocus();
 

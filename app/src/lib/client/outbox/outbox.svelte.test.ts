@@ -503,6 +503,58 @@ describe("送信の開始と停止", () => {
     await settle();
     expect(outbox.entries).toEqual([]);
   });
+
+  it("タスクと記録の取り直し待ちが混在しても、表示中の種類だけを取り直し完了で外す", async () => {
+    let taskFresh = true;
+    let recordFresh = false;
+    let failFirstRecord = true;
+    const { openPage } = createWorld();
+    const { outbox, stop } = openPage(1, {
+      send: async (operation, target) => {
+        if (operation.kind === "record.create") {
+          if (failFirstRecord) {
+            failFirstRecord = false;
+            throw new Rejection("retry");
+          }
+          return 200;
+        }
+        return target > 0 ? target : 100;
+      },
+      refresh: async (operations) =>
+        operations.every(({ kind }) =>
+          kind.startsWith("task.") ? taskFresh : recordFresh,
+        ),
+    });
+    await outbox.submit({
+      kind: "record.create",
+      localId: -1,
+      input: {
+        consumedAt: "2026/08/01 12:00",
+        itemId: 1,
+        quantity: 1,
+        tzOffsetMinutes: 540,
+      },
+      view: { itemName: "食品", itemKcal: 120 },
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(outbox.entries).toHaveLength(1);
+    expect(outbox.entries[0].operation.kind).toBe("record.create");
+
+    await outbox.submit(update(7, "タスク更新"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outbox.entries.map(({ operation }) => operation.kind)).toEqual([
+      "record.create",
+    ]);
+
+    taskFresh = false;
+    recordFresh = true;
+    await outbox.submit(update(7, "次のタスク更新"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outbox.entries.map(({ operation }) => operation.kind)).toEqual([
+      "task.update",
+    ]);
+    stop();
+  });
 });
 
 describe("送れなかった操作", () => {

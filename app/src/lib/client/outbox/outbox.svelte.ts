@@ -231,8 +231,23 @@ export function createOutbox(dependencies: OutboxDependencies) {
   async function settle(): Promise<void> {
     const sent = settling;
     if (sent.length === 0) return;
-    if (await dependencies.refresh(sent.map(({ operation }) => operation)))
-      settling = settling.filter((entry) => !sent.includes(entry));
+    const groups = [
+      sent.filter(({ operation }) => operation.kind.startsWith("task.")),
+      sent.filter(({ operation }) => operation.kind.startsWith("record.")),
+    ].filter((group) => group.length > 0);
+    const done = new SvelteSet<OutboxEntry>();
+    await Promise.all(
+      groups.map(async (group) => {
+        if (
+          await dependencies.refresh(group.map(({ operation }) => operation))
+        ) {
+          for (const entry of group) done.add(entry);
+        }
+      }),
+    );
+    if (done.size > 0) {
+      settling = settling.filter((entry) => !done.has(entry));
+    }
   }
 
   async function drain(): Promise<void> {

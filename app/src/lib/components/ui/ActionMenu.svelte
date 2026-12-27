@@ -126,6 +126,12 @@
         if (!open) return;
         if (event.key === "Escape") {
             event.stopPropagation();
+            if (!supportsPopover) {
+                event.preventDefault();
+                open = false;
+                fallbackStyle = "";
+                triggerButton()?.focus();
+            }
             return;
         }
         if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
@@ -182,25 +188,16 @@
         }
     });
 
-    // pyfltr: allow-comment — Popover API 未実装環境（DOM テストなど）だけで外側クリックと Escape を補う。
+    // pyfltr: allow-comment — Popover API 未実装環境（DOM テストなど）だけで外側クリックを補う。
     $effect(() => {
         if (supportsPopover || !open) return;
         const onMouseDown = (event: MouseEvent) => {
             if (event.target instanceof Node && !rootEl?.contains(event.target))
                 open = false;
         };
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            open = false;
-            triggerButton()?.focus();
-        };
         document.addEventListener("mousedown", onMouseDown);
-        document.addEventListener("keydown", onKeyDown);
         return () => {
             document.removeEventListener("mousedown", onMouseDown);
-            document.removeEventListener("keydown", onKeyDown);
         };
     });
 </script>

@@ -74,7 +74,7 @@
     <form
         bind:this={addForm}
         data-draft
-        class="mb-4 grid gap-2 {addGridClass}"
+        class="mb-4 grid items-start gap-2 {addGridClass}"
         onsubmit={onSubmit}
     >
         {#each fields as field (field.id)}
