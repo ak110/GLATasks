@@ -78,19 +78,8 @@
         onsubmit={onSubmit}
     >
         {#each fields as field (field.id)}
-            <div class="min-w-0">
-                <label class="sr-only" for={field.id}>{field.label}</label>
-                {@render field.input()}
-                {#if field.error}
-                    <p
-                        id={field.errorId}
-                        role="alert"
-                        class="mt-1 {errorTextClass}"
-                    >
-                        {field.error}
-                    </p>
-                {/if}
-            </div>
+            <label class="sr-only" for={field.id}>{field.label}</label>
+            {@render field.input()}
         {/each}
         {@render datalist?.()}
         <div class="flex items-start gap-2">
@@ -101,6 +90,17 @@
                 <Button onclick={onDiscardAdd} variant="secondary">取消</Button>
             {/if}
         </div>
+        {#each fields as field (field.id)}
+            {#if field.error}
+                <p
+                    id={field.errorId}
+                    role="alert"
+                    class="sm:col-span-4 {errorTextClass}"
+                >
+                    {field.error}
+                </p>
+            {/if}
+        {/each}
         {#if addAfter}
             <div class="sm:col-span-4">
                 {@render addAfter()}

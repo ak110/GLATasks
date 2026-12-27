@@ -231,7 +231,7 @@
         role="menu"
         aria-label={menuLabel}
         data-menu-frame
-        data-testid={menuTestId}
+        data-testid={open ? menuTestId : undefined}
         style="{menuAnchorStyle} {fallbackStyle}"
         class="{menuFrameClass} {menuClass}"
         ontoggle={handleToggle}

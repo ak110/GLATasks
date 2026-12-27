@@ -1669,3 +1669,70 @@ for (const width of [390, 320]) {
     }
   });
 }
+
+test("SSEが再接続しても、1日目標の入力と集計が消えない", async ({
+  browser,
+}) => {
+  const { context, page } = await openCaloriesAsNewUser(browser);
+  try {
+    const goal = page.locator("#calorie-goal");
+    await expect(page.getByTestId("calorie-summary-1")).toBeVisible();
+    await goal.fill("1850");
+
+    let disconnected = false;
+    await page.route("**/api/events**", async (route) => {
+      if (!disconnected) {
+        disconnected = true;
+        await route.abort("failed");
+        return;
+      }
+      await route.continue();
+    });
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await expect(page.getByTestId("calorie-summary-1")).toBeVisible();
+    await expect(goal).toHaveValue("1850");
+  } finally {
+    await context.close();
+  }
+});
+
+test("長い一覧の最後の行でメニューを開いてもスクロール位置が変わらず全項目が画面内で押せる", async ({
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const { context, page } = await openCaloriesAsNewUser(browser, {
+    viewport: { width: 1280, height: 720 },
+  });
+  try {
+    await addItem(page, "ごはん", "120");
+    await bulkCreate(page, "ごはん", 25, 1);
+    const rows = page.getByTestId("calorie-record-row");
+    await expect(rows).toHaveCount(25);
+
+    const scrollArea = page.getByTestId("page-scroll-area");
+    const lastButton = rows.last().getByTestId("calorie-record-menu-btn");
+    await lastButton.scrollIntoViewIfNeeded();
+    const beforeScroll = await scrollArea.evaluate((el) => el.scrollTop);
+
+    await lastButton.click();
+    const menu = page.getByTestId("calorie-record-menu");
+    await expect(menu).toBeVisible();
+
+    const afterScroll = await scrollArea.evaluate((el) => el.scrollTop);
+    expect(Math.abs(afterScroll - beforeScroll)).toBeLessThanOrEqual(1);
+
+    const box = await requireBoundingBox(menu);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(720);
+
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(lastButton).toBeFocused();
+  } finally {
+    await context.close();
+  }
+});
