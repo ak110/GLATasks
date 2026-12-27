@@ -410,7 +410,7 @@ export const ListCalorieRecordsSchema = z.object({
     .max(MAX_CALORIE_WINDOW_OFFSET)
     .default(0)
     .describe(
-      "取得する30日単位の期間。0 は今日までの30日、1 はその前の30日（0～120）。期間は現地時刻の0時で区切る。省略時は 0",
+      "取得する30日単位の期間。0 は今日までの30日と未来の日時の記録、1 はその前の30日（0～120）。期間は現地時刻の0時で区切る。省略時は 0",
     ),
   timeZone: DeviceTimeZoneFields.timeZone.describe(
     "端末の地域名。例: America/New_York",

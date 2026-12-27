@@ -332,6 +332,36 @@ describe("overlayRecords", () => {
       ).rows,
     ).toEqual([]);
   });
+  it("今日より後の未送信の記録は、最新の期間だけに先頭から表示する", () => {
+    const entries = [
+      {
+        operation: operation({
+          kind: "record.create",
+          localId: -5,
+          input: {
+            consumedAt: "2026/01/12 01:00",
+            itemId: 2,
+            quantity: 1,
+            tzOffsetMinutes: 540,
+          },
+          view,
+        }),
+      },
+    ];
+    expect(
+      overlayRecords([record], entries, {
+        ...window,
+        period: { startDate: "2025/12/12", endDate: "2026/01/10" },
+      }).rows.map(({ id }) => id),
+    ).toEqual([-5, 1]);
+    expect(
+      overlayRecords([], entries, {
+        ...window,
+        offset: 1,
+        period: { startDate: "2025/11/12", endDate: "2025/12/11" },
+      }).rows,
+    ).toEqual([]);
+  });
 });
 
 describe("別の端末で変えた今の内容", () => {

@@ -119,7 +119,11 @@ export function overlayRecords(
     } else continue;
     const row = toRecordRow(operation, id);
     const consumedAt = new Date(row.consumedAt);
-    if (consumedAt >= start && consumedAt < endExclusive) rows.push(row);
+    if (
+      consumedAt >= start &&
+      (window.offset === 0 || consumedAt < endExclusive)
+    )
+      rows.push(row);
     if (sentId === undefined) unsentIds.add(id);
   }
   if (rows.length !== records.length || unsentIds.size > 0)

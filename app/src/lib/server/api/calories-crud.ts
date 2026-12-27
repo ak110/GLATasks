@@ -189,12 +189,13 @@ export function ownRecordCondition(userId: number) {
 
 async function selectRecords(
   userId: number,
-  range?: { start: Date; endExclusive: Date },
+  range?: { start: Date; endExclusive?: Date },
 ) {
   const rangeCondition = range
     ? and(
         gte(calorieRecords.consumed_at, range.start),
-        lt(calorieRecords.consumed_at, range.endExclusive),
+        range.endExclusive &&
+          lt(calorieRecords.consumed_at, range.endExclusive),
       )
     : undefined;
   const rows = await getDb()
@@ -226,7 +227,10 @@ export async function getCalorieRecords(
 ) {
   const range = calculateWindow(input.windowOffset, input, now);
   return {
-    records: await selectRecords(userId, range),
+    records: await selectRecords(userId, {
+      start: range.start,
+      endExclusive: input.windowOffset === 0 ? undefined : range.endExclusive,
+    }),
     windowOffset: input.windowOffset,
     range,
   };

@@ -7,6 +7,7 @@ import {
   bulkCreate,
   bulkCreateBetween,
   addRecordNow,
+  openRecordMenu,
 } from "./helpers/calorie-page";
 test.describe("calories achievement", () => {
   test("目標内の日が続くと達成状況を表示する", async ({ browser }) => {
@@ -199,6 +200,44 @@ test.describe("calories achievement", () => {
       await expect(remaining).toHaveText("今日はあと 0 kcal");
       await page.setViewportSize({ width: 320, height: 800 });
       await expect(remaining).toBeInViewport();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("明後日の食事を先に記録すると、食べた時点の集計と一覧の先頭の記録を確かめられ、削除で元に戻る", async ({
+    browser,
+  }) => {
+    const { context, page } = await openCaloriesAsNewUser(browser);
+    try {
+      const remaining = page.getByTestId("calorie-achievement-remaining");
+      const rows = page.getByTestId("calorie-record-row");
+      await page.locator("#calorie-record-quantity").fill("300");
+      await addRecordNow(page, "今の食事");
+      await expect(remaining).toHaveText("今日はあと 1,315 kcal");
+
+      await page
+        .locator("#calorie-record-datetime")
+        .fill(`${confirmedDay(-2).replaceAll("-", "/")} 12:00`);
+      await page.locator("#calorie-record-quantity").fill("700");
+      await addRecordNow(page, "予定の食事");
+      await expect(remaining).toHaveText("今日はあと 915 kcal");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first()).toContainText("予定の食事");
+
+      await openRecordMenu(rows.first());
+      await rows.first().getByRole("menuitem", { name: "削除" }).click();
+      const deleted = waitForSuccessfulMutationResponse(
+        page,
+        "calories.deleteRecord",
+      );
+      await page
+        .getByRole("dialog", { name: "記録の削除" })
+        .getByRole("button", { name: "削除", exact: true })
+        .click();
+      await deleted;
+      await expect(remaining).toHaveText("今日はあと 1,315 kcal");
+      await expect(rows).toHaveCount(1);
     } finally {
       await context.close();
     }

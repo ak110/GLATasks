@@ -288,12 +288,13 @@ describeDb("カロリー計算API", () => {
       expect(await list(1)).toEqual([1]);
     },
   );
-  it("30日窓を端点込みで分割し、全記録取得は窓外も含める", async () => {
+  it("30日窓を端点込みで分割し、最新の窓だけに未来の記録を含め、全記録取得は窓外も含める", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);
     await createCalorieItem(userId, { name: "食品", kcal: 10, note: "" });
     const [item] = await getCalorieItems(userId);
     for (const consumedAt of [
+      "2026/09/02 01:00",
       "2026/09/01 00:00",
       "2026/08/03 00:00",
       "2026/08/02 23:59",
@@ -322,13 +323,14 @@ describeDb("カロリー計算API", () => {
     });
     expect(previous.range.endExclusive).toEqual(first.range.start);
     expect(first.records.map((record) => record.consumedAt)).toEqual([
+      "2026-09-02T01:00:00.000Z",
       "2026-09-01T00:00:00.000Z",
       "2026-08-03T00:00:00.000Z",
     ]);
     expect(previous.records.map((record) => record.consumedAt)).toEqual([
       "2026-08-02T23:59:00.000Z",
     ]);
-    expect(await getAllCalorieRecords(userId)).toHaveLength(3);
+    expect(await getAllCalorieRecords(userId)).toHaveLength(4);
   });
 
   it("期間の境界ちょうどの記録を平均へ含める", async () => {
@@ -360,32 +362,52 @@ describeDb("カロリー計算API", () => {
     ]);
   });
 
-  it("現在時刻ちょうどの記録は集計へ含め、直後の記録はペース・平均・今日の残量のいずれにも含めない", async () => {
+  it("未来の記録があれば、最も未来の自分の記録の日時を基準に集計する", async () => {
     const userId = await createFixtureUser();
-    userIds.push(userId);
-    await createCalorieItem(userId, { name: "食品", kcal: 100, note: "" });
-    const [item] = await getCalorieItems(userId);
-    for (const [consumedAt, quantity] of [
-      ["2026/09/01 12:00", 1],
-      ["2026/09/01 12:01", 10],
-    ] as const) {
-      await createCalorieRecord(userId, {
+    const otherUserId = await createFixtureUser();
+    userIds.push(userId, otherUserId);
+    const add = (owner: number, consumedAt: string, quantity: number) =>
+      createCalorieRecord(owner, {
         consumedAt,
-        itemId: item.id,
+        temporaryName: "食事",
         quantity,
         tzOffsetMinutes: 0,
       });
-    }
+    const now = new Date("2026-09-01T12:00:00.000Z");
+    const summarize = async () => {
+      const { periods, achievement } = await getCalorieSummary(userId, 0, now);
+      return {
+        kcal: periods.map((period) => period.dailyKcal),
+        remaining: achievement.todayRemainingKcal,
+        latestDay: achievement.days.at(-1)?.date,
+      };
+    };
+    await add(otherUserId, "2026/09/10 12:00", 900);
+    await add(userId, "2026/09/01 12:00", 700);
+    const current = {
+      kcal: [700, 100, 25],
+      remaining: 915,
+      latestDay: "2026/08/31",
+    };
+    expect(await summarize()).toEqual(current);
 
-    const summary = await getCalorieSummary(
-      userId,
-      0,
-      new Date("2026-09-01T12:00:00.000Z"),
-    );
-    expect(summary.periods.map((period) => period.dailyKcal)).toEqual([
-      100, 14, 4,
-    ]);
-    expect(summary.achievement.todayRemainingKcal).toBe(1515);
+    await add(userId, "2026/09/01 18:00", 700);
+    expect(await summarize()).toEqual({
+      kcal: [1245, 200, 50],
+      remaining: 215,
+      latestDay: "2026/08/31",
+    });
+
+    await add(userId, "2026/09/02 12:00", 280);
+    expect(await summarize()).toEqual({
+      kcal: [868, 240, 60],
+      remaining: 1335,
+      latestDay: "2026/09/01",
+    });
+
+    for (const record of (await getAllCalorieRecords(userId)).slice(0, 2))
+      await deleteCalorieRecord(userId, record.id);
+    expect(await summarize()).toEqual(current);
   });
 
   it("未知品目を含む記録CSVは1行も反映しない", async () => {

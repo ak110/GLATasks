@@ -48,7 +48,7 @@ Streamable HTTPとOAuth認証を使用する。
 | `timers.stop` | 実行中のタイマーを残り0秒の満了状態にして止める |
 | `timers.reorder` | タイマーの並び順を変更する |
 | `calories.summary` | カロリー摂取の1日当たりペース・7日間平均・28日間平均・目標の達成状況を取得する |
-| `calories.listRecords` | カロリー摂取記録を新しい順に30日単位で取得する。今日までの30日や、それ以前の期間を選べる |
+| `calories.listRecords` | カロリー摂取記録を新しい順に30日単位で取得する。今日までの30日（未来の日時の記録も含む）や、それ以前の期間を選べる |
 | `calories.listItems` | 登録した食品などの品目について、名前・1個当たりのkcal・備考を取得する |
 | `users.getPreferences` | 新規タイマーの既定値とカロリー目標値を取得する |
 | `users.updatePreferences` | 新規タイマーの既定値とカロリー目標値のうち、指定した項目を変更する |

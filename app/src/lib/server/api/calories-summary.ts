@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lte } from "drizzle-orm";
 import {
   calculateCalorieSummary,
   calorieSummaryStart,
@@ -15,7 +15,15 @@ export async function getCalorieSummary(
   tzOffsetMinutes: number,
   now = new Date(),
 ) {
-  const start = calorieSummaryStart(now, tzOffsetMinutes);
+  const [latestFutureRecord] = await getDb()
+    .select({ consumedAt: calorieRecords.consumed_at })
+    .from(calorieRecords)
+    .leftJoin(calorieItems, eq(calorieItems.id, calorieRecords.item_id))
+    .where(and(ownRecordCondition(userId), gt(calorieRecords.consumed_at, now)))
+    .orderBy(desc(calorieRecords.consumed_at))
+    .limit(1);
+  const baseTime = latestFutureRecord?.consumedAt ?? now;
+  const start = calorieSummaryStart(baseTime, tzOffsetMinutes);
   const recordRows = await getDb()
     .select({
       consumedAt: calorieRecords.consumed_at,
@@ -29,7 +37,7 @@ export async function getCalorieSummary(
       and(
         ownRecordCondition(userId),
         gte(calorieRecords.consumed_at, start),
-        lte(calorieRecords.consumed_at, now),
+        lte(calorieRecords.consumed_at, baseTime),
       ),
     );
   const rows = recordRows.map((row) => ({
@@ -48,7 +56,7 @@ export async function getCalorieSummary(
     rows,
     firstRecord?.consumedAt,
     goal,
-    now,
+    baseTime,
     tzOffsetMinutes,
   );
 }
