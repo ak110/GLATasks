@@ -2,6 +2,7 @@ import { type QueryClient, QueryObserver } from "@tanstack/svelte-query";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { queryClient } from "./query-client.ts";
 import { activeTasksOptions, queryKeys } from "./query-options.ts";
+import { refetchFull } from "./query-refetch.ts";
 import { invalidateEventQueries } from "./query-sync.ts";
 import { CONNECTIVITY_RECOVERED_EVENT } from "./sse/connection-recovery.svelte.ts";
 
@@ -53,17 +54,30 @@ const TARGETS: readonly Target[] = [
         const version = await fetchVersion();
         return {
           mode: "full",
-          tasks: [],
+          tasks: [
+            {
+              id: 1,
+              listId: 1,
+              title: String(version),
+              notes: "",
+              status: "active",
+              kind: "normal",
+              tags: [],
+              sortOrder: 0,
+              updated: new Date(version * 1000).toISOString(),
+              attachments: [],
+            },
+          ],
           serverTime: new Date(version * 1000).toISOString(),
         };
       });
       return new QueryObserver(client, activeTasksOptions(client));
     },
-    versionOf: (data) =>
-      data === undefined
-        ? undefined
-        : new Date((data as { serverTime: string }).serverTime).getTime() /
-          1000,
+    versionOf: (data) => {
+      if (data === undefined) return undefined;
+      const tasks = (data as { tasks: { title: string }[] }).tasks;
+      return tasks.length > 0 ? Number(tasks[0].title) : undefined;
+    },
   },
   {
     name: "リスト一覧（既定のstaleTime）",
@@ -141,7 +155,7 @@ async function runCase(
           void invalidateEventQueries(queryClient, "tasks:updated");
         } else if (operation === "reconnect") {
           server++;
-          void queryClient.resetQueries();
+          void refetchFull(queryClient);
         } else {
           server++;
           window.dispatchEvent(new Event(CONNECTIVITY_RECOVERED_EVENT));
@@ -188,11 +202,17 @@ async function exploreSchedules(
     const shownVersions = result.shown.filter(
       (version): version is number => version !== undefined,
     );
+    const firstDefined = result.shown.findIndex(
+      (version) => version !== undefined,
+    );
+    const dropped =
+      firstDefined !== -1 &&
+      result.shown.slice(firstDefined).some((version) => version === undefined);
     const regressed = shownVersions.some(
       (version, index) => index > 0 && version < shownVersions[index - 1],
     );
     const last = result.shown.at(-1);
-    if (regressed || last !== result.latest) {
+    if (dropped || regressed || last !== result.latest) {
       failures.push(
         `${describeSteps(operations, result.steps)}: 表示の推移v${result.shown.join(",v")} 最新v${result.latest}`,
       );

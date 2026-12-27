@@ -257,5 +257,9 @@ describe("書き込み中のタスクと基準時刻の巻き戻し", () => {
     expect(rewindServerTime(undefined, "2024-01-01T00:00:30.000Z")).toBe(
       undefined,
     );
+    const fullPending: ActiveTasksCache = { tasks: [], serverTime: undefined };
+    expect(rewindServerTime(fullPending, "2023-12-31T23:59:00.000Z")).toBe(
+      fullPending,
+    );
   });
 });

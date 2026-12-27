@@ -110,6 +110,13 @@
     });
 
     const userId = $derived(data.recovery_user_id);
+    let cachedUserId: number | undefined;
+    $effect.pre(() => {
+        if (cachedUserId !== undefined && cachedUserId !== userId) {
+            queryClient.clear();
+        }
+        cachedUserId = userId;
+    });
     $effect(() => {
         setPageUser(userId ?? null);
         if (userId !== undefined) return startOutbox(userId);

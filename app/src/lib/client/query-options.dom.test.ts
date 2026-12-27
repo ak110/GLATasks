@@ -7,6 +7,7 @@ import {
   searchOptions,
   timersOptions,
 } from "./query-options.ts";
+import { refetchFull } from "./query-refetch.ts";
 import { eventQueryKeys, invalidateEventQueries } from "./query-sync.ts";
 import { getServerOffset } from "./timers/time-sync.ts";
 
@@ -27,25 +28,104 @@ vi.mock("#lib/client/sse/sse-subscribe.ts", () => ({
 afterEach(() => vi.restoreAllMocks());
 
 describe("クエリーの取得と同期", () => {
-  it("接続復旧のリセット後は以前の差分カーソルを送らず全件取得する", async () => {
+  it("接続復旧の全件取り直しはデータを残したまま差分カーソルを外し、消えた行を除く", async () => {
     const client = new QueryClient();
+    const existing = {
+      _key: 1,
+      id: 1,
+      listId: 1,
+      title: "残る",
+      notes: "",
+      status: "active" as const,
+      kind: "normal" as const,
+      tags: [],
+      sortOrder: 0,
+      updated: "2026-01-01T00:00:00.000Z",
+      attachments: [],
+    };
+    const deleted = { ...existing, _key: 2, id: 2, title: "切断中に削除" };
     client.setQueryData(queryKeys.activeTasks, {
-      tasks: [],
+      tasks: [existing, deleted],
       serverTime: "2026-01-01T00:00:00.000Z",
     });
     listActiveTasks.mockResolvedValue({
       mode: "full",
-      tasks: [],
+      tasks: [existing],
       serverTime: "2026-01-02T00:00:00.000Z",
     });
-    await client.resetQueries();
+    await refetchFull(client);
+    expect(
+      client.getQueryData<{ tasks: unknown[]; serverTime?: string }>(
+        queryKeys.activeTasks,
+      ),
+    ).toEqual({
+      tasks: [existing, deleted],
+      serverTime: undefined,
+    });
     await client.fetchQuery(activeTasksOptions(client));
     expect(listActiveTasks).toHaveBeenCalledWith({ since: undefined });
     expect(client.getQueryData(queryKeys.activeTasks)).toEqual({
-      tasks: [],
+      tasks: [existing],
       serverTime: "2026-01-02T00:00:00.000Z",
     });
     client.clear();
+  });
+
+  it("進行中の差分取得に全件取り直しが割り込んでも古い差分応答で起点が戻らない", async () => {
+    const client = new QueryClient();
+    const existing = {
+      _key: 1,
+      id: 1,
+      listId: 1,
+      title: "残る",
+      notes: "",
+      status: "active" as const,
+      kind: "normal" as const,
+      tags: [],
+      sortOrder: 0,
+      updated: "2026-01-01T00:00:00.000Z",
+      attachments: [],
+    };
+    const deleted = { ...existing, _key: 2, id: 2, title: "切断中に削除" };
+    client.setQueryData(queryKeys.activeTasks, {
+      tasks: [existing, deleted],
+      serverTime: "2026-01-01T00:00:00.000Z",
+    });
+    const deltaGate = Promise.withResolvers<unknown>();
+    listActiveTasks
+      .mockReturnValueOnce(deltaGate.promise)
+      .mockResolvedValueOnce({
+        mode: "full",
+        tasks: [existing],
+        serverTime: "2026-01-02T00:00:00.000Z",
+      });
+    const observer = new QueryObserver(client, activeTasksOptions(client));
+    const unsubscribe = observer.subscribe(() => undefined);
+    try {
+      void client.invalidateQueries({ queryKey: queryKeys.activeTasks });
+      await Promise.resolve();
+      await refetchFull(client);
+      deltaGate.resolve({
+        mode: "delta",
+        tasks: [],
+        serverTime: "2026-01-01T12:00:00.000Z",
+      });
+      await vi.waitFor(() =>
+        expect(client.getQueryData(queryKeys.activeTasks)).toEqual({
+          tasks: [existing],
+          serverTime: "2026-01-02T00:00:00.000Z",
+        }),
+      );
+      expect(listActiveTasks).toHaveBeenNthCalledWith(2, { since: undefined });
+    } finally {
+      deltaGate.resolve({
+        mode: "delta",
+        tasks: [],
+        serverTime: "2026-01-01T12:00:00.000Z",
+      });
+      unsubscribe();
+      client.clear();
+    }
   });
 
   it("すべてに広げた時は全件を取り直し、元の表示に戻っても同じ範囲の差分を重ねる", async () => {

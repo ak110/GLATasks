@@ -1,6 +1,7 @@
 import { setServerOffset } from "#lib/client/timers/time-sync.ts";
 
 import type { QueryClient } from "@tanstack/svelte-query";
+import { refetchFull } from "#lib/client/query-refetch.ts";
 import { SSE_EVENTS, type SseEventName } from "#lib/sse-events.ts";
 import { debugLog } from "#lib/client/debug-log.ts";
 
@@ -42,10 +43,7 @@ export function connect(queryClient: QueryClient): void {
   const es = new EventSource(url);
   eventSource = es;
 
-  // 接続確立時の処理:
-  // 1. サーバー時刻から暫定オフセットを設定 (tRPC レスポンスの RTT/2 補正値で上書きされる)
-  // 2. 全クエリーをリセットし、差分カーソルを破棄して切断中の変更を全件取り直す
-  //    (EventSource は自動再接続するため、再接続時もこのハンドラが再発火する)
+  // pyfltr: allow-comment — EventSource の自動再接続時も connected が再発火するため、取得済みのデータを残したまま差分カーソルを外して全件を取り直す。
   es.addEventListener(SSE_EVENTS.connected, (e: MessageEvent) => {
     debugLog("sse", "connected", { lastEventId: e.lastEventId });
     touchReceived();
@@ -54,14 +52,14 @@ export function connect(queryClient: QueryClient): void {
     if (serverMs) {
       setServerOffset(serverMs - Date.now());
     }
-    void queryClient.resetQueries();
+    void refetchFull(queryClient);
   });
 
   es.addEventListener(SSE_EVENTS.reset, () => {
     debugLog("sse", "reset");
     touchReceived();
     lastEventId = null;
-    void queryClient.resetQueries();
+    void refetchFull(queryClient);
   });
 
   es.addEventListener(SSE_EVENTS.heartbeat, () => {

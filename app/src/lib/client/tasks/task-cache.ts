@@ -4,7 +4,9 @@ import { getHeadSortOrder } from "#lib/task-order.ts";
 import { splitNotes, splitTitle } from "#lib/text-split.ts";
 import type { RouterInputs } from "#lib/client/trpc.ts";
 
-export type ActiveTasksCache = Pick<GetActiveTasksResult, "serverTime"> & {
+export type ActiveTasksCache = Partial<
+  Pick<GetActiveTasksResult, "serverTime">
+> & {
   tasks: TaskListItem[];
   archiveListId?: number;
 };
@@ -41,7 +43,13 @@ export function rewindServerTime(
   cache: ActiveTasksCache | undefined,
   to: string,
 ): ActiveTasksCache | undefined {
-  if (!cache || Date.parse(to) >= Date.parse(cache.serverTime)) return cache;
+  if (
+    !cache ||
+    cache.serverTime === undefined ||
+    Date.parse(to) >= Date.parse(cache.serverTime)
+  ) {
+    return cache;
+  }
   return { ...cache, serverTime: to };
 }
 

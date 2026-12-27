@@ -1,4 +1,4 @@
-// pyfltr: allow-comment — 接続し直すと全クエリーのデータが一度なくなる。その間も画面の部品を外さず、入力中の内容を保つために、直前の値を返す。
+// pyfltr: allow-comment — 期間やページの切り替えで次のクエリーを取得する間も、画面の部品を外さず直前の値を返す。
 export function createLastValue<T>(
   read: () => T | undefined,
   key?: () => unknown,

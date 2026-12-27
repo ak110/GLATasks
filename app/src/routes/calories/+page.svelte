@@ -289,10 +289,8 @@
         onSuccess: invalidateCalories,
     }));
 
-    const itemsView = createLastValue(() => itemsQuery.data);
-    const items = $derived(itemsView.current ?? []);
-    const autoRecordsView = createLastValue(() => autoRecordsQuery.data);
-    const autoRecords = $derived(autoRecordsView.current ?? []);
+    const items = $derived(itemsQuery.data ?? []);
+    const autoRecords = $derived(autoRecordsQuery.data ?? []);
     const lastRecords = createLastValue(() => recordsQuery.data);
     let restoreRecordsFocusOnSuccess = false;
     $effect(() => {
@@ -500,7 +498,7 @@
                 recordsRetryFocus,
                 staleRecordsNotice,
             )}
-            {#if recordsView && itemsView.current}
+            {#if recordsView && itemsQuery.data}
                 <CalorieRecordTable
                     {items}
                     records={recordOverlay.rows}
@@ -525,7 +523,7 @@
         </div>
         <div bind:this={itemsArea} class="min-w-0">
             {@render queryStatus("品目", itemsQuery, queryKeys.calorieItems)}
-            {#if itemsView.current}
+            {#if itemsQuery.data}
                 <CalorieItemTable
                     {items}
                     onCreate={(input) => createItemMutation.mutateAsync(input)}
@@ -546,7 +544,7 @@
                 autoRecordsQuery,
                 queryKeys.calorieAutoRecords,
             )}
-            {#if autoRecordsView.current && itemsView.current}
+            {#if autoRecordsQuery.data && itemsQuery.data}
                 <CalorieAutoRecordPanel
                     {items}
                     {autoRecords}
@@ -559,7 +557,7 @@
                 />
             {/if}
         </div>
-        {#if itemsView.current}
+        {#if itemsQuery.data}
             <CalorieBulkControls
                 {items}
                 onBulkCreate={(input) => bulkCreateMutation.mutateAsync(input)}
@@ -568,7 +566,7 @@
         {/if}
     </div>
     <div class="mt-5">
-        {#if itemsView.current}
+        {#if itemsQuery.data}
             <CalorieCsvControls
                 {items}
                 onExportRecords={() => exportRecordsMutation.mutateAsync()}

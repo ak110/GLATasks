@@ -48,12 +48,16 @@ describe("sse-client", () => {
       .EventSource;
   });
 
-  it("connected イベント受信時に queryClient.resetQueries を呼ぶ", async () => {
+  it("connected イベント受信時にデータを消さずに差分カーソルを外して全クエリーを再取得する", async () => {
     const { connect, disconnect } =
       await import("#lib/client/sse/sse-client.ts");
-    const reset = vi.fn().mockResolvedValue(undefined);
+    const setQueryData = vi.fn();
+    const cancelQueries = vi.fn().mockResolvedValue(undefined);
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined);
     const queryClient = {
-      resetQueries: reset,
+      setQueryData,
+      cancelQueries,
+      invalidateQueries,
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     connect(queryClient);
@@ -61,11 +65,18 @@ describe("sse-client", () => {
 
     const es = MockEventSource.instances[0];
     es.dispatch("connected", String(Date.now()));
-    expect(reset).toHaveBeenCalled();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(setQueryData).toHaveBeenCalled();
+    expect(invalidateQueries).toHaveBeenCalled();
 
-    reset.mockClear();
+    setQueryData.mockClear();
+    invalidateQueries.mockClear();
     es.dispatch("connected", String(Date.now()));
-    expect(reset).toHaveBeenCalled();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(setQueryData).toHaveBeenCalled();
+    expect(invalidateQueries).toHaveBeenCalled();
 
     disconnect();
   });
@@ -74,7 +85,9 @@ describe("sse-client", () => {
     const { connect, disconnect } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     connect(queryClient);
@@ -107,7 +120,9 @@ describe("sse-client", () => {
       const { connect, disconnect, checkConnection } =
         await import("#lib/client/sse/sse-client.ts");
       const queryClient = {
-        resetQueries: vi.fn().mockResolvedValue(undefined),
+        setQueryData: vi.fn(),
+        cancelQueries: vi.fn().mockResolvedValue(undefined),
+        invalidateQueries: vi.fn().mockResolvedValue(undefined),
       } as unknown as import("@tanstack/svelte-query").QueryClient;
 
       connect(queryClient);
@@ -146,7 +161,9 @@ describe("sse-client", () => {
       const { connect, disconnect, RECONNECT_BASE_DELAY_MS } =
         await import("#lib/client/sse/sse-client.ts");
       const queryClient = {
-        resetQueries: vi.fn().mockResolvedValue(undefined),
+        setQueryData: vi.fn(),
+        cancelQueries: vi.fn().mockResolvedValue(undefined),
+        invalidateQueries: vi.fn().mockResolvedValue(undefined),
       } as unknown as import("@tanstack/svelte-query").QueryClient;
 
       connect(queryClient);
@@ -175,7 +192,9 @@ describe("sse-client", () => {
       RECONNECT_MAX_DELAY_MS,
     } = await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     const failLatest = (): void => {
@@ -217,19 +236,26 @@ describe("sse-client", () => {
     expect(MockEventSource.instances.length).toBe(afterDisconnect);
   });
 
-  it("reset イベント受信時に全クエリーを reset する", async () => {
+  it("reset イベント受信時にデータを消さずに差分カーソルを外して全クエリーを再取得する", async () => {
     const { connect, disconnect } =
       await import("#lib/client/sse/sse-client.ts");
-    const reset = vi.fn().mockResolvedValue(undefined);
+    const setQueryData = vi.fn();
+    const cancelQueries = vi.fn().mockResolvedValue(undefined);
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined);
     const queryClient = {
-      resetQueries: reset,
+      setQueryData,
+      cancelQueries,
+      invalidateQueries,
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     connect(queryClient);
     expect(MockEventSource.instances.length).toBe(1);
 
     MockEventSource.instances[0].dispatch("reset", "", "");
-    expect(reset).toHaveBeenCalled();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(setQueryData).toHaveBeenCalled();
+    expect(invalidateQueries).toHaveBeenCalled();
 
     disconnect();
   });
@@ -239,7 +265,9 @@ describe("sse-client", () => {
     const { connect, disconnect } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     connect(queryClient);
@@ -262,7 +290,9 @@ describe("sse-client", () => {
     const { connect, disconnect } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     connect(queryClient);
@@ -298,7 +328,9 @@ describe("sse-client", () => {
       const { connect, disconnect } =
         await import("#lib/client/sse/sse-client.ts");
       const queryClient = {
-        resetQueries: vi.fn().mockResolvedValue(undefined),
+        setQueryData: vi.fn(),
+        cancelQueries: vi.fn().mockResolvedValue(undefined),
+        invalidateQueries: vi.fn().mockResolvedValue(undefined),
       } as unknown as import("@tanstack/svelte-query").QueryClient;
 
       connect(queryClient);
@@ -329,7 +361,9 @@ describe("sse-client", () => {
       const { connect, disconnect, getHealth } =
         await import("#lib/client/sse/sse-client.ts");
       const queryClient = {
-        resetQueries: vi.fn().mockResolvedValue(undefined),
+        setQueryData: vi.fn(),
+        cancelQueries: vi.fn().mockResolvedValue(undefined),
+        invalidateQueries: vi.fn().mockResolvedValue(undefined),
       } as unknown as import("@tanstack/svelte-query").QueryClient;
 
       connect(queryClient);
@@ -353,7 +387,9 @@ describe("sse-client", () => {
       const { connect, disconnect, getHealth } =
         await import("#lib/client/sse/sse-client.ts");
       const queryClient = {
-        resetQueries: vi.fn().mockResolvedValue(undefined),
+        setQueryData: vi.fn(),
+        cancelQueries: vi.fn().mockResolvedValue(undefined),
+        invalidateQueries: vi.fn().mockResolvedValue(undefined),
       } as unknown as import("@tanstack/svelte-query").QueryClient;
 
       connect(queryClient);
@@ -397,7 +433,9 @@ describe("sse-client", () => {
     const { connect, disconnect, onHealthChange, getHealth } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     const recorded: string[] = [];
@@ -418,7 +456,9 @@ describe("sse-client", () => {
     const { connect, disconnect, getHealth } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     connect(queryClient);
@@ -441,7 +481,9 @@ describe("sse-client", () => {
     const { connect, subscribe, disconnect } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     const cbBeforeConnect = vi.fn();
@@ -471,7 +513,9 @@ describe("sse-client", () => {
     const { connect, disconnect, checkConnection } =
       await import("#lib/client/sse/sse-client.ts");
     const queryClient = {
-      resetQueries: vi.fn().mockResolvedValue(undefined),
+      setQueryData: vi.fn(),
+      cancelQueries: vi.fn().mockResolvedValue(undefined),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined),
     } as unknown as import("@tanstack/svelte-query").QueryClient;
 
     connect(queryClient);

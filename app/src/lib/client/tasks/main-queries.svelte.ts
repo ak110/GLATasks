@@ -9,6 +9,7 @@ import {
   searchOptions,
   queryKeys,
 } from "#lib/client/query-options.ts";
+import { refetchFull } from "#lib/client/query-refetch.ts";
 import type { MainState } from "./main-state.svelte.ts";
 
 export function createMainQueries(queryClient: QueryClient, state: MainState) {
@@ -85,10 +86,7 @@ export function createMainQueries(queryClient: QueryClient, state: MainState) {
     }
   });
   async function resetActiveTasks() {
-    await queryClient.resetQueries({
-      queryKey: queryKeys.activeTasks,
-      exact: true,
-    });
+    await refetchFull(queryClient, [queryKeys.activeTasks]);
   }
   return {
     listsQuery,

@@ -100,30 +100,16 @@
         reorderArchivePageMutation,
     } = createMainMutations(queryClient, state, resetActiveTasks);
 
-    const listsView = createLastValue(
-        () => listsQuery.data,
-        () => state.showType,
-    );
-    const listsData = $derived(listsView.current);
+    const listsData = $derived(listsQuery.data);
     const lists = $derived(listsData ?? []);
-    const activeTasksView = createLastValue(() => tasksQuery.data);
-    const activeTasksData = $derived(activeTasksView.current);
-    const archivedTasksView = createLastValue(
-        () => archivedTasksQuery.data,
-        () => `${state.selectedListId}:${state.archivePage}`,
-    );
-    const archivedTasksData = $derived(archivedTasksView.current);
+    const activeTasksData = $derived(tasksQuery.data);
+    const archivedTasksData = $derived(archivedTasksQuery.data);
     const archivedPagingView = createLastValue(
         () => archivedTasksQuery.data,
         () => state.selectedListId,
     );
     const archivedPagingData = $derived(archivedPagingView.current);
-    const searchResultsView = createLastValue(
-        () => searchResultsQuery.data,
-        () =>
-            `${state.debouncedQuery}\0${state.showType}\0${state.selectedListId}\0${state.searchPage}`,
-    );
-    const searchResultsData = $derived(searchResultsView.current);
+    const searchResultsData = $derived(searchResultsQuery.data);
     const searchPagingView = createLastValue(
         () => searchResultsQuery.data,
         () =>
