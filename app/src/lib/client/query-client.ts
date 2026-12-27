@@ -59,6 +59,8 @@ export const queryClient = new QueryClient({
       gcTime: 10 * 60 * 1000,
       refetchOnWindowFocus: "always",
       retry: 1,
+      // pyfltr: allow-comment — 既定では、読んだことのある項目の変化だけが画面へ届く。リストの取得後に初めて読む部品などが、古い「読み込み中」を表示し続けないよう、全項目の変化を届ける。
+      notifyOnChangeProps: "all",
     },
   },
 });

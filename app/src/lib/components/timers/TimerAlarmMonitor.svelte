@@ -149,6 +149,9 @@
         ...timersOptions(),
         refetchInterval: 60 * 1000,
     }));
+    // pyfltr: allow-comment — 満了の確認を予約する副作用を、取得の開始や失敗では動かさず、値が変わった時だけ動かす。
+    const latestTimers = $derived(timersQuery.data?.timers);
+    const timersUpdatedAt = $derived(timersQuery.dataUpdatedAt);
 
     function calcRemainingMs(timer: TimerInfo): number {
         return calcTimerRemainingMs(timer, localOffset);
@@ -228,8 +231,8 @@
 
     $effect(() => {
         void localOffset;
-        const timers = timersQuery.data?.timers;
-        const updatedAt = timersQuery.dataUpdatedAt;
+        const timers = latestTimers;
+        const updatedAt = timersUpdatedAt;
         if (!timers) return;
         untrack(() => syncRuns(timers, updatedAt));
     });
