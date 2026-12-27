@@ -10,7 +10,7 @@
     import { timersOptions, queryKeys } from "#lib/client/query-options.ts";
 
     import { createQuery, useQueryClient } from "@tanstack/svelte-query";
-    import { trpc, type RouterOutputs } from "#lib/client/trpc.ts";
+    import { trpc } from "#lib/client/trpc.ts";
     import {
         getServerOffset,
         onOffsetChange,
@@ -28,7 +28,7 @@
         startedAt: string | null;
     } & (
         | { kind: "reserved"; timeout: ReturnType<typeof setTimeout> }
-        | { kind: "checking" }
+        | { kind: "checking"; serverTime: string }
         | { kind: "notifying" }
         | { kind: "dismissed" }
     );
@@ -150,7 +150,7 @@
         refetchInterval: 60 * 1000,
     }));
     // pyfltr: allow-comment — 満了の確認を予約する副作用を、取得の開始や失敗では動かさず、値が変わった時だけ動かす。
-    const latestTimers = $derived(timersQuery.data?.timers);
+    const latestList = $derived(timersQuery.data);
     const timersUpdatedAt = $derived(timersQuery.dataUpdatedAt);
 
     function calcRemainingMs(timer: TimerInfo): number {
@@ -176,41 +176,6 @@
         };
     }
 
-    async function checkAndAlarm(reserved: AlarmRun) {
-        if (!isCurrent(reserved)) return;
-        const run: AlarmRun = { ...reserved, kind: "checking" };
-        replaceRun(reserved, run);
-        try {
-            await queryClient.refetchQueries(
-                { queryKey: queryKeys.timers },
-                { throwOnError: true },
-            );
-        } catch {
-            if (isCurrent(run)) replaceRun(run);
-            return;
-        }
-        if (!isCurrent(run)) return;
-        const data = queryClient.getQueryData<RouterOutputs["timers"]["list"]>(
-            queryKeys.timers,
-        );
-        const timer = data?.timers?.find((t) => t.id === run.timerId);
-        if (!timer) {
-            replaceRun(run);
-            return;
-        }
-        if (timer.running && timer.startedAt === run.startedAt) {
-            const remainingMs = calcRemainingMs(timer);
-            if (remainingMs > 0) {
-                replaceRun(run, reserveAlarm(timer, remainingMs));
-                return;
-            }
-        } else if (timer.running || !timer.expired) {
-            replaceRun(run);
-            return;
-        }
-        handleAlarm(run, timer.ringSeconds);
-    }
-
     function handleAlarm(checking: AlarmRun, ringSeconds: number) {
         if (!isCurrent(checking)) return;
         const run: AlarmRun = { ...checking, kind: "notifying" };
@@ -231,13 +196,17 @@
 
     $effect(() => {
         void localOffset;
-        const timers = latestTimers;
+        const list = latestList;
         const updatedAt = timersUpdatedAt;
-        if (!timers) return;
-        untrack(() => syncRuns(timers, updatedAt));
+        if (!list) return;
+        untrack(() => syncRuns(list.timers, list.serverTime, updatedAt));
     });
 
-    function syncRuns(timers: TimerInfo[], updatedAt: number) {
+    function syncRuns(
+        timers: TimerInfo[],
+        serverTime: string,
+        updatedAt: number,
+    ) {
         for (const run of runs) {
             const timer = timers.find((timer) => timer.id === run.timerId);
             const keep =
@@ -248,8 +217,16 @@
             if (!keep) {
                 replaceRun(run);
                 stopLoopBeepFor(run.timerId);
-            } else if (run.kind === "reserved" && timer.running) {
+                continue;
+            }
+            if (run.kind !== "reserved" && run.kind !== "checking") continue;
+            if (timer.expired) {
+                handleAlarm(run, timer.ringSeconds);
+            } else if (run.kind === "reserved") {
                 replaceRun(run);
+            } else if (serverTime !== run.serverTime) {
+                if (calcRemainingMs(timer) > 0) replaceRun(run);
+                else handleAlarm(run, timer.ringSeconds);
             }
         }
 
@@ -268,22 +245,21 @@
             )
                 continue;
 
-            runs = [...runs, reserveAlarm(timer, calcRemainingMs(timer))];
+            runs = [...runs, reserveAlarm(timer, serverTime)];
         }
     }
 
-    function reserveAlarm(timer: TimerInfo, remainingMs: number): AlarmRun {
+    function reserveAlarm(timer: TimerInfo, serverTime: string): AlarmRun {
         const run: AlarmRun = {
             timerId: timer.id,
             timerName: timer.name,
             startedAt: timer.startedAt,
             kind: "reserved",
-            timeout: setTimeout(
-                () => {
-                    void checkAndAlarm(run);
-                },
-                Math.max(0, remainingMs),
-            ),
+            timeout: setTimeout(() => {
+                if (!isCurrent(run)) return;
+                replaceRun(run, { ...run, kind: "checking", serverTime });
+                void queryClient.refetchQueries({ queryKey: queryKeys.timers });
+            }, calcRemainingMs(timer)),
         };
         return run;
     }

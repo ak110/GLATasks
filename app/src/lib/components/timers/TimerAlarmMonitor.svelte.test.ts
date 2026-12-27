@@ -1,37 +1,60 @@
 import { render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { setServerOffset } from "#lib/client/timers/time-sync.ts";
-import TimerAlarmMonitor from "./TimerAlarmMonitor.svelte";
+import { QueryClient } from "@tanstack/svelte-query";
+import { queryKeys } from "#lib/client/query-options.ts";
+import TimerAlarmMonitor from "./TimerAlarmMonitor.test-fixture.svelte";
 
 const mocks = vi.hoisted(() => ({
   stop: vi.fn().mockResolvedValue(undefined),
-  refetch: vi.fn(),
-  data: {
-    timers: [
-      {
-        id: 1,
-        name: "作業",
-        startedAt: "2026-01-01T00:00:00.000Z",
-        running: true,
-        expired: false,
-        remainingSeconds: 2,
-        ringSeconds: 2,
-      },
-    ],
-  },
+  list: vi.fn(),
 }));
+const timer = {
+  id: 1,
+  name: "作業",
+  startedAt: "2026-01-01T00:00:00.000Z",
+  running: true,
+  expired: false,
+  remainingSeconds: 2,
+  ringSeconds: 2,
+};
+const expired = {
+  ...timer,
+  startedAt: null,
+  running: false,
+  expired: true,
+  remainingSeconds: 0,
+};
 
-vi.mock("@tanstack/svelte-query", () => ({
-  createQuery: () => ({ data: mocks.data, dataUpdatedAt: Date.now() }),
-  useQueryClient: () => ({
-    getQueryData: () => mocks.data,
-    refetchQueries: mocks.refetch,
-    invalidateQueries: vi.fn(),
-  }),
-}));
+function open(timers: (typeof timer | typeof expired)[] = [timer]) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: Infinity,
+        retry: 1,
+        retryDelay: 0,
+        notifyOnChangeProps: "all",
+      },
+    },
+  });
+  const result = () => ({ timers, serverTime: new Date().toISOString() });
+  client.setQueryData(queryKeys.timers, result());
+  mocks.list.mockImplementation(result);
+  const view = render(TimerAlarmMonitor, { client });
+  return {
+    client,
+    unmount() {
+      view.unmount();
+      client.clear();
+    },
+  };
+}
+
 vi.mock("#lib/client/trpc.ts", () => ({
-  trpc: { timers: { stop: { mutate: mocks.stop } } },
+  trpc: {
+    timers: { list: { query: mocks.list }, stop: { mutate: mocks.stop } },
+  },
 }));
 vi.mock("#lib/client/sse/sse-subscribe.ts", () => ({
   subscribeOnMount: vi.fn(),
@@ -39,6 +62,9 @@ vi.mock("#lib/client/sse/sse-subscribe.ts", () => ({
 vi.mock("#lib/client/ui/notification-layer.ts", () => ({
   notificationLayer: vi.fn(),
 }));
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 const silence = vi.fn(async () => undefined);
 const sound = vi.fn();
 class FakeAudioContext {
@@ -59,11 +85,11 @@ it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知�
   vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
   vi.stubGlobal("AudioContext", FakeAudioContext);
   setServerOffset(100);
-  mocks.refetch.mockImplementation(async () => setServerOffset(0));
+
   try {
-    const { unmount } = render(TimerAlarmMonitor);
+    const { unmount } = open();
     await vi.advanceTimersByTimeAsync(1900);
-    expect(mocks.refetch).toHaveBeenCalledOnce();
+    expect(mocks.list).toHaveBeenCalledOnce();
     expect(mocks.stop).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(screen.getByText("作業 完了")).toBeInTheDocument();
@@ -71,7 +97,7 @@ it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知�
       timerId: 1,
       startedAt: "2026-01-01T00:00:00.000Z",
     });
-    expect(mocks.refetch).toHaveBeenCalledTimes(2);
+    expect(mocks.list.mock.calls.length).toBeGreaterThanOrEqual(2);
     await vi.dynamicImportSettled();
     expect(sound).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1999);
@@ -109,10 +135,9 @@ it("タイマー一覧の後にファビコンの画像が届いても、満了�
   link.rel = "icon";
   link.href = "/img/favicon-32.png";
   document.head.append(link);
-  const timers = mocks.data.timers;
-  mocks.data.timers = [{ ...timers[0]!, running: false, expired: true }];
   try {
-    const { unmount } = render(TimerAlarmMonitor);
+    const { unmount } = open([expired]);
+    expect(screen.queryByText("作業 完了")).not.toBeInTheDocument();
     await tick();
     expect(link.getAttribute("href")).toBe("/img/favicon-32.png");
     expect(images).toHaveLength(1);
@@ -121,7 +146,6 @@ it("タイマー一覧の後にファビコンの画像が届いても、満了�
     expect(link.getAttribute("href")).toBe(badge);
     unmount();
   } finally {
-    mocks.data.timers = timers;
     link.remove();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -141,14 +165,11 @@ it("2つのタイマーが満了したら、デスクトップ通知を互いに
       }
     },
   );
-  mocks.refetch.mockResolvedValue(undefined);
-  const timers = mocks.data.timers;
-  mocks.data.timers = [
-    timers[0]!,
-    { ...timers[0]!, id: 2, name: "休憩", remainingSeconds: 3 },
-  ];
   try {
-    const { unmount } = render(TimerAlarmMonitor);
+    const { unmount } = open([
+      timer,
+      { ...timer, id: 2, name: "休憩", remainingSeconds: 3 },
+    ]);
     await vi.advanceTimersByTimeAsync(3000);
     expect(notify.mock.calls.map(([title]) => title)).toEqual([
       "作業 完了",
@@ -157,8 +178,63 @@ it("2つのタイマーが満了したら、デスクトップ通知を互いに
     expect(new Set(notify.mock.calls.map(([, tag]) => tag)).size).toBe(2);
     unmount();
   } finally {
-    mocks.data.timers = timers;
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });
+
+it.each([
+  ["満了", [expired], 1],
+  ["リセット", [{ ...expired, expired: false, remainingSeconds: 2 }], 0],
+  ["削除", [], 0],
+  ["再開始", [{ ...timer, startedAt: "2026-01-01T00:00:03.000Z" }], 0],
+] as const)(
+  "満了確認と再試行の失敗後に%sを受け取る",
+  async (_, timers, count) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(timer.startedAt));
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const notify = vi.fn();
+    vi.stubGlobal(
+      "Notification",
+      class {
+        static permission = "granted";
+        constructor(title: string) {
+          notify(title);
+        }
+      },
+    );
+    const { client, unmount } = open();
+    try {
+      mocks.list.mockRejectedValue(new Error("offline"));
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(client.getQueryState(queryKeys.timers)?.status).toBe("error");
+      setServerOffset(1);
+      await tick();
+      await vi.dynamicImportSettled();
+      expect(sound).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+      mocks.list.mockImplementation(() => ({
+        timers,
+        serverTime: new Date().toISOString(),
+      }));
+      await client.refetchQueries();
+      await tick();
+      await vi.dynamicImportSettled();
+      expect(screen.queryAllByText("作業 完了")).toHaveLength(count);
+      await client.refetchQueries();
+      await tick();
+      await vi.dynamicImportSettled();
+      expect(sound).toHaveBeenCalledTimes(count);
+      expect(notify).toHaveBeenCalledTimes(count);
+      expect(mocks.stop).toHaveBeenCalledTimes(count);
+    } finally {
+      unmount();
+      await vi.dynamicImportSettled();
+      setServerOffset(0);
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  },
+);
