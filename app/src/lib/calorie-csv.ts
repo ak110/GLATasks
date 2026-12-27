@@ -117,7 +117,7 @@ export function parseCalorieRecordsCsv(csv: string): CalorieRecordCsvRow[] {
       const result = CalorieRecordCsvRowSchema.safeParse({
         consumed_at: consumedAt,
         item_name: itemName,
-        quantity: Number(quantity),
+        quantity: quantity.trim() === "" ? undefined : Number(quantity),
         temporary: temporary === "1",
       });
       if (!result.success || (temporary !== "" && temporary !== "1")) {

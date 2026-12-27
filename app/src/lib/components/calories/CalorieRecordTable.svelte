@@ -160,8 +160,11 @@
         );
     }
     const matchedItem = $derived(findItem(itemName));
+    const unchangedTemporary = $derived(
+        editing?.record.temporary && editing.record.itemName === itemName,
+    );
     const temporary = $derived(
-        itemName.trim() !== "" &&
+        (unchangedTemporary || itemName.trim() !== "") &&
             (fields.keepTemporary || matchedItem === undefined),
     );
     const convertible = $derived(
@@ -288,7 +291,7 @@
 
     async function submit(event: SubmitEvent) {
         event.preventDefault();
-        const name = itemName.trim();
+        const name = unchangedTemporary ? itemName : itemName.trim();
         const numericQuantity = parseQuantity();
         const target = temporary
             ? { temporaryName: name }

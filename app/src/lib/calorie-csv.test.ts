@@ -86,6 +86,20 @@ describe("品目CSV", () => {
 });
 
 describe("記録CSV", () => {
+  it.each([
+    ["日時,品目,数量", ""],
+    ["日時,品目,数量,一時項目", ",1"],
+  ])("%sで数量の0を受け入れ、空欄と空白の行を知らせる", (header, suffix) => {
+    const row = "2026/09/01 12:00,食品,";
+    const csv = `${header}\r\n${row}0${suffix}\r\n`;
+    expect(parseCalorieRecordsCsv(csv)).toMatchObject([{ quantity: 0 }]);
+    for (const blank of ["", " \t "]) {
+      expect(() => parseCalorieRecordsCsv(csv + row + blank + suffix)).toThrow(
+        "3行目",
+      );
+    }
+  });
+
   it("固定ヘッダーで日時・品目・数量・一時項目を往復する", () => {
     const rows = [
       {

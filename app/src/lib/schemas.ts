@@ -390,11 +390,20 @@ const CalorieRecordBaseSchema = z.object({
 export type CalorieRecordBase = z.infer<typeof CalorieRecordBaseSchema>;
 
 export const UpdateCalorieRecordSchema = CalorieRecordFieldsSchema.extend({
+  temporaryName: z.string().min(1).max(255).optional(),
   recordId: z.number().int().positive(),
   requestId: RequestIdSchema,
   base: CalorieRecordBaseSchema.optional(),
   overwrite: z.boolean().default(false),
-}).refine(hasItemOrTemporaryName, itemOrTemporaryNameMessage);
+})
+  .refine(hasItemOrTemporaryName, itemOrTemporaryNameMessage)
+  .transform((record) =>
+    record.temporaryName === undefined ||
+    record.temporaryName === record.base?.temporaryName
+      ? record
+      : { ...record, temporaryName: record.temporaryName.trim() },
+  )
+  .refine((record) => record.temporaryName !== "");
 
 export const CalorieRecordIdSchema = z.object({
   recordId: z.number().int().positive(),

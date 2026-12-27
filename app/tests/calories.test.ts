@@ -1410,8 +1410,9 @@ test.describe("calories", () => {
     await itemResponse;
     await expect(page.getByRole("status")).toContainText("品目を1件追加");
 
-    const temporaryName = `CSV一時_${uniqueTestName("e2e")}`;
-    const recordCsv = `\uFEFF日時,品目,数量,一時項目\r\n2026/09/01 12:00,${itemName},2,\r\n2026/09/01 19:00,${temporaryName},850,1\r\n`;
+    const temporaryName = ` CSV一時_${uniqueTestName("e2e")} `;
+    const date = confirmedDay(1).replaceAll("-", "/");
+    const recordCsv = `\uFEFF日時,品目,数量,一時項目\r\n2026/09/01 12:00,${itemName},2,\r\n${date} 19:00,${temporaryName},850,1\r\n`;
     await page.getByTestId("calorie-records-import").setInputFiles({
       name: "records.csv",
       mimeType: "text/csv",
@@ -1430,12 +1431,32 @@ test.describe("calories", () => {
       .click();
     await recordResponse;
 
+    const row = page
+      .getByTestId("calorie-record-row")
+      .filter({ hasText: temporaryName.trim() });
+    await openRecordMenu(row);
+    await row.getByRole("menuitem", { name: "編集" }).click();
+    const dialog = page.getByRole("dialog", { name: "記録の編集" });
+    await expect(dialog.getByLabel("品目", { exact: true })).toHaveValue(
+      temporaryName,
+    );
+    await dialog.getByLabel("kcal", { exact: true }).fill("900");
+    const updated = waitForSuccessfulMutationResponse(
+      page,
+      "calories.updateRecord",
+    );
+    await dialog
+      .getByRole("button", { name: "保存", exact: true })
+      .press("Enter");
+    await updated;
+    await expect(row).toContainText("900");
+
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "記録をエクスポート" }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe("カロリー記録.csv");
     const exported = await readFile(await download.path(), "utf8");
-    expect(exported).toContain(`2026/09/01 19:00,${temporaryName},850,1`);
+    expect(exported).toContain(`${date} 19:00,"${temporaryName}",900,1`);
     expect(exported).toContain(`2026/09/01 12:00,${itemName},2,`);
   });
 
