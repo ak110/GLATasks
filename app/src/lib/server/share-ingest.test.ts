@@ -201,6 +201,7 @@ describe("buildShareInitialText", () => {
 
   it("oEmbedのlang=jaは漢字だけの短文でもFxTwitterを待たずに採用する", async () => {
     let fxSignal: AbortSignal | undefined;
+    const logs: string[] = [];
     const fetch: FetchLike = async (input, init) => {
       if (input.startsWith(OEMBED_PREFIX)) {
         return new Response(
@@ -223,9 +224,11 @@ describe("buildShareInitialText", () => {
     };
     const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
       fetch,
+      log: (msg) => logs.push(msg),
     });
     expect(text).toBe(`Kaelig (@kaelig): 本日休業\n\n${POST_URL}`);
     expect(fxSignal?.aborted).toBe(true);
+    expect(logs).toEqual([]);
   });
 
   it("oEmbedが先に揃ったらFxTwitterを待たずに返し、FxTwitterの通信を中断する", async () => {
