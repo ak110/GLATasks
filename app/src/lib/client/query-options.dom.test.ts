@@ -44,16 +44,23 @@ describe("クエリーの取得と同期", () => {
       attachments: [],
     };
     const deleted = { ...existing, _key: 2, id: 2, title: "切断中に削除" };
-    client.setQueryData(queryKeys.activeTasks, {
-      tasks: [existing, deleted],
-      serverTime: "2026-01-01T00:00:00.000Z",
-    });
+    client.setQueryData(
+      queryKeys.activeTasks,
+      {
+        tasks: [existing, deleted],
+        serverTime: "2026-01-01T00:00:00.000Z",
+      },
+      { updatedAt: 1000 },
+    );
     listActiveTasks.mockResolvedValue({
       mode: "full",
       tasks: [existing],
       serverTime: "2026-01-02T00:00:00.000Z",
     });
     await refetchFull(client);
+    expect(client.getQueryState(queryKeys.activeTasks)?.dataUpdatedAt).toBe(
+      1000,
+    );
     expect(
       client.getQueryData<{ tasks: unknown[]; serverTime?: string }>(
         queryKeys.activeTasks,

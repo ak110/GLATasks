@@ -92,8 +92,11 @@ export function createMainMutations(
         base,
         draft,
       }),
+    onError: () => {
+      void refreshTasks();
+    },
     onSuccess: ({ conflict }) => {
-      if (conflict) void refreshTasks();
+      if (conflict) void resetActiveTasks();
     },
   }));
 
@@ -146,6 +149,9 @@ export function createMainMutations(
       const previousUpdated: string[] = [];
       const now = new SvelteDate().toISOString();
       const idxMap = new SvelteMap(input.taskIds.map((id, i) => [id, i]));
+      const updatedAt = queryClient.getQueryState(
+        queryKeys.activeTasks,
+      )?.dataUpdatedAt;
       queryClient.setQueryData<ActiveTasksCache>(
         queryKeys.activeTasks,
         (old) => {
@@ -164,6 +170,7 @@ export function createMainMutations(
             }),
           };
         },
+        { updatedAt },
       );
       return { previousUpdated };
     },

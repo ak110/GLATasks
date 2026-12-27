@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { tick, type Snippet } from "svelte";
+    import { flushSync, tick, type Snippet } from "svelte";
     import Icon from "./Icon.svelte";
     import IconButton from "./IconButton.svelte";
     import type { IconName } from "./icons.ts";
@@ -26,7 +26,7 @@
         menuLabel?: string;
         menuClass?: string;
         wrapperClass?: string;
-        children: Snippet<[{ close: () => void }]>;
+        children: Snippet;
     }
 
     let {
@@ -83,13 +83,20 @@
 
     function handleTriggerClick(event: MouseEvent): void {
         event.stopPropagation();
+        const willOpen = supportsPopover
+            ? !menuEl?.matches(":popover-open")
+            : !open;
+        flushSync(() => {
+            open = willOpen;
+        });
         if (!supportsPopover) {
-            open = !open;
+            if (open) applyFallbackPosition();
+            else fallbackStyle = "";
         }
     }
 
     function applyFallbackPosition(): void {
-        if (supportsAnchorPositioning() || !menuEl) {
+        if ((supportsPopover && supportsAnchorPositioning()) || !menuEl) {
             fallbackStyle = "";
             return;
         }
@@ -100,7 +107,10 @@
             menuEl.getBoundingClientRect(),
             { width: window.innerWidth, height: window.innerHeight },
         );
-        fallbackStyle = `left: ${left}px; top: ${top}px;`;
+        const fixed = supportsPopover
+            ? ""
+            : "position: fixed; inset: auto; margin: 0; z-index: 60; ";
+        fallbackStyle = `${fixed}left: ${left}px; top: ${top}px;`;
     }
 
     function handleToggle(event: ToggleEvent): void {
@@ -113,10 +123,12 @@
     }
 
     function handleKeydown(event: KeyboardEvent): void {
-        if (
-            !open ||
-            !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
-        ) {
+        if (!open) return;
+        if (event.key === "Escape") {
+            event.stopPropagation();
+            return;
+        }
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
             return;
         }
         const items = [
@@ -155,6 +167,7 @@
             event.target instanceof Element
                 ? event.target.closest("button:not(:disabled), a[href]")
                 : null;
+        if (item instanceof HTMLButtonElement && item.type === "submit") return;
         if (item && menuEl?.contains(item)) {
             close();
         }
@@ -229,6 +242,7 @@
         popover="auto"
         hidden={supportsPopover ? undefined : !open}
         role="menu"
+        tabindex="-1"
         aria-label={menuLabel}
         data-menu-frame
         data-testid={open ? menuTestId : undefined}
@@ -239,7 +253,7 @@
         onclick={handleMenuClick}
     >
         {#if open}
-            {@render children({ close })}
+            {@render children()}
         {/if}
     </div>
 </div>

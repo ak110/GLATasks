@@ -756,7 +756,7 @@ test("通信できない間のカロリーの記録を、通信が戻ると別�
       await page.locator("#calorie-record-quantity").fill(quantity);
       await page
         .locator("#calorie-record-item")
-        .locator("..")
+        .locator("xpath=ancestor::form")
         .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await expect(page.locator("#calorie-record-item")).toHaveValue("");

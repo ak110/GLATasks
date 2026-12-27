@@ -1,6 +1,5 @@
 export const UI_LAYERS = {
   header: "z-10",
-  menu: "z-20",
   banner: "z-40",
   dialog: "z-50",
   notification: "z-[60]",

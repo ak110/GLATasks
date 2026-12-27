@@ -6,6 +6,8 @@ import { tabId, type RouterOutputs } from "#lib/client/trpc.ts";
 import { subscribeOnMount } from "#lib/client/sse/sse-subscribe.ts";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 import { debugLog } from "#lib/client/debug-log.ts";
+import { outbox } from "#lib/client/outbox/index.ts";
+import { overlayTasks } from "#lib/client/outbox/overlay.ts";
 import type { ActiveTasksCache } from "#lib/client/tasks/task-cache.ts";
 import type { MainState } from "./main-state.svelte.ts";
 
@@ -42,11 +44,16 @@ export function subscribeMainSync(
     const oldCache = queryClient.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );
+    const oldRows = overlayTasks(
+      oldCache?.tasks ?? [],
+      outbox.entries,
+      outbox.createdTasks,
+    ).rows;
     const oldMap = new SvelteMap(
-      (oldCache?.tasks ?? []).map((t) => [
-        t.id,
-        `${t.title}\0${t.notes}\0${t.status}`,
-      ]),
+      oldRows.map((t) => [t.id, `${t.title}\0${t.notes}\0${t.status}`]),
+    );
+    const oldByKey = new SvelteMap(
+      oldRows.map((t) => [t._key, `${t.title}\0${t.notes}\0${t.status}`]),
     );
     await invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
     if (fromOwnTab) return;
@@ -54,7 +61,12 @@ export function subscribeMainSync(
       queryKeys.activeTasks,
     );
     for (const task of newCache?.tasks ?? []) {
-      const oldKey = oldMap.get(task.id);
+      const createdLocalId = outbox.createdTasks.get(task.id);
+      const oldKey =
+        oldMap.get(task.id) ??
+        (createdLocalId !== undefined
+          ? oldByKey.get(createdLocalId)
+          : undefined);
       const newKey = `${task.title}\0${task.notes}\0${task.status}`;
       if (oldKey === undefined || oldKey !== newKey) {
         state.updatedTaskIds.add(task.id);

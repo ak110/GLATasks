@@ -12,5 +12,7 @@
     <a href="#security">設定</a>
     <button type="button" onclick={onEdit}>編集</button>
     <button type="button" disabled>無効</button>
-    <form><button type="button">ログアウト</button></form>
+    <form onsubmit={(e) => e.preventDefault()}>
+        <button type="submit">ログアウト</button>
+    </form>
 </ActionMenu>

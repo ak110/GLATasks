@@ -1,5 +1,6 @@
 import { queryClient } from "#lib/client/query-client.ts";
 import { queryKeys } from "#lib/client/query-options.ts";
+import { refetchFull } from "#lib/client/query-refetch.ts";
 import { invalidateEventQueries } from "#lib/client/query-sync.ts";
 import {
   checkConnectivity,
@@ -53,17 +54,27 @@ export const outbox = createOutbox({
   describeError: extractErrorMessage,
   refresh: async (operations) => {
     const since = Date.now();
+    const needsFullTasks = operations.some(
+      (op) => op.kind === "task.update" && op.state === "failed",
+    );
     const results = await Promise.all(
       targets
         .filter(({ prefix }) =>
           operations.some(({ kind }) => kind.startsWith(prefix)),
         )
         .map(async ({ event, key }) => {
-          await invalidateEventQueries(queryClient, event);
-          return queryClient
+          if (event === SSE_EVENTS.tasksUpdated && needsFullTasks) {
+            await refetchFull(queryClient, [queryKeys.activeTasks]);
+          } else {
+            await invalidateEventQueries(queryClient, event);
+          }
+          const active = queryClient
             .getQueryCache()
-            .findAll({ queryKey: key, type: "active" })
-            .every(({ state }) => state.dataUpdatedAt >= since);
+            .findAll({ queryKey: key, type: "active" });
+          return (
+            active.length > 0 &&
+            active.every(({ state }) => state.dataUpdatedAt >= since)
+          );
         }),
     );
     return results.every(Boolean);

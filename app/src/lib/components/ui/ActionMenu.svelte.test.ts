@@ -50,4 +50,13 @@ describe("ActionMenu", () => {
     expect(focusedDuringClick).toBe(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("submitボタンは押下直後にDOMから外さずフォーム送信を妨げない", async () => {
+    render(Fixture, { onEdit: vi.fn() });
+    const trigger = screen.getByTestId("menu-trigger");
+    await fireEvent.click(trigger);
+    const logout = screen.getByRole("menuitem", { name: "ログアウト" });
+    await fireEvent.click(logout);
+    expect(logout).toBeInTheDocument();
+  });
 });

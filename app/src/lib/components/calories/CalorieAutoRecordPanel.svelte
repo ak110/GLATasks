@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tick } from "svelte";
     import { createCalorieDeletion } from "#lib/client/calorie-deletion.svelte.ts";
     import {
         cardClass,
@@ -120,7 +121,10 @@
         );
         const numericQuantity = Number(fields.quantity);
         itemError = item ? "" : "品目表にある品目を選んでください。";
-        if (!item) itemInputEl?.focus();
+        if (!item) {
+            await tick();
+            itemInputEl?.focus();
+        }
         if (!item || !Number.isInteger(numericQuantity) || numericQuantity < 0)
             return;
         const input = {

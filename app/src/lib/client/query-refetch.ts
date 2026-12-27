@@ -41,8 +41,13 @@ export async function refetchFull(
   queryKeys?: readonly QueryKey[],
 ): Promise<void> {
   if (includesActiveTasks(queryKeys)) {
-    client.setQueryData<ActiveTasksCache>(appQueryKeys.activeTasks, (old) =>
-      old ? { ...old, serverTime: undefined } : old,
+    const updatedAt = client.getQueryState(
+      appQueryKeys.activeTasks,
+    )?.dataUpdatedAt;
+    client.setQueryData<ActiveTasksCache>(
+      appQueryKeys.activeTasks,
+      (old) => (old ? { ...old, serverTime: undefined } : old),
+      { updatedAt },
     );
     await client.cancelQueries({
       queryKey: appQueryKeys.activeTasks,

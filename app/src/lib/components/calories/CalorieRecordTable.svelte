@@ -290,6 +290,7 @@
         const name = unchangedTemporary ? itemName : itemName.trim();
         if (name === "") {
             itemError = "空白以外の文字を入力してください";
+            await tick();
             itemInputEl?.focus();
             return;
         }
@@ -521,6 +522,10 @@
         </p>
     {/snippet}
 
+    {#snippet recordAddAfter()}
+        {@render temporaryNotice(false)}
+    {/snippet}
+
     <CalorieEntryForm
         editing={editing !== undefined}
         editTitle="記録の編集"
@@ -551,6 +556,7 @@
         onSubmit={submit}
         onCloseEdit={closeEdit}
         onDiscardAdd={addDraft.discard}
+        addAfter={temporary ? recordAddAfter : undefined}
         bind:addForm
         bind:editForm
     >
@@ -559,11 +565,6 @@
                 {#each items as item (item.id)}<option value={item.name}
                     ></option>{/each}
             </datalist>
-        {/snippet}
-        {#snippet addAfter()}
-            {#if temporary}
-                {@render temporaryNotice(false)}
-            {/if}
         {/snippet}
         {#snippet editAfter()}
             {#if temporary}

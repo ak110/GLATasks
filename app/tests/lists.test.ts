@@ -427,4 +427,45 @@ test.describe("lists", () => {
       await cleanupTestLists(browser, [sourceListName, targetListName]);
     }
   });
+
+  test("タスク画面の3つのメニューでEscapeを押すと開いたボタンへフォーカスが戻る", async ({
+    page,
+    browser,
+  }) => {
+    const listName = `メニューEsc_${uniqueTestName("e2e")}`;
+    const taskTitle = `コピー対象_${uniqueTestName("e2e")}`;
+    await setupTestLists(browser, [listName]);
+    try {
+      await Promise.all([
+        page.reload(),
+        page.waitForResponse((response) =>
+          response.url().includes("/api/trpc"),
+        ),
+      ]);
+      const listRow = page
+        .getByTestId("list-item")
+        .filter({ hasText: listName });
+      await listRow.getByTestId("list-select-btn").click();
+      const taskRow = await addTask(page, taskTitle);
+
+      const triggers = [
+        listRow.getByTestId("list-menu-btn"),
+        taskRow.getByTestId("task-copy-btn"),
+        page.getByTestId("account-menu-toggle"),
+      ];
+      for (const trigger of triggers) {
+        await trigger.focus();
+        await trigger.press("Enter");
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+
+        await trigger.press("Enter");
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+      }
+    } finally {
+      await cleanupTestLists(browser, [listName]);
+    }
+  });
 });

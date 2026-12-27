@@ -50,7 +50,7 @@ test.describe("calories temporary items", () => {
       );
       await page
         .locator("#calorie-record-item")
-        .locator("..")
+        .locator("xpath=ancestor::form")
         .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await response;

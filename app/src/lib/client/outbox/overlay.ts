@@ -34,7 +34,12 @@ export function overlayTasks(
 ): Overlay<TaskListItem> {
   const unsentIds = new Set<number>();
   const sentLocalIds = new Map<number, number>();
-  let rows = [...tasks];
+  let rows = tasks.map((task) => {
+    const key = createdBy?.get(task.id);
+    return key !== undefined && key !== task._key
+      ? { ...task, _key: key }
+      : task;
+  });
   for (const { operation, sentId } of visibleEntries(entries)) {
     let id: number;
     if (operation.kind === "task.create") {
@@ -111,7 +116,6 @@ export function overlayRecords(
     : calculateWindow(window.offset, window, window.now);
   let rows = [...records];
   for (const { operation, sentId } of visibleEntries(entries)) {
-    if (operation.state === "sending" && sentId === undefined) continue;
     let id: number;
     if (operation.kind === "record.create") {
       id = sentId ?? operation.localId;

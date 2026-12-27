@@ -76,6 +76,11 @@ test.describe("ラベルと欄など一組のものが、次の組より近く�
       await page.locator("#calorie-record-quantity").fill("450");
       await addRecordNow(page, "外食");
       await page.locator("#calorie-auto-time").fill("08:00");
+      await page.locator("#calorie-auto-item").fill("ない品目");
+      await page.getByRole("button", { name: "自動記録を追加" }).click();
+      await expect(page.locator("#calorie-auto-item-error")).toBeVisible();
+      await expectGroupsReadable(page, "自動記録の追加（誤り）");
+
       await page.locator("#calorie-auto-item").fill(name);
       await page.locator("#calorie-auto-quantity").fill("1");
       await page.getByRole("button", { name: "自動記録を追加" }).click();

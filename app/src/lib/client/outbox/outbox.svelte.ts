@@ -120,7 +120,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
       stored.filter(({ state }) => state === "queued").map(({ seq }) => seq),
     );
     stored = operations.filter(({ state }) => state !== "sending");
-    // pyfltr: allow-comment — 送れないと決まった操作は一覧に重ねなくなる。送る前に一覧へ書いた仮の内容も、サーバーの値へ戻す。
+    // pyfltr: allow-comment — 送れないと決まった操作は一覧に重ねなくなる。一覧を取り直してサーバーの最新状態へそろえる。
     const rejected = stored.filter(
       ({ seq, state }) => state === "failed" && waiting.has(seq),
     );

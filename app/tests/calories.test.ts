@@ -248,7 +248,7 @@ test.describe("calories", () => {
 
     const recordItem = page.locator("#calorie-record-item");
     const recordAdd = recordItem
-      .locator("..")
+      .locator("xpath=ancestor::form")
       .getByRole("button", { name: "記録を追加", exact: true });
     saving = Promise.withResolvers<void>();
     for (const name of names) {
@@ -515,7 +515,7 @@ test.describe("calories", () => {
     const recordItem = page.locator("#calorie-record-item");
     await recordItem.fill(itemName);
     await recordItem
-      .locator("..")
+      .locator("xpath=ancestor::form")
       .getByRole("button", { name: "記録を追加", exact: true })
       .click();
     await expect.poll(() => created, { timeout: 15_000 }).toBe(2);
@@ -882,7 +882,7 @@ test.describe("calories", () => {
       );
       await page
         .locator("#calorie-record-item")
-        .locator("..")
+        .locator("xpath=ancestor::form")
         .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await createResponse;
@@ -1057,7 +1057,7 @@ test.describe("calories", () => {
     );
     await page
       .locator("#calorie-record-item")
-      .locator("..")
+      .locator("xpath=ancestor::form")
       .getByRole("button", { name: "記録を追加", exact: true })
       .click();
     await createResponse;
@@ -1136,7 +1136,7 @@ test.describe("calories", () => {
     );
     await page
       .locator("#calorie-record-item")
-      .locator("..")
+      .locator("xpath=ancestor::form")
       .getByRole("button", { name: "記録を追加", exact: true })
       .click();
     await createResponse;
@@ -1594,7 +1594,7 @@ test.describe("calories", () => {
       );
       await pageA
         .locator("#calorie-record-item")
-        .locator("..")
+        .locator("xpath=ancestor::form")
         .getByRole("button", { name: "記録を追加", exact: true })
         .click();
       await recordResponse;
@@ -1675,22 +1675,53 @@ test("SSEが再接続しても、1日目標の入力と集計が消えない", a
 }) => {
   const { context, page } = await openCaloriesAsNewUser(browser);
   try {
+    await page.addInitScript(() => {
+      const Original = window.EventSource;
+      class PatchedEventSource extends Original {
+        constructor(url: string | URL, init?: EventSourceInit) {
+          super(url, init);
+          (
+            window as Window & { acceptanceSource?: EventSource }
+          ).acceptanceSource = this;
+        }
+      }
+      window.EventSource = PatchedEventSource as typeof EventSource;
+    });
+    await openCalories(page);
+
     const goal = page.locator("#calorie-goal");
     await expect(page.getByTestId("calorie-summary-1")).toBeVisible();
     await goal.fill("1850");
 
-    let disconnected = false;
-    await page.route("**/api/events**", async (route) => {
-      if (!disconnected) {
-        disconnected = true;
-        await route.abort("failed");
-        return;
+    let releaseSummary!: () => void;
+    const summaryGate = new Promise<void>((resolve) => {
+      releaseSummary = resolve;
+    });
+    let summaryRequested!: () => void;
+    const summaryRequestedPromise = new Promise<void>((resolve) => {
+      summaryRequested = resolve;
+    });
+    await page.route("**/api/trpc/**", async (route) => {
+      if (isTrpcUrl(route.request().url(), "calories.summary")) {
+        summaryRequested();
+        await summaryGate;
       }
       await route.continue();
     });
+
     await page.evaluate(() => {
-      window.dispatchEvent(new Event("online"));
+      const source = (window as Window & { acceptanceSource?: EventSource })
+        .acceptanceSource;
+      if (!source) throw new Error("SSEの実接続を取得できません");
+      source.dispatchEvent(
+        new MessageEvent("connected", { data: String(Date.now()) }),
+      );
     });
+    await summaryRequestedPromise;
+    await expect(page.getByTestId("calorie-summary-1")).toBeVisible();
+    await expect(goal).toHaveValue("1850");
+
+    releaseSummary();
     await expect(page.getByTestId("calorie-summary-1")).toBeVisible();
     await expect(goal).toHaveValue("1850");
   } finally {

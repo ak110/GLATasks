@@ -226,6 +226,17 @@ describe("overlayTasks", () => {
     expect(unsentIds.size).toBe(0);
   });
 
+  it("追加応答後の取り直しで実IDの行が届いても_keyを仮IDのまま保つ", () => {
+    const fetched: TaskListItem = {
+      ...task,
+      id: 100,
+      _key: 100,
+      title: "新規",
+    };
+    const { rows } = overlayTasks([fetched], [], new Map([[100, -5]]));
+    expect(rows).toMatchObject([{ id: 100, _key: -5 }]);
+  });
+
   it("送れなかった変更は、サーバーの今の内容を隠さない", () => {
     const failed = operation(
       {

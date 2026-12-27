@@ -4,7 +4,8 @@ export function handleMainKeyboard(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null;
   if (
     target?.matches("input, textarea, select, [contenteditable='true']") ||
-    document.querySelector("dialog[open]")
+    document.querySelector("dialog[open]") ||
+    document.querySelector("[data-menu-frame]:popover-open")
   )
     return;
   if (event.key === "n") {

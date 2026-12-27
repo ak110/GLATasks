@@ -34,7 +34,7 @@ TabとShift+Tabの循環、閉じた後のフォーカス復帰、ネストし�
 メニューの開閉・配置（Popover APIとCSS anchor positioning、非対応ブラウザーのフォールバック）・外側クリック・Escape・矢印キー・項目押下時のフォーカス復帰は`ui/ActionMenu.svelte`が担当する。
 要素の削除などでフォーカスが`body`へ落ちた時の復帰は`app/src/lib/client/ui/restore-focus.ts`の`focusIfLost`・`restoreFocusAfterTick`を使う。
 更新と接続回復の案内は`ui/ReloadBanner.svelte`を使う。
-メニュー、バナー、Toastなどの重なり順は`UI_LAYERS`を使う。
+バナー、Toastなどの重なり順は`UI_LAYERS`を使う。
 失敗の通知は画面の右下に出し、ダイアログを開いている間は見出しと本文の間に入れる。
 出る時も消える時も押したボタンの位置を保つ（`app/src/lib/client/ui/notification-layer.ts`）。
 ボタン、入力欄、知らせの見た目は`style.md`「共通のコンポーネントと定義」から選ぶ。

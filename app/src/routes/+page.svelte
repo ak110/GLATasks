@@ -35,7 +35,6 @@
         isTempTaskId,
         sortByTaskOrder,
         filterByList,
-        type ActiveTasksCache,
     } from "#lib/client/tasks/task-cache.ts";
     import { createLocalId, outbox } from "#lib/client/outbox/index.ts";
     import { taskBase } from "#lib/client/outbox/operations.ts";
@@ -516,11 +515,9 @@
     function openMergeDialog(listId: number) {
         const list = lists.find((l) => l.id === listId);
         if (!list) return;
-        const cache = queryClient.getQueryData<ActiveTasksCache>(
-            queryKeys.activeTasks,
-        );
-        const count =
-            cache?.tasks.filter((t) => t.listId === listId).length ?? 0;
+        const count = taskOverlay.rows.filter(
+            (t) => t.listId === listId,
+        ).length;
         state.dialogs.openMergeDialog({
             sourceListId: listId,
             sourceTitle: list.title,

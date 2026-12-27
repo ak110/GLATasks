@@ -157,7 +157,9 @@
                             data-testid="calorie-summary-remaining-value"
                         >
                             {remaining.value}
-                        </span>{remaining.suffix}
+                        </span><span class="whitespace-nowrap">
+                            {remaining.suffix}
+                        </span>
                     </p>
                 </div>
             </article>
