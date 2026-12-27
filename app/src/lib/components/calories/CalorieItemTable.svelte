@@ -5,31 +5,23 @@
         cardClass,
         emptyTextClass,
         inputClass,
-        labelTextClass,
         menuItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
-        sideFieldClass,
-        sideFieldsClass,
         stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
-    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
-    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
-    import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
-    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
-    import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
+    import CalorieEntryForm from "./CalorieEntryForm.svelte";
     import CalorieFilterStatus from "./CalorieFilterStatus.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { createPanelSender, type PanelJob } from "./panel-sender.svelte.ts";
@@ -211,7 +203,7 @@
             pattern=".*\S.*"
             title="空白以外の文字を入力してください"
             placeholder={editing ? undefined : "品目名"}
-            class={inputClass}
+            class="w-full {inputClass}"
         />
     {/snippet}
     {#snippet kcalInput()}
@@ -223,7 +215,7 @@
             min="1"
             step="1"
             placeholder={editing ? undefined : "kcal"}
-            class={inputClass}
+            class="w-full {inputClass}"
         />
     {/snippet}
     {#snippet noteInput()}
@@ -232,85 +224,28 @@
             bind:value={fields.note}
             maxlength="10000"
             placeholder={editing ? undefined : "備考"}
-            class={inputClass}
+            class="w-full {inputClass}"
         />
     {/snippet}
 
-    {#if !editing}
-        <DraftRestore
-            draft={addDraft}
-            focus={() => addForm?.querySelector("input")}
-            class="mb-3"
-        />
-        <form
-            bind:this={addForm}
-            data-draft
-            class="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_4rem_5rem_auto]"
-            onsubmit={submit}
-        >
-            <label class="sr-only" for="calorie-item-name">品目名</label>
-            {@render nameInput()}
-            <label class="sr-only" for="calorie-item-kcal">kcal</label>
-            {@render kcalInput()}
-            <label class="sr-only" for="calorie-item-note">備考</label>
-            {@render noteInput()}
-            <div class="flex gap-2">
-                <Button type="submit" variant="primary" aria-label="品目を追加">
-                    追加
-                </Button>
-            </div>
-        </form>
-    {:else}
-        <Dialog title="品目の編集" onClose={closeEdit}>
-            <DraftChoice
-                draft={editDraft}
-                describe={describeForm}
-                focus={() => editForm?.querySelector("input")}
-            />
-            <form
-                bind:this={editForm}
-                data-draft
-                class="@container"
-                hidden={editDraft.conflict !== undefined}
-                onsubmit={submit}
-            >
-                <DraftRestore
-                    draft={editDraft}
-                    focus={() => editForm?.querySelector("input")}
-                    class="mb-3"
-                />
-                <div class={sideFieldsClass}>
-                    <div class={sideFieldClass}>
-                        <label for="calorie-item-name" class={labelTextClass}>
-                            品目名
-                        </label>
-                        {@render nameInput()}
-                    </div>
-                    <div class={sideFieldClass}>
-                        <label for="calorie-item-kcal" class={labelTextClass}>
-                            kcal
-                        </label>
-                        {@render kcalInput()}
-                    </div>
-                    <div class={sideFieldClass}>
-                        <label for="calorie-item-note" class={labelTextClass}>
-                            備考
-                        </label>
-                        {@render noteInput()}
-                    </div>
-                </div>
-                <DialogActions>
-                    <CancelButton /><Button
-                        type="submit"
-                        variant="primary"
-                        size="lg"
-                    >
-                        保存
-                    </Button>
-                </DialogActions>
-            </form>
-        </Dialog>
-    {/if}
+    <CalorieEntryForm
+        editing={editing !== undefined}
+        editTitle="品目の編集"
+        addLabel="品目を追加"
+        addGridClass="sm:grid-cols-[minmax(0,1fr)_4rem_5rem_auto]"
+        {addDraft}
+        {editDraft}
+        {describeForm}
+        fields={[
+            { id: "calorie-item-name", label: "品目名", input: nameInput },
+            { id: "calorie-item-kcal", label: "kcal", input: kcalInput },
+            { id: "calorie-item-note", label: "備考", input: noteInput },
+        ]}
+        onSubmit={submit}
+        onCloseEdit={closeEdit}
+        bind:addForm
+        bind:editForm
+    />
 
     <!-- 横スクロールの要素で囲むと、最後の行の「⋯」メニューが表の下端で切り取られるため囲まない -->
     <CalorieFilterStatus

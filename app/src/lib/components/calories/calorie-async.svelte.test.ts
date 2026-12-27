@@ -1138,4 +1138,49 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
       }
     });
   });
+
+  it("記録の追加・編集で品目に空白だけを入れて送ると理由を示して送信しない", async () => {
+    const onCreate = vi.fn();
+    const onUpdate = vi.fn();
+    render(CalorieRecordTable, {
+      items,
+      records,
+      windowOffset: 0,
+      period,
+      onWindowChange: vi.fn(),
+      onCreate,
+      onUpdate,
+      onDelete: vi.fn(),
+      filterKeywords: [],
+      onClearFilter: vi.fn(),
+    });
+    const addInput = screen.getByLabelText("品目") as HTMLInputElement;
+    expect(addInput).toHaveAttribute("pattern", ".*\\S.*");
+    expect(addInput).toHaveAttribute(
+      "title",
+      "空白以外の文字を入力してください",
+    );
+    await fireEvent.input(addInput, { target: { value: "   " } });
+    expect(addInput.validity.patternMismatch).toBe(true);
+    expect(addInput.checkValidity()).toBe(false);
+    await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
+    expect(onCreate).not.toHaveBeenCalled();
+    await fireEvent.submit(addInput.form!);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "空白以外の文字を入力してください",
+    );
+    expect(addInput).toHaveFocus();
+
+    await editRow("記録の操作", 0);
+    const editInput = screen.getByLabelText("品目") as HTMLInputElement;
+    await fireEvent.input(editInput, { target: { value: "  \t " } });
+    expect(editInput.validity.patternMismatch).toBe(true);
+    await fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(onUpdate).not.toHaveBeenCalled();
+    await fireEvent.submit(editInput.form!);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "空白以外の文字を入力してください",
+    );
+    expect(editInput).toHaveFocus();
+  });
 });

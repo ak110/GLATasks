@@ -5,23 +5,16 @@
         cardClass,
         choiceInputClass,
         emptyTextClass,
-        errorTextClass,
         inputClass,
-        labelTextClass,
         leadTextClass,
         menuItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
-        sideFieldClass,
-        sideFieldsClass,
         stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
-    import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
-    import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
-    import Button from "#lib/components/ui/Button.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
     import { menuBehavior } from "#lib/actions/menu.ts";
@@ -30,11 +23,9 @@
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
-    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
-    import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
+    import CalorieEntryForm from "./CalorieEntryForm.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { createPanelSender, type PanelJob } from "./panel-sender.svelte.ts";
 
@@ -62,7 +53,8 @@
         FormValue & { session: symbol; autoRecord: AutoRecord }
     >();
     const fields = $derived(editing ?? add);
-    let formEl = $state<HTMLFormElement>();
+    let addForm = $state<HTMLFormElement>();
+    let editForm = $state<HTMLFormElement>();
     let openMenuId = $state<number | undefined>();
 
     const addDraft = createDraft<FormValue>({
@@ -179,7 +171,7 @@
 
     const deletion = createCalorieDeletion<AutoRecord>(
         (id) => onDelete(id),
-        () => formEl,
+        () => addForm,
     );
 </script>
 
@@ -201,130 +193,78 @@
         ONの設定は、毎日指定した時刻に記録を追加します。
     </p>
 
-    {#snippet autoRecordForm()}
-        <DraftRestore
-            draft={editing ? editDraft : addDraft}
-            focus={() => formEl?.querySelector("input")}
-            class="mb-3"
+    {#snippet timeInput()}
+        <input
+            id="calorie-auto-time"
+            bind:value={fields.timeOfDay}
+            type="time"
+            required
+            class="w-full {inputClass}"
         />
-        <form
-            bind:this={formEl}
-            data-draft
-            class={editing === undefined
-                ? "mb-4 grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"
-                : "@container"}
-            onsubmit={submit}
-        >
-            <div class={editing === undefined ? "contents" : sideFieldsClass}>
-                <div class={editing === undefined ? "min-w-0" : sideFieldClass}>
-                    <label
-                        class={editing === undefined
-                            ? "sr-only"
-                            : labelTextClass}
-                        for="calorie-auto-time"
-                    >
-                        時刻
-                    </label>
-                    <input
-                        id="calorie-auto-time"
-                        bind:value={fields.timeOfDay}
-                        type="time"
-                        required
-                        class="w-full {inputClass}"
-                    />
-                </div>
-                <div class={editing === undefined ? "min-w-0" : sideFieldClass}>
-                    <label
-                        class={editing === undefined
-                            ? "sr-only"
-                            : labelTextClass}
-                        for="calorie-auto-item"
-                    >
-                        品目
-                    </label>
-                    <div class="min-w-0">
-                        <input
-                            id="calorie-auto-item"
-                            bind:this={itemInputEl}
-                            oninput={() => (itemError = "")}
-                            aria-invalid={itemError ? "true" : undefined}
-                            aria-describedby={itemError
-                                ? "calorie-auto-item-error"
-                                : undefined}
-                            bind:value={fields.itemName}
-                            list="calorie-auto-item-options"
-                            required
-                            placeholder={editing === undefined
-                                ? "品目"
-                                : undefined}
-                            autocomplete="off"
-                            class="w-full {inputClass}"
-                        />
-                        {#if itemError}<p
-                                id="calorie-auto-item-error"
-                                role="alert"
-                                class="mt-1 {errorTextClass}"
-                            >
-                                {itemError}
-                            </p>{/if}
-                    </div>
-                </div>
-                <datalist id="calorie-auto-item-options">
-                    {#each items as item (item.id)}<option value={item.name}
-                        ></option>{/each}
-                </datalist>
-                <div class={editing === undefined ? "min-w-0" : sideFieldClass}>
-                    <label
-                        class={editing === undefined
-                            ? "sr-only"
-                            : labelTextClass}
-                        for="calorie-auto-quantity"
-                    >
-                        数量
-                    </label>
-                    <input
-                        id="calorie-auto-quantity"
-                        bind:value={fields.quantity}
-                        required
-                        type="number"
-                        min="0"
-                        step="1"
-                        placeholder={editing === undefined ? "数量" : undefined}
-                        class="w-full {inputClass}"
-                    />
-                </div>
-            </div>
-            {#if editing === undefined}<div>
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        aria-label="自動記録を追加"
-                    >
-                        追加
-                    </Button>
-                </div>{:else}<DialogActions>
-                    <CancelButton /><Button
-                        type="submit"
-                        variant="primary"
-                        size="lg"
-                    >
-                        保存
-                    </Button>
-                </DialogActions>{/if}
-        </form>
     {/snippet}
-    {#if editing !== undefined}
-        <Dialog title="自動記録の編集" onClose={closeEdit}>
-            <DraftChoice
-                draft={editDraft}
-                describe={describeForm}
-                focus={() => formEl?.querySelector("input")}
-            />
-            {#if !editDraft.conflict}{@render autoRecordForm()}{/if}
-        </Dialog>
-    {:else}
-        {@render autoRecordForm()}
-    {/if}
+    {#snippet itemInput()}
+        <input
+            id="calorie-auto-item"
+            bind:this={itemInputEl}
+            oninput={() => (itemError = "")}
+            aria-invalid={itemError ? "true" : undefined}
+            aria-describedby={itemError ? "calorie-auto-item-error" : undefined}
+            bind:value={fields.itemName}
+            list="calorie-auto-item-options"
+            required
+            placeholder={editing === undefined ? "品目" : undefined}
+            autocomplete="off"
+            class="w-full {inputClass}"
+        />
+    {/snippet}
+    {#snippet quantityInput()}
+        <input
+            id="calorie-auto-quantity"
+            bind:value={fields.quantity}
+            required
+            type="number"
+            min="0"
+            step="1"
+            placeholder={editing === undefined ? "数量" : undefined}
+            class="w-full {inputClass}"
+        />
+    {/snippet}
+
+    <CalorieEntryForm
+        editing={editing !== undefined}
+        editTitle="自動記録の編集"
+        addLabel="自動記録を追加"
+        addGridClass="sm:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"
+        {addDraft}
+        {editDraft}
+        {describeForm}
+        fields={[
+            { id: "calorie-auto-time", label: "時刻", input: timeInput },
+            {
+                id: "calorie-auto-item",
+                label: "品目",
+                input: itemInput,
+                error: itemError,
+                errorId: "calorie-auto-item-error",
+            },
+            {
+                id: "calorie-auto-quantity",
+                label: "数量",
+                input: quantityInput,
+            },
+        ]}
+        onSubmit={submit}
+        onCloseEdit={closeEdit}
+        bind:addForm
+        bind:editForm
+    >
+        {#snippet datalist()}
+            <datalist id="calorie-auto-item-options">
+                {#each items as item (item.id)}<option value={item.name}
+                    ></option>{/each}
+            </datalist>
+        {/snippet}
+    </CalorieEntryForm>
 
     <table class={stackedTableClass}>
         <colgroup>

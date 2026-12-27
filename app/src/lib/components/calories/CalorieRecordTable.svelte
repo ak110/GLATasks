@@ -6,14 +6,11 @@
         emptyTextClass,
         fieldLabelClass,
         inputClass,
-        labelTextClass,
         leadTextClass,
         menuItemClass,
         menuDangerItemClass,
         menuFrameClass,
         sectionTitleClass,
-        sideFieldClass,
-        sideFieldsClass,
         stackedTableClass,
         tableHeadClass,
         tableRowClass,
@@ -38,12 +35,11 @@
     } from "#lib/client/ui/drafts.svelte.ts";
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
-    import DraftChoice from "#lib/components/ui/DraftChoice.svelte";
-    import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
     import ConfirmDialog from "#lib/components/dialogs/ConfirmDialog.svelte";
     import { startMinuteTicker } from "#lib/client/minute-ticker.ts";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
+    import CalorieEntryForm from "./CalorieEntryForm.svelte";
     import CalorieUnsavedList from "./CalorieUnsavedList.svelte";
     import { createPanelSender, type PanelJob } from "./panel-sender.svelte.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
@@ -143,6 +139,8 @@
     );
     let openMenuId = $state<number | undefined>();
     const itemName = $derived(editing?.itemName ?? addItemName);
+    let itemError = $state("");
+    let itemInputEl = $state<HTMLInputElement>();
     let addForm = $state<HTMLFormElement | undefined>();
     let editForm = $state<HTMLFormElement | undefined>();
     const visibleRecords = $derived(
@@ -208,6 +206,7 @@
                 quantity: value.quantity,
                 keepTemporary: value.keepTemporary,
             };
+            itemError = "";
         },
     });
     const editDraft = createDraft<FormValue>({
@@ -220,6 +219,7 @@
         }),
         apply: (value) => {
             if (editing) Object.assign(editing, value);
+            itemError = "";
         },
     });
 
@@ -236,9 +236,11 @@
     function closeEdit() {
         editDraft.close();
         editing = undefined;
+        itemError = "";
     }
 
     function setItemName(value: string) {
+        itemError = "";
         if (editing) editing.itemName = value;
         else addItemName = value;
     }
@@ -293,11 +295,17 @@
     async function submit(event: SubmitEvent) {
         event.preventDefault();
         const name = unchangedTemporary ? itemName : itemName.trim();
+        if (name === "") {
+            itemError = "空白以外の文字を入力してください";
+            itemInputEl?.focus();
+            return;
+        }
+        itemError = "";
         const numericQuantity = parseQuantity();
         const target = temporary
             ? { temporaryName: name }
             : matchedItem && { itemId: matchedItem.id };
-        if (name === "" || !target || numericQuantity === undefined) return;
+        if (!target || numericQuantity === undefined) return;
         const input = {
             consumedAt: fields.consumedAt,
             ...target,
@@ -478,24 +486,27 @@
             required
             pattern={"[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}"}
             placeholder="yyyy/MM/dd HH:mm"
-            class={inputClass}
+            class="w-full {inputClass}"
         />
     {/snippet}
     {#snippet itemInput()}
         <input
             id="calorie-record-item"
+            bind:this={itemInputEl}
             bind:value={() => itemName, setItemName}
             list="calorie-item-options"
             required
             maxlength="255"
+            pattern=".*\S.*"
+            title="空白以外の文字を入力してください"
+            aria-invalid={itemError ? "true" : undefined}
+            aria-describedby={itemError
+                ? "calorie-record-item-error"
+                : undefined}
             placeholder={editing ? undefined : "品目"}
             autocomplete="off"
-            class={inputClass}
+            class="w-full {inputClass}"
         />
-        <datalist id="calorie-item-options">
-            {#each items as item (item.id)}<option value={item.name}
-                ></option>{/each}
-        </datalist>
     {/snippet}
     {#snippet quantityInput()}
         <input
@@ -506,7 +517,7 @@
             min="0"
             step="1"
             placeholder={editing ? undefined : quantityLabel}
-            class={inputClass}
+            class="w-full {inputClass}"
         />
     {/snippet}
     {#snippet temporaryNotice(inDialog: boolean)}
@@ -517,117 +528,72 @@
         </p>
     {/snippet}
 
-    {#if !editing}
-        <DraftRestore
-            draft={addDraft}
-            focus={() => addForm?.querySelector("input")}
-            class="mb-3"
-        />
-        <form
-            bind:this={addForm}
-            data-draft
-            class="mb-4 grid gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
-            onsubmit={submit}
-        >
-            <label class="sr-only" for="calorie-record-datetime">日時</label>
-            {@render datetimeInput()}
-            <label class="sr-only" for="calorie-record-item">品目</label>
-            {@render itemInput()}
-            <label class="sr-only" for="calorie-record-quantity">
-                {quantityLabel}
-            </label>
-            {@render quantityInput()}
-            <div class="flex gap-2">
-                <Button type="submit" variant="primary" aria-label="記録を追加">
-                    追加
-                </Button>
-                <Button onclick={addDraft.discard} variant="secondary">
-                    取消
-                </Button>
-            </div>
+    <CalorieEntryForm
+        editing={editing !== undefined}
+        editTitle="記録の編集"
+        addLabel="記録を追加"
+        addGridClass="sm:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
+        {addDraft}
+        {editDraft}
+        {describeForm}
+        fields={[
+            {
+                id: "calorie-record-datetime",
+                label: "日時",
+                input: datetimeInput,
+            },
+            {
+                id: "calorie-record-item",
+                label: "品目",
+                input: itemInput,
+                error: itemError,
+                errorId: "calorie-record-item-error",
+            },
+            {
+                id: "calorie-record-quantity",
+                label: quantityLabel,
+                input: quantityInput,
+            },
+        ]}
+        onSubmit={submit}
+        onCloseEdit={closeEdit}
+        onDiscardAdd={addDraft.discard}
+        bind:addForm
+        bind:editForm
+    >
+        {#snippet datalist()}
+            <datalist id="calorie-item-options">
+                {#each items as item (item.id)}<option value={item.name}
+                    ></option>{/each}
+            </datalist>
+        {/snippet}
+        {#snippet addAfter()}
             {#if temporary}
-                <div class="sm:col-span-4">
-                    {@render temporaryNotice(false)}
-                </div>
+                {@render temporaryNotice(false)}
             {/if}
-        </form>
-    {:else}
-        <Dialog title="記録の編集" onClose={closeEdit}>
-            <DraftChoice
-                draft={editDraft}
-                describe={describeForm}
-                focus={() => editForm?.querySelector("input")}
-            />
-            <form
-                bind:this={editForm}
-                data-draft
-                class="@container"
-                hidden={editDraft.conflict !== undefined}
-                onsubmit={submit}
-            >
-                <DraftRestore
-                    draft={editDraft}
-                    focus={() => editForm?.querySelector("input")}
-                    class="mb-3"
-                />
-                <div class={sideFieldsClass}>
-                    <div class={sideFieldClass}>
-                        <label
-                            for="calorie-record-datetime"
-                            class={labelTextClass}
-                        >
-                            日時
-                        </label>
-                        {@render datetimeInput()}
-                    </div>
-                    <div class={sideFieldClass}>
-                        <label for="calorie-record-item" class={labelTextClass}>
-                            品目
-                        </label>
-                        {@render itemInput()}
-                    </div>
-                    <div class={sideFieldClass}>
-                        <label
-                            for="calorie-record-quantity"
-                            class={labelTextClass}
-                        >
-                            {quantityLabel}
-                        </label>
-                        {@render quantityInput()}
-                    </div>
-                </div>
-                {#if temporary}
-                    <div class="mt-4">{@render temporaryNotice(true)}</div>
-                    {#if fields.keepTemporary && !matchedItem}
-                        <p class="text-sub mt-2 text-base">
-                            通常項目に変換するには、品目表にある名前を選択してください。
-                        </p>
-                    {/if}
+        {/snippet}
+        {#snippet editAfter()}
+            {#if temporary}
+                <div class="mt-4">{@render temporaryNotice(true)}</div>
+                {#if fields.keepTemporary && !matchedItem}
+                    <p class="text-sub mt-2 text-base">
+                        通常項目に変換するには、品目表にある名前を選択してください。
+                    </p>
                 {/if}
-                <DialogActions>
-                    {#snippet aside()}{#if convertible}
-                            <Button
-                                onclick={requestConversion}
-                                variant="danger"
-                            >
-                                一時項目に変換
-                            </Button>
-                        {:else if fields.keepTemporary && matchedItem}
-                            <Button
-                                onclick={requestRegularConversion}
-                                variant="secondary"
-                            >
-                                通常項目に変換
-                            </Button>
-                        {/if}{/snippet}<CancelButton /><Button
-                        type="submit"
-                        variant="primary"
-                        size="lg"
-                    >
-                        保存
-                    </Button>
-                </DialogActions>
-            </form>
+            {/if}
+        {/snippet}
+        {#snippet editAside()}
+            {#if convertible}
+                <Button onclick={requestConversion} variant="danger">
+                    一時項目に変換
+                </Button>
+            {:else if fields.keepTemporary && matchedItem}
+                <Button onclick={requestRegularConversion} variant="secondary">
+                    通常項目に変換
+                </Button>
+            {/if}
+        {/snippet}
+        {#snippet editDialogs()}
             <ConfirmDialog
                 open={conversion !== undefined}
                 title="一時項目への変換"
@@ -675,8 +641,8 @@
                     </form>
                 </Dialog>
             {/if}
-        </Dialog>
-    {/if}
+        {/snippet}
+    </CalorieEntryForm>
 
     <CalorieFilterStatus
         keywords={filterKeywords}
