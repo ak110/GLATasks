@@ -97,6 +97,18 @@ export async function verifyTaskListInternalScroll(
     expandedForm.y + expandedForm.height - 1,
   );
 
+  await textarea.fill("書きかけ");
+  const main = await requireBoundingBox(page.locator("main"));
+  await page.setViewportSize({
+    width: await page.evaluate(() => window.innerWidth),
+    height: main.y + 320,
+  });
+  const edit = taskItems.last().getByTestId("task-edit-btn");
+  await edit.focus();
+  await expect(edit).toBeInViewport({ ratio: 1 });
+  expect((await requireBoundingBox(heading)).y).toBeCloseTo(headingBefore.y, 1);
+  expect((await requireBoundingBox(form)).y).toBeCloseTo(formBefore.y, 1);
+
   await page.getByTestId("search-input").fill(`該当なし_${stamp}`);
   await expect(page.locator("main")).toHaveCSS("overflow-y", "auto");
 }
