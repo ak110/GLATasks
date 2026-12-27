@@ -112,10 +112,14 @@ test.describe("timers", () => {
       await cards[0].getByTestId("timer-start-btn").click();
       const toast = page.getByText(`${names[0]} 完了`, { exact: true });
       await expect(toast).toBeVisible({ timeout: 10000 });
-      await toast
-        .locator("..")
-        .getByRole("button", { name: "タイマー完了の通知を閉じる" })
-        .click();
+      await expect(
+        page.getByRole("alert").filter({ hasText: names[0] }),
+      ).toBeVisible();
+      await page
+        .getByRole("button", {
+          name: `タイマー完了の通知を閉じる: ${names[0]}`,
+        })
+        .press("Enter");
       await expect(toast).not.toBeVisible();
       await cards[0].getByTestId("timer-reset-btn").click();
       await expect(cards[0].getByTestId("timer-display")).toHaveText(

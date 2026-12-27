@@ -269,24 +269,28 @@
     <div
         popover="manual"
         {@attach notificationLayer}
-        class="fixed inset-auto top-14 right-4 m-0 flex flex-col gap-2 overflow-visible border-0 bg-transparent p-0 {UI_LAYERS.notification}"
+        class="pointer-events-none fixed inset-auto top-10 right-0 m-0 flex max-h-[calc(100dvh-2.5rem)] max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 {UI_LAYERS.notification}"
     >
         {#each alarms as alarm (alarm.timerId)}
             <div
-                class="rounded-block bg-danger-fill text-on-danger shadow-overlay flex items-center gap-2"
+                class="rounded-block bg-danger-fill text-on-danger shadow-overlay pointer-events-auto flex shrink-0 items-center gap-2"
             >
-                <a
-                    href={resolve("/timers")}
-                    class="cursor-pointer px-4 py-3 font-medium"
-                >
-                    {alarm.timerName
-                        ? `${alarm.timerName} 完了`
-                        : "タイマー完了"}
-                </a>
+                <div role="alert" class="min-w-0 flex-1">
+                    <a
+                        href={resolve("/timers")}
+                        class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere"
+                    >
+                        {alarm.timerName
+                            ? `${alarm.timerName} 完了`
+                            : "タイマー完了"}
+                    </a>
+                </div>
                 <IconButton
                     tone="inherit"
-                    class="mr-2"
-                    aria-label="タイマー完了の通知を閉じる"
+                    class="mr-2 shrink-0"
+                    aria-label={alarm.timerName
+                        ? `タイマー完了の通知を閉じる: ${alarm.timerName}`
+                        : "タイマー完了の通知を閉じる"}
                     title="タイマー完了の通知を閉じる"
                     onclick={() => dismissAlarm(alarm)}
                 >
