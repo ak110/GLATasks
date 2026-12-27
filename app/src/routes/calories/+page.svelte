@@ -426,7 +426,6 @@
     label: string,
     query: {
         data: unknown;
-        isPlaceholderData?: boolean;
         isPending: boolean;
         error: Error | null;
         isFetching: boolean;
@@ -436,7 +435,7 @@
     retryAttachment?: Attachment<HTMLButtonElement>,
     detail?: string,
 )}
-    {#if query.error && (query.data === undefined || query.isPlaceholderData)}
+    {#if query.error && query.data === undefined}
         <QueryError
             message={`${label}を取得できませんでした。`}
             {queryKey}

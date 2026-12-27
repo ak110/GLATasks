@@ -301,7 +301,7 @@
             aria-labelledby="passkeys-heading"
         >
             <h2 id="passkeys-heading" class={sectionTitleClass}>パスキー</h2>
-            {#if passkeysQuery.isError && !passkeysQuery.isFetching}
+            {#if passkeysQuery.isError && passkeysQuery.data === undefined && !passkeysQuery.isFetching}
                 <QueryError
                     message="パスキーの一覧を取得できませんでした。"
                     queryKey={passkeyOptions.queryKey}
