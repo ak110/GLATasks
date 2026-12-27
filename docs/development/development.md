@@ -288,8 +288,9 @@ DEEPL_API_KEY=<DeepL APIのキー>
 ```
 
 末尾が`:fx`のキーはDeepL API Freeの、それ以外は有料版のエンドポイントへ送る。
-FxTwitter APIが日本語訳を返した場合と、本文に日本語を含む場合はDeepL APIを呼ばない。
-FxTwitter APIの訳が無い投稿は、キーが未設定の場合とDeepL APIが失敗した場合に原文のまま取り込む。
+X投稿の取得はX公式のoEmbedとFxTwitter APIを同時に呼び、取得した本文が日本語でなければもう一方の結果を待たずにDeepL APIへ送るため、FxTwitter APIに日本語訳がある投稿でもDeepL APIの利用文字数を使うことがある。
+1回の共有でDeepL APIへ送るのは最大1回とし、本文が日本語の場合とFxTwitter APIが先に日本語訳を返した場合はDeepL APIを呼ばない。
+日本語以外の投稿でキーが未設定の場合とDeepL APIが失敗した場合は、FxTwitter APIが日本語訳を返せばその訳を使い、訳が無ければ原文のまま取り込む。
 設定変更後は`make start`で環境変数を反映する（Makeが`COMPOSE_PROFILES`を渡し、設定が変わったサービスだけを作り直す）。
 
 ### 自動適用
