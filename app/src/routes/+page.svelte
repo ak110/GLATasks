@@ -109,6 +109,17 @@
     const lists = $derived(listsData ?? []);
     const activeTasksView = createLastValue(() => tasksQuery.data);
     const activeTasksData = $derived(activeTasksView.current);
+    const archivedTasksView = createLastValue(
+        () => archivedTasksQuery.data,
+        () => `${state.selectedListId}:${state.archivePage}`,
+    );
+    const archivedTasksData = $derived(archivedTasksView.current);
+    const searchResultsView = createLastValue(
+        () => searchResultsQuery.data,
+        () =>
+            `${state.debouncedQuery}\0${state.showType}\0${state.selectedListId}\0${state.searchPage}`,
+    );
+    const searchResultsData = $derived(searchResultsView.current);
     const taskOverlay = $derived(
         overlayTasks(
             activeTasksData?.tasks ?? [],
@@ -118,7 +129,7 @@
     );
     const tasks = $derived.by((): TaskListItem[] => {
         if (state.showType === "archived") {
-            const data = archivedTasksQuery.data;
+            const data = archivedTasksData;
             if (!data) return [];
             const archived = data.tasks.map((t) => ({
                 _key: t.id,
@@ -164,7 +175,9 @@
     const isLoading = $derived(
         (listsData === undefined && listsQuery.isLoading) ||
             (activeTasksData === undefined && tasksQuery.isLoading) ||
-            (state.showType === "archived" && archivedTasksQuery.isLoading),
+            (state.showType === "archived" &&
+                archivedTasksData === undefined &&
+                archivedTasksQuery.isLoading),
     );
     const selectedList = $derived(
         lists.find(({ id }) => id === state.selectedListId),
@@ -178,19 +191,20 @@
             untrack(() => state.taskPaneOpenings++);
     });
     // pyfltr: allow-comment — 通信できない間は取得が保留になり、読み込み中にも失敗にもならない。空の表示にすると、ないと誤解させる。
-    function hasNoData(query: {
-        data: unknown;
-        isError: boolean;
-        isPaused: boolean;
-    }) {
-        return query.data === undefined && (query.isError || query.isPaused);
+    function hasNoData(
+        query: {
+            data: unknown;
+            isError: boolean;
+            isPaused: boolean;
+        },
+        data: unknown = query.data,
+    ) {
+        return data === undefined && (query.isError || query.isPaused);
     }
     function listTitle(listId: number) {
         return lists.find(({ id }) => id === listId)?.title ?? "";
     }
-    const listsFailed = $derived(
-        listsData === undefined && (listsQuery.isError || listsQuery.isPaused),
-    );
+    const listsFailed = $derived(hasNoData(listsQuery, listsData));
     const waitingForSearch = $derived(
         state.searchQuery !== state.debouncedQuery,
     );
@@ -198,9 +212,7 @@
         state.showType === "archived" ? archivedTasksQuery : tasksQuery,
     );
     const displayedTasksData = $derived(
-        state.showType === "archived"
-            ? archivedTasksQuery.data
-            : activeTasksData,
+        state.showType === "archived" ? archivedTasksData : activeTasksData,
     );
     const missingArchive = $derived(
         state.showType === "all" &&
@@ -210,7 +222,7 @@
         missingArchive && (tasksQuery.isError || tasksQuery.isPaused),
     );
     const archivePageActions = $derived.by(() => {
-        const data = archivedTasksQuery.data;
+        const data = archivedTasksData;
         if (
             state.showType !== "archived" ||
             !data ||
@@ -236,7 +248,7 @@
         };
     });
     const searchResults = $derived(
-        waitingForSearch ? [] : (searchResultsQuery.data?.tasks ?? []),
+        waitingForSearch ? [] : (searchResultsData?.tasks ?? []),
     );
     const searchResultsByList = $derived.by(() => {
         return groupSearchResultsByList(searchResults, state.selectedListId);
@@ -599,7 +611,7 @@
         if (
             !state.taskList ||
             displayedTasksQuery.isLoading ||
-            hasNoData(displayedTasksQuery) ||
+            hasNoData(displayedTasksQuery, displayedTasksData) ||
             missingArchive ||
             displayedTasksQuery.isFetching
         )
@@ -782,9 +794,9 @@
             {/key}
         {/if}
         {#if isSearching}
-            {#if !waitingForSearch && searchResultsQuery.data}
+            {#if !waitingForSearch && searchResultsData}
                 <TaskPaging
-                    data={searchResultsQuery.data}
+                    data={searchResultsData}
                     onPage={(page) => {
                         state.searchPage = page;
                         document.querySelector("main")?.scrollTo({ top: 0 });
@@ -803,8 +815,11 @@
                     state.searchPage,
                 ]}
                 isFetching={searchResultsQuery.isFetching}
-                isLoading={waitingForSearch || searchResultsQuery.isLoading}
-                error={!waitingForSearch && hasNoData(searchResultsQuery)
+                isLoading={waitingForSearch ||
+                    (searchResultsData === undefined &&
+                        searchResultsQuery.isLoading)}
+                error={!waitingForSearch &&
+                hasNoData(searchResultsQuery, searchResultsData)
                     ? "検索結果を取得できませんでした。"
                     : undefined}
                 onRetry={() => void searchResultsQuery.refetch()}
@@ -826,9 +841,7 @@
                     displayedTasksQuery.isLoading) ||
                     (missingArchive && !rangeFailed)}
                 error={rangeFailed ||
-                (displayedTasksData === undefined &&
-                    (displayedTasksQuery.isError ||
-                        displayedTasksQuery.isPaused))
+                hasNoData(displayedTasksQuery, displayedTasksData)
                     ? "タスクを取得できませんでした。"
                     : undefined}
                 onRetry={() => void displayedTasksQuery.refetch()}
@@ -841,9 +854,9 @@
                 updatedTaskIds={state.updatedTaskIds}
                 unsentTaskIds={taskOverlay.unsentIds}
             />
-            {#if state.showType === "archived" && archivedTasksQuery.data}
+            {#if state.showType === "archived" && archivedTasksData}
                 <TaskPaging
-                    data={archivedTasksQuery.data}
+                    data={archivedTasksData}
                     onPage={(page) => {
                         state.archivePage = page;
                         state.taskList?.scrollToTop();
