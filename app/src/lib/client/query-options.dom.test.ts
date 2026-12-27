@@ -59,17 +59,34 @@ describe("クエリーの取得と同期", () => {
       .mockResolvedValueOnce({ mode: "full", tasks: [], serverTime })
       .mockResolvedValueOnce({ mode: "delta", tasks: [], serverTime });
     await client.invalidateQueries();
-    await client.fetchQuery(activeTasksOptions(client, () => true));
+    await client.fetchQuery(activeTasksOptions(client, () => 12));
     expect(listActiveTasks).toHaveBeenLastCalledWith({
-      includeArchived: true,
+      archiveListId: 12,
       since: undefined,
     });
     await client.invalidateQueries();
     await client.fetchQuery(activeTasksOptions(client));
     expect(listActiveTasks).toHaveBeenLastCalledWith({
-      includeArchived: true,
+      archiveListId: 12,
       since: serverTime,
     });
+    client.clear();
+  });
+
+  it("すべての取得中に追加が失敗して消えた仮行を戻さない", async () => {
+    const client = new QueryClient();
+    const serverTime = "2026-01-02T00:00:00.000Z";
+    client.setQueryData(queryKeys.activeTasks, {
+      tasks: [{ id: -1 }],
+      serverTime,
+    });
+    const gate = Promise.withResolvers<unknown>();
+    listActiveTasks.mockReturnValueOnce(gate.promise);
+    await client.invalidateQueries();
+    const pending = client.fetchQuery(activeTasksOptions(client, () => 12));
+    client.setQueryData(queryKeys.activeTasks, { tasks: [], serverTime });
+    gate.resolve({ mode: "full", tasks: [], serverTime });
+    expect((await pending).tasks).toEqual([]);
     client.clear();
   });
 

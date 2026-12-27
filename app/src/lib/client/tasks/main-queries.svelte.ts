@@ -11,14 +11,19 @@ import type { MainState } from "./main-state.svelte.ts";
 
 export function createMainQueries(queryClient: QueryClient, state: MainState) {
   const listsQuery = createQuery(() => listsOptions(state.showType));
+  const archiveListId = $derived(
+    state.showType === "all" && !state.searchQuery
+      ? (state.selectedListId ?? undefined)
+      : undefined,
+  );
   const tasksQuery = createQuery(() =>
-    activeTasksOptions(queryClient, () => state.showType === "all"),
+    activeTasksOptions(queryClient, () => archiveListId),
   );
   $effect(() => {
     if (
-      state.showType === "all" &&
+      archiveListId !== undefined &&
       tasksQuery.data &&
-      !tasksQuery.data.includesArchived &&
+      tasksQuery.data.archiveListId !== archiveListId &&
       !tasksQuery.isFetching &&
       !tasksQuery.isPaused &&
       !tasksQuery.isError

@@ -674,11 +674,13 @@ export const RegisterUserSchema = z.object({
 });
 
 export const GetActiveTasksSchema = z.object({
-  includeArchived: z
-    .boolean()
+  archiveListId: z
+    .number()
+    .int()
+    .positive()
     .optional()
     .describe(
-      "アーカイブ済みのリストとタスクも対象にする。範囲を広げるときは since を省略する",
+      "指定したリストはアーカイブ済みでも対象にし、タスクもアーカイブ済みを含める。範囲を変えるときは since を省略する",
     ),
   since: z
     .string()

@@ -390,3 +390,129 @@ for (const title of ["タイトルあり", ""]) {
     }
   });
 }
+test("検索後の一覧で未通知の追加とページ判定後の移動を反映する", async ({
+  page,
+  browser,
+}) => {
+  const list = uniqueTestName("再確認");
+  const keyword = uniqueTestName("順序");
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL が必要です");
+  const db = await createConnection(databaseUrl);
+  try {
+    await setupTestLists(browser, [list]);
+    await Promise.all([
+      page.goto("/"),
+      waitForSuccessfulMutationResponse(page, "tasks.listActive"),
+    ]);
+    await selectList(page, list);
+    const names = Array.from({ length: 52 }, (_, i) => keyword + "_" + i);
+    await db.query(
+      `INSERT INTO task(list_id,text,sort_order,status,created,updated)
+    SELECT l.id,f.text,f.sort_order,IF(f.sort_order=51,'active','archived'),CURRENT_TIMESTAMP,CURRENT_TIMESTAMP
+    FROM list l JOIN (${names.map(() => "SELECT ? AS text, ? AS sort_order").join(" UNION ALL ")}) f
+    WHERE l.title=?`,
+      [...names.flatMap((name, i) => [name, i]), list],
+    );
+    const jump = async (name: string) => {
+      await page.getByTestId("search-input").fill(name);
+      await page.getByRole("button", { name, exact: true }).press("Enter");
+      await expect(
+        page.getByTestId("task-item").filter({ hasText: name }),
+      ).toBeInViewport({ ratio: 1 });
+    };
+    await jump(names[51]);
+    await page.locator("header select").selectOption("archived");
+    await expect(page.getByTestId("task-item")).toHaveCount(50);
+    await page.route(
+      (url) => isTrpcUrl(url.href, "tasks.findArchivePage"),
+      async (route) => {
+        const response = await route.fetch();
+        await db.query("UPDATE task SET sort_order=-1 WHERE text=?", [
+          names[50],
+        ]);
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+    await jump(names[49]);
+  } finally {
+    await db.end();
+    await cleanupTestLists(browser, [list]);
+  }
+});
+
+test("検索結果を開いた後に一覧を再試行しても選んだ行に移る", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60000);
+  const list = uniqueTestName("復旧");
+  const other = uniqueTestName("別リスト");
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL が必要です");
+  const db = await createConnection(databaseUrl);
+  try {
+    await setupTestLists(browser, [other, list]);
+    const names = Array.from({ length: 40 }, (_, i) => list + "_" + i);
+    await db.query(
+      `INSERT INTO task(list_id,text,sort_order,status,created,updated)
+    SELECT l.id,f.text,f.sort_order,IF(f.sort_order<20,'active','archived'),CURRENT_TIMESTAMP,CURRENT_TIMESTAMP
+    FROM list l JOIN (${names.map(() => "SELECT ? AS text, ? AS sort_order").join(" UNION ALL ")}) f
+    WHERE l.title=?`,
+      [...names.flatMap((name, i) => [name, i]), list],
+    );
+    let failing = "";
+    const requests: string[] = [];
+    await page.route("**/api/trpc/**", async (route) => {
+      const url = route.request().url();
+      if (isTrpcUrl(url, "tasks.listActive"))
+        requests.push(decodeURIComponent(url));
+      if (!failing || !isTrpcUrl(url, failing)) return route.continue();
+      const procedures = new URL(url).pathname.split("/").at(-1)!.split(",");
+      const response = await route.fetch();
+      const results = await response.json();
+      await route.fulfill({
+        response,
+        json: procedures.map((name, i) =>
+          name === failing
+            ? {
+                error: {
+                  message: "取得失敗",
+                  code: -32603,
+                  data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+                },
+              }
+            : results[i],
+        ),
+      });
+    });
+    for (const [mode, procedure] of [
+      ["all", "lists.list"],
+      ["active", "tasks.listActive"],
+      ["archived", "tasks.listPage"],
+    ]) {
+      failing = procedure;
+      const name = mode === "active" ? names[19] : names[39];
+      await page.goto("about:blank");
+      await page.goto("/#?show=" + mode + "&q=" + encodeURIComponent(name));
+      const result = page.getByRole("button", { name, exact: true });
+      await expect(result).toBeVisible();
+      if (mode === "all")
+        expect(requests.some((url) => url.includes("archiveListId"))).toBe(
+          false,
+        );
+      await result.press("Enter");
+      const retry = page.getByRole("button", { name: "再試行" });
+      await expect(retry).toBeVisible({ timeout: 10000 });
+      failing = "";
+      await retry.click();
+      await expect(
+        page.getByTestId("task-item").filter({ hasText: name }),
+      ).toBeInViewport({ ratio: 1 });
+    }
+  } finally {
+    await db.end();
+    await cleanupTestLists(browser, [list, other]);
+  }
+});

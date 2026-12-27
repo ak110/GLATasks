@@ -299,11 +299,19 @@ describeDb("タスク更新と差分同期", () => {
       mode: "full",
       tasks: [{ id: unchanged }],
     });
-    const full = await listActiveTasks(own.userId, undefined, true);
-    expect(full.tasks.map((t) => t.title).sort()).toEqual(
-      ["古い更新", "アーカイブ", "非activeリスト"].sort(),
+    const full = await listActiveTasks(
+      own.userId,
+      undefined,
+      archivedList.listId,
     );
-    const expanded = await listActiveTasks(own.userId, since, true);
+    expect(full.tasks.map((t) => t.title).sort()).toEqual(
+      ["古い更新", "非activeリスト"].sort(),
+    );
+    const expanded = await listActiveTasks(
+      own.userId,
+      since,
+      archivedList.listId,
+    );
     expect(expanded.tasks.map((t) => t.title).sort()).toEqual(
       ["アーカイブ", "非activeリスト"].sort(),
     );

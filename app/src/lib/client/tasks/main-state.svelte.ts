@@ -21,6 +21,7 @@ export function createMainState(initial?: MainView) {
   let pendingResult = $state<{
     listId: number;
     taskId: number;
+    check?: "pending" | "done";
     page: number;
     showType: ShowType;
   }>();

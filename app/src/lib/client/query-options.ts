@@ -47,23 +47,27 @@ export const listsOptions = (showType: ShowType) => ({
 });
 export const activeTasksOptions = (
   client: QueryClient,
-  showAll = () => false,
+  getArchiveListId: () => number | undefined = () => undefined,
 ) => ({
   queryKey: queryKeys.activeTasks,
   queryFn: async () => {
     const previous = client.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );
-    const includesArchived = previous?.includesArchived || showAll();
+    const archiveListId = getArchiveListId() ?? previous?.archiveListId;
     const response = await trpc.tasks.listActive.query({
       since:
-        includesArchived && !previous?.includesArchived
+        archiveListId !== previous?.archiveListId
           ? undefined
           : previous?.serverTime,
-      ...(includesArchived && { includeArchived: true }),
+      archiveListId,
     });
-    const data = mergeActiveTasks(previous, response, writingTaskIds());
-    return includesArchived ? { ...data, includesArchived: true } : data;
+    const data = mergeActiveTasks(
+      client.getQueryData<ActiveTasksCache>(queryKeys.activeTasks),
+      response,
+      writingTaskIds(),
+    );
+    return archiveListId === undefined ? data : { ...data, archiveListId };
   },
   staleTime: Infinity,
 });

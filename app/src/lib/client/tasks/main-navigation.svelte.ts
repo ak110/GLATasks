@@ -90,7 +90,7 @@ export function createMainNavigation(
     if (!initialized) {
       // pyfltr: allow-comment — 一覧を待つ間に変えた検索語とページを、最初のリストの選択で失わせない。
       const { archivePage, searchPage } = state;
-      selectInitialList();
+      if (!state.pendingResult) selectInitialList();
       state.archivePage = archivePage;
       state.searchPage = searchPage;
       initialized = true;
@@ -119,8 +119,12 @@ export function createMainNavigation(
     }
   }
 
-  function selectList(listId: number) {
-    if (!getLists().some((list) => list.id === listId)) return;
+  function selectList(listId: number, fromSearch = false) {
+    if (
+      (!fromSearch || isListsReady()) &&
+      !getLists().some((list) => list.id === listId)
+    )
+      return;
     openList(listId);
     state.updatedTaskIds.clear();
     void push();

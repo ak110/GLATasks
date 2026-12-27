@@ -6,7 +6,7 @@ import type { RouterInputs } from "#lib/client/trpc.ts";
 
 export type ActiveTasksCache = Pick<GetActiveTasksResult, "serverTime"> & {
   tasks: TaskListItem[];
-  includesArchived?: boolean;
+  archiveListId?: number;
 };
 
 let lastTempId = 0;

@@ -79,7 +79,7 @@ export type TaskListItem = GetActiveTasksResult["tasks"][number];
 export async function listActiveTasks(
   userId: number,
   since?: Date,
-  includeArchived = false,
+  archiveListId?: number,
 ) {
   const db = getDb();
   const readStartedAt = Date.now();
@@ -90,7 +90,10 @@ export async function listActiveTasks(
     .where(
       and(
         eq(lists.user_id, userId),
-        includeArchived ? undefined : eq(lists.status, "active"),
+        or(
+          eq(lists.status, "active"),
+          archiveListId === undefined ? undefined : eq(lists.id, archiveListId),
+        ),
       ),
     );
   const listIds = userLists.map((l) => l.id);
@@ -114,7 +117,12 @@ export async function listActiveTasks(
       .where(
         and(
           inArray(tasks.list_id, listIds),
-          includeArchived ? undefined : ne(tasks.status, "archived"),
+          or(
+            ne(tasks.status, "archived"),
+            archiveListId === undefined
+              ? undefined
+              : eq(tasks.list_id, archiveListId),
+          ),
         ),
       );
     mode = "full";

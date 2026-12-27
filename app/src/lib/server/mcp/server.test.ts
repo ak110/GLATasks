@@ -90,7 +90,7 @@ const TOOL_CONTRACTS: Record<string, readonly [ToolKind, readonly string[]]> = {
   "lists.clear": ["destructive", ["listId"]],
   "lists.merge": ["destructive", ["sourceListId", "targetListId"]],
   "tasks.list": ["readOnly", ["ifModifiedSince", "listId", "showType"]],
-  "tasks.listActive": ["readOnly", ["includeArchived", "since"]],
+  "tasks.listActive": ["readOnly", ["archiveListId", "since"]],
   "tasks.create": ["additive", ["kind", "listId", "tags", "text"]],
   "tasks.update": [
     "destructive",

@@ -188,7 +188,8 @@
         state.showType === "archived" ? archivedTasksQuery : tasksQuery,
     );
     const missingArchive = $derived(
-        state.showType === "all" && !tasksQuery.data?.includesArchived,
+        state.showType === "all" &&
+            tasksQuery.data?.archiveListId !== state.selectedListId,
     );
     const rangeFailed = $derived(
         missingArchive && (tasksQuery.isError || tasksQuery.isPaused),
@@ -580,12 +581,37 @@
             state.pendingResult = undefined;
             return;
         }
-        if (!state.taskList || displayedTasksQuery.isLoading || missingArchive)
+        if (
+            !state.taskList ||
+            displayedTasksQuery.isLoading ||
+            hasNoData(displayedTasksQuery) ||
+            missingArchive ||
+            displayedTasksQuery.isFetching
+        )
             return;
         const row = mainEl?.querySelector<HTMLElement>(
             `[data-reorder-id="${target.taskId}"]`,
         );
-        if (!row && displayedTasksQuery.isFetching) return;
+        if (target.check === "pending") return;
+        if (!row && !target.check) {
+            target.check = "pending";
+            if (target.showType === "archived") {
+                void trpc.tasks.findArchivePage
+                    .query({ listId: target.listId, taskId: target.taskId })
+                    .then(({ page }) => {
+                        if (state.pendingResult !== target) return;
+                        state.archivePage = target.page = page;
+                    })
+                    .catch((error) =>
+                        showErrorToast(describeFailedOperation(error)),
+                    )
+                    .finally(() => (target.check = "done"));
+            } else
+                void tasksQuery
+                    .refetch()
+                    .finally(() => (target.check = "done"));
+            return;
+        }
         state.pendingResult = undefined;
         row?.scrollIntoView({ block: "center" });
     });
@@ -614,7 +640,7 @@
         }
         state.searchQuery = "";
         state.debouncedQuery = "";
-        selectList(listId);
+        selectList(listId, taskId !== undefined);
         if (state.selectedListId === listId) {
             state.archivePage = page;
             state.pendingResult =

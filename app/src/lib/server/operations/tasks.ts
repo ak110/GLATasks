@@ -89,7 +89,7 @@ export const tasks = {
     input: z.infer<typeof GetActiveTasksSchema>,
   ) {
     const since = input.since ? new Date(input.since) : undefined;
-    return api.listActiveTasks(ctx.userId, since, input.includeArchived);
+    return api.listActiveTasks(ctx.userId, since, input.archiveListId);
   },
 
   async create(

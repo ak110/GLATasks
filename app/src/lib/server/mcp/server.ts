@@ -270,7 +270,7 @@ export function createMcpServer(): McpServer {
     {
       title: "全リストのタスクの取得",
       description:
-        "通常は使用中（active）の全リストのタスクを1回で取得する。includeArchived が true なら全リストのアーカイブ済みを含むタスクが対象。" +
+        "通常は使用中（active）の全リストのタスクを1回で取得する。archiveListId で指定したリストだけはアーカイブ済みのリストとタスクも対象にする。" +
         "since を省略すると指定範囲の全タスク（通常はアーカイブ済み以外）を返し（mode: full）、" +
         "指定するとその日時以降に更新されたタスクをアーカイブ済みも含めて返す（mode: delta）。" +
         "各タスクは tasks.list と同じ項目に加えて listId・sortOrder・updated を持つ。" +
