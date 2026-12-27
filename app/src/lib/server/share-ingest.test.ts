@@ -9,6 +9,8 @@ import {
 const POST_URL = "https://x.com/kaelig/status/2120347307988381787";
 const SHARED_URL = `${POST_URL}?a=uUMYTuEhNFknokWBpdk&s=19`;
 const FX_URL = "https://api.fxtwitter.com/kaelig/status/2120347307988381787/ja";
+const OEMBED_PREFIX = "https://publish.x.com/oembed";
+const OEMBED_URL = `${OEMBED_PREFIX}?url=${encodeURIComponent(POST_URL)}&omit_script=1`;
 
 type Route = { status: number; body: unknown } | "network-error";
 
@@ -100,7 +102,7 @@ describe("buildShareInitialText", () => {
   it("FxTwitterが失敗したらX公式のoEmbedの名前と原文を使う", async () => {
     const fetch = fakeFetch({
       [FX_URL]: "network-error",
-      "https://publish.twitter.com/oembed": { status: 200, body: oembedBody },
+      [OEMBED_PREFIX]: { status: 200, body: oembedBody },
     });
     const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
       fetch,
@@ -108,9 +110,115 @@ describe("buildShareInitialText", () => {
     expect(text).toBe(
       `Kaelig (@kaelig): quality & ambitions line2 i…\n\n${POST_URL}`,
     );
-    expect(fetch.calls[1]).toBe(
-      `https://publish.twitter.com/oembed?url=${encodeURIComponent(POST_URL)}&omit_script=1`,
+    expect(fetch.calls).toContain(OEMBED_URL);
+  });
+
+  it("oEmbedの末尾の短縮リンクと画像リンクを除き、途中のリンクは残す", async () => {
+    const fetch = fakeFetch({
+      [OEMBED_PREFIX]: {
+        status: 200,
+        body: {
+          author_name: "Kaelig",
+          html: '<blockquote class="twitter-tweet"><p lang="ja" dir="ltr">参考 https://t.co/mid123 の長文… <a href="https://t.co/end1">https://t.co/end1</a> <a href="https://t.co/img1">pic.twitter.com/img1</a> <a href="https://t.co/img2">pic.x.com/img2</a></p></blockquote>',
+        },
+      },
+      [FX_URL]: "network-error",
+    });
+    const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+    });
+    expect(text).toBe(
+      `Kaelig (@kaelig): 参考 https://t.co/mid123 の長文…\n\n${POST_URL}`,
     );
+  });
+
+  it("oEmbedがリンクだけの投稿ならFxTwitterの結果を待つ", async () => {
+    const fxGate = Promise.withResolvers<Response>();
+    const fetch: FetchLike = async (input) => {
+      if (input.startsWith(OEMBED_PREFIX)) {
+        return new Response(
+          JSON.stringify({
+            author_name: "Kaelig",
+            html: '<blockquote class="twitter-tweet"><p lang="zxx" dir="ltr"><a href="https://t.co/img1">pic.twitter.com/img1</a></p></blockquote>',
+          }),
+          { status: 200 },
+        );
+      }
+      if (input === FX_URL) return fxGate.promise;
+      throw new TypeError("unexpected");
+    };
+    const pending = buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+    });
+    fxGate.resolve(
+      new Response(JSON.stringify(fxBody("画像付きの投稿")), { status: 200 }),
+    );
+    expect(await pending).toBe(
+      `Kaelig (@kaelig): 画像付きの投稿\n\n${POST_URL}`,
+    );
+  });
+
+  it("oEmbedが先に揃ったらFxTwitterを待たずに返し、FxTwitterの通信を中断する", async () => {
+    let fxSignal: AbortSignal | undefined;
+    const logs: string[] = [];
+    const fetch: FetchLike = async (input, init) => {
+      if (input.startsWith(OEMBED_PREFIX)) {
+        return new Response(
+          JSON.stringify({
+            author_name: "Kaelig",
+            html: '<blockquote class="twitter-tweet"><p lang="ja" dir="ltr">日本語の投稿… https://t.co/abc</p></blockquote>',
+          }),
+          { status: 200 },
+        );
+      }
+      if (input === FX_URL) {
+        fxSignal = init?.signal;
+        return await new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        });
+      }
+      throw new TypeError("unexpected");
+    };
+    const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+      log: (message) => logs.push(message),
+    });
+    expect(text).toBe(`Kaelig (@kaelig): 日本語の投稿…\n\n${POST_URL}`);
+    expect(fxSignal?.aborted).toBe(true);
+    expect(logs).toEqual([]);
+  });
+
+  it("oEmbedが遅くFxTwitterが先に揃ったらFxTwitterを使い、oEmbedの通信を中断する", async () => {
+    let oembedSignal: AbortSignal | undefined;
+    const logs: string[] = [];
+    const fetch: FetchLike = async (input, init) => {
+      if (input.startsWith(OEMBED_PREFIX)) {
+        oembedSignal = init?.signal;
+        return await new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        });
+      }
+      if (input === FX_URL) {
+        return new Response(
+          JSON.stringify(fxBody("先週は決断疲れがひどかった")),
+          { status: 200 },
+        );
+      }
+      throw new TypeError("unexpected");
+    };
+    const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+      log: (message) => logs.push(message),
+    });
+    expect(text).toBe(
+      `Kaelig (@kaelig): 先週は決断疲れがひどかった\n\n${POST_URL}`,
+    );
+    expect(oembedSignal?.aborted).toBe(true);
+    expect(logs).toEqual([]);
   });
 
   it("本文の改行と連続した空白を1つの空白へまとめ、200文字を超える分を省く", async () => {
@@ -159,15 +267,17 @@ describe("buildShareInitialText", () => {
     expect(text).toBe(
       `Kaelig (@kaelig): decision fatigue hit me hard last week\n\n${POST_URL}`,
     );
-    expect(fetch.calls).toEqual([FX_URL]);
-    expect(logs).toHaveLength(1);
+    expect(fetch.calls).toContain(FX_URL);
+    expect(logs.some((log) => log.includes("FxTwitter APIの訳を使わず"))).toBe(
+      true,
+    );
   });
 
   it("両方失敗したら共有元の内容を使い、URLを1回だけ正規化して入れる", async () => {
     const logs: string[] = [];
     const fetch = fakeFetch({
       [FX_URL]: { status: 404, body: { code: 404 } },
-      "https://publish.twitter.com/oembed": "network-error",
+      [OEMBED_PREFIX]: "network-error",
     });
     const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
       fetch,
@@ -222,8 +332,9 @@ describe("DeepL APIによる訳の補完", () => {
     expect(text).toBe(
       `Kaelig (@kaelig): 先週は決断疲れがひどかった\n\n${POST_URL}`,
     );
-    expect(fetch.calls).toEqual([FX_URL, FREE_URL]);
-    const init = fetch.inits[1];
+    const deeplCallIndex = fetch.calls.indexOf(FREE_URL);
+    expect(deeplCallIndex).toBeGreaterThanOrEqual(0);
+    const init = fetch.inits[deeplCallIndex];
     expect(init?.method).toBe("POST");
     expect(init?.headers?.Authorization).toBe(`DeepL-Auth-Key ${FREE_KEY}`);
     expect(init?.headers?.["Content-Type"]).toBe("application/json");
@@ -248,17 +359,76 @@ describe("DeepL APIによる訳の補完", () => {
     expect(text).toBe(`Kaelig (@kaelig): 訳\n\n${POST_URL}`);
   });
 
-  it("oEmbedの原文も訳す", async () => {
-    const fetch = fakeFetch({
-      [FX_URL]: "network-error",
-      "https://publish.twitter.com/oembed": { status: 200, body: oembedBody },
-      [FREE_URL]: { status: 200, body: deeplBody("品質と野心") },
-    });
+  it("oEmbedの原文も訳し、FxTwitterより先に揃えばFxTwitterを中断する", async () => {
+    let fxSignal: AbortSignal | undefined;
+    const fetch: FetchLike = async (input, init) => {
+      if (input.startsWith(OEMBED_PREFIX)) {
+        return new Response(JSON.stringify(oembedBody), { status: 200 });
+      }
+      if (input === FREE_URL) {
+        return new Response(JSON.stringify(deeplBody("品質と野心")), {
+          status: 200,
+        });
+      }
+      if (input === FX_URL) {
+        fxSignal = init?.signal;
+        return await new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        });
+      }
+      throw new TypeError("unexpected");
+    };
     const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
       fetch,
       deeplApiKey: FREE_KEY,
     });
     expect(text).toBe(`Kaelig (@kaelig): 品質と野心\n\n${POST_URL}`);
+    expect(fxSignal?.aborted).toBe(true);
+  });
+
+  it("oEmbed後のDeepL翻訳が失敗しても、FxTwitterが日本語訳を返せばそちらを使う", async () => {
+    const fxGate = Promise.withResolvers<Response>();
+    const fetch: FetchLike = async (input) => {
+      if (input.startsWith(OEMBED_PREFIX)) {
+        return new Response(JSON.stringify(oembedBody), { status: 200 });
+      }
+      if (input === FREE_URL) {
+        return new Response(JSON.stringify({ message: "Quota exceeded" }), {
+          status: 456,
+        });
+      }
+      if (input === FX_URL) return fxGate.promise;
+      throw new TypeError("unexpected");
+    };
+    const pending = buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+      deeplApiKey: FREE_KEY,
+    });
+    fxGate.resolve(
+      new Response(JSON.stringify(fxBody("FxTwitterの日本語訳")), {
+        status: 200,
+      }),
+    );
+    expect(await pending).toBe(
+      `Kaelig (@kaelig): FxTwitterの日本語訳\n\n${POST_URL}`,
+    );
+  });
+
+  it("oEmbed後のDeepL翻訳が失敗しFxTwitterも失敗したときはoEmbedの原文を使う", async () => {
+    const fetch = fakeFetch({
+      [OEMBED_PREFIX]: { status: 200, body: oembedBody },
+      [FREE_URL]: { status: 456, body: { message: "Quota exceeded" } },
+      [FX_URL]: "network-error",
+    });
+    const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+      deeplApiKey: FREE_KEY,
+    });
+    expect(text).toBe(
+      `Kaelig (@kaelig): quality & ambitions line2 i…\n\n${POST_URL}`,
+    );
   });
 
   it("送る本文を1行にまとめて500文字までに抑える", async () => {
@@ -279,7 +449,10 @@ describe("DeepL APIによる訳の補完", () => {
       fetch,
       deeplApiKey: FREE_KEY,
     });
-    const sent = JSON.parse(fetch.inits[1]?.body ?? "") as { text: string[] };
+    const deeplCallIndex = fetch.calls.indexOf(FREE_URL);
+    const sent = JSON.parse(fetch.inits[deeplCallIndex]?.body ?? "") as {
+      text: string[];
+    };
     expect(sent.text[0].startsWith("line1 line2 a")).toBe(true);
     expect(Array.from(sent.text[0])).toHaveLength(500);
   });
@@ -304,7 +477,7 @@ describe("DeepL APIによる訳の補完", () => {
     expect(text).toBe(
       `Kaelig (@kaelig): decision fatigue hit me hard last week\n\n${POST_URL}`,
     );
-    expect(logs).toHaveLength(1);
+    expect(logs.some((log) => log.includes("DeepL API"))).toBe(true);
   });
 
   it("FxTwitterの日本語訳があればDeepLを呼ばない", async () => {
@@ -315,7 +488,7 @@ describe("DeepL APIによる訳の補完", () => {
       fetch,
       deeplApiKey: FREE_KEY,
     });
-    expect(fetch.calls).toEqual([FX_URL]);
+    expect(fetch.calls).not.toContain(FREE_URL);
   });
 
   it("FxTwitterの訳が無くても日本語の原文ならDeepLを呼ばない", async () => {
@@ -338,7 +511,7 @@ describe("DeepL APIによる訳の補完", () => {
     expect(text).toBe(
       `Kaelig (@kaelig): 先週は決断疲れがひどかった\n\n${POST_URL}`,
     );
-    expect(fetch.calls).toEqual([FX_URL]);
+    expect(fetch.calls).not.toContain(FREE_URL);
   });
 
   it("外部取得に失敗したログにURLや例外の内容を含めない", async () => {
@@ -366,14 +539,47 @@ describe("DeepL APIによる訳の補完", () => {
       deeplApiKey: FREE_KEY,
       log: (message) => logs.push(message),
     });
-    expect(logs).toHaveLength(1);
-    expect(logs[0]).not.toContain(FREE_KEY);
+    expect(logs.some((log) => log.includes("DeepL API"))).toBe(true);
+    expect(logs.join(" ")).not.toContain(FREE_KEY);
   });
 
-  it("キーが無ければDeepLを呼ばない", async () => {
-    const fetch = fakeFetch({ [FX_URL]: { status: 200, body: fxBody(null) } });
-    await buildShareInitialText(shared({ text: SHARED_URL }), { fetch });
-    expect(fetch.calls).toEqual([FX_URL]);
+  it("キーが無ければDeepLを呼ばず、英語投稿はoEmbed先着でもFxTwitterの日本語訳を待って採用する", async () => {
+    const fxGate = Promise.withResolvers<Response>();
+    const calls: string[] = [];
+    const fetch: FetchLike = async (input) => {
+      calls.push(input);
+      if (input.startsWith(OEMBED_PREFIX)) {
+        return new Response(JSON.stringify(oembedBody), { status: 200 });
+      }
+      if (input === FX_URL) return fxGate.promise;
+      throw new TypeError("unexpected");
+    };
+    const pending = buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+    });
+    fxGate.resolve(
+      new Response(JSON.stringify(fxBody("FxTwitterの日本語訳")), {
+        status: 200,
+      }),
+    );
+    expect(await pending).toBe(
+      `Kaelig (@kaelig): FxTwitterの日本語訳\n\n${POST_URL}`,
+    );
+    expect(calls).not.toContain(FREE_URL);
+  });
+
+  it("キーが無く英語投稿でFxTwitterが失敗したときはoEmbedの原文を採用する", async () => {
+    const fetch = fakeFetch({
+      [OEMBED_PREFIX]: { status: 200, body: oembedBody },
+      [FX_URL]: "network-error",
+    });
+    const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
+      fetch,
+    });
+    expect(text).toBe(
+      `Kaelig (@kaelig): quality & ambitions line2 i…\n\n${POST_URL}`,
+    );
+    expect(fetch.calls).not.toContain(FREE_URL);
   });
 });
 
