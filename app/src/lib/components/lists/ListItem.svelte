@@ -1,22 +1,17 @@
 <script lang="ts">
-    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         menuDangerItemClass,
-        menuFrameClass,
         menuItemClass,
     } from "#lib/components/ui/styles.ts";
-    import IconButton from "#lib/components/ui/IconButton.svelte";
-    import { menuBehavior } from "#lib/actions/menu.ts";
+    import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
 
     import type { ListInfo } from "#lib/types.ts";
 
     interface Props {
         list: ListInfo;
         isSelected: boolean;
-        openMenuId: number | null;
         isDragOver?: boolean;
         onSelect: (listId: number) => void;
-        onToggleMenu: (listId: number) => void;
         onRename: (listId: number, currentTitle: string) => void;
         onArchive: (listId: number) => void;
         onUnarchive: (listId: number) => void;
@@ -28,10 +23,8 @@
     let {
         list,
         isSelected,
-        openMenuId,
         isDragOver = false,
         onSelect,
-        onToggleMenu,
         onRename,
         onArchive,
         onUnarchive,
@@ -67,90 +60,63 @@
             </span>
         {/if}
     </button>
-    <div
-        class="relative flex-shrink-0"
-        use:menuBehavior={{
-            open: openMenuId === list.id,
-            onClose: () => onToggleMenu(list.id),
-        }}
+    <ActionMenu
+        wrapperClass="shrink-0"
+        icon="menuVertical"
+        size="touch"
+        title="操作メニュー"
+        label="「{list.title}」の操作メニュー"
+        triggerTestId="list-menu-btn"
     >
-        <IconButton
-            size="touch"
-            onclick={(e) => {
-                e.stopPropagation();
-                onToggleMenu(list.id);
-            }}
-            title="操作メニュー"
-            aria-label="「{list.title}」の操作メニュー"
-            data-testid="list-menu-btn"
+        <button
+            type="button"
+            class={menuItemClass}
+            onclick={() => onRename(list.id, list.title)}
         >
-            <Icon name="menuVertical" />
-        </IconButton>
-        {#if openMenuId === list.id}
-            <div class={menuFrameClass} data-menu-frame>
-                <button
-                    class={menuItemClass}
-                    onclick={() => {
-                        onRename(list.id, list.title);
-                        onToggleMenu(list.id);
-                    }}
-                >
-                    名前変更
-                </button>
-                {#if list.status === "archived"}
-                    <button
-                        class={menuItemClass}
-                        onclick={() => {
-                            onUnarchive(list.id);
-                            onToggleMenu(list.id);
-                        }}
-                    >
-                        アーカイブ解除
-                    </button>
-                {:else}
-                    <button
-                        class={menuItemClass}
-                        onclick={() => {
-                            onArchive(list.id);
-                            onToggleMenu(list.id);
-                        }}
-                    >
-                        アーカイブ
-                    </button>
-                {/if}
-                {#if list.status === "active"}
-                    <button
-                        class={menuDangerItemClass}
-                        onclick={() => {
-                            onMerge(list.id);
-                            onToggleMenu(list.id);
-                        }}
-                    >
-                        他のリストに統合
-                    </button>
-                {/if}
-                <button
-                    class={menuItemClass}
-                    data-testid="list-schedules-btn"
-                    onclick={() => {
-                        onOpenSchedules(list.id);
-                        onToggleMenu(list.id);
-                    }}
-                >
-                    定期TODO
-                </button>
-                <hr class="border-line my-1" />
-                <button
-                    class={menuDangerItemClass}
-                    data-testid="list-delete-btn"
-                    onclick={() => {
-                        onDelete(list.id);
-                        onToggleMenu(list.id);
-                    }}
-                >
-                    削除
-                </button>
-            </div>
+            名前変更
+        </button>
+        {#if list.status === "archived"}
+            <button
+                type="button"
+                class={menuItemClass}
+                onclick={() => onUnarchive(list.id)}
+            >
+                アーカイブ解除
+            </button>
+        {:else}
+            <button
+                type="button"
+                class={menuItemClass}
+                onclick={() => onArchive(list.id)}
+            >
+                アーカイブ
+            </button>
         {/if}
-    </div>
+        {#if list.status === "active"}
+            <button
+                type="button"
+                class={menuDangerItemClass}
+                onclick={() => onMerge(list.id)}
+            >
+                他のリストに統合
+            </button>
+        {/if}
+        <button
+            type="button"
+            class={menuItemClass}
+            data-testid="list-schedules-btn"
+            onclick={() => onOpenSchedules(list.id)}
+        >
+            定期TODO
+        </button>
+        <hr class="border-line my-1" />
+        <button
+            type="button"
+            class={menuDangerItemClass}
+            data-testid="list-delete-btn"
+            onclick={() => onDelete(list.id)}
+        >
+            削除
+        </button>
+    </ActionMenu>
 </div>

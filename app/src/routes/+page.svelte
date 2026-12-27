@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { tick, untrack } from "svelte";
+    import { untrack } from "svelte";
+    import { restoreFocusAfterTick } from "#lib/client/ui/restore-focus.ts";
     import { emptyTextClass } from "#lib/components/ui/styles.ts";
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import { handleMainKeyboard } from "#lib/client/tasks/main-keyboard.svelte.ts";
@@ -453,20 +454,23 @@
     let listArea: HTMLElement;
 
     async function focusAfterListRemoval() {
-        await tick();
-        if (!listArea?.isConnected || document.activeElement !== document.body)
-            return;
-        const selected = listArea.querySelector<HTMLElement>(
-            `[data-list-id="${state.selectedListId}"]`,
+        await restoreFocusAfterTick(
+            () => {
+                if (!listArea?.isConnected) return undefined;
+                return (
+                    listArea.querySelector<HTMLElement>(
+                        `[data-list-id="${state.selectedListId}"]`,
+                    ) ??
+                    listArea.querySelector<HTMLElement>(
+                        "[data-list-id], #add-list-title",
+                    )
+                );
+            },
+            () =>
+                listArea?.isConnected
+                    ? mainEl?.querySelector<HTMLElement>("[data-back-to-lists]")
+                    : undefined,
         );
-        const target =
-            selected ??
-            listArea.querySelector<HTMLElement>(
-                "[data-list-id], #add-list-title",
-            );
-        target?.focus();
-        if (document.activeElement === document.body)
-            mainEl?.querySelector<HTMLElement>("[data-back-to-lists]")?.focus();
     }
 
     async function removeList(listId: number, remove: () => Promise<unknown>) {
@@ -744,16 +748,12 @@
         {isLoading}
         mobileView={shownView}
         failure={listsFailed ? listsFailure : undefined}
-        openMenuId={state.openMenuId}
         dragOverListId={state.dragOverListId}
         bind:addListTitle={state.addListTitle}
         onSelect={(id) => {
             searchResultNavigation++;
             state.pendingResult = undefined;
             selectList(id);
-        }}
-        onToggleMenu={(listId) => {
-            state.openMenuId = state.openMenuId === listId ? null : listId;
         }}
         onRename={renameList}
         onArchive={archiveList}

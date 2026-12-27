@@ -1,5 +1,4 @@
 <script lang="ts">
-    import Icon from "#lib/components/ui/Icon.svelte";
     import { createCalorieDeletion } from "#lib/client/calorie-deletion.svelte.ts";
     import {
         cardClass,
@@ -9,15 +8,13 @@
         leadTextClass,
         menuItemClass,
         menuDangerItemClass,
-        menuFrameClass,
         sectionTitleClass,
         stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
-    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { menuBehavior } from "#lib/actions/menu.ts";
     import { getDeviceTimeZone } from "#lib/date-time.ts";
 
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
@@ -55,7 +52,6 @@
     const fields = $derived(editing ?? add);
     let addForm = $state<HTMLFormElement>();
     let editForm = $state<HTMLFormElement>();
-    let openMenuId = $state<number | undefined>();
 
     const addDraft = createDraft<FormValue>({
         key: () => draftKeys.autoRecordAdd,
@@ -95,7 +91,6 @@
     }
 
     function edit(autoRecord: AutoRecord) {
-        openMenuId = undefined;
         const value = {
             timeOfDay: autoRecord.timeOfDay,
             itemName: autoRecord.itemName,
@@ -304,55 +299,30 @@
                         />
                     </td>
                     <td class="p-2 text-right">
-                        <div
-                            class="relative"
-                            data-auto-record-menu
-                            use:menuBehavior={{
-                                open: openMenuId === autoRecord.id,
-                                onClose: () => (openMenuId = undefined),
-                            }}
-                        >
-                            <IconButton
-                                onclick={() =>
-                                    (openMenuId =
-                                        openMenuId === autoRecord.id
-                                            ? undefined
-                                            : autoRecord.id)}
-                                class="-my-1"
-                                data-testid="calorie-auto-record-menu-btn"
-                                aria-label="{autoRecord.timeOfDay}「{autoRecord.itemName}」の自動記録の操作"
-                                title="操作"
+                        <div data-auto-record-menu>
+                            <ActionMenu
+                                triggerClass="-my-1"
+                                triggerTestId="calorie-auto-record-menu-btn"
+                                label="{autoRecord.timeOfDay}「{autoRecord.itemName}」の自動記録の操作"
+                                menuTestId="calorie-auto-record-menu"
                             >
-                                <Icon name="menu" />
-                            </IconButton>
-                            {#if openMenuId === autoRecord.id}
-                                <div
-                                    class={menuFrameClass}
-                                    data-menu-frame
-                                    role="menu"
-                                    data-testid="calorie-auto-record-menu"
+                                <button
+                                    type="button"
+                                    onclick={() => edit(autoRecord)}
+                                    class={menuItemClass}
+                                    role="menuitem"
                                 >
-                                    <button
-                                        type="button"
-                                        onclick={() => edit(autoRecord)}
-                                        class={menuItemClass}
-                                        role="menuitem"
-                                    >
-                                        編集
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onclick={() => {
-                                            openMenuId = undefined;
-                                            deletion.open(autoRecord);
-                                        }}
-                                        class={menuDangerItemClass}
-                                        role="menuitem"
-                                    >
-                                        削除
-                                    </button>
-                                </div>
-                            {/if}
+                                    編集
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => deletion.open(autoRecord)}
+                                    class={menuDangerItemClass}
+                                    role="menuitem"
+                                >
+                                    削除
+                                </button>
+                            </ActionMenu>
                         </div>
                     </td>
                 </tr>

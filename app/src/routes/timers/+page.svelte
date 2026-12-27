@@ -9,7 +9,8 @@
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
-    import { onMount, tick } from "svelte";
+    import { restoreFocusAfterTick } from "#lib/client/ui/restore-focus.ts";
+    import { onMount } from "svelte";
     import {
         timersOptions,
         preferencesOptions,
@@ -295,8 +296,7 @@
         confirmDeleteTimerDialog.open = false;
         try {
             await deleteTimerMutation.mutateAsync(timerId);
-            await tick();
-            if (document.activeElement === document.body) addButtonEl?.focus();
+            await restoreFocusAfterTick(() => addButtonEl);
         } catch {}
     }
 </script>

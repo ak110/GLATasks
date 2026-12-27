@@ -15,11 +15,9 @@
         isLoading: boolean;
         failure?: Snippet;
         mobileView: "lists" | "tasks";
-        openMenuId: number | null;
         addListTitle: string;
         dragOverListId?: number | null;
         onSelect: (listId: number) => void;
-        onToggleMenu: (listId: number) => void;
         onRename: (listId: number, currentTitle: string) => void;
         onArchive: (listId: number) => void;
         onUnarchive: (listId: number) => void;
@@ -35,11 +33,9 @@
         isLoading,
         failure,
         mobileView,
-        openMenuId,
         addListTitle = $bindable(),
         dragOverListId = null,
         onSelect,
-        onToggleMenu,
         onRename,
         onArchive,
         onUnarchive,
@@ -87,10 +83,8 @@
                     <ListItem
                         {list}
                         isSelected={selectedListId === list.id}
-                        {openMenuId}
                         isDragOver={dragOverListId === list.id}
                         {onSelect}
-                        {onToggleMenu}
                         {onRename}
                         {onArchive}
                         {onUnarchive}

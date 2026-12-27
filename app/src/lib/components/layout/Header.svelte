@@ -4,14 +4,9 @@
     import { resolve } from "$app/paths";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import type { Theme } from "#lib/client/ui/theme.ts";
-    import { menuBehavior } from "#lib/actions/menu.ts";
-    import {
-        menuFrameClass,
-        menuItemClass,
-        UI_LAYERS,
-    } from "#lib/components/ui/styles.ts";
+    import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
+    import { menuItemClass, UI_LAYERS } from "#lib/components/ui/styles.ts";
 
-    let accountOpen = $state(false);
     let menuReady = $state(false);
     onMount(() => {
         menuReady = true;
@@ -156,61 +151,54 @@
                 <Icon name={themeIcon} />
             </button>
         {/if}
-        <div
-            class="relative"
-            use:menuBehavior={{
-                open: accountOpen,
-                onClose: () => (accountOpen = false),
-            }}
+        <ActionMenu
+            menuTestId="account-menu"
+            menuLabel="アカウント"
+            menuClass="text-base"
         >
-            <button
-                type="button"
-                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 py-1 text-base font-medium focus-visible:outline-2 {page ===
-                'tasks'
-                    ? 'px-0.5 min-[390px]:px-2'
-                    : 'px-2'}"
-                onclick={() => (accountOpen = !accountOpen)}
-                disabled={!menuReady}
-                data-testid="account-menu-toggle"
-                aria-label="アカウント"
-                title="アカウント"
-            >
-                <Icon name="account" /><span class="hidden sm:inline">
-                    アカウント
-                </span>
-                <span class="hidden sm:inline">
-                    <Icon name="expand" size="text" />
-                </span>
-            </button>
-            {#if accountOpen}
-                <div
-                    class="{menuFrameClass} text-base"
-                    data-menu-frame
-                    role="menu"
-                    data-testid="account-menu"
+            {#snippet trigger({ menuId, open, anchorStyle, onClick })}
+                <button
+                    type="button"
+                    class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 py-1 text-base font-medium focus-visible:outline-2 {page ===
+                    'tasks'
+                        ? 'px-0.5 min-[390px]:px-2'
+                        : 'px-2'}"
+                    popovertarget={menuId}
+                    style={anchorStyle}
+                    aria-haspopup="menu"
+                    aria-expanded={open}
+                    onclick={onClick}
+                    disabled={!menuReady}
+                    data-testid="account-menu-toggle"
                     aria-label="アカウント"
+                    title="アカウント"
                 >
-                    <a
-                        href={resolve("/account/security")}
-                        role="menuitem"
-                        class={menuItemClass}
-                        data-testid="security-link"
-                        onclick={() => (accountOpen = false)}
-                    >
-                        アカウント設定
-                    </a>
-                    <form method="post" action="/auth/logout">
-                        <button
-                            type="submit"
-                            role="menuitem"
-                            class={menuItemClass}
-                            data-testid="account-logout"
-                        >
-                            ログアウト
-                        </button>
-                    </form>
-                </div>
-            {/if}
-        </div>
+                    <Icon name="account" /><span class="hidden sm:inline">
+                        アカウント
+                    </span>
+                    <span class="hidden sm:inline">
+                        <Icon name="expand" size="text" />
+                    </span>
+                </button>
+            {/snippet}
+            <a
+                href={resolve("/account/security")}
+                role="menuitem"
+                class={menuItemClass}
+                data-testid="security-link"
+            >
+                アカウント設定
+            </a>
+            <form method="post" action="/auth/logout">
+                <button
+                    type="submit"
+                    role="menuitem"
+                    class={menuItemClass}
+                    data-testid="account-logout"
+                >
+                    ログアウト
+                </button>
+            </form>
+        </ActionMenu>
     </div>
 </header>

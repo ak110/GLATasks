@@ -1,4 +1,4 @@
-import { tick } from "svelte";
+import { restoreFocusAfterTick } from "#lib/client/ui/restore-focus.ts";
 
 export function createCalorieDeletion<Row extends { id: number }>(
   remove: (id: Row["id"]) => unknown,
@@ -30,12 +30,13 @@ export function createCalorieDeletion<Row extends { id: number }>(
       try {
         await remove(selected.id);
         if (target === selected) target = undefined;
-        await tick();
-        if (!target && document.activeElement === document.body) {
-          addArea()
-            ?.querySelector<HTMLButtonElement>('button[type="submit"]')
-            ?.focus();
-        }
+        await restoreFocusAfterTick(() =>
+          !target
+            ? addArea()?.querySelector<HTMLButtonElement>(
+                'button[type="submit"]',
+              )
+            : undefined,
+        );
       } finally {
         pending = undefined;
       }

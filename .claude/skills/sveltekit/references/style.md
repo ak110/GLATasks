@@ -45,7 +45,7 @@ ESLintの`glatasks/shared-ui`は、画面に直接書いたボタン・入力欄
 - 大きさは標準の`md`を使う。`size="lg"`は、ダイアログや`CardPage`の用件を終える確定と取り消しだけに使い、押しやすくする
 - `IconButton`の`size="touch"`は、スマートフォンで押す一覧の行の操作に使い、44px以上を確保する
 - `class`には、余白・幅・表示条件など置く場所の指定だけを書く
-- メニューは、開くボタン（アイコンは表の行が`menu`、リストが`menuVertical`）と一覧を囲む要素に`app/src/lib/actions/menu.ts`の`menuBehavior`を付け、一覧に`menuFrameClass`と`data-menu-frame`を付ける。`data-menu-frame`がないと、矢印キーとフォーカスの復帰が働かない。項目は`menuItemClass`・`menuDangerItemClass`を使う
+- メニューは`ui/ActionMenu.svelte`を使う（開くボタンのアイコンは表の行が`menu`、リストが`menuVertical`）。Popover APIとCSS anchor positioningで最前面に開き、矢印キーとフォーカスの復帰もコンポーネントが担う。項目は`menuItemClass`・`menuDangerItemClass`を使う
 
 ### 入力と文字
 

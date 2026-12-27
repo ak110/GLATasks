@@ -10,6 +10,7 @@
     import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
+    import { focusIfLost } from "#lib/client/ui/restore-focus.ts";
     import IconButton from "#lib/components/ui/IconButton.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
@@ -107,8 +108,7 @@
         )
             return;
         deletedId = undefined;
-        if (document.activeElement === document.body)
-            pickerEl?.querySelector("input")?.focus();
+        focusIfLost(() => pickerEl?.querySelector("input"));
     });
     const attachmentInput = createAttachmentInput(handleAddAttachments);
 

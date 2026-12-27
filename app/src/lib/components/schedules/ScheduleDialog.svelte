@@ -1,6 +1,7 @@
 <script lang="ts">
     import { withTag } from "#lib/tag-palette.ts";
     import { tick } from "svelte";
+    import { restoreFocusAfterTick } from "#lib/client/ui/restore-focus.ts";
     import {
         errorTextClass,
         fieldLabelClass,
@@ -282,8 +283,7 @@
         if (!target) return;
         try {
             await deleteMut.mutateAsync(target.id);
-            await tick();
-            if (document.activeElement === document.body) addButtonEl?.focus();
+            await restoreFocusAfterTick(() => addButtonEl);
         } catch {}
     }
 </script>

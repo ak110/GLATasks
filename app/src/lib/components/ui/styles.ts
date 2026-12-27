@@ -8,7 +8,8 @@ export const UI_LAYERS = {
 
 export const FAVICON_BADGE_COLOR = "#c9372c";
 
-export const menuFrameClass = `absolute top-full right-0 min-w-max rounded-block border border-line bg-surface py-1 text-left text-body shadow-overlay ${UI_LAYERS.menu}`;
+export const menuFrameClass =
+  "action-menu-popover min-w-max rounded-block border border-line bg-surface py-1 text-left text-body shadow-overlay";
 export const menuItemClass =
   "block w-full cursor-pointer px-4 py-1.5 text-left hover:bg-hover focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:text-hint";
 export const menuDangerItemClass =

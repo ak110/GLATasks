@@ -2,6 +2,7 @@
     import { errorToneClass } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { tick } from "svelte";
+    import { focusIfLost } from "#lib/client/ui/restore-focus.ts";
     import { outbox } from "#lib/client/outbox/index.ts";
     import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
@@ -42,8 +43,10 @@
         await tick();
         if (listEl?.isConnected) {
             listEl.focus();
-        } else if (document.activeElement === document.body) {
-            document.querySelector<HTMLAnchorElement>("header a")?.focus();
+        } else {
+            focusIfLost(() =>
+                document.querySelector<HTMLAnchorElement>("header a"),
+            );
         }
     }
 

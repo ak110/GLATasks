@@ -1,6 +1,5 @@
 <script lang="ts">
     import { keepFocusVisible } from "#lib/actions/keep-focus-visible.ts";
-    import Icon from "#lib/components/ui/Icon.svelte";
     import {
         cardClass,
         emptyTextClass,
@@ -9,19 +8,17 @@
         leadTextClass,
         menuItemClass,
         menuDangerItemClass,
-        menuFrameClass,
         sectionTitleClass,
         stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
+    import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
     import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import IconButton from "#lib/components/ui/IconButton.svelte";
     import { MAX_CALORIE_WINDOW_OFFSET } from "#lib/schemas.ts";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { menuBehavior } from "#lib/actions/menu.ts";
     import {
         formatLocalMinute,
         pad2,
@@ -137,7 +134,6 @@
             ? editing.conversion
             : undefined,
     );
-    let openMenuId = $state<number | undefined>();
     const itemName = $derived(editing?.itemName ?? addItemName);
     let itemError = $state("");
     let itemInputEl = $state<HTMLInputElement>();
@@ -246,7 +242,6 @@
     }
 
     function edit(record: RecordRow, openedAt = Date.now()) {
-        openMenuId = undefined;
         const value = {
             itemName: record.itemName,
             quantity: String(record.quantity),
@@ -258,7 +253,6 @@
     }
 
     function copy(record: RecordRow) {
-        openMenuId = undefined;
         sender.renewAdd();
         add = {
             consumedAt: formatLocalMinute(new Date()),
@@ -276,7 +270,6 @@
     }
 
     function remove(record: RecordRow) {
-        openMenuId = undefined;
         onDelete(record);
     }
 
@@ -706,67 +699,45 @@
                     </td>
                     <td class="p-2 text-right">{record.totalKcal}</td>
                     <td class="p-2 text-right">
-                        <div
-                            class="relative"
-                            data-record-menu
-                            use:menuBehavior={{
-                                open: openMenuId === record.id,
-                                onClose: () => (openMenuId = undefined),
-                            }}
-                        >
-                            <IconButton
-                                onclick={() =>
-                                    (openMenuId =
-                                        openMenuId === record.id
-                                            ? undefined
-                                            : record.id)}
-                                class="-my-1"
-                                data-testid="calorie-record-menu-btn"
-                                aria-label="{formatLocalMinute(
+                        <div data-record-menu>
+                            <ActionMenu
+                                triggerClass="-my-1"
+                                triggerTestId="calorie-record-menu-btn"
+                                label="{formatLocalMinute(
                                     new Date(record.consumedAt),
                                 )}「{record.itemName}」の記録の操作"
-                                title="操作"
+                                menuTestId="calorie-record-menu"
                             >
-                                <Icon name="menu" />
-                            </IconButton>
-                            {#if openMenuId === record.id}
-                                <div
-                                    class={menuFrameClass}
-                                    data-menu-frame
-                                    role="menu"
-                                    data-testid="calorie-record-menu"
+                                <button
+                                    type="button"
+                                    onclick={() => copy(record)}
+                                    class={menuItemClass}
+                                    data-testid="calorie-record-copy"
+                                    role="menuitem"
                                 >
-                                    <button
-                                        type="button"
-                                        onclick={() => copy(record)}
-                                        class={menuItemClass}
-                                        data-testid="calorie-record-copy"
-                                        role="menuitem"
-                                    >
-                                        コピー
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onclick={() => edit(record)}
-                                        class={menuItemClass}
-                                        role="menuitem"
-                                    >
-                                        編集
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onclick={() => remove(record)}
-                                        disabled={record.id <= 0}
-                                        title={record.id <= 0
-                                            ? "送信が終わると削除できます"
-                                            : undefined}
-                                        class={menuDangerItemClass}
-                                        role="menuitem"
-                                    >
-                                        削除
-                                    </button>
-                                </div>
-                            {/if}
+                                    コピー
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => edit(record)}
+                                    class={menuItemClass}
+                                    role="menuitem"
+                                >
+                                    編集
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => remove(record)}
+                                    disabled={record.id <= 0}
+                                    title={record.id <= 0
+                                        ? "送信が終わると削除できます"
+                                        : undefined}
+                                    class={menuDangerItemClass}
+                                    role="menuitem"
+                                >
+                                    削除
+                                </button>
+                            </ActionMenu>
                         </div>
                     </td>
                 </tr>

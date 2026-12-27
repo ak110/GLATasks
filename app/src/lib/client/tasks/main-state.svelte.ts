@@ -10,7 +10,6 @@ export function createMainState(initial?: MainView) {
   let addListTitle = $state("");
   let hasAddTaskText = $state(false);
   let taskPaneOpenings = $state(0);
-  let openMenuId = $state<number | null>(null);
   let dragOverListId = $state<number | null>(null);
   let hasHash = $state(false);
   let archivePage = $state(0);
@@ -99,12 +98,6 @@ export function createMainState(initial?: MainView) {
     },
     set hasAddTaskText(value: typeof hasAddTaskText) {
       hasAddTaskText = value;
-    },
-    get openMenuId() {
-      return openMenuId;
-    },
-    set openMenuId(value: typeof openMenuId) {
-      openMenuId = value;
     },
     get dragOverListId() {
       return dragOverListId;

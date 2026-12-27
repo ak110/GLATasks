@@ -1,5 +1,4 @@
 <script lang="ts">
-    import Icon from "#lib/components/ui/Icon.svelte";
     import { createCalorieDeletion } from "#lib/client/calorie-deletion.svelte.ts";
     import {
         cardClass,
@@ -7,15 +6,13 @@
         inputClass,
         menuItemClass,
         menuDangerItemClass,
-        menuFrameClass,
         sectionTitleClass,
         stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
-    import IconButton from "#lib/components/ui/IconButton.svelte";
+    import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
     import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
-    import { menuBehavior } from "#lib/actions/menu.ts";
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { numberText } from "./number-text.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
@@ -56,7 +53,6 @@
     const name = $derived(editing?.name ?? addName);
     let addForm = $state<HTMLFormElement>();
     let editForm = $state<HTMLFormElement>();
-    let openMenuId = $state<number | undefined>();
     type Job = PanelJob<Item, FormValue> & { requestId: string | undefined };
 
     const visibleItems = $derived(
@@ -129,7 +125,6 @@
     }
 
     function edit(item: Item) {
-        openMenuId = undefined;
         const value = {
             name: item.name,
             kcal: String(item.kcal),
@@ -247,7 +242,6 @@
         bind:editForm
     />
 
-    <!-- 横スクロールの要素で囲むと、最後の行の「⋯」メニューが表の下端で切り取られるため囲まない -->
     <CalorieFilterStatus
         keywords={filterKeywords}
         onClear={onClearFilter}
@@ -279,61 +273,34 @@
                         {item.note}
                     </td>
                     <td class="p-2 text-right">
-                        <div
-                            class="relative"
-                            data-item-menu
-                            use:menuBehavior={{
-                                open: openMenuId === item.id,
-                                onClose: () => (openMenuId = undefined),
-                            }}
-                        >
-                            <IconButton
-                                onclick={() =>
-                                    (openMenuId =
-                                        openMenuId === item.id
-                                            ? undefined
-                                            : item.id)}
-                                class="-my-1"
-                                data-testid="calorie-item-menu-btn"
-                                aria-label="「{item.name}」の品目の操作"
-                                title="操作"
+                        <div data-item-menu>
+                            <ActionMenu
+                                triggerClass="-my-1"
+                                triggerTestId="calorie-item-menu-btn"
+                                label="「{item.name}」の品目の操作"
+                                menuTestId="calorie-item-menu"
                             >
-                                <Icon name="menu" />
-                            </IconButton>
-                            {#if openMenuId === item.id}
                                 {@const inUse = usageText(item)}
-                                <div
-                                    class={menuFrameClass}
-                                    data-menu-frame
-                                    role="menu"
-                                    data-testid="calorie-item-menu"
+                                <button
+                                    type="button"
+                                    onclick={() => edit(item)}
+                                    class={menuItemClass}
+                                    role="menuitem"
                                 >
-                                    <button
-                                        type="button"
-                                        onclick={() => edit(item)}
-                                        class={menuItemClass}
-                                        role="menuitem"
-                                    >
-                                        編集
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={inUse !== undefined}
-                                        onclick={() => {
-                                            openMenuId = undefined;
-                                            deletion.open(item);
-                                        }}
-                                        class={menuDangerItemClass}
-                                        role="menuitem"
-                                    >
-                                        削除{#if inUse}<span
-                                                class="block text-sm"
-                                            >
-                                                {inUse}
-                                            </span>{/if}
-                                    </button>
-                                </div>
-                            {/if}
+                                    編集
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={inUse !== undefined}
+                                    onclick={() => deletion.open(item)}
+                                    class={menuDangerItemClass}
+                                    role="menuitem"
+                                >
+                                    削除{#if inUse}<span class="block text-sm">
+                                            {inUse}
+                                        </span>{/if}
+                                </button>
+                            </ActionMenu>
                         </div>
                     </td>
                 </tr>

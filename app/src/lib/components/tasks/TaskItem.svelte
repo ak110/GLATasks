@@ -3,11 +3,10 @@
     import {
         chipClass,
         choiceInputClass,
-        menuFrameClass,
         menuItemClass,
     } from "#lib/components/ui/styles.ts";
+    import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
     import IconButton from "#lib/components/ui/IconButton.svelte";
-    import { menuBehavior } from "#lib/actions/menu.ts";
     import { clampDetector } from "#lib/actions/clamp.ts";
     import { taskTextColor } from "#lib/task-colors.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
@@ -65,7 +64,6 @@
             .join(" ") || undefined,
     );
     let copyMessage = $state("");
-    let copyMenuOpen = $state(false);
     let notesExpanded = $state(false);
     let notesClamped = $state(false);
     const isCompleted = $derived(task.status === "completed");
@@ -80,7 +78,6 @@
 
     async function copyText(value: string) {
         const copied = await copyToClipboard(value);
-        copyMenuOpen = false;
         if (!copied) {
             showErrorToast(COPY_FAILED_MESSAGE);
             return;
@@ -248,59 +245,45 @@
         >
             <Icon name="edit" />
         </IconButton>
-        <div
-            class="relative"
-            use:menuBehavior={{
-                open: copyMenuOpen,
-                onClose: () => (copyMenuOpen = false),
-            }}
+        <ActionMenu
+            icon="copy"
+            label={`タスクをコピー: ${taskName}`}
+            {describedBy}
+            title="コピー"
+            triggerTestId="task-copy-btn"
+            menuTestId="task-copy-menu"
         >
-            <IconButton
-                onclick={() => (copyMenuOpen = !copyMenuOpen)}
-                data-testid="task-copy-btn"
-                aria-label={`タスクをコピー: ${taskName}`}
-                aria-describedby={describedBy}
-                title="コピー"
+            <button
+                type="button"
+                class={menuItemClass}
+                onclick={copyAll}
+                disabled={!task.title && !task.notes}
+                data-testid="task-copy-all"
+                role="menuitem"
             >
-                <Icon name="copy" />
-            </IconButton>
-            {#if copyMenuOpen}
-                <div
-                    class={menuFrameClass}
-                    data-menu-frame
-                    role="menu"
-                    data-testid="task-copy-menu"
-                >
-                    <button
-                        class={menuItemClass}
-                        onclick={copyAll}
-                        disabled={!task.title && !task.notes}
-                        data-testid="task-copy-all"
-                        role="menuitem"
-                    >
-                        全体をコピー
-                    </button>
-                    <button
-                        class={menuItemClass}
-                        onclick={copyTitle}
-                        disabled={!task.title}
-                        data-testid="task-copy-title"
-                        role="menuitem"
-                    >
-                        タイトルのみ
-                    </button>
-                    <button
-                        class={menuItemClass}
-                        onclick={copyNotes}
-                        disabled={!task.notes}
-                        data-testid="task-copy-notes"
-                        role="menuitem"
-                    >
-                        内容のみ
-                    </button>
-                </div>
-            {/if}
-        </div>
+                全体をコピー
+            </button>
+            <button
+                type="button"
+                class={menuItemClass}
+                onclick={copyTitle}
+                disabled={!task.title}
+                data-testid="task-copy-title"
+                role="menuitem"
+            >
+                タイトルのみ
+            </button>
+            <button
+                type="button"
+                class={menuItemClass}
+                onclick={copyNotes}
+                disabled={!task.notes}
+                data-testid="task-copy-notes"
+                role="menuitem"
+            >
+                内容のみ
+            </button>
+        </ActionMenu>
         {#if notesClamped || notesExpanded}
             <NotesExpandButton
                 expanded={notesExpanded}

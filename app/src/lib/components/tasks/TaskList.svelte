@@ -5,7 +5,8 @@
     import type { QueryKey } from "@tanstack/svelte-query";
     import Button from "#lib/components/ui/Button.svelte";
     import type { TaskStatus } from "#lib/schemas.ts";
-    import { onDestroy, tick } from "svelte";
+    import { onDestroy } from "svelte";
+    import { restoreFocusAfterTick } from "#lib/client/ui/restore-focus.ts";
     import type { TaskListItem } from "#lib/types.ts";
     import { createDragReorder } from "#lib/actions/dnd-reorder.svelte.ts";
     import { isTempTaskId } from "#lib/client/tasks/task-cache.ts";
@@ -68,17 +69,12 @@
         const index = [...list.querySelectorAll('[role="listitem"]')].indexOf(
             row,
         );
-        void tick().then(() => {
-            if (
-                row.isConnected ||
-                !list.isConnected ||
-                document.activeElement !== document.body
-            )
-                return;
+        void restoreFocusAfterTick(() => {
+            if (row.isConnected || !list.isConnected) return undefined;
             const boxes = list.querySelectorAll<HTMLInputElement>(
                 'input[type="checkbox"]',
             );
-            (boxes[Math.min(index, count - 1)] ?? list).focus();
+            return boxes[Math.min(index, count - 1)] ?? list;
         });
     });
 
