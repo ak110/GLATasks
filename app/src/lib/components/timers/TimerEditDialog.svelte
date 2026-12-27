@@ -383,7 +383,7 @@
                         onclick={handleSaveAsDefault}
                         busy={savingDefaults}
                         variant="secondary"
-                        title="現在のフォーム値を新規作成時の既定値として保存する"
+                        title="モード、延長・削減の単位、鳴らす時間と、カウントダウンのベース時間を保存する"
                         data-testid="timer-save-default-btn"
                     >
                         現在の値を既定として保存

@@ -197,6 +197,7 @@
             {#if expanded}
                 <Button
                     type="submit"
+                    aria-label="タスクを追加"
                     onfocus={() => (formFocused = true)}
                     onblur={handleBlur}
                     variant="primary"

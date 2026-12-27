@@ -638,6 +638,7 @@ test.describe("timers", () => {
     }
     await expect(save).toBeEnabled();
     await expect(status).toBeEmpty();
+    await expect(page.getByTestId("toast-error")).toHaveCount(0);
   });
 
   for (const opener of ["timer-add-btn", "timer-add-ephemeral-btn"]) {

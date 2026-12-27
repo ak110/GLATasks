@@ -28,6 +28,12 @@ const queryCache = new QueryCache({
 export const queryClient = new QueryClient({
   queryCache,
   mutationCache: new MutationCache({
+    onSuccess: (_data, _variables, _result, mutation) => {
+      if (mutation.meta?.dismissOnSuccess) {
+        pendingNotices.delete(mutation.meta);
+        dismissQueryToast(mutation.meta);
+      }
+    },
     onError: (error, _variables, _result, mutation) =>
       handleError(error, mutation.meta),
   }),
@@ -125,11 +131,18 @@ function isShownInline(meta: MutationMeta | undefined): boolean {
   return height > 0 && top >= 0 && bottom <= window.innerHeight;
 }
 
+const pendingNotices = new WeakMap<object, unknown>();
 function handleError(error: unknown, meta: MutationMeta | undefined): void {
+  const key = meta?.dismissOnSuccess ? meta : undefined;
+  if (key) pendingNotices.set(key, error);
   void (async () => {
     if (!(await shouldNotifyFailure())) return;
     await tick();
     if (isShownInline(meta)) return;
-    showErrorToast(describeFailedOperation(error));
+    if (key) {
+      if (!pendingNotices.has(key) || pendingNotices.get(key) !== error) return;
+      dismissQueryToast(key);
+      queryToasts.set(key, showErrorToast(describeFailedOperation(error)));
+    } else showErrorToast(describeFailedOperation(error));
   })();
 }

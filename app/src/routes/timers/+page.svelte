@@ -1,3 +1,7 @@
+<script module lang="ts">
+    const defaultsMeta = { dismissOnSuccess: true };
+</script>
+
 <script lang="ts">
     import Icon from "#lib/components/ui/Icon.svelte";
     import { emptyTextClass } from "#lib/components/ui/styles.ts";
@@ -76,6 +80,7 @@
     const preferencesQuery = createQuery(() => preferencesOptions());
 
     const updatePreferencesMutation = createMutation(() => ({
+        meta: defaultsMeta,
         mutationFn: (input: RouterInputs["users"]["updatePreferences"]) =>
             trpc.users.updatePreferences.mutate(
                 input,

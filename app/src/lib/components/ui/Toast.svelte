@@ -23,7 +23,7 @@
     <div
         popover="manual"
         {@attach dialogNoticeLayer}
-        class="pointer-events-none fixed inset-auto right-0 bottom-0 m-0 flex max-h-dvh max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 data-in-dialog:static data-in-dialog:mx-6 data-in-dialog:mb-3 data-in-dialog:max-h-[40dvh] data-in-dialog:shrink-0 data-in-dialog:p-0 data-in-dialog:first:mt-6 {UI_LAYERS.notification}"
+        class="pointer-events-none fixed inset-auto right-0 bottom-0 m-0 flex max-h-dvh max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 data-in-dialog:static data-in-dialog:mx-6 data-in-dialog:mb-3 data-in-dialog:max-h-[40dvh] data-in-dialog:shrink-0 data-in-dialog:p-0 data-in-dialog:first:mt-6 max-sm:[body:has([data-list-pane])_&]:bottom-16 max-sm:[body:has([data-list-pane])_&]:max-h-[calc(100dvh-4rem)] {UI_LAYERS.notification}"
     >
         {#each toasts as toast (toast.id)}
             <div

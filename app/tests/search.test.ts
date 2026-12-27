@@ -274,6 +274,12 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
         await expect(
           page.getByTestId("task-item").filter({ hasText: target }),
         ).toBeInViewport({ ratio: 1 });
+        await expect(
+          page
+            .getByTestId("task-item")
+            .filter({ hasText: target })
+            .getByRole("checkbox"),
+        ).toBeFocused();
       }
     }
     await page.setViewportSize({ width: 1280, height: 720 });

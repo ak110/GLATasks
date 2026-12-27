@@ -73,6 +73,7 @@
 
 <aside
     class="border-line bg-surface flex-col border-r sm:flex sm:w-56 sm:shrink-0"
+    data-list-pane={mobileView === "lists" ? "" : undefined}
     class:flex={mobileView === "lists"}
     class:w-full={mobileView === "lists"}
     class:hidden={mobileView !== "lists"}
@@ -119,7 +120,14 @@
                 placeholder="新しいリスト"
                 class="min-w-0 flex-1 {inputClass}"
             />
-            <Button type="submit" variant="primary" busy={adding}>追加</Button>
+            <Button
+                type="submit"
+                aria-label="リストを追加"
+                variant="primary"
+                busy={adding}
+            >
+                追加
+            </Button>
         </form>
         {#if addError}<p
                 id="add-list-error"

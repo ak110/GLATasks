@@ -76,8 +76,7 @@ test.describe("タスクの書きかけ", () => {
     await expect(form.getByTestId("selected-attachments")).toHaveCount(0);
     const created = waitForSuccessfulMutationResponse(page, "tasks.create");
     await form
-      .getByRole("button", { name: "追加", exact: true })
-      .first()
+      .getByRole("button", { name: "タスクを追加", exact: true })
       .click();
     await created;
     const row = page

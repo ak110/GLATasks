@@ -106,6 +106,7 @@
         />
         <Button
             onclick={handleAddClick}
+            aria-label="タグを追加"
             disabled={!input.trim()}
             variant="secondary"
             data-testid="tag-editor-add"

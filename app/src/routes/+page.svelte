@@ -613,6 +613,13 @@
             return;
         }
         state.pendingResult = undefined;
+        if (
+            document.activeElement === document.body ||
+            document.activeElement?.closest("[data-query-error-key]")
+        )
+            row?.querySelector<HTMLInputElement>(
+                'input[type="checkbox"]',
+            )?.focus({ preventScroll: true });
         row?.scrollIntoView({ block: "center" });
     });
     let searchResultNavigation = 0;

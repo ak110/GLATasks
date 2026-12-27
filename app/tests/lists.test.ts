@@ -24,6 +24,7 @@ test.describe("lists", () => {
     page,
     browser,
   }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
     const name = uniqueTestName("再送");
     const field = page.getByPlaceholder("新しいリスト");
     const add = page.locator('aside button[type="submit"]');
@@ -33,6 +34,7 @@ test.describe("lists", () => {
     await add.click();
     await expect(page.getByTestId("toast-error")).toBeVisible();
     await expect(field).toHaveValue(name);
+    await add.click({ trial: true, timeout: 2000 });
     let release = () => {};
     const gate = new Promise<void>((r) => (release = r));
     let sends = 0;
@@ -52,6 +54,7 @@ test.describe("lists", () => {
     } finally {
       release();
     }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await expect(field).toHaveValue("");
     try {
       await page.reload();
