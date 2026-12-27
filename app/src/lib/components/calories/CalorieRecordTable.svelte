@@ -13,7 +13,7 @@
         sectionTitleClass,
         sideFieldClass,
         sideFieldsClass,
-        tableClass,
+        stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
@@ -680,7 +680,7 @@
         focus={() =>
             addForm?.querySelector<HTMLElement>("#calorie-record-item")}
     />
-    <table class={tableClass}>
+    <table class={stackedTableClass}>
         <colgroup>
             <col class="w-14 sm:w-36" /><col /><col class="w-12 sm:w-16" /><col
                 class="w-14 sm:w-16"
@@ -689,7 +689,7 @@
         <thead class={tableHeadClass}>
             <tr>
                 <th class="p-2 whitespace-nowrap">日時</th><th
-                    class="p-2 whitespace-nowrap"
+                    class="stacked-table-name p-2 whitespace-nowrap"
                 >
                     品目
                 </th><th class="p-2 text-right whitespace-nowrap">数量</th><th
@@ -703,7 +703,7 @@
             {#each visibleRecords as record (record.id)}
                 <tr class={tableRowClass} data-testid="calorie-record-row">
                     <td class="p-2 whitespace-nowrap">
-                        <span class="grid sm:hidden">
+                        <span class="grid gap-x-1 max-[360px]:flex sm:hidden">
                             <span>
                                 {formatLocalMonthDay(
                                     new Date(record.consumedAt),
@@ -716,7 +716,7 @@
                             {formatLocalMinute(new Date(record.consumedAt))}
                         </span>
                     </td>
-                    <td class="p-2" title={record.itemName}>
+                    <td class="stacked-table-name p-2" title={record.itemName}>
                         <span class="flex items-center gap-1">
                             <span class="min-w-0 wrap-anywhere sm:truncate">
                                 {record.itemName}

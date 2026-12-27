@@ -12,7 +12,7 @@
         sectionTitleClass,
         sideFieldClass,
         sideFieldsClass,
-        tableClass,
+        stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
@@ -318,26 +318,31 @@
         onClear={onClearFilter}
         focus={() => addForm?.querySelector<HTMLElement>("#calorie-item-name")}
     />
-    <table class={tableClass}>
+    <table class={stackedTableClass}>
         <colgroup>
             <col /><col class="w-16" /><col class="w-20" /><col class="w-10" />
         </colgroup>
         <thead class={tableHeadClass}>
             <tr>
-                <th class="p-2">品目</th><th class="p-2 text-right">kcal</th><th
-                    class="p-2"
+                <th class="stacked-table-name p-2">品目</th><th
+                    class="stacked-table-end p-2 text-right"
                 >
-                    備考
-                </th><th class="p-2"></th>
+                    kcal
+                </th><th class="p-2"> 備考 </th><th class="p-2"></th>
             </tr>
         </thead>
         <tbody>
             {#each visibleItems as item (item.id)}
                 <tr class={tableRowClass} data-testid="calorie-item-row">
-                    <td class="p-2 wrap-anywhere sm:truncate" title={item.name}>
+                    <td
+                        class="stacked-table-name p-2 wrap-anywhere sm:truncate"
+                        title={item.name}
+                    >
                         {item.name}
                     </td>
-                    <td class="p-2 text-right">{item.kcal}</td>
+                    <td class="stacked-table-end p-2 text-right">
+                        {item.kcal}
+                    </td>
                     <td
                         class="text-sub p-2 wrap-anywhere sm:truncate"
                         title={item.note}

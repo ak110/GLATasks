@@ -15,7 +15,7 @@
         sectionTitleClass,
         sideFieldClass,
         sideFieldsClass,
-        tableClass,
+        stackedTableClass,
         tableHeadClass,
         tableRowClass,
     } from "#lib/components/ui/styles.ts";
@@ -326,7 +326,7 @@
         {@render autoRecordForm()}
     {/if}
 
-    <table class={tableClass}>
+    <table class={stackedTableClass}>
         <colgroup>
             <col class="w-16" /><col /><col class="w-14" /><col
                 class="w-14"
@@ -335,7 +335,7 @@
         <thead class={tableHeadClass}>
             <tr>
                 <th class="p-2 whitespace-nowrap">時刻</th><th
-                    class="p-2 whitespace-nowrap"
+                    class="stacked-table-name p-2 whitespace-nowrap"
                 >
                     品目
                 </th><th class="p-2 text-right whitespace-nowrap">数量</th><th
@@ -350,7 +350,7 @@
                 <tr class={tableRowClass} data-testid="calorie-auto-record-row">
                     <td class="p-2">{autoRecord.timeOfDay}</td>
                     <td
-                        class="p-2 wrap-anywhere sm:truncate"
+                        class="stacked-table-name p-2 wrap-anywhere sm:truncate"
                         title={autoRecord.itemName}
                     >
                         {autoRecord.itemName}

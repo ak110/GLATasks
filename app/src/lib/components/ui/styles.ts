@@ -50,6 +50,7 @@ export const emptyTextClass = "p-4 text-center text-base text-sub";
 export const linkClass = "text-base text-primary underline";
 
 export const tableClass = "w-full table-fixed text-left text-base";
+export const stackedTableClass = `${tableClass} stacked-table`;
 export const tableHeadClass = "border-b border-line text-sub";
 export const tableRowClass = "border-b border-line text-body last:border-0";
 export const chipClass =

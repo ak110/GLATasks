@@ -130,3 +130,48 @@
     outline: 2px solid var(--color-focus);
   }
 }
+
+@layer components {
+  .stacked-table {
+    @media (width < 360px) {
+      &,
+      thead,
+      tbody,
+      td[colspan] {
+        display: block;
+      }
+
+      colgroup {
+        display: none;
+      }
+
+      tr:has(> :nth-child(4)) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 4rem 2.5rem;
+        align-items: center;
+      }
+
+      tr:has(> :nth-child(5)) {
+        grid-template-columns: minmax(0, 1fr) 3rem 3.5rem 2.5rem;
+      }
+
+      tr > * {
+        grid-row: 2;
+      }
+
+      tr > .stacked-table-name {
+        grid-area: 1 / 1 / auto / -2;
+        /* pyfltr: allow-comment — セルのp-2（utilities層）に勝つために要る。 */
+        padding-bottom: 0 !important;
+      }
+
+      tr > :last-child {
+        grid-area: 1 / -2 / span 2 / auto;
+      }
+
+      tr > .stacked-table-end {
+        grid-column: 2;
+      }
+    }
+  }
+}

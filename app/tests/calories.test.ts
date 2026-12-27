@@ -657,6 +657,50 @@ test.describe("calories", () => {
     await expect(cells.nth(3)).toHaveText("3600");
   });
 
+  test("スクロールバーを除いた幅が305pxでも、記録・自動記録・品目の表の品目名が縦に割れず2行までに収まる", async ({
+    browser,
+  }) => {
+    const { context, page } = await openCaloriesAsNewUser(browser);
+    try {
+      const itemName = "社食の日替わり定食";
+      await addItem(page, itemName, "720");
+      await addRecordNow(page, itemName);
+      await page.locator("#calorie-auto-time").fill("08:15");
+      await page.locator("#calorie-auto-item").fill(itemName);
+      await page
+        .getByRole("button", { name: "自動記録を追加", exact: true })
+        .click();
+      await page.setViewportSize({ width: 305, height: 800 });
+      for (const testId of [
+        "calorie-record-row",
+        "calorie-auto-record-row",
+        "calorie-item-row",
+      ]) {
+        const row = page.getByTestId(testId);
+        await expect(row).toHaveCount(1);
+        const lines = await row
+          .getByRole("cell", { name: itemName })
+          .first()
+          .evaluate((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            return new Set(
+              [...range.getClientRects()].map(({ bottom }) =>
+                Math.round(bottom),
+              ),
+            ).size;
+          });
+        expect(lines, testId).toBeLessThanOrEqual(2);
+        expect(
+          (await requireBoundingBox(row)).height,
+          testId,
+        ).toBeLessThanOrEqual(80);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
   test("期間を指定して記録を一括追加し、一括削除できる", async ({ page }) => {
     const itemName = `一括_${uniqueTestName("e2e")}`;
     await addItem(page, itemName);
