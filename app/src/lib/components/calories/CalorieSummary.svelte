@@ -36,7 +36,7 @@
         if (!dailyPeriod) return undefined;
         const value = goalKcal - dailyPeriod.dailyKcal;
         return {
-            prefix: value >= 0 ? "あと " : "",
+            prefix: value >= 0 ? "ペースであと " : "ペースで ",
             value: Math.abs(value).toLocaleString("ja-JP"),
             suffix: value >= 0 ? " kcal" : " kcal 超過",
         };

@@ -64,7 +64,7 @@ describe("CalorieSummary", () => {
       onSaveGoal: vi.fn(),
     });
     expect(getByTestId("calorie-summary-remaining")).toHaveTextContent(
-      "あと 615 kcal",
+      "ペースであと 615 kcal",
     );
   });
 
@@ -116,7 +116,7 @@ describe("CalorieSummary", () => {
       onSaveGoal: vi.fn(),
     });
     expect(getByTestId("calorie-summary-remaining")).toHaveTextContent(
-      "185 kcal 超過",
+      "ペースで 185 kcal 超過",
     );
   });
 
