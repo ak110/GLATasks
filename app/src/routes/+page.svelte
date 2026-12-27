@@ -6,6 +6,7 @@
     import { queryKeys } from "#lib/client/query-options.ts";
     import { trpc } from "#lib/client/trpc.ts";
     import { invalidateEventQueries } from "#lib/client/query-sync.ts";
+    import { createLastValue } from "#lib/client/last-value.svelte.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import { createMainNavigation } from "#lib/client/tasks/main-navigation.svelte.ts";
     import { subscribeMainSync } from "#lib/client/tasks/main-sync.svelte.ts";
@@ -100,10 +101,17 @@
         reorderArchivePageMutation,
     } = createMainMutations(queryClient, state, resetActiveTasks);
 
-    const lists = $derived(listsQuery.data ?? []);
+    const listsView = createLastValue(
+        () => listsQuery.data,
+        () => state.showType,
+    );
+    const listsData = $derived(listsView.current);
+    const lists = $derived(listsData ?? []);
+    const activeTasksView = createLastValue(() => tasksQuery.data);
+    const activeTasksData = $derived(activeTasksView.current);
     const taskOverlay = $derived(
         overlayTasks(
-            tasksQuery.data?.tasks ?? [],
+            activeTasksData?.tasks ?? [],
             outbox.entries,
             outbox.createdTasks,
         ),
@@ -132,7 +140,7 @@
                 ),
             ).rows;
         }
-        if (!tasksQuery.data || state.selectedListId === null) return [];
+        if (!activeTasksData || state.selectedListId === null) return [];
         return sortByTaskOrder(
             filterByList(
                 taskOverlay.rows,
@@ -154,8 +162,8 @@
         return collectTagCandidates(tasks);
     });
     const isLoading = $derived(
-        listsQuery.isLoading ||
-            tasksQuery.isLoading ||
+        (listsData === undefined && listsQuery.isLoading) ||
+            (activeTasksData === undefined && tasksQuery.isLoading) ||
             (state.showType === "archived" && archivedTasksQuery.isLoading),
     );
     const selectedList = $derived(
@@ -180,16 +188,23 @@
     function listTitle(listId: number) {
         return lists.find(({ id }) => id === listId)?.title ?? "";
     }
-    const listsFailed = $derived(hasNoData(listsQuery));
+    const listsFailed = $derived(
+        listsData === undefined && (listsQuery.isError || listsQuery.isPaused),
+    );
     const waitingForSearch = $derived(
         state.searchQuery !== state.debouncedQuery,
     );
     const displayedTasksQuery = $derived(
         state.showType === "archived" ? archivedTasksQuery : tasksQuery,
     );
+    const displayedTasksData = $derived(
+        state.showType === "archived"
+            ? archivedTasksQuery.data
+            : activeTasksData,
+    );
     const missingArchive = $derived(
         state.showType === "all" &&
-            tasksQuery.data?.archiveListId !== state.selectedListId,
+            activeTasksData?.archiveListId !== state.selectedListId,
     );
     const rangeFailed = $derived(
         missingArchive && (tasksQuery.isError || tasksQuery.isPaused),
@@ -751,7 +766,7 @@
                 onClear={() => clearList(selectedList.id)}
             />
         {/if}
-        {#if state.selectedListId !== null && (selectedList || listsQuery.data === undefined)}
+        {#if state.selectedListId !== null && (selectedList || listsData === undefined)}
             {#key `${state.selectedListId}:${state.taskPaneOpenings}`}
                 <!-- pyfltr: allow-comment — 検索の間と、接続し直して一覧を取り直す間も残し、書いている途中の内容を保つ -->
                 <div
@@ -807,9 +822,13 @@
                       ]
                     : queryKeys.activeTasks}
                 isFetching={displayedTasksQuery.isFetching}
-                isLoading={displayedTasksQuery.isLoading ||
+                isLoading={(displayedTasksData === undefined &&
+                    displayedTasksQuery.isLoading) ||
                     (missingArchive && !rangeFailed)}
-                error={rangeFailed || hasNoData(displayedTasksQuery)
+                error={rangeFailed ||
+                (displayedTasksData === undefined &&
+                    (displayedTasksQuery.isError ||
+                        displayedTasksQuery.isPaused))
                     ? "タスクを取得できませんでした。"
                     : undefined}
                 onRetry={() => void displayedTasksQuery.refetch()}

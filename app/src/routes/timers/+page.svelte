@@ -9,6 +9,7 @@
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
     import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
+    import { createLastValue } from "#lib/client/last-value.svelte.ts";
     import { onMount, tick } from "svelte";
     import {
         timersOptions,
@@ -193,8 +194,11 @@
         reorderTimersMutation.mutate({ timerIds });
     }
 
-    const timersList = $derived(timersQuery.data?.timers ?? []);
-    const isLoading = $derived(timersQuery.isLoading);
+    const timersView = createLastValue(() => timersQuery.data);
+    const timersList = $derived(timersView.current?.timers ?? []);
+    const isLoading = $derived(
+        timersView.current === undefined && timersQuery.isLoading,
+    );
 
     function openCreateDialog(ephemeral: boolean = false) {
         const prefs = preferencesQuery.data ?? {};
@@ -325,7 +329,7 @@
         </Button>
     {/snippet}
 
-    {#if timersQuery.isError && timersQuery.data === undefined}
+    {#if timersQuery.isError && timersView.current === undefined}
         <QueryError
             message="タイマーを取得できませんでした。"
             queryKey={queryKeys.timers}
