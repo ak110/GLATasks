@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { beforeEach, expect, it, vi } from "vitest";
 import { setServerOffset } from "#lib/client/timers/time-sync.ts";
@@ -185,6 +185,7 @@ it("2つのタイマーが満了したら、デスクトップ通知を互いに
 
 it.each([
   ["満了", [expired], 1],
+  ["改名後の満了", [{ ...expired, name: "休憩" }], 1],
   ["リセット", [{ ...expired, expired: false, remainingSeconds: 2 }], 0],
   ["削除", [], 0],
   ["再開始", [{ ...timer, startedAt: "2026-01-01T00:00:03.000Z" }], 0],
@@ -222,7 +223,12 @@ it.each([
       await client.refetchQueries();
       await tick();
       await vi.dynamicImportSettled();
-      expect(screen.queryAllByText("作業 完了")).toHaveLength(count);
+      expect(screen.queryAllByRole("alert")).toHaveLength(count);
+      if (count) {
+        const title = timers[0]!.name + " 完了";
+        expect(screen.getByRole("alert")).toHaveTextContent(title);
+        expect(notify).toHaveBeenCalledExactlyOnceWith(title);
+      }
       await client.refetchQueries();
       await tick();
       await vi.dynamicImportSettled();
@@ -233,6 +239,62 @@ it.each([
       unmount();
       await vi.dynamicImportSettled();
       setServerOffset(0);
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it.each([false, true])(
+  "OS通知を作れなくても2件とも表示して鳴らす（通信失敗: %s）",
+  async (offline) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(timer.startedAt));
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal(
+      "Notification",
+      class {
+        static permission = "granted";
+        constructor() {
+          throw new TypeError("unsupported");
+        }
+      },
+    );
+    const second = { id: 2, name: "休憩" };
+    const { client, unmount } = open([timer, { ...timer, ...second }]);
+    try {
+      const result = () => ({
+        timers: [expired, { ...expired, ...second }],
+        serverTime: new Date().toISOString(),
+      });
+      if (offline) mocks.list.mockRejectedValue(new Error("offline"));
+      else mocks.list.mockImplementation(result);
+      await vi.advanceTimersByTimeAsync(2010);
+      if (offline) {
+        expect(client.getQueryState(queryKeys.timers)?.status).toBe("error");
+        mocks.list.mockImplementation(result);
+        await client.refetchQueries();
+      }
+      await tick();
+      await vi.dynamicImportSettled();
+      expect(screen.getAllByRole("alert")).toHaveLength(2);
+      for (const name of [timer.name, second.name]) {
+        await fireEvent.click(
+          screen.getByRole("button", {
+            name: "タイマー完了の通知を閉じる: " + name,
+          }),
+        );
+      }
+      await client.refetchQueries();
+      await tick();
+      await vi.dynamicImportSettled();
+      expect(screen.queryAllByRole("alert")).toHaveLength(0);
+      expect(sound).toHaveBeenCalledTimes(2);
+      expect(silence).toHaveBeenCalledTimes(2);
+      expect(mocks.stop).toHaveBeenCalledTimes(2);
+    } finally {
+      unmount();
+      await vi.dynamicImportSettled();
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }

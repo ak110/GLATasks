@@ -165,9 +165,20 @@
             return;
         }
         const title = timerName ? `${timerName} 完了` : "タイマー完了";
-        const notification = new Notification(title, {
-            tag: `timer-${timerId}`,
-        });
+        let notification: Notification;
+        try {
+            notification = new Notification(title, {
+                tag: `timer-${timerId}`,
+            });
+        } catch (error) {
+            if (!(error instanceof TypeError || error instanceof DOMException))
+                throw error;
+            console.warn(
+                "ブラウザーの通知を作成できません。画面でタイマーの完了をお知らせします。",
+                error,
+            );
+            return;
+        }
         notification.onclick = () => {
             window.focus();
             // eslint-disable-next-line no-restricted-syntax -- 利用者が通知を押して起こる遷移で、自動処理が表示中の画面を捨てるものではない
@@ -176,13 +187,17 @@
         };
     }
 
-    function handleAlarm(checking: AlarmRun, ringSeconds: number) {
+    function handleAlarm(checking: AlarmRun, timer: TimerInfo) {
         if (!isCurrent(checking)) return;
-        const run: AlarmRun = { ...checking, kind: "notifying" };
+        const run: AlarmRun = {
+            ...checking,
+            timerName: timer.name,
+            kind: "notifying",
+        };
         replaceRun(checking, run);
 
         void import("#lib/client/timers/beep.ts").then((m) => {
-            if (isCurrent(run)) m.startLoopBeep(run.timerId, ringSeconds);
+            if (isCurrent(run)) m.startLoopBeep(run.timerId, timer.ringSeconds);
         });
         showNotification(run);
 
@@ -221,12 +236,12 @@
             }
             if (run.kind !== "reserved" && run.kind !== "checking") continue;
             if (timer.expired) {
-                handleAlarm(run, timer.ringSeconds);
+                handleAlarm(run, timer);
             } else if (run.kind === "reserved") {
                 replaceRun(run);
             } else if (serverTime !== run.serverTime) {
                 if (calcRemainingMs(timer) > 0) replaceRun(run);
-                else handleAlarm(run, timer.ringSeconds);
+                else handleAlarm(run, timer);
             }
         }
 
