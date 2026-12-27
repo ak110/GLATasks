@@ -349,10 +349,7 @@
             {#each autoRecords as autoRecord (autoRecord.id)}
                 <tr class={tableRowClass} data-testid="calorie-auto-record-row">
                     <td class="p-2">{autoRecord.timeOfDay}</td>
-                    <td
-                        class="stacked-table-name p-2 wrap-anywhere sm:truncate"
-                        title={autoRecord.itemName}
-                    >
+                    <td class="stacked-table-name p-2 wrap-anywhere">
                         {autoRecord.itemName}
                     </td>
                     <td class="p-2 text-right">{autoRecord.quantity}</td>

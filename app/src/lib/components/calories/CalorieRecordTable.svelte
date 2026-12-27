@@ -716,9 +716,9 @@
                             {formatLocalMinute(new Date(record.consumedAt))}
                         </span>
                     </td>
-                    <td class="stacked-table-name p-2" title={record.itemName}>
+                    <td class="stacked-table-name p-2">
                         <span class="flex items-center gap-1">
-                            <span class="min-w-0 wrap-anywhere sm:truncate">
+                            <span class="min-w-0 wrap-anywhere">
                                 {record.itemName}
                             </span>
                             {#if unsentIds?.has(record.id)}

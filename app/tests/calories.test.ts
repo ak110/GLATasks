@@ -750,6 +750,68 @@ test.describe("calories", () => {
         }
       }
 
+      const longItemName =
+        "プロテインバー チョコレート味 たんぱく質30g入り大袋";
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await addItem(page, longItemName, "210");
+      await addRecordNow(page, longItemName);
+      await page.locator("#calorie-auto-time").fill("15:00");
+      await page.locator("#calorie-auto-item").fill(longItemName);
+      await page
+        .getByRole("button", { name: "自動記録を追加", exact: true })
+        .click();
+      await expect(page.getByTestId("calorie-auto-record-row")).toHaveCount(2);
+
+      for (const width of [640, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        const itemRow = page
+          .getByTestId("calorie-item-row")
+          .filter({ hasText: itemName });
+        for (const text of [itemName, itemNote]) {
+          const cell = itemRow.getByRole("cell", { name: text, exact: true });
+          const state = await cell.evaluate((el) => ({
+            fits: el.scrollWidth <= el.clientWidth + 1,
+            textOverflow: getComputedStyle(el).textOverflow,
+          }));
+          expect(state.fits, `item cell w=${width}`).toBe(true);
+          expect(state.textOverflow, `item cell w=${width}`).not.toBe(
+            "ellipsis",
+          );
+        }
+        expect(
+          (await requireBoundingBox(itemRow)).height,
+          `calorie-item-row w=${width}`,
+        ).toBeLessThanOrEqual(width === 640 ? 120 : 180);
+
+        for (const testId of [
+          "calorie-record-row",
+          "calorie-auto-record-row",
+          "calorie-item-row",
+        ]) {
+          const row = page
+            .getByTestId(testId)
+            .filter({ hasText: longItemName });
+          const cell = row.getByRole("cell", {
+            name: longItemName,
+            exact: true,
+          });
+          const state = await cell.evaluate((el) => {
+            const inner = el.querySelector("span span");
+            const target = inner ?? el;
+            return {
+              cellFits: el.scrollWidth <= el.clientWidth + 1,
+              targetFits: target.scrollWidth <= target.clientWidth + 1,
+              textOverflow: getComputedStyle(target).textOverflow,
+            };
+          });
+          expect(state.cellFits, `${testId} cell w=${width}`).toBe(true);
+          expect(state.targetFits, `${testId} target w=${width}`).toBe(true);
+          expect(state.textOverflow, `${testId} w=${width}`).not.toBe(
+            "ellipsis",
+          );
+        }
+      }
+
       await page.setViewportSize({ width: 320, height: 800 });
       await page.locator("#calorie-item-name").fill("該当しない品目");
       await expectEmptyCentered(["記録", "品目"]);

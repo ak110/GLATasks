@@ -320,7 +320,7 @@
     />
     <table class={stackedTableClass}>
         <colgroup>
-            <col /><col class="w-16" /><col class="w-20" /><col class="w-10" />
+            <col /><col class="w-16" /><col /><col class="w-10" />
         </colgroup>
         <thead class={tableHeadClass}>
             <tr>
@@ -334,19 +334,13 @@
         <tbody>
             {#each visibleItems as item (item.id)}
                 <tr class={tableRowClass} data-testid="calorie-item-row">
-                    <td
-                        class="stacked-table-name p-2 wrap-anywhere sm:truncate"
-                        title={item.name}
-                    >
+                    <td class="stacked-table-name p-2 wrap-anywhere">
                         {item.name}
                     </td>
                     <td class="stacked-table-end p-2 text-right">
                         {item.kcal}
                     </td>
-                    <td
-                        class="text-sub p-2 wrap-anywhere sm:truncate"
-                        title={item.note}
-                    >
+                    <td class="text-sub p-2 wrap-anywhere">
                         {item.note}
                     </td>
                     <td class="p-2 text-right">
