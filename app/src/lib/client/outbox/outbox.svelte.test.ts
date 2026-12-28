@@ -493,6 +493,27 @@ describe("送信の開始と停止", () => {
     expect(world.server.order).toEqual(["前の利用者"]);
   });
 
+  it("別タブで送った複数の追加は仮の行を外してからキーを付け替える", async () => {
+    const world = createWorld();
+    const counts: number[] = [];
+    const first = world.openPage(1, {
+      onResolved: () => counts.push(first.outbox.entries.length),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    world.outcomes.push("lostRequest", "lostRequest", "lostRequest");
+    await first.outbox.submit(create(-1, "先"));
+    await first.outbox.submit(create(-2, "後"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.outbox.entries).toHaveLength(2);
+    world.outcomes.length = 0;
+    const other = world.openPage();
+    await vi.advanceTimersByTimeAsync(0);
+    await first.outbox.reload();
+    expect(counts).toEqual([0, 0]);
+    first.stop();
+    other.stop();
+  });
+
   it("別タブで再送した更新の取り直しが失敗しても、自動で取り直す", async () => {
     const world = createWorld();
     const refresh = vi

@@ -140,16 +140,18 @@ export function createOutbox(dependencies: OutboxDependencies) {
         !remaining.has(op.seq) &&
         !settling.some(({ operation }) => operation.requestId === op.requestId),
     );
+    const resolved: [Operation, ResolvedId][] = [];
     for (const operation of removed) {
       if (!("localId" in operation)) continue;
       const pair = await store.lookup(operation.localId);
       if (currentUser !== userId) return;
-      if (pair) resolveCreation(operation, pair);
+      if (pair) resolved.push([operation, pair]);
     }
     const waiting = new SvelteSet(
       stored.filter(({ state }) => state === "queued").map(({ seq }) => seq),
     );
     stored = operations.filter(({ state }) => state !== "sending");
+    for (const [operation, pair] of resolved) resolveCreation(operation, pair);
     // pyfltr: allow-comment — 送れないと決まった操作は一覧に重ねなくなる。一覧を取り直してサーバーの最新状態へそろえる。
     const rejected = stored.filter(
       ({ seq, state }) => state === "failed" && waiting.has(seq),

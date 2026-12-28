@@ -4,6 +4,7 @@ import {
   createDraft,
   dropDraft,
   moveDraft,
+  recoverMovedDrafts,
   setDraftUser,
   settleDraft,
   settleAdoptedDraft,
@@ -180,6 +181,70 @@ describe("書きかけの保存", () => {
       expect(reopened.text).toBe("送信後");
     },
   );
+
+  it.each(["task-edit", "calorie-record-edit"])(
+    "別タブの送信通知前に%sを閉じても再読み込みで最後の入力を戻す",
+    async (kind) => {
+      for (const before of [false, true]) {
+        vi.resetModules();
+        const other = await import("./drafts.svelte.ts");
+        other.setDraftUser(1);
+        const localId = before ? -4 : -3;
+        const from = kind + ":" + localId;
+        const to = kind + ":" + -localId;
+        const form = openForm(from, "元");
+        if (before) form.write("送信前");
+        other.moveDraft(from, to);
+        form.write("最後");
+        form.cleanup();
+        setDraftUser(2);
+        const lookup = vi.fn(async () => ({ id: -localId }));
+        await recoverMovedDrafts(lookup);
+        expect(lookup).not.toHaveBeenCalled();
+        setDraftUser(1);
+        await recoverMovedDrafts(lookup);
+        expect(lookup).toHaveBeenCalledWith(localId);
+        const reopened = openForm(to, "元");
+        reopened.draft.restore();
+        expect(reopened.text).toBe("最後");
+        reopened.cleanup();
+      }
+    },
+  );
+
+  it("保存先の切り替えだけでは実IDで書いた新しい入力を上書きしない", async () => {
+    const form = openForm("task-edit:-5", "元");
+    form.write("古い入力");
+    vi.resetModules();
+    const other = await import("./drafts.svelte.ts");
+    other.setDraftUser(1);
+    other.moveDraft("task-edit:-5", "task-edit:5");
+    openForm("task-edit:5", "元").write("新しい入力");
+    moveDraft("task-edit:-5", "task-edit:5");
+    flushSync();
+    const reopened = openForm("task-edit:5", "元");
+    reopened.draft.restore();
+    expect(reopened.text).toBe("新しい入力");
+  });
+
+  it("削除の通知がIDの切り替えより早くても開いたまま書きかけを戻せる", () => {
+    const from = "task-edit:-6";
+    const first = openForm(from, "元");
+    first.write("以前の入力");
+    first.cleanup();
+    const form = openForm(from, "元");
+    const key = "glatasks:draft:1:" + from;
+    localStorage.setItem(
+      "glatasks:draft:1:task-edit:6",
+      localStorage.getItem(key)!,
+    );
+    removeInOtherTab(key);
+    expect(form.draft.offered).toBe(false);
+    moveDraft(from, "task-edit:6");
+    expect(form.draft.offered).toBe(true);
+    form.draft.restore();
+    expect(form.text).toBe("以前の入力");
+  });
 
   it.each(["{", '{"base":{},"value":{"old":1}}'])(
     "読めない書きかけ（%s）は使わない",

@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
 import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
+import { draftKeys } from "./draft-keys.ts";
 
 // pyfltr: allow-comment — 書きかけの入力を端末のブラウザーに残し、次に同じ所を開いた時に、利用者が選べば戻す
 // pyfltr: allow-comment — 利用者と`key`（画面と対象）ごとに分け、保存に成功した時と、書いた内容を元に戻した時に消す。
@@ -40,12 +41,13 @@ let mounted: ((
 let itemListeners: ((target: string) => void)[] = [];
 
 export function setDraftUser(id: number | undefined): void {
+  if (userId !== id) aliases.clear();
   userId = id;
 }
 
 function storageKey(key: string): string | undefined {
   if (userId === undefined) return;
-  return `${PREFIX}${userId}:${aliases.get(key) ?? key}`;
+  return `${PREFIX}${userId}:${untrack(() => aliases.get(key)) ?? key}`;
 }
 
 function load(key: string): Stored | undefined {
@@ -170,6 +172,30 @@ export function moveDraft(from: string, to: string): void {
     if (save(to, { ...stored, movedFrom: from })) remove(from);
   } else if (stored) remove(from);
   aliases.set(from, to);
+  const target = storageKey(to);
+  if (target) for (const listener of itemListeners) listener(target);
+}
+
+// pyfltr: allow-comment — 別タブの送信通知より先に編集元を閉じた時は、残った仮IDの書きかけから送信結果をたどる。
+export async function recoverMovedDrafts(
+  lookup: (localId: number) => Promise<{ id: number } | undefined>,
+): Promise<void> {
+  const owner = userId;
+  if (owner === undefined) return;
+  const prefix = `${PREFIX}${owner}:`;
+  for (const target of Object.keys(localStorage)) {
+    if (!target.startsWith(prefix)) continue;
+    const key = target.slice(prefix.length);
+    const localId = Number(key.split(":").at(-1));
+    if (!(localId < 0)) continue;
+    const keyOf = [draftKeys.taskEdit, draftKeys.recordEdit].find(
+      (format) => format(localId) === key,
+    );
+    if (!keyOf) continue;
+    const pair = await lookup(localId);
+    if (owner !== userId) return;
+    if (pair) moveDraft(key, keyOf(pair.id));
+  }
 }
 
 // pyfltr: allow-comment — ファイルは保存できないため、再読み込みするまでの間だけ持つ。
@@ -357,6 +383,16 @@ export function createDraft<T extends object>({
     if (JSON.stringify(stored.value) === session.initial) return;
     return { base: stored.base, value: stored.value as T };
   }
+
+  $effect(() => {
+    if (session?.kind !== "edit" || !session.key) return;
+    return watchKept(session.key, () => {
+      if (!dirty && !conflict && findOffer()) {
+        owned = false;
+        offered = reserved = true;
+      }
+    });
+  });
 
   return {
     get dirty() {
