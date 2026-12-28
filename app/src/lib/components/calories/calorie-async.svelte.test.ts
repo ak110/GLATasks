@@ -891,6 +891,64 @@ describe("保存対象と確認対象の寿命", () => {
   );
 
   it.each([false, true])(
+    "保存や変換が失敗した後も今回の変換内容を送る（一時項目=%s）",
+    async (temporary) => {
+      const onUpdate = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("保存失敗"))
+        .mockRejectedValueOnce(new Error("変換失敗"))
+        .mockResolvedValue(undefined);
+      const { rerender } = render(CalorieRecordTable, {
+        items,
+        records: [
+          {
+            ...records[0],
+            temporary,
+            itemId: temporary ? null : 1,
+            itemKcal: temporary ? null : 120,
+          },
+        ],
+        period,
+        windowOffset: 0,
+        onWindowChange: vi.fn(),
+        onCreate: vi.fn(),
+        onUpdate,
+        onDelete: vi.fn(),
+        filterKeywords: [],
+        onClearFilter: vi.fn(),
+      });
+      await editRow("記録の操作", 0);
+      await fireEvent.click(screen.getByRole("button", { name: "保存" }));
+      for (const quantity of [3, 4]) {
+        await fireEvent.click(
+          await screen.findByRole("button", {
+            name: temporary ? "通常項目に変換" : "一時項目に変換",
+          }),
+        );
+        if (temporary)
+          await fireEvent.input(screen.getByLabelText("数量"), {
+            target: { value: String(quantity) },
+          });
+        await fireEvent.click(screen.getByRole("button", { name: "変換" }));
+        await waitFor(() =>
+          expect(onUpdate).toHaveBeenLastCalledWith(
+            expect.objectContaining(
+              temporary
+                ? { itemId: 1, quantity }
+                : {
+                    temporaryName: "食品",
+                    quantity: quantity === 3 ? 240 : 300,
+                  },
+            ),
+            expect.anything(),
+          ),
+        );
+        if (quantity === 3)
+          await rerender({ items: [{ ...items[0], kcal: 150 }] });
+      }
+    },
+  );
+  it.each([false, true])(
     "変換確認の送信を固定し新しい編集を保持する（一時項目=%s）",
     async (temporary) => {
       const save = deferred<void>();

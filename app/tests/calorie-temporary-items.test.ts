@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { waitForSuccessfulMutationResponse } from "./helpers/common";
+import { isTrpcUrl, waitForSuccessfulMutationResponse } from "./helpers/common";
 import {
   addItem,
   openRecordMenu,
@@ -174,6 +174,34 @@ test.describe("calories temporary items", () => {
       await page.keyboard.press("Tab");
       await expect(confirmButton).toBeFocused();
       await expect(confirmButton).toHaveCSS("outline-style", "solid");
+      async function saveAfterFailedConversion(temporary: boolean) {
+        await page.route(
+          (url) => isTrpcUrl(url.href, "calories.updateRecord"),
+          (route) => route.fulfill({ status: 500, body: "" }),
+          { times: 1 },
+        );
+        await page
+          .getByRole("button", { name: "変換", exact: true })
+          .press("Enter");
+        await expect(page.getByTestId("toast-error")).toBeVisible();
+        await expect(
+          recordDialog.getByLabel(temporary ? "kcal" : "数量", { exact: true }),
+        ).toHaveValue(temporary ? "240" : "2");
+        await Promise.all([
+          waitForSuccessfulMutationResponse(page, "calories.updateRecord"),
+          recordDialog
+            .getByRole("button", { name: "保存", exact: true })
+            .press("Enter"),
+        ]);
+        await page.reload();
+        await expect(row).toBeVisible();
+        await expect(row.locator("td").nth(2)).toHaveText(temporary ? "" : "2");
+        await expect(row.locator("td").nth(3)).toHaveText("240");
+        await openRecordMenu(row);
+        await row.getByRole("menuitem", { name: "編集" }).click();
+      }
+      await saveAfterFailedConversion(false);
+      await convertButton.click();
       const response = waitForSuccessfulMutationResponse(
         page,
         "calories.updateRecord",
@@ -239,6 +267,9 @@ test.describe("calories temporary items", () => {
       await expect(regularDialog).toContainText("240 kcal → 0 kcal");
       await regularQuantity.fill("2");
       await expect(regularDialog).toContainText("240 kcal → 600 kcal");
+      await saveAfterFailedConversion(true);
+      await regularButton.click();
+      await regularQuantity.fill("2");
       const regularResponse = waitForSuccessfulMutationResponse(
         page,
         "calories.updateRecord",

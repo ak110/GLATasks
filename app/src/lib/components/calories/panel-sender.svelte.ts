@@ -91,8 +91,8 @@ export function createPanelSender<
     } else {
       addSession = Symbol();
       options.fillAdd(job);
+      restored = { version: formVersion(), job };
     }
-    restored = { version: formVersion(), job };
   }
 
   async function send(
