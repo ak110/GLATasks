@@ -193,8 +193,8 @@ test.describe("share/ingest", () => {
         const release = Promise.withResolvers<void>();
         if (popup) {
           await page.route("**/share/ingest?*", async (route) => {
-            if (!interrupted || route.request().method() !== "POST")
-              return route.continue();
+            if (route.request().method() !== "POST") return route.continue();
+            if (!interrupted) return route.fulfill({ status: 408 });
             const response = await route.fetch();
             expect(response.ok()).toBe(true);
             committed.resolve();
@@ -229,9 +229,11 @@ test.describe("share/ingest", () => {
         if (popup) {
           await advanceClockUntilVisible(
             page,
-            page.getByTestId("ingest-added"),
+            page.getByText(/時間をおいて再試行/),
             3000,
           );
+          await page.unroute("**/share/ingest?*");
+          await page.getByRole("button", { name: "再試行" }).click();
           await expect(page.getByTestId("ingest-added")).toContainText(
             OTHER_LIST,
           );
@@ -300,7 +302,7 @@ test.describe("share/ingest", () => {
       "frame-ancestors 'self' chrome-extension:",
     );
     await expect(page.getByTestId("ingest-added")).toHaveText(
-      `「${LIST_NAME}」にタスクを追加しました。`,
+      `追加先：${LIST_NAME}`,
     );
     expect(new URL(page.url()).pathname).toBe("/share/ingest");
   });
@@ -342,9 +344,7 @@ test.describe("share/ingest", () => {
           const status = frame
             .getByRole("status")
             .filter({ hasText: LIST_NAME });
-          await expect(status).toHaveText(
-            `「${LIST_NAME}」にタスクを追加しました。`,
-          );
+          await expect(status).toHaveText(`追加先：${LIST_NAME}`);
           await expect(frame.getByRole("heading", { level: 1 })).toHaveCount(1);
         } else {
           await page.waitForURL("/#" + id);

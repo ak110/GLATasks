@@ -373,6 +373,19 @@ describe("buildShareInitialText", () => {
     expect(fetch.calls).toEqual([]);
   });
 
+  it("URLの末尾で対になった括弧を残し外側の括弧と区別する", async () => {
+    const url = "https://en.wikipedia.org/wiki/Mercury_(planet)";
+    for (const input of [
+      { url },
+      { url, title: url },
+      { url, text: `(${url})` },
+    ]) {
+      expect(
+        await buildShareInitialText(shared(input), { fetch: fakeFetch({}) }),
+      ).toBe(input.text ?? url);
+    }
+  });
+
   it("textだけにある既存のURLを重複させない", async () => {
     const fetch = fakeFetch({});
     const text = await buildShareInitialText(

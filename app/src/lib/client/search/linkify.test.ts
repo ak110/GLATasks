@@ -64,6 +64,8 @@ describe("linkify", () => {
   });
 
   it("末尾の閉じ括弧を除外する", () => {
+    const url = "https://en.wikipedia.org/wiki/Mercury_(planet)";
+    expect(linkify(`(${url})`)).toContain(`href="${url}"`);
     const result = linkify("(https://example.com)");
     expect(result).toContain(">https://example.com</a>");
     expect(result).toContain(")");

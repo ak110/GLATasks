@@ -142,7 +142,10 @@
         ) {
             message =
                 "別のタブで元のユーザーとしてログインし、再試行してください。";
-        } else if (response.status >= 400 && response.status < 500) {
+        } else if (
+            response.status === 413 ||
+            (result?.type === "failure" && response.status < 500)
+        ) {
             pending = undefined;
             message =
                 result?.type === "failure"
@@ -192,9 +195,7 @@
 
 {#if addedListTitle !== undefined}<CardPage title="タスクを追加しました">
         <p role="status" class="wrap-anywhere" data-testid="ingest-added">
-            {addedListTitle
-                ? `「${addedListTitle}」にタスクを追加しました。`
-                : "タスクを追加しました。"}
+            {addedListTitle ? `追加先：${addedListTitle}` : ""}
         </p>
     </CardPage>{:else}<CardPage
         title="タスクを追加"
