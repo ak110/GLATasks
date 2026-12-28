@@ -1,4 +1,5 @@
 import {
+  advanceClockUntilVisible,
   uniqueTestName,
   makeContextOptions,
   addTask,
@@ -10,6 +11,7 @@ import {
   cleanupTestList,
 } from "./helpers/common";
 import { contextMenuPath, popupPath } from "./helpers/chrome-extension";
+import { expectGroupsReadable } from "./helpers/grouping";
 import { test, expect, type Page } from "@playwright/test";
 
 const LIST_NAME = `000_shareテスト_${uniqueTestName("e2e")}`;
@@ -111,6 +113,158 @@ test.describe("share/ingest", () => {
     await page.goto("/share/ingest?title=test");
     await expect(page.locator('button:has-text("閉じる")')).not.toBeVisible();
   });
+
+  test("正規化後に同じリンクがあれば句読点や括弧が付いても追加しない", async ({
+    page,
+  }) => {
+    const url = "https://example.org/a";
+    await page.goto(
+      await popupPath({ title: `関連 (${url}?utm_source=test)。`, url }),
+    );
+    await expect(page.getByLabel("内容")).toHaveValue(`関連 (${url})。`);
+    await page.goto(
+      "/share/ingest?" + new URLSearchParams({ text: `参照 ${url}。`, url }),
+    );
+    await expect(page.getByLabel("内容")).toHaveValue(`参照 ${url}。`);
+  });
+
+  test("HTMLでサイズ超過を返されたら自動再送せず、内容を直して追加できる", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto("/share/ingest?text=共有&in_popup=1");
+    const submit = page.getByRole("button", { name: "タスクを追加" });
+    await expect(submit).toBeEnabled();
+    await page.getByLabel("リスト").selectOption({ label: OTHER_LIST });
+    const body = page.getByLabel("内容");
+    await body.fill("長い本文");
+    let posts = 0;
+    await page.route("**/share/ingest?*", (route) => {
+      if (route.request().method() !== "POST" || ++posts > 1)
+        return route.continue();
+      return route.fulfill({
+        status: 413,
+        contentType: "text/html",
+        body: "<h1>Too Large</h1>",
+      });
+    });
+    await submit.click();
+    await expect(page.getByRole("alert")).toContainText("サイズ");
+    await expect(body).toBeEditable();
+    await expect(body).toHaveValue("長い本文");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.clock.fastForward(30_000);
+    await body.fill("短文");
+    await submit.click();
+    await expect(page.getByTestId("ingest-added")).toContainText(OTHER_LIST);
+    expect(posts).toBe(2);
+  });
+
+  for (const popup of [false, true]) {
+    test(
+      (popup ? "確定後の応答喪失" : "送信前の切断") +
+        "から自動で復帰し、直した内容と共有元を1件だけ保存する",
+      async ({ page }) => {
+        const url = "https://example.org/a";
+        const title = popup
+          ? `関連 ${url}bc`
+          : `検索 https://example.net/?link=${url}`;
+        const path = popup
+          ? await popupPath({ title, url })
+          : "/share/ingest?" + new URLSearchParams({ text: title, url });
+        if (popup) await page.clock.install();
+        await page.goto(path);
+        const body = page.getByLabel("内容");
+        await expect(body).toHaveValue(`${title}\n\n${url}`);
+        const stamp = uniqueTestName("共有元");
+        const edited = `${stamp} ${await body.inputValue()}`;
+        await body.fill(edited);
+        const list = page.getByLabel("リスト");
+        const tag = page.getByTestId("tag-editor-input");
+        await expect(tag).toBeEnabled();
+        await list.selectOption({ label: OTHER_LIST });
+        const id = await list.inputValue();
+        await tag.fill("旅行");
+        const todo = page.getByLabel("TODO");
+        await todo.check();
+
+        let interrupted = true;
+        const committed = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        if (popup) {
+          await page.route("**/share/ingest?*", async (route) => {
+            if (!interrupted || route.request().method() !== "POST")
+              return route.continue();
+            const response = await route.fetch();
+            expect(response.ok()).toBe(true);
+            committed.resolve();
+            await release.promise;
+            await route.abort("connectionreset");
+          });
+        } else {
+          await page.context().setOffline(true);
+        }
+        await body.press("Control+Enter");
+        if (popup) {
+          try {
+            await committed.promise;
+            await expect(
+              page.getByRole("button", { name: "タスクを追加" }),
+            ).toBeDisabled();
+            await body.press("Control+Enter");
+          } finally {
+            release.resolve();
+          }
+        }
+        await expect(page.getByText(/自動で再送/)).toBeVisible();
+        await expect(body).toHaveValue(edited);
+        await expect(list).toHaveValue(id);
+        await expect(list).toBeDisabled();
+        await expect(tag).toHaveValue("旅行");
+        await expect(tag).toBeDisabled();
+        await expect(todo).toBeChecked();
+        await expect(todo).toBeDisabled();
+        await expectGroupsReadable(page, "共有の再送待ち");
+        interrupted = false;
+        if (popup) {
+          await advanceClockUntilVisible(
+            page,
+            page.getByTestId("ingest-added"),
+            3000,
+          );
+          await expect(page.getByTestId("ingest-added")).toContainText(
+            OTHER_LIST,
+          );
+          await page.goto("/#" + id);
+        } else {
+          await page.context().setOffline(false);
+          await page.waitForURL("/#" + id);
+        }
+        await page.reload();
+        const row = page.getByTestId("task-item").filter({ hasText: stamp });
+        await expect(row).toHaveCount(1);
+        await expect(row.getByTestId("task-tags")).toHaveText("旅行");
+        await expect(row.getByTestId("task-kind-todo")).toBeVisible();
+        await expect(
+          row.getByRole("link", { name: url, exact: true }),
+        ).toHaveAttribute("href", url);
+        if (popup) {
+          await page.goto(path);
+          await expect(tag).toBeEnabled();
+          await body.fill(edited);
+          await list.selectOption({ label: OTHER_LIST });
+          await tag.fill("旅行");
+          await todo.check();
+          await page.getByRole("button", { name: "タスクを追加" }).click();
+          await expect(page.getByTestId("ingest-added")).toContainText(
+            OTHER_LIST,
+          );
+          await page.goto("/#" + id);
+          await expect(row).toHaveCount(2);
+        }
+      },
+    );
+  }
 
   test("フォームを送信するとメインページへリダイレクトされる", async ({
     page,

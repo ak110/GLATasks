@@ -1,3 +1,5 @@
+import { textUrls } from "#lib/text-urls.ts";
+
 export type FetchLike = (
   input: string,
   init?: {
@@ -50,11 +52,8 @@ const TRACKING_PARAMS = new Set([
   "mc_eid",
 ]);
 
-const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/g;
-
 export function findFirstUrl(value: string): string | undefined {
-  const match = value.match(URL_PATTERN);
-  return match?.[0];
+  return textUrls(value).next().value?.url;
 }
 
 /** AndroidのXアプリは`url`を空にしてURLを`text`側へ入れて渡す場合があるため、`text`・`title`からも探す。 */
@@ -102,7 +101,13 @@ export function normalizeUrl(raw: string): string {
 }
 
 export function normalizeUrlsInText(value: string): string {
-  return value.replace(URL_PATTERN, (url) => normalizeUrl(url));
+  let result = "";
+  let offset = 0;
+  for (const { url, start } of textUrls(value)) {
+    result += value.slice(offset, start) + normalizeUrl(url);
+    offset = start + url.length;
+  }
+  return result + value.slice(offset);
 }
 
 async function fetchJson(
@@ -506,6 +511,15 @@ export async function buildShareInitialText(
   const title = normalizeUrlsInText(params.title);
   const text = normalizeUrlsInText(params.text);
   const parts = [title, text].filter(Boolean);
-  if (url && !parts.some((part) => part.includes(url))) parts.push(url);
+  if (url) {
+    const target = URL.parse(url)?.href ?? url;
+    for (const part of parts) {
+      for (const link of textUrls(part)) {
+        if ((URL.parse(link.url)?.href ?? link.url) === target)
+          return parts.join("\n\n");
+      }
+    }
+    parts.push(url);
+  }
   return parts.join("\n\n");
 }

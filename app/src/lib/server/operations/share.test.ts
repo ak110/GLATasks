@@ -11,6 +11,30 @@ const { actions } = await import("../../../routes/share/ingest/+page.server");
 
 describe("共有取り込みのエラー", () => {
   it.each([
+    { request_id: "invalid", user_id: "42", status: 400 },
+    {
+      request_id: "dca7d350-1346-46d1-ae1f-ec0930c40d67",
+      user_id: "43",
+      status: 403,
+    },
+  ])(
+    "不正な操作IDや別ユーザーの再送を拒否する: %o",
+    async ({ status, ...fields }) => {
+      vi.mocked(createTask).mockClear();
+      const request = new Request("http://localhost/share/ingest", {
+        method: "POST",
+        body: new URLSearchParams({ list_id: "1", text: "追加", ...fields }),
+      });
+      const response = await actions.default({
+        request,
+        locals: { user_id: 42 },
+      } as Parameters<typeof actions.default>[0]);
+      expect(response).toMatchObject({ status });
+      expect(createTask).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
     { tags: "{" },
     { tags: JSON.stringify([{ name: "資料", color: "unknown" }]) },
     {
