@@ -32,12 +32,12 @@ test.describe("translate mobile", () => {
       "訳文をコピーしました",
     );
     await failClipboardWrite(page);
-    const toast = page.getByTestId("toast-error");
+    const failure = page.getByTestId("translate-failure");
     for (let attempt = 0; attempt < 3; attempt++) {
       await page.getByTestId("translate-copy-btn").click({ timeout: 4000 });
-      await expect(toast).toContainText(COPY_FAILED_TEXT);
+      await expect(failure).toContainText(COPY_FAILED_TEXT);
     }
-    await expect(toast).toBeInViewport({ ratio: 1 });
+    await expect(failure).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("translate-status")).not.toContainText(
       "訳文をコピーしました",
     );

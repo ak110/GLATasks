@@ -7,7 +7,7 @@
     } from "#lib/components/ui/styles.ts";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { onDestroy, onMount, tick, untrack } from "svelte";
+    import { onDestroy, onMount, tick } from "svelte";
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
     import DraftRestore from "#lib/components/ui/DraftRestore.svelte";
@@ -19,6 +19,7 @@
 
     const translation = createTranslationController();
     let prepareButtonEl = $state<HTMLButtonElement | null>(null);
+    let copyButtonEl = $state<HTMLButtonElement | null>(null);
     let sourceEl = $state<HTMLTextAreaElement>();
     let directionEl = $state<HTMLSelectElement>();
     let targetEl = $state<HTMLTextAreaElement>();
@@ -34,8 +35,16 @@
     onDestroy(translation.destroy);
 
     // pyfltr: allow-comment — 失敗の文の分だけ本文の領域が縮む。押し直すボタンを、その領域の外に残さない。
-    function keepPrepareButtonVisible() {
-        untrack(() => prepareButtonEl)?.scrollIntoView({ block: "nearest" });
+    function keepRetryButtonVisible(failure: HTMLElement) {
+        const observer = new ResizeObserver(() => {
+            const button =
+                document.activeElement === copyButtonEl
+                    ? copyButtonEl
+                    : prepareButtonEl;
+            button?.scrollIntoView({ block: "nearest" });
+        });
+        observer.observe(failure);
+        return () => observer.disconnect();
     }
 
     function handleNativeLanguageInput(event: Event): void {
@@ -107,12 +116,12 @@
 
 {#snippet failure()}
     <p
-        {@attach keepPrepareButtonVisible}
+        {@attach keepRetryButtonVisible}
         role="alert"
         class={errorBoxClass}
         data-testid="translate-failure"
     >
-        {translation.displayedStatus}
+        {translation.failureMessage}
     </p>
 {/snippet}
 
@@ -121,7 +130,7 @@
     description="入力を止めると、ブラウザ内蔵AIで自動的に翻訳します。"
     fill
     wide
-    failure={translation.translationFailed ? failure : undefined}
+    failure={translation.failureMessage ? failure : undefined}
 >
     <div class="mb-4 grid shrink-0 gap-3 sm:grid-cols-2">
         <label class="grid gap-1 {labelTextClass}">
@@ -196,6 +205,8 @@
                     訳文
                 </label>
                 <Button
+                    bind:element={copyButtonEl}
+                    class="scroll-my-2"
                     onclick={translation.copyTranslation}
                     disabled={!translation.targetText}
                     variant="secondary"

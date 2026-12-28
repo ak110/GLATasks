@@ -3,7 +3,6 @@ import {
   COPY_FAILED_MESSAGE,
   copyToClipboard,
 } from "#lib/client/ui/clipboard.ts";
-import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
 import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
 import {
   getStoredTranslateSettings,
@@ -62,7 +61,9 @@ export function createTranslationController() {
     availability === "checking" || availability === "ready",
   );
   const availabilityReady = $derived(availability === "ready");
-  let status = $state.raw({ message: "", failed: false, copyFailed: false });
+  let status = $state.raw({ message: "", failed: false });
+  let copyFailed = $state(false);
+  let copySequence = 0;
   let availabilityFailure = $state("");
   type TranslationWork =
     | { phase: "idle" }
@@ -134,11 +135,11 @@ export function createTranslationController() {
   let availabilitySequence = 0;
 
   function showStatus(message: string): void {
-    status = { message, failed: false, copyFailed: false };
+    status = { message, failed: false };
   }
 
   function showFailure(message: string): void {
-    status = { message, failed: true, copyFailed: false };
+    status = { message, failed: true };
   }
 
   function cancelTranslation(previous: Work): void {
@@ -534,15 +535,13 @@ export function createTranslationController() {
   async function copyTranslation(): Promise<void> {
     if (!targetText) return;
     const sequence = requestSequence;
+    const attempt = ++copySequence;
     const text = targetText;
     const copied = await copyToClipboard(text);
-    if (sequence !== requestSequence || text !== targetText) return;
-    if (translationFailed) {
-      status = { ...status, copyFailed: !copied };
-      return;
-    }
-    if (work.phase === "idle") showStatus(copied ? "訳文をコピーしました" : "");
-    if (!copied) showErrorToast(COPY_FAILED_MESSAGE);
+    if (sequence !== requestSequence || attempt !== copySequence) return;
+    copyFailed = !copied;
+    if (work.phase === "idle" && !translationFailed)
+      showStatus(copied && text === targetText ? "訳文をコピーしました" : "");
   }
 
   $effect(() => {
@@ -580,6 +579,7 @@ export function createTranslationController() {
 
   function scheduleTranslation(request: TranslationRequest): void {
     const sequence = ++requestSequence;
+    copyFailed = false;
     showStatus("");
     if (
       !request.sourceText.trim() ||
@@ -672,9 +672,15 @@ export function createTranslationController() {
       return selectedDirectionIndex;
     },
     get displayedStatus() {
-      return status.copyFailed
-        ? `${displayedStatus} ${COPY_FAILED_MESSAGE}`
-        : displayedStatus;
+      return displayedStatus;
+    },
+    get failureMessage() {
+      return [
+        translationFailed && displayedStatus,
+        copyFailed && COPY_FAILED_MESSAGE,
+      ]
+        .filter(Boolean)
+        .join(" ");
     },
     get translationFailed() {
       return translationFailed;

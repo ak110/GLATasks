@@ -161,9 +161,15 @@ it("翻訳の通信失敗では、反映の確認を求めずに次の操作を�
   expect(controller.displayedStatus).not.toContain("反映");
 });
 
-it.each(["失敗", "完了"])(
-  "途中のコピーが翻訳%sの後に終わっても、翻訳結果を示す",
-  async (end) => {
+it.each([
+  ["失敗", true, "段落翻訳失敗"],
+  ["完了", true, ""],
+  ["完了", false, clipboard.COPY_FAILED_MESSAGE],
+  ["再コピー", false, ""],
+  ["原文変更", false, ""],
+] as const)(
+  "%sの後に届く途中のコピー結果は、今の訳文と操作に合わせて示す（コピー成功=%s）",
+  async (end, copied, failure) => {
     const result =
       Promise.withResolvers<
         Awaited<ReturnType<typeof client.runTranslation>>
@@ -182,12 +188,23 @@ it.each(["失敗", "完了"])(
       run.mock.calls[0]?.[5]?.("の続き");
       result.resolve({ status: "translated" });
       await vi.waitFor(() => expect(controller.busyLabel).toBe(""));
+      if (end === "再コピー") {
+        copy.mockResolvedValueOnce(true);
+        await controller.copyTranslation();
+      }
+      if (end === "原文変更") {
+        controller.handleSourceInput("別の原文");
+        flushSync();
+      }
     }
-    write.resolve(true);
+    write.resolve(copied);
     await copying;
     if (end === "失敗")
       expect(controller.displayedStatus).toContain("段落翻訳失敗");
+    else if (end === "再コピー")
+      expect(controller.displayedStatus).toContain("コピーしました");
     else expect(controller.displayedStatus).not.toContain("コピーしました");
+    expect(controller.failureMessage).toBe(failure);
   },
 );
 
