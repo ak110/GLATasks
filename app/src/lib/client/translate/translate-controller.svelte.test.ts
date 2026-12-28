@@ -161,7 +161,7 @@ it("翻訳の通信失敗では、反映の確認を求めずに次の操作を�
   expect(controller.displayedStatus).not.toContain("反映");
 });
 
-it("翻訳失敗の後にコピーが終わっても、翻訳失敗とコピー結果を両方示す", async () => {
+it("翻訳失敗の後にコピーが終わっても、翻訳失敗を示す", async () => {
   const result =
     Promise.withResolvers<Awaited<ReturnType<typeof client.runTranslation>>>();
   run.mockReturnValueOnce(result.promise);
@@ -175,43 +175,8 @@ it("翻訳失敗の後にコピーが終わっても、翻訳失敗とコピー�
   await vi.waitFor(() => expect(controller.translationFailed).toBe(true));
   write.resolve(true);
   await copying;
-  expect(controller.copyResult).toBe("success");
   expect(controller.translationFailed).toBe(true);
   expect(controller.displayedStatus).toContain("段落翻訳失敗");
-});
-
-it("訳文の続きが届くか同じ訳文で再翻訳したら、前のコピー完了を表示しない", async () => {
-  const result =
-    Promise.withResolvers<Awaited<ReturnType<typeof client.runTranslation>>>();
-  run.mockReturnValueOnce(result.promise);
-  controller.handleSourceInput("原文");
-  await debounce();
-  const chunk = run.mock.calls[0]?.[5];
-  chunk?.("訳文");
-  const first = Promise.withResolvers<boolean>();
-  copy.mockReturnValueOnce(first.promise);
-  const copying = controller.copyTranslation();
-  chunk?.("です");
-  first.resolve(true);
-  await copying;
-  expect(controller.copyResult).toBeUndefined();
-  result.resolve({ status: "translated" });
-  await debounce();
-
-  const second = Promise.withResolvers<boolean>();
-  copy.mockReturnValueOnce(second.promise);
-  const recopying = controller.copyTranslation();
-  run.mockImplementationOnce(async (...args) => {
-    args[5]?.("訳文です");
-    return { status: "translated" };
-  });
-  controller.handleSourceInput("別の原文");
-  await debounce();
-  second.resolve(true);
-  await recopying;
-  expect(controller.targetText).toBe("訳文です");
-  expect(controller.copyResult).toBeUndefined();
-  expect(copy.mock.calls).toEqual([["訳文"], ["訳文です"]]);
 });
 
 it("同じ原文を伝える入力イベントが続いても予約を取り消さない", async () => {

@@ -1,14 +1,12 @@
 <script lang="ts">
     import {
         errorBoxClass,
-        errorTextClass,
         hintTextClass,
         inputClass,
         labelTextClass,
     } from "#lib/components/ui/styles.ts";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { COPY_FAILED } from "#lib/client/ui/clipboard.ts";
     import { onDestroy, onMount, tick, untrack } from "svelte";
     import { createDraft } from "#lib/client/ui/drafts.svelte.ts";
     import { draftKeys } from "#lib/client/ui/draft-keys.ts";
@@ -194,24 +192,10 @@
 
         <div class="flex min-h-64 min-w-0 flex-col gap-2 sm:min-h-0">
             <div class="flex min-h-9.5 items-center justify-between gap-2">
-                <label for="translate-target" class="shrink-0 {labelTextClass}">
+                <label for="translate-target" class={labelTextClass}>
                     訳文
                 </label>
-                <span
-                    role="status"
-                    class="ml-auto {translation.copyResult === 'failure'
-                        ? errorTextClass
-                        : hintTextClass}"
-                    data-testid="translate-copy-status"
-                >
-                    {#if translation.copyResult === "success"}
-                        訳文をコピーしました
-                    {:else if translation.copyResult === "failure"}
-                        {COPY_FAILED}
-                    {/if}
-                </span>
                 <Button
-                    class="shrink-0"
                     onclick={translation.copyTranslation}
                     disabled={!translation.targetText}
                     variant="secondary"

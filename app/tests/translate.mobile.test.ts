@@ -28,7 +28,7 @@ test.describe("translate mobile", () => {
       .context()
       .grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.getByTestId("translate-copy-btn").click();
-    await expect(page.getByTestId("translate-copy-status")).toContainText(
+    await expect(page.getByTestId("translate-status")).toContainText(
       "訳文をコピーしました",
     );
     await failClipboardWrite(page);
@@ -38,7 +38,7 @@ test.describe("translate mobile", () => {
       await expect(toast).toContainText(COPY_FAILED_TEXT);
     }
     await expect(toast).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId("translate-copy-status")).not.toContainText(
+    await expect(page.getByTestId("translate-status")).not.toContainText(
       "訳文をコピーしました",
     );
   });
