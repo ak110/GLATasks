@@ -398,7 +398,7 @@ DBコンテナが停止中の場合はエラー終了する。初回デプロイ
 本番とステージングでDBを移行する場合は、`git pull`や配備の前に次を行う。
 ステージングでは、退避とリストアの例の`production`を`staging`に替える。
 
-コミットと、稼働中のappのイメージ参照とIDを記録する。
+自動更新を止め、実行中の配備が終わってから、コミットと稼働中のappのイメージ参照とIDを記録する。
 タグで起動している場合は、最後のコマンドでダイジェスト付きの参照も控える。
 
 ```bash
@@ -408,7 +408,7 @@ docker inspect --format '{{.Config.Image}} {{.Image}}' "$app"
 docker image inspect --format '{{.RepoDigests}}' "$(docker inspect --format '{{.Image}}' "$app")"
 ```
 
-自動更新と書き込みを止め、`docker compose --profile production stop web app migrate`でDBだけを残す。
+書き込みを止め、`docker compose --profile production stop web app migrate`でDBだけを残す。
 `make sql SQL='SELECT created_at FROM __drizzle_migrations ORDER BY created_at'`で移行履歴を控え、`make backup`を実行する。
 空でないSQLを含む世代を、記録、Composeの設定、`.env`、`web/ssl`と一緒に世代整理の対象外の安全な場所にコピーする。
 
