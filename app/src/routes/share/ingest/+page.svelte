@@ -162,7 +162,8 @@
     let input = $state("");
     const submittedTags = $derived(withTag(tags, input));
     const validTags = $derived(TagsSchema.safeParse(submittedTags).success);
-    const defaultText = failedInput?.text ?? untrack(() => data.initialText);
+    let content = $state(failedInput?.text ?? untrack(() => data.initialText));
+    let isTodo = $state(failedInput?.isTodo ?? false);
     const addedListTitle = $derived.by(() => {
         const addedId = confirmedList ?? form?.added?.listId;
         if (addedId === undefined) return undefined;
@@ -213,7 +214,7 @@
                     rows={3}
                     required
                     readonly={!!pending}
-                    value={defaultText}
+                    bind:value={content}
                     class="w-full {inputClass}"></textarea>
             </div>
             <div class="mb-3">
@@ -271,7 +272,7 @@
                         name="kind"
                         disabled={!!pending}
                         value="todo"
-                        checked={failedInput?.isTodo ?? false}
+                        bind:checked={isTodo}
                     />
                     TODO
                 </label>
