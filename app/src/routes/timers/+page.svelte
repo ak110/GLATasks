@@ -8,7 +8,10 @@
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { subscribeQueryEvents } from "#lib/client/query-sync.ts";
+    import {
+        invalidateEventQueries,
+        subscribeQueryEvents,
+    } from "#lib/client/query-sync.ts";
     import { restoreFocusAfterTick } from "#lib/client/ui/restore-focus.ts";
     import { onMount } from "svelte";
     import {
@@ -109,7 +112,7 @@
         mutationFn: (input: RouterInputs["timers"]["create"]) =>
             trpc.timers.create.mutate(input),
         onSuccess: () =>
-            queryClient.invalidateQueries({ queryKey: queryKeys.timers }),
+            invalidateEventQueries(queryClient, SSE_EVENTS.timersUpdated),
     }));
 
     const updateTimerMutation = createMutation(() => ({
@@ -130,7 +133,7 @@
         mutationFn: (input: RouterInputs["timers"]["start"]) =>
             trpc.timers.start.mutate(input),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: queryKeys.timers });
+            void invalidateEventQueries(queryClient, SSE_EVENTS.timersUpdated);
             playStartBeep();
             if (
                 typeof Notification !== "undefined" &&
@@ -263,13 +266,25 @@
                     ringSeconds: data.ringSeconds,
                 });
             } else {
+                const keepAlarm =
+                    target.timerMode === "alarm" &&
+                    data.mode === "alarm" &&
+                    target.targetMinutes === data.targetMinutes &&
+                    timersList.some(
+                        (timer) => timer.id === target.timerId && timer.running,
+                    );
                 await updateTimerMutation.mutateAsync({
                     timerId: target.timerId,
                     name: data.name,
-                    mode: data.mode,
-                    baseSeconds: data.baseSeconds,
-                    targetMinutes: data.targetMinutes ?? undefined,
-                    tzOffsetMinutes: data.tzOffsetMinutes ?? undefined,
+                    ...(keepAlarm
+                        ? {}
+                        : {
+                              mode: data.mode,
+                              baseSeconds: data.baseSeconds,
+                              targetMinutes: data.targetMinutes ?? undefined,
+                              tzOffsetMinutes:
+                                  data.tzOffsetMinutes ?? undefined,
+                          }),
                     adjustMinutes: data.adjustMinutes,
                     ringSeconds: data.ringSeconds,
                 });

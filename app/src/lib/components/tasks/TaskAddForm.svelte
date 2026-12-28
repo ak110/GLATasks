@@ -8,6 +8,7 @@
         hintTextClass,
     } from "#lib/components/ui/styles.ts";
     import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
+    import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
 
@@ -51,14 +52,42 @@
     let selectedAttachments = $state<File[]>([]);
     let isTodo = $state(false);
     const attachmentInput = createAttachmentInput(addAttachments);
+    const body = $derived({
+        text,
+        tags: tags.map(({ name, color }) => ({ name, color })),
+        tagInput,
+        isTodo,
+    });
+    const input = $derived({
+        text: body.text.trimEnd(),
+        tags: withTag(body.tags, body.tagInput),
+        kind: body.isTodo ? ("todo" as const) : ("normal" as const),
+    });
+    const bodyKey = $derived(JSON.stringify(input));
+    let attempt = $state.raw<{ bodyKey: string; id: string }>();
+    const requestId = $derived(
+        attempt?.bodyKey === bodyKey ? attempt.id : undefined,
+    );
+
+    function remainingNames(names: string[], files: File[]) {
+        const remaining = [...names];
+        for (const file of files) {
+            const index = remaining.indexOf(file.name);
+            if (index >= 0) remaining.splice(index, 1);
+        }
+        return remaining;
+    }
 
     const draft = createDraft({
         key: () => draftKey,
         read: () => ({
-            text,
-            tags: tags.map(({ name, color }) => ({ name, color })),
-            tagInput,
-            isTodo,
+            ...body,
+            ...(requestId && {
+                text: input.text,
+                tags: input.tags,
+                tagInput: "",
+                requestId,
+            }),
             files: [
                 ...selectedAttachments.map((file) => file.name),
                 ...missingFiles,
@@ -66,13 +95,13 @@
         }),
         apply: (value) => {
             ({ text, tags, tagInput, isTodo } = value);
+            attempt = value.requestId
+                ? { bodyKey, id: value.requestId }
+                : undefined;
             selectedAttachments = keptDraftFiles(draftKey).filter((file) =>
                 value.files.includes(file.name),
             );
-            missingFiles = value.files.filter(
-                (name) =>
-                    !selectedAttachments.some((file) => file.name === name),
-            );
+            missingFiles = remainingNames(value.files, selectedAttachments);
         },
         volatile: () => selectedAttachments.length > 0,
     });
@@ -119,18 +148,22 @@
 
     async function handleSubmit(e: Event) {
         e.preventDefault();
+        if (!input.text || draft.sending) return;
+        // pyfltr: allow-comment — 本文だけ確定して応答を失っても、ファイルを選び直した後に同じタスクのIDを受け取る。
+        if ((selectedAttachments.length || missingFiles.length) && !requestId)
+            attempt = { bodyKey, id: crypto.randomUUID() };
         const submission = draft.submission();
-        if (!text.trimEnd()) return;
         const ok = await submitDraft(submission, () =>
             onSubmit({
-                text: text.trimEnd(),
-                tags: withTag(tags, tagInput),
+                ...input,
                 attachments: selectedAttachments,
-                kind: isTodo ? "todo" : "normal",
+                missingFiles,
+                requestId,
                 draft: submission,
             }),
         );
         if (!ok) return;
+        attempt = undefined;
         if (!draft.dirty) formFocused = false;
     }
 
@@ -142,9 +175,14 @@
     }
 
     function addAttachments(files: File[]) {
+        if (draft.sending) {
+            showErrorToast(
+                "追加中のタスクには、追加が終わってから編集画面で添付してください",
+            );
+            return;
+        }
         selectedAttachments = [...selectedAttachments, ...files];
-        const added = files.map((file) => file.name);
-        missingFiles = missingFiles.filter((name) => !added.includes(name));
+        missingFiles = remainingNames(missingFiles, files);
     }
 
     function removeAttachment(index: number) {
@@ -199,6 +237,7 @@
             {#if expanded}
                 <Button
                     type="submit"
+                    busy={draft.sending}
                     aria-label="タスクを追加"
                     onfocus={() => (formFocused = true)}
                     onblur={handleBlur}
@@ -235,8 +274,9 @@
                     candidates={listTagCandidates}
                 />
             </div>
-            <div
-                class="px-3 sm:px-4"
+            <fieldset
+                class="min-w-0 px-3 sm:px-4"
+                disabled={draft.sending}
                 onfocusin={() => (formFocused = true)}
                 onfocusout={handleBlur}
             >
@@ -260,7 +300,7 @@
                         ? "draft-missing-files"
                         : undefined}
                 />
-            </div>
+            </fieldset>
         {/if}
     </form>
 </div>

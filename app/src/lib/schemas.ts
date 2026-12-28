@@ -566,7 +566,7 @@ export const UpdateTimerSchema = z
         "アラームの目標時刻を0時からの分数で表す（0～1439。7時30分は450）",
       ),
     tzOffsetMinutes: TimezoneOffsetSchema.optional().describe(
-      "目標時刻を解釈するUTCからの時差（分）。日本時間は540。アラームで targetMinutes と一緒に渡すと残り時間を計算し直す。動作中に mode と時差を省いて目標時刻を変更すると、現在のアラームの時差を使う",
+      "目標時刻を解釈するUTCからの時差（分）。日本時間は540。動作中のアラームに同じ目標時刻を指定すると、延長した日付も含めて満了日時を保つ。動作中に mode と時差を省いて目標時刻を変更すると、現在のアラームの時差を使う",
     ),
     adjustMinutes: TimerAdjustMinutesSchema.optional().describe(
       "画面の延長・短縮ボタン1回分の分数（1～999）",
@@ -615,13 +615,21 @@ export const ResetTimerSchema = z.object({
 
 export const TimerStopSchema = z.object({
   timerId: TimerIdFieldSchema,
+  runNumber: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe(
+      "timers.list で取得した実行番号。指定すると、その実行だけを止める",
+    ),
   startedAt: z
     .string()
     .datetime()
     .nullable()
     .optional()
     .describe(
-      "timers.list で取得した startedAt（ISO 8601形式のUTC）。指定すると、その後にタイマーが再開・リセットされていない場合だけ止める。省略時は確認しない",
+      "timers.list で取得した startedAt（ISO 8601形式のUTC）。指定すると、開始時刻が一致する時だけ止める。同じ秒の再開は runNumber で区別する",
     ),
 });
 

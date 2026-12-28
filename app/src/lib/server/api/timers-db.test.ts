@@ -1,4 +1,5 @@
 import { afterAll, afterEach, expect, it, vi } from "vitest";
+import { timers } from "../operations/timers.ts";
 import {
   createFixtureUser,
   cleanupFixtures,
@@ -21,6 +22,119 @@ describeDb("タイマーAPIの状態遷移", () => {
   const userIds: number[] = [];
   afterEach(() => vi.useRealTimers());
   afterAll(async () => cleanupFixtures(userIds));
+
+  const tabId = "00112233-4455-4677-8899-aabbccddeeff";
+  const otherTab = "11112233-4455-4677-8899-aabbccddeeff";
+
+  it.each([true, false])(
+    "初回取得が満了でも開始したタブを区別する（一時: %s）",
+    async (ephemeral) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const now = Date.parse("2026-01-01T00:00:00.321Z");
+      vi.setSystemTime(now);
+      const userId = await createFixtureUser();
+      userIds.push(userId);
+      const ctx = { userId, tabId };
+      await timers.create(ephemeral ? ctx : { userId }, {
+        name: "1秒",
+        mode: "countdown",
+        baseSeconds: 1,
+        adjustMinutes: 1,
+        ringSeconds: 1,
+        ephemeral,
+      });
+      if (!ephemeral) {
+        const [initial] = (await timers.list(ctx)).timers;
+        await timers.start(ctx, { timerId: initial.id });
+      }
+      vi.setSystemTime(now + 2000);
+      const [expired] = (await timers.list({ userId, tabId: otherTab })).timers;
+      expect(expired).toMatchObject({
+        startedHere: false,
+        expired: true,
+        startedAt: null,
+      });
+      expect((await timers.list(ctx)).timers).toEqual([
+        { ...expired, startedHere: true },
+      ]);
+      await timers.reset(ctx, { timerId: expired.id });
+      expect((await timers.list(ctx)).timers[0].expired).toBe(false);
+    },
+  );
+
+  it("同じ秒に再開始したら前のタブの満了要求を退ける", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.123Z"));
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const ctx = { userId, tabId };
+    await timers.create(ctx, {
+      name: "再開",
+      mode: "countdown",
+      baseSeconds: 60,
+      adjustMinutes: 1,
+      ringSeconds: 1,
+      ephemeral: true,
+    });
+    const [first] = (await timers.list(ctx)).timers;
+    const timerId = first.id;
+    await timers.reset(ctx, { timerId });
+    await timers.start({ userId, tabId: otherTab }, { timerId });
+    await timers.start(ctx, { timerId });
+    await timers.stop(ctx, {
+      timerId,
+      startedAt: first.startedAt,
+      runNumber: first.runNumber,
+    });
+    const [second] = (await timers.list(ctx)).timers;
+    expect(second).toMatchObject({
+      running: true,
+      startedAt: first.startedAt,
+      startedHere: false,
+    });
+    expect(second.runNumber).not.toBe(first.runNumber);
+    await timers.stop(ctx, { timerId, runNumber: second.runNumber });
+    expect((await timers.list(ctx)).timers[0].expired).toBe(true);
+  });
+
+  it("翌日に延長したアラームは改名と鳴動時間の変更後も翌日11時に満了する", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T10:00:00+09:00"));
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const ctx = { userId, tabId };
+    await timers.create(ctx, {
+      name: "翌朝",
+      mode: "alarm",
+      targetMinutes: 540,
+      tzOffsetMinutes: 540,
+      baseSeconds: 0,
+      adjustMinutes: 120,
+      ringSeconds: 1,
+      ephemeral: false,
+    });
+    const read = async () => (await timers.list(ctx)).timers[0];
+    const { id } = await read();
+    await adjustTimer(userId, id, 120);
+    vi.setSystemTime(new Date("2026-01-01T10:15:00+09:00"));
+    await updateTimer(userId, id, {
+      name: "変更後",
+      mode: "alarm",
+      targetMinutes: 660,
+      tzOffsetMinutes: 540,
+      ringSeconds: 2,
+    });
+    vi.setSystemTime(new Date("2026-01-01T11:01:00+09:00"));
+    expect(await read()).toMatchObject({
+      running: true,
+      name: "変更後",
+      ringSeconds: 2,
+    });
+    vi.setSystemTime(new Date("2026-01-02T10:59:59+09:00"));
+    expect((await read()).running).toBe(true);
+    vi.setSystemTime(new Date("2026-01-02T11:00:00+09:00"));
+    expect(await read()).toMatchObject({ expired: true, startedHere: true });
+  });
 
   it.each([
     {

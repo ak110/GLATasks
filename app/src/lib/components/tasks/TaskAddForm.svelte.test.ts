@@ -128,17 +128,38 @@ describe("タスクの追加欄の書きかけ", () => {
 
   it("応答を待つ間に開き直した欄は、失敗しても送った内容と添付を残す", async () => {
     const save = Promise.withResolvers<boolean>();
-    const view = open(1, vi.fn().mockReturnValue(save.promise));
+    const onSubmit = vi.fn().mockReturnValue(save.promise);
+    const view = open(1, onSubmit);
     await fireEvent.input(body(), { target: { value: "送信中" } });
     await attach("a.txt");
     await fireEvent.submit(body().closest("form")!);
     view.unmount();
-    open(1);
+    open(1, onSubmit);
+    const picker = document.querySelector('input[type="file"]');
+    expect(picker).toBeDisabled();
+    expect(screen.getByRole("button", { name: "a.txtを削除" })).toBeDisabled();
+    await attach("b.txt");
+    await fireEvent.submit(body().closest("form")!);
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("selected-attachments")).not.toHaveTextContent(
+      "b.txt",
+    );
     save.resolve(false);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => expect(picker).toBeEnabled());
     expect(body()).toHaveValue("送信中");
     expect(screen.getByTestId("selected-attachments")).toHaveTextContent(
       "a.txt",
+    );
+    await attach("b.txt");
+    await fireEvent.submit(body().closest("form")!);
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        attachments: [
+          expect.objectContaining({ name: "a.txt" }),
+          expect.objectContaining({ name: "b.txt" }),
+        ],
+      }),
     );
   });
 

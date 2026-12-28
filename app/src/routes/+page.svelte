@@ -24,7 +24,7 @@
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
-    import { uploadAttachment } from "#lib/client/attachments/attachment-utils.ts";
+    import { startTaskAttachments } from "#lib/client/attachments/pending-attachments.svelte.ts";
     import type { TaskStatus } from "#lib/schemas.ts";
     import type {
         TaskAddSubmission,
@@ -284,6 +284,8 @@
         const text = data.text.trimEnd();
         if (!text) return false;
         const listId = state.selectedListId;
+        const hasAttachments =
+            data.attachments.length > 0 || data.missingFiles.length > 0;
         try {
             const { localId, directOnly } = await createLocalId();
             const result = await createTaskMutation.mutateAsync({
@@ -293,10 +295,17 @@
                     ...(activeTasksData?.tasks ?? []).map(({ id }) => id),
                 ),
                 input: { listId, text, tags: data.tags, kind: data.kind },
-                queueable: !directOnly && data.attachments.length === 0,
+                queueable: !directOnly && !hasAttachments,
+                requestId: data.requestId,
                 draft: data.draft,
             });
-            void uploadTaskAttachments(result.id, data.attachments);
+            if (hasAttachments)
+                await startTaskAttachments(
+                    result.id,
+                    data.attachments,
+                    data.missingFiles,
+                    handleAttachmentChange,
+                );
             if (
                 state.selectedListId === listId &&
                 state.showType !== "archived"
@@ -307,17 +316,6 @@
         } catch {
             return false;
         }
-    }
-
-    async function uploadTaskAttachments(taskId: number, files: File[]) {
-        for (const file of files) {
-            try {
-                await uploadAttachment(taskId, file);
-            } catch (error) {
-                showErrorToast(describeFailedOperation(error));
-            }
-        }
-        if (files.length > 0) handleAttachmentChange();
     }
 
     async function toggleTask(taskId: number, nextStatus: TaskStatus) {
@@ -337,7 +335,7 @@
     }
 
     function handleAttachmentChange() {
-        void invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
+        return invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
     }
 
     function openEditDialog(task: TaskListItem) {

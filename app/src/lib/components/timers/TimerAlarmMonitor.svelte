@@ -24,6 +24,7 @@
 
     type AlarmRun = {
         timerId: TimerInfo["id"];
+        runNumber: TimerInfo["runNumber"];
         timerName: TimerInfo["name"];
         startedAt: string | null;
     } & (
@@ -187,22 +188,32 @@
         };
     }
 
-    function handleAlarm(checking: AlarmRun, timer: TimerInfo) {
-        if (!isCurrent(checking)) return;
+    function handleAlarm(timer: TimerInfo, checking?: AlarmRun) {
+        if (checking && !isCurrent(checking)) return;
         const run: AlarmRun = {
-            ...checking,
+            timerId: timer.id,
+            runNumber: timer.runNumber,
+            startedAt: checking?.startedAt ?? timer.startedAt,
             timerName: timer.name,
             kind: "notifying",
         };
-        replaceRun(checking, run);
+        if (checking) replaceRun(checking, run);
+        else runs = [...runs, run];
 
         void import("#lib/client/timers/beep.ts").then((m) => {
-            if (isCurrent(run)) m.startLoopBeep(run.timerId, timer.ringSeconds);
+            if (!isCurrent(run)) return;
+            m.stopLoopBeep(run.timerId);
+            m.startLoopBeep(run.timerId, timer.ringSeconds);
         });
         showNotification(run);
 
+        if (!checking) return;
         void trpc.timers.stop
-            .mutate({ timerId: run.timerId, startedAt: run.startedAt })
+            .mutate({
+                timerId: run.timerId,
+                startedAt: run.startedAt,
+                runNumber: run.runNumber,
+            })
             .then(() =>
                 queryClient.invalidateQueries({ queryKey: queryKeys.timers }),
             )
@@ -224,8 +235,10 @@
     ) {
         for (const run of runs) {
             const timer = timers.find((timer) => timer.id === run.timerId);
+            if (timer && timer.runNumber < run.runNumber) continue;
             const keep =
                 timer &&
+                timer.runNumber === run.runNumber &&
                 (timer.running
                     ? timer.startedAt === run.startedAt
                     : timer.expired);
@@ -236,37 +249,30 @@
             }
             if (run.kind !== "reserved" && run.kind !== "checking") continue;
             if (timer.expired) {
-                handleAlarm(run, timer);
+                handleAlarm(timer, run);
             } else if (run.kind === "reserved") {
                 replaceRun(run);
             } else if (serverTime !== run.serverTime) {
                 if (calcRemainingMs(timer) > 0) replaceRun(run);
-                else handleAlarm(run, timer);
+                else handleAlarm(timer, run);
             }
         }
 
         const dataAge = Date.now() - (updatedAt ?? 0);
         if (dataAge > 5 * 60 * 1000) return;
 
-        const runningTimers = timers.filter((t) => t.running);
-
-        for (const timer of runningTimers) {
-            if (
-                runs.some(
-                    (run) =>
-                        run.timerId === timer.id &&
-                        run.startedAt === timer.startedAt,
-                )
-            )
-                continue;
-
-            runs = [...runs, reserveAlarm(timer, serverTime)];
+        for (const timer of timers) {
+            if (runs.some((run) => run.timerId === timer.id)) continue;
+            if (timer.running)
+                runs = [...runs, reserveAlarm(timer, serverTime)];
+            else if (timer.expired && timer.startedHere) handleAlarm(timer);
         }
     }
 
     function reserveAlarm(timer: TimerInfo, serverTime: string): AlarmRun {
         const run: AlarmRun = {
             timerId: timer.id,
+            runNumber: timer.runNumber,
             timerName: timer.name,
             startedAt: timer.startedAt,
             kind: "reserved",
@@ -282,18 +288,17 @@
 
 {#if alarms.length > 0}
     <div
-        popover="manual"
         {@attach notificationLayer}
-        class="pointer-events-none fixed inset-auto top-10 right-0 m-0 flex max-h-[calc(100dvh-2.5rem)] max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 {UI_LAYERS.notification}"
+        class="inset-auto bottom-0 left-0 m-0 flex max-h-[25dvh] max-w-full min-w-0 shrink-0 flex-col items-center gap-2 overflow-y-auto border-0 bg-transparent px-3 py-2 {UI_LAYERS.notification}"
     >
         {#each alarms as alarm (alarm.timerId)}
             <div
-                class="rounded-block bg-danger-fill text-on-danger shadow-overlay pointer-events-auto flex shrink-0 items-center gap-2"
+                class="rounded-block bg-danger-fill text-on-danger flex max-w-full shrink-0 items-start gap-2"
             >
                 <div role="alert" class="min-w-0 flex-1">
                     <a
                         href={resolve("/timers")}
-                        class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere"
+                        class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere focus-visible:-outline-offset-2"
                     >
                         {alarm.timerName
                             ? `${alarm.timerName} 完了`
@@ -302,7 +307,8 @@
                 </div>
                 <IconButton
                     tone="inherit"
-                    class="mr-2 shrink-0"
+                    size="touch"
+                    class="sticky top-0 mt-0.5 mr-2 shrink-0"
                     aria-label={alarm.timerName
                         ? `タイマー完了の通知を閉じる: ${alarm.timerName}`
                         : "タイマー完了の通知を閉じる"}

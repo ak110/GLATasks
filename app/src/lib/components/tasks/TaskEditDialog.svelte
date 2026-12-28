@@ -45,6 +45,7 @@
     import ImageLightbox from "#lib/components/dialogs/ImageLightbox.svelte";
     import TagEditor from "./TagEditor.svelte";
     import AttachmentPicker from "./AttachmentPicker.svelte";
+    import PendingAttachments from "./PendingAttachments.svelte";
 
     interface Props {
         open: boolean;
@@ -476,7 +477,17 @@
                 </ul>
             {/if}
             <div bind:this={pickerEl}>
-                <AttachmentPicker onAdd={handleAddAttachments} />
+                <PendingAttachments
+                    taskId={outbox.resolveId(taskId)}
+                    {attachments}
+                >
+                    {#snippet picker(describedBy)}
+                        <AttachmentPicker
+                            onAdd={handleAddAttachments}
+                            {describedBy}
+                        />
+                    {/snippet}
+                </PendingAttachments>
             </div>
         </div>
         <div class="mb-4">

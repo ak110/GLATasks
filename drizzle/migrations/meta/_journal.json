@@ -183,6 +183,13 @@
       "when": 1798213572344,
       "tag": "0025_calorie_item_name_collation",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1798437532004,
+      "tag": "0026_bright_the_enforcers",
+      "breakpoints": true
     }
   ]
 }

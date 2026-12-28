@@ -23,6 +23,8 @@ function makeTimer(overrides: Partial<TimerInfo> = {}): TimerInfo {
     ringSeconds: 3,
     remainingSeconds: 300,
     startedAt: null,
+    runNumber: 0,
+    startedHere: false,
     sortOrder: 0,
     ...overrides,
   };

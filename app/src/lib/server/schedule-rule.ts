@@ -183,6 +183,23 @@ function* numberedCandidates(
   }
 }
 
+export function ruleForCreation(rrule: string, created: Date): string {
+  const rule = parseScheduleRule(rrule);
+  if (!rule) throw new Error("unsupported recurrence rule");
+  const from = created.getTime() + SCHEDULE_UTC_OFFSET_MS;
+  if (rule.count === Infinity || rule.start >= from) return rrule;
+
+  const to = Math.min(rule.until, Date.UTC(STORABLE_MAX_LOCAL_YEAR + 1, 0) - 1);
+  for (const { index, time } of numberedCandidates(rule, from, to)) {
+    if (time > to) break;
+    if (time < from) continue;
+    if (index === 0) return rrule;
+    const date = new Date(time).toISOString().slice(0, 10).replaceAll("-", "");
+    return rrule.replace(/\d{8}T/, `${date}T`);
+  }
+  return rrule;
+}
+
 export function listOccurrences(
   rule: ScheduleRule,
   after: Date,

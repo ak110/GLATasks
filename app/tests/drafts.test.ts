@@ -119,6 +119,275 @@ test.describe("タスクの書きかけ", () => {
     await expect(addBody(page)).toHaveValue("新しい入力");
   });
 
+  test("添付名だけを戻した追加も通信断なら欄に残り、再送すると編集から付け直せる", async ({
+    page,
+    context,
+  }) => {
+    const title = uniqueTestName("名前だけの添付");
+    const form = page.getByTestId("task-add-form");
+    const row = page.getByTestId("task-item").filter({ hasText: title });
+    const file = {
+      name: "pending.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("memo"),
+    };
+    await openWhenReady(page, "/");
+    await selectList(page, lists[0]);
+    await addBody(page).fill(title);
+    await form.locator('input[type="file"]').setInputFiles(file);
+    await page.reload();
+    await restoreDraftButton(form).click();
+    await context.setOffline(true);
+    try {
+      await addBody(page).press("Control+Enter");
+      await expect(page.getByTestId("toast-error")).toBeVisible();
+      await expect(addBody(page)).toHaveValue(title);
+      await expect(form.getByTestId("draft-missing-files")).toContainText(
+        file.name,
+      );
+    } finally {
+      await context.setOffline(false);
+    }
+    await page.reload();
+    await restoreDraftButton(form).click();
+    await addBody(page).press("Control+Enter");
+    await expect(row.getByTestId("task-missing-files")).toContainText(
+      file.name,
+    );
+    await row.getByTestId("task-edit-btn").click();
+    const editor = page.getByRole("dialog", { name: "タスクの編集" });
+    await editor.locator('input[type="file"]').setInputFiles(file);
+    await expect(row.getByTestId("task-attachment-icon")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(row).toHaveCount(1);
+    await expect(row.getByTestId("task-attachment-icon")).toHaveAttribute(
+      "title",
+      file.name,
+    );
+    await expect(row.getByTestId("task-missing-files")).toHaveCount(0);
+  });
+
+  test("添付付きの追加で本文を元に戻しても再送せず、別タブは送信中に付け直しを促さない", async ({
+    page,
+    context,
+  }) => {
+    const title = uniqueTestName("添付の応答待ち");
+    const form = page.getByTestId("task-add-form");
+    const file = {
+      name: "sending.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("memo"),
+    };
+    const created = Promise.withResolvers<void>();
+    const releaseTask = Promise.withResolvers<void>();
+    const uploading = Promise.withResolvers<void>();
+    const releaseFile = Promise.withResolvers<void>();
+    await openWhenReady(page, "/");
+    await selectList(page, lists[0]);
+    await page.route(
+      (url) => isTrpcUrl(url.href, "tasks.create"),
+      async (route) => {
+        const response = await route.fetch();
+        created.resolve();
+        await releaseTask.promise;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+    await page.route(
+      (url) => isTrpcUrl(url.href, "attachments.create"),
+      async (route) => {
+        uploading.resolve();
+        await releaseFile.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const other = await context.newPage();
+    const row = other.getByTestId("task-item").filter({ hasText: title });
+    try {
+      await addBody(page).fill(title);
+      await form.locator('input[type="file"]').setInputFiles(file);
+      await addBody(page).press("Control+Enter");
+      await created.promise;
+      await addBody(page).fill(title + "変更");
+      await addBody(page).fill(title + " ");
+      await addBody(page).press("Control+Enter");
+      releaseTask.resolve();
+      await uploading.promise;
+      await expect(addBody(page)).toHaveValue("");
+      await openWhenReady(other, page.url());
+      await expect(row).toHaveCount(1);
+      await expect
+        .poll(() =>
+          row.evaluate(async (item) => {
+            const { held, pending } = await navigator.locks.query();
+            return pending?.some(
+              (waiter) =>
+                waiter.name === `task-attachments:${item.dataset.reorderId}` &&
+                held?.some(
+                  (owner) =>
+                    owner.name === waiter.name &&
+                    owner.clientId !== waiter.clientId,
+                ),
+            );
+          }),
+        )
+        .toBe(true);
+      await expect(row.getByTestId("task-missing-files")).toHaveCount(0);
+      releaseFile.resolve();
+      await expect(row.getByTestId("task-attachment-icon")).toHaveCount(1);
+      await expect(row.getByTestId("task-missing-files")).toHaveCount(0);
+      await other.reload();
+      await expect(row).toHaveCount(1);
+      await expect(row.getByTestId("task-attachment-icon")).toHaveCount(1);
+      await addBody(page).fill(title);
+      await form.locator('input[type="file"]').setInputFiles(file);
+      const saved = waitForSuccessfulMutationResponse(
+        page,
+        "attachments.create",
+      );
+      await addBody(page).press("Control+Enter");
+      await saved;
+      await other.reload();
+      await expect(row).toHaveCount(2);
+      await expect(row.getByTestId("task-attachment-icon")).toHaveCount(2);
+    } finally {
+      releaseTask.resolve();
+      releaseFile.resolve();
+      await other.close();
+    }
+  });
+
+  for (const lostResponse of [false, true]) {
+    test(`添付を全部外せばオフラインで追加でき、復旧後は1件だけになる（初回確定=${lostResponse}）`, async ({
+      page,
+      context,
+    }) => {
+      const title = uniqueTestName("添付を外す");
+      const form = page.getByTestId("task-add-form");
+      const row = page.getByTestId("task-item").filter({ hasText: title });
+      await openWhenReady(page, "/");
+      await selectList(page, lists[0]);
+      await addBody(page).fill(title);
+      await form.locator('input[type="file"]').setInputFiles({
+        name: "remove.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("memo"),
+      });
+      if (lostResponse) {
+        await page.route(
+          (url) => isTrpcUrl(url.href, "tasks.create"),
+          async (route) => {
+            await route.fetch();
+            await route.abort();
+          },
+          { times: 1 },
+        );
+      } else await context.setOffline(true);
+      try {
+        await addBody(page).press("Control+Enter");
+        await expect(page.getByTestId("toast-error")).toBeVisible();
+        if (lostResponse) await context.setOffline(true);
+        await form.getByRole("button", { name: "remove.txtを削除" }).click();
+        await addBody(page).press("Control+Enter");
+        await expect(addBody(page)).toHaveValue("");
+        await expect(row.getByTestId("unsent-icon")).toBeVisible();
+      } finally {
+        await context.setOffline(false);
+      }
+      await expect(row.getByTestId("unsent-icon")).toHaveCount(0, {
+        timeout: 30_000,
+      });
+      await page.reload();
+      await expect(row).toHaveCount(1);
+      await expect(row.getByTestId("task-missing-files")).toHaveCount(0);
+      await expect(row.getByTestId("task-attachment-icon")).toHaveCount(0);
+    });
+
+    test(`添付の途中で再読み込みしても未送信の1件だけを編集から付け直せる（応答喪失=${lostResponse}）`, async ({
+      page,
+    }) => {
+      const title = uniqueTestName("添付の中断");
+      const form = page.getByTestId("task-add-form");
+      const row = page.getByTestId("task-item").filter({ hasText: title });
+      const file = {
+        name: lostResponse ? "saved.txt" : "memo.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("a"),
+      };
+      const other = { ...file, name: "memo.txt", buffer: Buffer.from("b") };
+      const submit = async () => {
+        await form.locator('input[type="file"]').setInputFiles([file, other]);
+        await addBody(page).press("Control+Enter");
+      };
+      await openWhenReady(page, "/");
+      await selectList(page, lists[0]);
+      await addBody(page).fill(title);
+      if (lostResponse) {
+        await page.route(
+          (url) => isTrpcUrl(url.href, "tasks.create"),
+          async (route) => {
+            await route.fetch();
+            await route.abort();
+          },
+          { times: 1 },
+        );
+        await submit();
+        await expect(page.getByTestId("toast-error")).toBeVisible();
+        await page.reload();
+        await expect(row).toHaveCount(1);
+        await restoreDraftButton(form).click();
+        await addBody(page).fill(title + "変更");
+        await addBody(page).fill(title + " ");
+      }
+
+      const interrupted = Promise.withResolvers<void>();
+      let sends = 0;
+      const upload = (url: URL) => isTrpcUrl(url.href, "attachments.create");
+      await page.route(upload, async (route) => {
+        sends++;
+        if (lostResponse) await route.fetch();
+        else if (sends === 1) return route.continue();
+        // pyfltr: allow-comment — 応答を返さず、再読み込みでブラウザーに通信を中断させる。
+        interrupted.resolve();
+      });
+      try {
+        await submit();
+        await interrupted.promise;
+        await page.reload();
+      } finally {
+        await page.unroute(upload);
+      }
+      await expect(row).toHaveCount(1);
+      await expect(row.getByTestId("task-attachment-icon")).toHaveCount(1);
+      await expect(restoreDraftButton(form)).toHaveCount(0);
+      await expect(addBody(page)).toHaveValue("");
+      const missing = row.getByTestId("task-missing-files");
+      await expect(missing).toContainText("（memo.txt）");
+      await row.getByTestId("task-edit-btn").press("Enter");
+      const editor = page.getByRole("dialog", { name: "タスクの編集" });
+      await expect(editor.getByTestId("task-missing-files")).toContainText(
+        "（memo.txt）",
+      );
+      await expectGroupsReadable(page, "編集から付け直す添付ファイル");
+      const saved = waitForSuccessfulMutationResponse(
+        page,
+        "attachments.create",
+      );
+      await editor.locator('input[type="file"]').setInputFiles(other);
+      await saved;
+      await expect(editor.getByTestId("task-missing-files")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(missing).toHaveCount(0);
+      await page.reload();
+      await expect(row).toHaveCount(1);
+      await expect(row.getByTestId("task-attachment-icon")).toHaveCount(2);
+      await expect(missing).toHaveCount(0);
+    });
+  }
+
   test("スマートフォンの幅で一覧へ戻って同じリストを開き直すと、空で始まりボタンで戻せる", async ({
     page,
   }) => {

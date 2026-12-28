@@ -8,6 +8,7 @@ import type {
   UpdateScheduleSchema,
 } from "../schedule-schemas";
 import { getDb } from "../db";
+import { ruleForCreation } from "../schedule-rule";
 import { lists, schedules } from "../schema";
 import { parseTags, serializeTags, toUtcIso, getOwnedList } from "./common";
 
@@ -75,7 +76,7 @@ export async function createSchedule(
       list_id: input.listId,
       title: input.title,
       tags: serializeTags(input.tags ?? []),
-      rrule: input.rrule,
+      rrule: ruleForCreation(input.rrule, now),
       enabled: 1,
       sort_order: sortOrder,
       created: now,

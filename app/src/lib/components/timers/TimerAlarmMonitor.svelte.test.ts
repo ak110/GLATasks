@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
 const timer = {
   id: 1,
   name: "作業",
+  runNumber: 1,
+  startedHere: false,
   startedAt: "2026-01-01T00:00:00.000Z",
   running: true,
   expired: false,
@@ -95,6 +97,7 @@ it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知�
     expect(screen.getByText("作業 完了")).toBeInTheDocument();
     expect(mocks.stop).toHaveBeenCalledExactlyOnceWith({
       timerId: 1,
+      runNumber: 1,
       startedAt: "2026-01-01T00:00:00.000Z",
     });
     expect(mocks.list.mock.calls.length).toBeGreaterThanOrEqual(2);
@@ -107,6 +110,59 @@ it("満了確認で時刻差が縮んだら残り時間後に一度だけ通知�
     unmount();
   } finally {
     setServerOffset(0);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("実行中の一覧を受け取れなくてもこの画面で開始した満了だけを一度知らせる", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(timer.startedAt));
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  const notify = vi.fn();
+  vi.stubGlobal(
+    "Notification",
+    class {
+      static permission = "granted";
+      constructor(title: string) {
+        notify(title);
+      }
+    },
+  );
+  const stopped = { ...expired, expired: false, runNumber: 0 };
+  const { client, unmount } = open([stopped]);
+  try {
+    const mine = { ...expired, startedHere: true };
+    const list = [
+      mine,
+      { ...expired, id: 2, name: "前の画面" },
+      { ...mine, id: 3, name: "リセット", expired: false },
+    ];
+    const receive = async (timers: typeof list) => {
+      client.setQueryData(queryKeys.timers, {
+        timers,
+        serverTime: new Date().toISOString(),
+      });
+      await tick();
+      await vi.dynamicImportSettled();
+    };
+    await vi.advanceTimersByTimeAsync(2000);
+    await receive(list);
+    expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
+    await fireEvent.click(
+      screen.getByRole("button", { name: "タイマー完了の通知を閉じる: 作業" }),
+    );
+    await receive([stopped]);
+    await receive(list);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(notify).toHaveBeenCalledExactlyOnceWith("作業 完了");
+    expect(sound).toHaveBeenCalledOnce();
+    await receive([{ ...mine, runNumber: 2 }]);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(sound).toHaveBeenCalledTimes(2);
+  } finally {
+    unmount();
+    await vi.dynamicImportSettled();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   }
@@ -189,6 +245,7 @@ it.each([
   ["リセット", [{ ...expired, expired: false, remainingSeconds: 2 }], 0],
   ["削除", [], 0],
   ["再開始", [{ ...timer, startedAt: "2026-01-01T00:00:03.000Z" }], 0],
+  ["他のタブで再開始した実行の満了", [{ ...expired, runNumber: 2 }], 0],
 ] as const)(
   "満了確認と再試行の失敗後に%sを受け取る",
   async (_, timers, count) => {

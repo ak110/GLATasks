@@ -18,6 +18,8 @@ function makeTimer(overrides?: Partial<TimerInfo>): TimerInfo {
     ringSeconds: 3,
     remainingSeconds: 1800,
     startedAt: null,
+    runNumber: 0,
+    startedHere: false,
     sortOrder: 1000,
     ...overrides,
   };
