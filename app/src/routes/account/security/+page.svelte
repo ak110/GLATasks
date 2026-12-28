@@ -18,7 +18,9 @@
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { tick } from "svelte";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import type { Theme } from "#lib/client/ui/theme.ts";
+    import { getContext, tick } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
     import { createQuery, useQueryClient } from "@tanstack/svelte-query";
     import { invalidateAll } from "$app/navigation";
@@ -46,6 +48,11 @@
     import VerificationDialog from "./VerificationDialog.svelte";
     import type { Proof } from "./verification.ts";
     let { data }: { data: PageData } = $props();
+    const theme = getContext<{
+        readonly theme: Theme;
+        changeTheme: () => void;
+    }>("themeContext");
+    const themeNames = { system: "システム", light: "ライト", dark: "ダーク" };
     let newPassword = $state("");
     let newPasswordConfirm = $state("");
     let passwordError = $state("");
@@ -271,7 +278,7 @@
 </script>
 
 <svelte:head>
-    <title>アカウント設定 - GLATasks</title>
+    <title>設定 - GLATasks</title>
 </svelte:head>
 
 {#snippet passwordErrorText()}
@@ -285,9 +292,20 @@
 {/snippet}
 
 <Header page="security" isLoading={busy} />
-<PageBody title="アカウント設定">
-    <div class="max-w-3xl space-y-5">
-        <div bind:this={feedback} tabindex="-1">
+<PageBody title="設定">
+    {#snippet actions()}
+        <Button
+            variant="secondary"
+            onclick={theme.changeTheme}
+            data-testid="theme-toggle"
+            class="w-48"
+        >
+            <Icon name={theme.theme} size="text" />
+            テーマ：{themeNames[theme.theme]}
+        </Button>
+    {/snippet}
+    <div class="space-y-5">
+        <div bind:this={feedback} tabindex="-1" class="empty:hidden">
             {#if error && editingId === undefined}<p
                     role="alert"
                     class={errorTextClass}

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openPage, PAGE_NAMES } from "./helpers/page-scroll";
+import { expectReachable } from "./helpers/common";
 
 const navigationElements = [
   { testId: "header-nav-tasks", text: "タスク" },
@@ -45,14 +46,34 @@ test.describe("ヘッダーのナビゲーション", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await openPage(page, "tasks");
     await expect(html).toHaveCSS("color-scheme", "dark");
-    await toggle.click();
+    await expect(
+      page.locator("header").getByTestId("theme-toggle"),
+    ).toHaveCount(0);
+    await page.getByTestId("account-menu-toggle").press("Enter");
+    await page
+      .getByRole("menuitem", { name: "設定", exact: true })
+      .press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "設定", exact: true }),
+    ).toBeVisible();
+    await expectReachable(page, toggle);
+    await toggle.press("Enter");
     await expect(html).toHaveCSS("color-scheme", "light");
+    await page.reload();
+    await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+    await expect(html).toHaveCSS("color-scheme", "light");
+    await page.setViewportSize({ width: 320, height: 740 });
+    await expectReachable(page, toggle);
     await toggle.click();
     await expect(html).toHaveCSS("color-scheme", "dark");
     await page.emulateMedia({ colorScheme: "light" });
     await expect(html).toHaveCSS("color-scheme", "dark");
     await toggle.click();
     await expect(html).toHaveCSS("color-scheme", "light");
+    await page.getByTestId("header-nav-tasks").click();
+    await expect(page.getByTestId("search-input")).toBeVisible();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html).toHaveCSS("color-scheme", "dark");
   });
 
   test("現在の画面の項目だけをリンクにしない", async ({ page }) => {

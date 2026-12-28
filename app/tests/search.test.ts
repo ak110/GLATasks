@@ -338,6 +338,28 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     await expectEmptyStateContrast(
       page.getByText("該当するタスクはありません", { exact: true }),
     );
+    const clear = page.getByRole("button", { name: "検索条件をクリア" });
+    const listHash = new URL(page.url()).hash.split("?")[0];
+    const expectCleared = async () => {
+      await expect(search).toHaveValue("");
+      await expect(showType).toHaveValue("active");
+      await expect(rows).toHaveCount(15);
+      await expect(page).toHaveURL((url) => url.hash === listHash);
+    };
+    await clear.press("Enter");
+    await expectCleared();
+    await expect(clear).toBeFocused();
+    await page.reload();
+    await expectCleared();
+    await showType.selectOption("all");
+    await clear.click();
+    await expectCleared();
+    await showType.selectOption("archived");
+    await next.click();
+    await expect(rows).toHaveCount(1);
+    await clear.click();
+    await expectCleared();
+    await showType.selectOption("archived");
     await search.fill(keyword);
     await expect(pager).toContainText("1 / 2");
     await expect(lastResult).toHaveCount(0);
@@ -361,13 +383,30 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
   }
 });
 
+test("入力直後のクリアで反映待ちの検索語も消える", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/#?q=before");
+  const input = page.getByTestId("search-input");
+  await expect(input).toHaveValue("before");
+  await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+  await page.clock.pauseAt(
+    new Date((await page.evaluate(() => Date.now())) + 1000),
+  );
+  await input.fill("after");
+  await page.getByTestId("search-clear").click();
+  await expect(input).toHaveValue("");
+  await expect(page).toHaveURL((url) => !url.hash);
+  await page.clock.fastForward(1000);
+  await expect(page).toHaveURL((url) => !url.hash);
+});
+
 for (const title of ["タイトルあり", ""]) {
   test(`一覧と検索結果で幅を変えてメモを展開できる（${title || "タイトルなし"}）`, async ({
     page,
     browser,
   }) => {
     const keyword = uniqueTestName("折り返し");
-    const notes = keyword + "W".repeat(190);
+    const notes = keyword + "N".repeat(190);
     await setupTestLists(browser, [keyword]);
     try {
       await page.setViewportSize({ width: 1600, height: 900 });

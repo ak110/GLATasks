@@ -3,7 +3,7 @@
         QueryClientProvider,
         type QueryClient,
     } from "@tanstack/svelte-query";
-    import type { ComponentProps } from "svelte";
+    import { setContext, type ComponentProps } from "svelte";
     import Page from "./+page.svelte";
 
     let {
@@ -20,6 +20,7 @@
             | "recovery_user_id"
         >;
     } = $props();
+    setContext("themeContext", { theme: "system", changeTheme: () => {} });
 </script>
 
 <QueryClientProvider {client}>

@@ -1,9 +1,8 @@
 <script lang="ts">
     import Icon from "#lib/components/ui/Icon.svelte";
-    import { getContext, onMount } from "svelte";
+    import { onMount } from "svelte";
     import { resolve } from "$app/paths";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
-    import type { Theme } from "#lib/client/ui/theme.ts";
     import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
     import { menuItemClass, UI_LAYERS } from "#lib/components/ui/styles.ts";
 
@@ -12,18 +11,7 @@
         menuReady = true;
     });
 
-    const themeCtx = getContext<{
-        readonly theme: Theme;
-        changeTheme: () => void;
-    }>("themeContext");
-
-    const themeIcon = $derived(
-        themeCtx?.theme === "light"
-            ? "light"
-            : themeCtx?.theme === "dark"
-              ? "dark"
-              : "system",
-    );
+    const taskButtonPadding = "px-0.5 min-[390px]:px-2";
 
     interface Props {
         page: (typeof navigationItems)[number]["key"] | "security";
@@ -31,6 +19,7 @@
         showType?: "active" | "archived" | "all";
         onChangeShowType?: (type: "active" | "archived" | "all") => void;
         searchQuery?: string;
+        onClearSearch?: () => void;
         onSearchChange?: (query: string) => void;
     }
 
@@ -41,6 +30,7 @@
         onChangeShowType,
         searchQuery,
         onSearchChange,
+        onClearSearch,
     }: Props = $props();
 
     const navigationItems = [
@@ -117,6 +107,7 @@
                 type="text"
                 value={searchQuery ?? ""}
                 oninput={(e) => onSearchChange(e.currentTarget.value)}
+                aria-label="タスクを検索"
                 placeholder="検索..."
                 class="rounded-control border-control bg-surface text-body placeholder:text-hint focus-visible:outline-focus h-7.5 w-16 border px-2 py-0.5 text-base focus-visible:outline-2 focus-visible:-outline-offset-1 sm:w-28 sm:focus:w-40"
                 data-testid="search-input"
@@ -137,18 +128,16 @@
                 <option value="all">すべて</option>
             </select>
         {/if}
-        {#if themeCtx}
+        {#if page === "tasks" && onClearSearch}
             <button
-                onclick={themeCtx.changeTheme}
-                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 py-1 text-base font-medium focus-visible:outline-2 {page ===
-                'tasks'
-                    ? 'px-0.5 min-[390px]:px-2'
-                    : 'px-2'}"
-                title="テーマ切替"
-                aria-label="テーマ切替"
-                data-testid="theme-toggle"
+                type="button"
+                onclick={onClearSearch}
+                class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center py-1 focus-visible:outline-2 {taskButtonPadding}"
+                title="検索条件をクリア"
+                aria-label="検索条件をクリア"
+                data-testid="search-clear"
             >
-                <Icon name={themeIcon} />
+                <Icon name="close" />
             </button>
         {/if}
         <ActionMenu
@@ -161,7 +150,7 @@
                     type="button"
                     class="rounded-control text-sub hover:bg-hover hover:text-body focus-visible:outline-focus flex cursor-pointer items-center gap-1.5 py-1 text-base font-medium focus-visible:outline-2 {page ===
                     'tasks'
-                        ? 'px-0.5 min-[390px]:px-2'
+                        ? taskButtonPadding
                         : 'px-2'}"
                     popovertarget={menuId}
                     style={anchorStyle}
@@ -187,7 +176,7 @@
                 class={menuItemClass}
                 data-testid="security-link"
             >
-                アカウント設定
+                設定
             </a>
             <form method="post" action="/auth/logout">
                 <button

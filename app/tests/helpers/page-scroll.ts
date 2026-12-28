@@ -18,7 +18,7 @@ export async function openPage(page: Page, name: PageName): Promise<void> {
       page.waitForResponse((response) => response.url().includes("/api/trpc")),
     ]);
   }
-  await expect(page.getByTestId("theme-toggle")).toBeVisible();
+  await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
 }
 
 export function getRootOverflow(page: Page): Promise<number> {

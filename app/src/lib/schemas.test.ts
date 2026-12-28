@@ -481,7 +481,7 @@ describe("新しいパスワードのバイト長上限", () => {
     expect(result.error?.issues[0]?.message).toContain("72バイト以内");
   });
 
-  it("アカウント設定のパスワード変更にも同じ上限を適用する", () => {
+  it("設定のパスワード変更にも同じ上限を適用する", () => {
     const change = (password: string) =>
       ManageSecuritySchema.safeParse({ action: "password", password }).success;
     expect(change("a".repeat(MAX_PASSWORD_BYTES))).toBe(true);

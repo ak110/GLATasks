@@ -26,9 +26,50 @@ test.describe("page scroll", () => {
     let expectedX: number | undefined;
     for (const name of PAGE_NAMES) {
       await openPage(page, name);
-      const box = await requireBoundingBox(page.getByTestId("theme-toggle"));
+      const box = await requireBoundingBox(
+        page.getByTestId("account-menu-toggle"),
+      );
       if (expectedX === undefined) expectedX = box.x;
       else expect(box.x, name).toBeCloseTo(expectedX, 1);
+    }
+  });
+
+  test("通常の本文は中央で最大1024px、設定の区画は見出しの下いっぱいに広がる", async ({
+    page,
+  }) => {
+    for (const name of ["tasks", "timers", "calories", "settings"] as const) {
+      if (name === "settings") {
+        await page.goto("/account/security");
+        await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+      } else await openPage(page, name);
+      const area = page.getByTestId("page-scroll-area");
+      for (const width of [360, 1023, 1024, 1025, 1279, 1280, 1600]) {
+        await page.setViewportSize({ width, height: 800 });
+        const box = await requireBoundingBox(area.getByTestId("page-body"));
+        const available = await area.evaluate((el) => el.clientWidth);
+        expect(box.width, name).toBe(Math.min(available, 1024));
+        expect(box.x * 2 + box.width, name).toBeCloseTo(available);
+        if (name === "tasks") continue;
+        const heading = await requireBoundingBox(
+          page.getByRole("heading", { level: 1 }),
+        );
+        const left = box.x + (width < 640 ? 12 : 16);
+        expect(heading.x, name).toBe(left);
+        if (name === "settings" || name === "calories") {
+          const sections =
+            name === "settings"
+              ? page.locator("main section")
+              : page.locator(
+                  'section[aria-labelledby="calorie-summary-title"]',
+                );
+          await expect(sections).toHaveCount(name === "settings" ? 3 : 1);
+          for (const section of await sections.all()) {
+            const bounds = await requireBoundingBox(section);
+            expect(bounds.x, name).toBe(left);
+            expect(bounds.x + bounds.width, name).toBe(available - left);
+          }
+        }
+      }
     }
   });
 
@@ -148,10 +189,7 @@ test.describe("page scroll", () => {
         const updateBox = await requireBoundingBox(update);
         const connectivityBox = await requireBoundingBox(connectivity);
         const headerBox = await requireBoundingBox(page.locator("header"));
-        const contentArea =
-          name === "tasks"
-            ? page.getByRole("main", { includeHidden: true }).locator("..")
-            : page.getByTestId("page-scroll-area");
+        const contentArea = page.getByTestId("page-scroll-area");
         const scrollBox = await requireBoundingBox(contentArea);
         expect(connectivityBox.y, name).toBeGreaterThanOrEqual(
           updateBox.y + updateBox.height,
@@ -169,7 +207,7 @@ test.describe("page scroll", () => {
           await expectUncovered(
             page.getByRole("heading", { name: "タイマー", exact: true }),
           );
-          await expectUncovered(page.getByTestId("theme-toggle"));
+          await expectUncovered(page.getByTestId("account-menu-toggle"));
           const primaryAdd = page.getByTestId("timer-add-btn");
           await expect(primaryAdd).toBeFocused();
           await page.keyboard.press("Shift+Tab");

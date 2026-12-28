@@ -53,7 +53,8 @@ async function expectHeaderActionsReachable(
       focusable: item !== current,
     });
   }
-  await expectReachable(page, header.getByTestId("theme-toggle"));
+  if (current === "tasks")
+    await expectReachable(page, header.getByTestId("search-clear"));
   await expectReachable(page, header.getByTestId("account-menu-toggle"));
   await header.getByTestId("account-menu-toggle").click();
   await expectReachable(page, header.getByTestId("security-link"));
@@ -90,7 +91,7 @@ test.describe("狭い画面の共通ヘッダー", () => {
         .toBeLessThanOrEqual(0);
     }
   });
-  test("右端の2つのボタンは、1行に収まらない幅390px未満のタスク画面のほかでは狭めない", async ({
+  test("右端のボタンは、1行に収まらない幅390px未満のタスク画面のほかでは狭めない", async ({
     page,
   }) => {
     for (const [name, width] of [
@@ -101,13 +102,18 @@ test.describe("狭い画面の共通ヘッダー", () => {
     ] as const) {
       await page.setViewportSize({ width, height: 800 });
       await openPage(page, name);
-      const [navigation, theme, account] = await Promise.all(
-        [`header-nav-${name}`, "theme-toggle", "account-menu-toggle"].map(
-          (id) => requireBoundingBox(page.getByTestId(id)),
+      const [navigation, account] = await Promise.all(
+        [`header-nav-${name}`, "account-menu-toggle"].map((id) =>
+          requireBoundingBox(page.getByTestId(id)),
         ),
       );
       const label = `${name} ${width}px`;
-      expect.soft(theme.width, label).toBeGreaterThanOrEqual(36);
+      if (name === "tasks") {
+        const clear = await requireBoundingBox(
+          page.getByTestId("search-clear"),
+        );
+        expect.soft(clear.width, label).toBeGreaterThanOrEqual(36);
+      }
       expect.soft(account.width, label).toBeGreaterThanOrEqual(36);
       expect
         .soft(
@@ -123,7 +129,7 @@ test.describe("狭い画面の共通ヘッダー", () => {
     }
   });
 
-  test("全画面でナビゲーション・テーマ・ログアウトが画面内で操作でき、本文がヘッダーの下にある", async ({
+  test("全画面でナビゲーション・設定・ログアウトが画面内で操作でき、本文がヘッダーの下にある", async ({
     page,
   }) => {
     for (const viewport of [NARROW, DESKTOP]) {
@@ -145,9 +151,6 @@ test.describe("狭い画面の共通ヘッダー", () => {
           }
         }
         await expect(header.getByTestId("account-menu-toggle")).toBeVisible();
-        await expect(
-          header.getByRole("button", { name: "テーマ切替" }),
-        ).toBeVisible();
         const headerBox = await requireBoundingBox(page.locator("header"));
         const bodyBox = await requireBoundingBox(
           page.locator("header + *").first(),
@@ -194,12 +197,15 @@ test.describe("狭い画面の共通ヘッダー", () => {
           const controls = [
             header,
             header.getByTestId(`header-nav-${name}`),
-            header.getByTestId("theme-toggle"),
             header.getByTestId("account-menu-toggle"),
           ];
           if (name === "tasks") {
             const search = header.getByTestId("search-input");
-            controls.push(search, header.getByLabel("表示範囲"));
+            controls.push(
+              search,
+              header.getByLabel("表示範囲"),
+              header.getByTestId("search-clear"),
+            );
             expect(
               (await requireBoundingBox(search)).width,
             ).toBeGreaterThanOrEqual(64);
@@ -245,7 +251,7 @@ test.describe("狭い画面の共通ヘッダー", () => {
     await search.focus();
     await expect(search).toBeFocused();
     await expectReachable(page, showType);
-    await expectReachable(page, header.getByTestId("theme-toggle"));
+    await expectReachable(page, header.getByTestId("search-clear"));
     await expectReachable(page, search);
     await search.fill("狭い画面の検索");
     await expect(search).toHaveValue("狭い画面の検索");
