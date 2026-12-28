@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api-errors";
 import {
@@ -17,6 +17,7 @@ import { createSchedule, listSchedules } from "./schedules";
 import { clearList, deleteList, mergeLists, renameList } from "./lists";
 import {
   createTask,
+  listActiveTasks,
   listTasks,
   reorderArchivePage,
   reorderTasks,
@@ -201,6 +202,72 @@ describeDb("リストの更新・削除・統合", () => {
       await getDb().select().from(lists).where(eq(lists.id, newSource.listId)),
     ).toHaveLength(1);
   });
+
+  it.each([0, 1, 2])(
+    "統合前の一覧に差分を反映すると統合後の全件と一致する（統合先に%d件）",
+    async (count) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-01-02T00:00:00Z"));
+        const source = await createFixtureTask();
+        const { userId } = source;
+        userIds.push(userId);
+        const target = await createFixtureList(userId);
+        const targetIds: number[] = [];
+        for (let i = 0; i < count; i++) {
+          const updated = new Date(
+            i === 0 ? "2026-01-01T00:00:00Z" : "2026-01-03T00:00:00Z",
+          );
+          const [{ id }] = await getDb()
+            .insert(tasks)
+            .values({
+              list_id: target.listId,
+              text: `統合先${i}`,
+              sort_order: i * 1000,
+              created: updated,
+              updated,
+            })
+            .$returningId();
+          targetIds.push(id);
+        }
+
+        const mergedAt = new Date("2026-01-04T00:00:00Z");
+        vi.setSystemTime(mergedAt);
+        const before = await listActiveTasks(userId);
+        await mergeLists(userId, source.listId, target.listId);
+        const delta = await listActiveTasks(
+          userId,
+          new Date(before.serverTime),
+        );
+        const full = await listActiveTasks(userId);
+        const combined = new Map(
+          [...before.tasks, ...delta.tasks].map((task) => [task.id, task]),
+        );
+        expect(combined).toEqual(new Map(full.tasks.map((t) => [t.id, t])));
+
+        const expected =
+          count === 2
+            ? [targetIds[0], source.taskId, targetIds[1]]
+            : [source.taskId, ...targetIds];
+        const ordered = full.tasks.toSorted(
+          (a, b) => a.sortOrder - b.sortOrder,
+        );
+        expect(ordered).toMatchObject(
+          expected.map((id, i) => ({
+            id,
+            listId: target.listId,
+            sortOrder: i * 1000,
+            updated:
+              count === 2 && i === 0
+                ? "2026-01-01T00:00:00.000Z"
+                : mergedAt.toISOString(),
+          })),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("統合末尾の削除が失敗すると、タスク・定期TODO・リストの更新を全て戻す", async () => {
     const source = await createFixtureTask();
