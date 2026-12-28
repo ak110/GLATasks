@@ -389,17 +389,15 @@ test.describe("translate", () => {
         .grantPermissions(["clipboard-read", "clipboard-write"]);
       const copy = page.getByTestId("translate-copy-btn");
       await copy.press("Enter");
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-        partial,
-      );
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(partial);
       await expect(failure).toBeVisible();
       await expect(failure).toContainText("段落翻訳失敗");
 
       await failClipboardWrite(page);
       await copy.click();
-      await expect(page.getByTestId("toast-error")).toContainText(
-        COPY_FAILED_TEXT,
-      );
+      await expect(failure).toContainText(COPY_FAILED_TEXT);
       await expect(failure).toBeVisible();
       await expect(failure).toContainText("段落翻訳失敗");
       await expect(output).toHaveValue(partial);

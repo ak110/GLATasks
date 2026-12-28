@@ -62,7 +62,7 @@ export function createTranslationController() {
     availability === "checking" || availability === "ready",
   );
   const availabilityReady = $derived(availability === "ready");
-  let status = $state.raw({ message: "", failed: false });
+  let status = $state.raw({ message: "", failed: false, copyFailed: false });
   let availabilityFailure = $state("");
   type TranslationWork =
     | { phase: "idle" }
@@ -134,11 +134,11 @@ export function createTranslationController() {
   let availabilitySequence = 0;
 
   function showStatus(message: string): void {
-    status = { message, failed: false };
+    status = { message, failed: false, copyFailed: false };
   }
 
   function showFailure(message: string): void {
-    status = { message, failed: true };
+    status = { message, failed: true, copyFailed: false };
   }
 
   function cancelTranslation(previous: Work): void {
@@ -534,10 +534,14 @@ export function createTranslationController() {
   async function copyTranslation(): Promise<void> {
     if (!targetText) return;
     const sequence = requestSequence;
-    const copied = await copyToClipboard(targetText);
-    if (sequence !== requestSequence) return;
-    if (!translationFailed && work.phase === "idle")
-      showStatus(copied ? "訳文をコピーしました" : "");
+    const text = targetText;
+    const copied = await copyToClipboard(text);
+    if (sequence !== requestSequence || text !== targetText) return;
+    if (translationFailed) {
+      status = { ...status, copyFailed: !copied };
+      return;
+    }
+    if (work.phase === "idle") showStatus(copied ? "訳文をコピーしました" : "");
     if (!copied) showErrorToast(COPY_FAILED_MESSAGE);
   }
 
@@ -668,7 +672,9 @@ export function createTranslationController() {
       return selectedDirectionIndex;
     },
     get displayedStatus() {
-      return displayedStatus;
+      return status.copyFailed
+        ? `${displayedStatus} ${COPY_FAILED_MESSAGE}`
+        : displayedStatus;
     },
     get translationFailed() {
       return translationFailed;
