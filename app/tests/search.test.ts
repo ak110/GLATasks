@@ -385,17 +385,28 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
 
 test("入力直後のクリアで反映待ちの検索語も消える", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/#?q=before");
+  await page.goto("/#?show=active&q=before");
+  await expect(page).toHaveURL((url) => url.hash === "#?q=before");
   const input = page.getByTestId("search-input");
   await expect(input).toHaveValue("before");
-  await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
-  await page.clock.pauseAt(
-    new Date((await page.evaluate(() => Date.now())) + 1000),
-  );
-  await input.fill("after");
-  await page.getByTestId("search-clear").click();
+  // pyfltr: allow-comment — 入力を描画してからタイマーが動く前に、同じタスク内で解除する。
+  const immediate = await page.evaluate(async () => {
+    const field = document.querySelector<HTMLInputElement>(
+      '[data-testid="search-input"]',
+    )!;
+    field.value = "after";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await Promise.resolve();
+    const heading = document.querySelector("main h2")?.textContent;
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="search-clear"]')!
+      .click();
+    await Promise.resolve();
+    return { heading, hash: location.hash };
+  });
+  expect(immediate.heading).toContain("after");
+  expect(immediate.hash).toBe("");
   await expect(input).toHaveValue("");
-  await expect(page).toHaveURL((url) => !url.hash);
   await page.clock.fastForward(1000);
   await expect(page).toHaveURL((url) => !url.hash);
 });
