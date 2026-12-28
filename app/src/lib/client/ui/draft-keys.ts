@@ -1,5 +1,6 @@
 export const draftKeys = {
   taskAdd: (listId: number) => `task-add:${listId}`,
+  taskAttachments: (taskId: number) => `task-attachments:${taskId}`,
   taskEdit: (taskId: number) => `task-edit:${taskId}`,
   scheduleAdd: (listId: number) => `schedule-add:${listId}`,
   scheduleEdit: (scheduleId: number) => `schedule-edit:${scheduleId}`,

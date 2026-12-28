@@ -16,7 +16,7 @@ import type { MainState } from "./main-state.svelte.ts";
 
 type TaskCreateRequest = Pick<
   Extract<OperationDraft, { kind: "task.create" }>,
-  "localId" | "afterId" | "input"
+  "localId" | "afterId" | "input" | "requestId"
 > & { queueable: boolean; draft: DraftSubmission };
 type TaskUpdateRequest = Pick<
   Extract<OperationDraft, { kind: "task.update" }>,
@@ -64,6 +64,7 @@ export function createMainMutations(
       input,
       queueable,
       draft,
+      requestId,
     }: TaskCreateRequest) =>
       outbox.submit({
         kind: "task.create",
@@ -71,6 +72,7 @@ export function createMainMutations(
         afterId,
         input,
         draft,
+        ...(requestId && { requestId }),
         ...(queueable ? {} : { directOnly: true as const }),
       }),
   }));

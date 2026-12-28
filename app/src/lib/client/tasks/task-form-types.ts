@@ -3,7 +3,12 @@ import type { RouterInputs } from "#lib/client/trpc.ts";
 
 export type TaskAddSubmission = Required<
   Pick<RouterInputs["tasks"]["create"], "text" | "tags" | "kind">
-> & { attachments: File[]; draft: DraftSubmission };
+> & {
+  attachments: File[];
+  missingFiles: string[];
+  requestId?: string;
+  draft: DraftSubmission;
+};
 
 export type TaskEditSubmission = Required<
   Pick<RouterInputs["tasks"]["update"], "text" | "tags" | "kind">

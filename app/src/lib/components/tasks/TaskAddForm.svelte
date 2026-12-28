@@ -51,14 +51,29 @@
     let selectedAttachments = $state<File[]>([]);
     let isTodo = $state(false);
     const attachmentInput = createAttachmentInput(addAttachments);
+    const body = $derived({
+        text,
+        tags: tags.map(({ name, color }) => ({ name, color })),
+        tagInput,
+        isTodo,
+    });
+    let attempt = $state.raw<{ body: typeof body; id: string }>();
+    const requestId = $derived(attempt?.body === body ? attempt.id : undefined);
+
+    function remainingNames(names: string[], files: File[]) {
+        const remaining = [...names];
+        for (const file of files) {
+            const index = remaining.indexOf(file.name);
+            if (index >= 0) remaining.splice(index, 1);
+        }
+        return remaining;
+    }
 
     const draft = createDraft({
         key: () => draftKey,
         read: () => ({
-            text,
-            tags: tags.map(({ name, color }) => ({ name, color })),
-            tagInput,
-            isTodo,
+            ...body,
+            ...(requestId && { requestId }),
             files: [
                 ...selectedAttachments.map((file) => file.name),
                 ...missingFiles,
@@ -66,13 +81,13 @@
         }),
         apply: (value) => {
             ({ text, tags, tagInput, isTodo } = value);
+            attempt = value.requestId
+                ? { body, id: value.requestId }
+                : undefined;
             selectedAttachments = keptDraftFiles(draftKey).filter((file) =>
                 value.files.includes(file.name),
             );
-            missingFiles = value.files.filter(
-                (name) =>
-                    !selectedAttachments.some((file) => file.name === name),
-            );
+            missingFiles = remainingNames(value.files, selectedAttachments);
         },
         volatile: () => selectedAttachments.length > 0,
     });
@@ -119,13 +134,18 @@
 
     async function handleSubmit(e: Event) {
         e.preventDefault();
-        const submission = draft.submission();
         if (!text.trimEnd()) return;
+        // pyfltr: allow-comment — 本文だけ確定して応答を失っても、ファイルを選び直した後に同じタスクのIDを受け取る。
+        if (selectedAttachments.length && !requestId)
+            attempt = { body, id: crypto.randomUUID() };
+        const submission = draft.submission();
         const ok = await submitDraft(submission, () =>
             onSubmit({
                 text: text.trimEnd(),
                 tags: withTag(tags, tagInput),
                 attachments: selectedAttachments,
+                missingFiles,
+                requestId,
                 kind: isTodo ? "todo" : "normal",
                 draft: submission,
             }),
@@ -143,8 +163,7 @@
 
     function addAttachments(files: File[]) {
         selectedAttachments = [...selectedAttachments, ...files];
-        const added = files.map((file) => file.name);
-        missingFiles = missingFiles.filter((name) => !added.includes(name));
+        missingFiles = remainingNames(missingFiles, files);
     }
 
     function removeAttachment(index: number) {

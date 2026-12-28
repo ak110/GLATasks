@@ -11,6 +11,7 @@
     import { taskTextColor } from "#lib/task-colors.ts";
     import UnsentIcon from "#lib/components/ui/UnsentIcon.svelte";
     import NotesExpandButton from "./NotesExpandButton.svelte";
+    import PendingAttachments from "./PendingAttachments.svelte";
 
     import type { TaskStatus } from "#lib/schemas.ts";
     import type { TaskListItem } from "#lib/types.ts";
@@ -233,6 +234,7 @@
                 {/if}
             </div>
         {/if}
+        <PendingAttachments taskId={task.id} attachments={task.attachments} />
     </div>
     <div class="flex shrink-0 flex-col gap-1">
         <IconButton
