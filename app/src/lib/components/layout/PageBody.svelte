@@ -41,10 +41,14 @@
         {#if title}
             <main class={[fill && "flex flex-1 flex-col"]}>
                 <div
-                    class="mb-5 flex min-h-9.5 shrink-0 flex-wrap items-center justify-between gap-2"
+                    class="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-2"
                 >
                     <div>
-                        <h1 class={pageTitleClass}>{title}</h1>
+                        <h1
+                            class="flex min-h-9.5 items-center {pageTitleClass}"
+                        >
+                            {title}
+                        </h1>
                         {#if description}
                             <p class="mt-1 {leadTextClass}">{description}</p>
                         {/if}
