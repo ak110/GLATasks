@@ -1,5 +1,5 @@
 ---
-verified-digest: 5bf69618fead8dc377c9d926aa8dc0bd5a9309bb85d5bb66b295825355bec2d4
+verified-digest: 73458d1afadbe5c53d98cf136d9851fd1c2d3c9ce5ff6af25cf5532c1964a612
 name: timer-state-check
 user-invocable: false
 description: >

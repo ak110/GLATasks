@@ -294,6 +294,8 @@ export const timers = mysqlTable(
       .default(TIMER_DEFAULT_RING_SECONDS),
     remaining_seconds: int("remaining_seconds").notNull(),
     started_at: timestamp("started_at"),
+    run_number: int("run_number").notNull().default(0),
+    started_by_tab_id: varchar("started_by_tab_id", { length: 36 }),
     sort_order: int("sort_order").notNull().default(0),
     created: timestamp("created").notNull(),
     updated: timestamp("updated").notNull(),

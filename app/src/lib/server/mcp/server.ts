@@ -366,7 +366,8 @@ export function createMcpServer(): McpServer {
       description:
         "全タイマーとアラームを並び順で取得する。" +
         "timers（各タイマーの id・name・mode・baseSeconds・targetMinutes・adjustMinutes・ringSeconds・" +
-        "remainingSeconds・running・expired・ephemeral・startedAt）と、サーバーの現在時刻 serverTime を返す。" +
+        "remainingSeconds・running・expired・ephemeral・startedAt・runNumber）と、サーバーの現在時刻 serverTime を返す。" +
+        "runNumber は開始ごとに変わる実行番号で、満了後も残る。" +
         "実行中のタイマーの残り秒数は remainingSeconds から startedAt 以降の経過秒数を引いた値になる。" +
         "時間切れになった実行中のタイマーは、停止した満了状態にしてから返す。",
       inputSchema: z.object({}),

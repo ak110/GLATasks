@@ -24,6 +24,7 @@
 
     type AlarmRun = {
         timerId: TimerInfo["id"];
+        runNumber: TimerInfo["runNumber"];
         timerName: TimerInfo["name"];
         startedAt: string | null;
     } & (
@@ -187,22 +188,32 @@
         };
     }
 
-    function handleAlarm(checking: AlarmRun, timer: TimerInfo) {
-        if (!isCurrent(checking)) return;
+    function handleAlarm(timer: TimerInfo, checking?: AlarmRun) {
+        if (checking && !isCurrent(checking)) return;
         const run: AlarmRun = {
-            ...checking,
+            timerId: timer.id,
+            runNumber: timer.runNumber,
+            startedAt: checking?.startedAt ?? timer.startedAt,
             timerName: timer.name,
             kind: "notifying",
         };
-        replaceRun(checking, run);
+        if (checking) replaceRun(checking, run);
+        else runs = [...runs, run];
 
         void import("#lib/client/timers/beep.ts").then((m) => {
-            if (isCurrent(run)) m.startLoopBeep(run.timerId, timer.ringSeconds);
+            if (!isCurrent(run)) return;
+            m.stopLoopBeep(run.timerId);
+            m.startLoopBeep(run.timerId, timer.ringSeconds);
         });
         showNotification(run);
 
+        if (!checking) return;
         void trpc.timers.stop
-            .mutate({ timerId: run.timerId, startedAt: run.startedAt })
+            .mutate({
+                timerId: run.timerId,
+                startedAt: run.startedAt,
+                runNumber: run.runNumber,
+            })
             .then(() =>
                 queryClient.invalidateQueries({ queryKey: queryKeys.timers }),
             )
@@ -224,8 +235,10 @@
     ) {
         for (const run of runs) {
             const timer = timers.find((timer) => timer.id === run.timerId);
+            if (timer && timer.runNumber < run.runNumber) continue;
             const keep =
                 timer &&
+                timer.runNumber === run.runNumber &&
                 (timer.running
                     ? timer.startedAt === run.startedAt
                     : timer.expired);
@@ -236,37 +249,30 @@
             }
             if (run.kind !== "reserved" && run.kind !== "checking") continue;
             if (timer.expired) {
-                handleAlarm(run, timer);
+                handleAlarm(timer, run);
             } else if (run.kind === "reserved") {
                 replaceRun(run);
             } else if (serverTime !== run.serverTime) {
                 if (calcRemainingMs(timer) > 0) replaceRun(run);
-                else handleAlarm(run, timer);
+                else handleAlarm(timer, run);
             }
         }
 
         const dataAge = Date.now() - (updatedAt ?? 0);
         if (dataAge > 5 * 60 * 1000) return;
 
-        const runningTimers = timers.filter((t) => t.running);
-
-        for (const timer of runningTimers) {
-            if (
-                runs.some(
-                    (run) =>
-                        run.timerId === timer.id &&
-                        run.startedAt === timer.startedAt,
-                )
-            )
-                continue;
-
-            runs = [...runs, reserveAlarm(timer, serverTime)];
+        for (const timer of timers) {
+            if (runs.some((run) => run.timerId === timer.id)) continue;
+            if (timer.running)
+                runs = [...runs, reserveAlarm(timer, serverTime)];
+            else if (timer.expired && timer.startedHere) handleAlarm(timer);
         }
     }
 
     function reserveAlarm(timer: TimerInfo, serverTime: string): AlarmRun {
         const run: AlarmRun = {
             timerId: timer.id,
+            runNumber: timer.runNumber,
             timerName: timer.name,
             startedAt: timer.startedAt,
             kind: "reserved",

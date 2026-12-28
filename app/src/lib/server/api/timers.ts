@@ -75,7 +75,7 @@ async function autoStopIfExpired(
   };
 }
 
-function toTimerInfo(row: typeof timers.$inferSelect) {
+function toTimerInfo(row: typeof timers.$inferSelect, tabId?: string | null) {
   return {
     id: row.id,
     name: row.name,
@@ -89,6 +89,8 @@ function toTimerInfo(row: typeof timers.$inferSelect) {
     ringSeconds: row.ring_seconds,
     remainingSeconds: row.remaining_seconds,
     startedAt: row.started_at ? toUtcIso(row.started_at) : null,
+    runNumber: row.run_number,
+    startedHere: tabId != null && row.started_by_tab_id === tabId,
     sortOrder: row.sort_order,
   };
 }
@@ -125,6 +127,7 @@ export function calcAlarmSecondsOrThrow(
 
 export async function listTimers(
   userId: number,
+  tabId?: string | null,
 ): Promise<{ timers: TimerInfo[]; serverTime: string }> {
   return getDb().transaction(async (db) => {
     const rows = await lockUserTimers(db, userId);
@@ -137,13 +140,16 @@ export async function listTimers(
         a.created.getTime() - b.created.getTime(),
     );
     return {
-      timers: processed.map(toTimerInfo),
+      timers: processed.map((timer) => toTimerInfo(timer, tabId)),
       serverTime: new Date().toISOString(),
     };
   });
 }
 
-export async function createTimer(params: CreateTimerParams): Promise<void> {
+export async function createTimer(
+  params: CreateTimerParams,
+  tabId?: string,
+): Promise<void> {
   const {
     userId,
     name,
@@ -173,6 +179,8 @@ export async function createTimer(params: CreateTimerParams): Promise<void> {
     mode,
     base_seconds: isAlarm ? 0 : baseSeconds,
     adjust_minutes: adjustMinutes,
+    run_number: startsImmediately ? 1 : 0,
+    started_by_tab_id: startsImmediately ? tabId : null,
     ...timerStateColumns(
       initialTimerState(remainingSeconds, startsImmediately ? now : undefined),
     ),
@@ -221,7 +229,16 @@ export async function updateTimer(
         updates.base_seconds = data.baseSeconds;
       if (data.targetMinutes !== undefined) {
         updates.target_minutes = data.targetMinutes;
-        if (timer.mode === "alarm") {
+        if (
+          timer.mode === "alarm" &&
+          state.kind === "running" &&
+          data.targetMinutes === timer.target_minutes
+        ) {
+          updates.remaining_seconds = Math.max(
+            0,
+            timerRemainingSeconds(state, now),
+          );
+        } else if (timer.mode === "alarm") {
           let offset = data.tzOffsetMinutes;
           if (offset === undefined && state.kind === "running") {
             if (timer.target_minutes === null)
@@ -269,6 +286,7 @@ export async function startTimer(
   userId: number,
   timerId: number,
   tzOffsetMinutes?: number,
+  tabId?: string,
 ): Promise<void> {
   await changeTimer(userId, timerId, (timer, now) => {
     const state = decodeTimerState(timer);
@@ -280,9 +298,14 @@ export async function startTimer(
             now.getTime(),
           )
         : undefined;
-    return timerStateColumns(
-      transitionTimer(state, { kind: "start", alarmSeconds }, now),
-    );
+    const next = transitionTimer(state, { kind: "start", alarmSeconds }, now);
+    if (next.kind !== "running" || state.kind === "running")
+      return timerStateColumns(next);
+    return {
+      ...timerStateColumns(next),
+      run_number: timer.run_number + 1,
+      started_by_tab_id: tabId ?? null,
+    };
   });
 }
 
@@ -355,16 +378,18 @@ export async function stopTimer(
   userId: number,
   timerId: number,
   startedAt?: string | null,
+  runNumber?: number,
 ): Promise<void> {
-  await changeTimer(userId, timerId, (timer, now) =>
-    timerStateColumns(
+  await changeTimer(userId, timerId, (timer, now) => {
+    if (runNumber !== undefined && timer.run_number !== runNumber) return {};
+    return timerStateColumns(
       transitionTimer(
         decodeTimerState(timer),
         { kind: "expire", startedAt },
         now,
       ),
-    ),
-  );
+    );
+  });
 }
 
 export async function setTimerTime(
