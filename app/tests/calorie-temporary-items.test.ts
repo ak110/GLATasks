@@ -183,7 +183,16 @@ test.describe("calories temporary items", () => {
         await page
           .getByRole("button", { name: "変換", exact: true })
           .press("Enter");
-        await expect(page.getByTestId("toast-error")).toBeVisible();
+        const failure = recordDialog.getByRole("alert");
+        await expect(failure).toContainText("処理に失敗しました");
+        const original = page.viewportSize()!;
+        await page.setViewportSize({ width: 320, height: 540 });
+        const time = recordDialog.getByLabel("日時", { exact: true });
+        await expect(time).toBeFocused();
+        await time.click({ trial: true });
+        await expect(failure).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId("toast-error")).toHaveCount(0);
+        await page.setViewportSize(original);
         await expect(
           recordDialog.getByLabel(temporary ? "kcal" : "数量", { exact: true }),
         ).toHaveValue(temporary ? "240" : "2");
@@ -193,6 +202,8 @@ test.describe("calories temporary items", () => {
             .getByRole("button", { name: "保存", exact: true })
             .press("Enter"),
         ]);
+        await expect(recordDialog).toHaveCount(0);
+        await expect(page.getByTestId("toast-error")).toHaveCount(0);
         await page.reload();
         await expect(row).toBeVisible();
         await expect(row.locator("td").nth(2)).toHaveText(temporary ? "" : "2");

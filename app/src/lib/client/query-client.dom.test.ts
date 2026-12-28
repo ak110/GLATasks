@@ -2,7 +2,7 @@ import { MutationObserver, QueryObserver } from "@tanstack/svelte-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { rememberFailedOperation } from "#lib/client/failed-operation.ts";
 import { shouldNotifyFailure } from "#lib/client/operation-error-notice.ts";
-import { queryClient } from "#lib/client/query-client.ts";
+import { queryClient, showFailureInEditor } from "#lib/client/query-client.ts";
 import {
   dismissToast,
   showErrorToast,
@@ -84,6 +84,32 @@ function showFailure(top: number, height: number) {
     "getBoundingClientRect",
   ).mockReturnValue(new DOMRect(0, top, 100, height));
 }
+
+it.each([false, true])(
+  "編集画面に戻した失敗だけ共通の通知から外す（接続確認が先=%s）",
+  async (first) => {
+    await failMutation();
+    const pending = Promise.withResolvers<boolean>();
+    vi.mocked(shouldNotifyFailure).mockReturnValueOnce(pending.promise);
+    const error = new Error("変換失敗");
+    await new MutationObserver(queryClient, {
+      mutationFn: () => Promise.reject(error),
+    })
+      .mutate()
+      .catch(() => {});
+    if (first) {
+      pending.resolve(true);
+      await flushMicrotasks();
+      expect(toastState.active.size).toBe(2);
+    }
+    showFailureInEditor(error);
+    pending.resolve(true);
+    await flushMicrotasks();
+    expect(
+      [...toastState.active.values()].map(({ message }) => message),
+    ).toEqual(["保存に失敗しました。"]);
+  },
+);
 
 it("失敗の文が画面に見えている時は、共通の通知を重ねない", async () => {
   showFailure(10, 24);

@@ -25,6 +25,7 @@
     interface Props {
         editing: boolean;
         editTitle: string;
+        editError?: string;
         addLabel: string;
         addGridClass: string;
         addDraft: Draft<T>;
@@ -46,6 +47,7 @@
     let {
         editing,
         editTitle,
+        editError,
         addLabel,
         addGridClass,
         addDraft,
@@ -114,6 +116,9 @@
     </form>
 {:else}
     <Dialog title={editTitle} onClose={onCloseEdit}>
+        {#if editError}
+            <p role="alert" class="mb-3 {errorTextClass}">{editError}</p>
+        {/if}
         <DraftChoice
             draft={editDraft}
             describe={describeForm}

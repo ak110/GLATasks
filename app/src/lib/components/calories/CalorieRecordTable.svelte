@@ -1,5 +1,7 @@
 <script lang="ts">
     import { keepFocusVisible } from "#lib/actions/keep-focus-visible.ts";
+    import { showFailureInEditor } from "#lib/client/query-client.ts";
+    import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
     import {
         cardClass,
         emptyTextClass,
@@ -114,6 +116,7 @@
         openedAt: number;
         itemName: string;
         conversion?: Conversion;
+        error?: string;
     };
     const DEFAULT_QUANTITY = "1";
     let add = $state<Fields>({
@@ -241,14 +244,21 @@
         else addItemName = value;
     }
 
-    function edit(record: RecordRow, openedAt = Date.now()) {
+    function edit(record: RecordRow, openedAt = Date.now(), error?: Error) {
         const value = {
             itemName: record.itemName,
             quantity: String(record.quantity),
             keepTemporary: record.temporary,
             consumedAt: formatLocalMinute(new Date(record.consumedAt)),
         };
-        editing = { ...value, session: Symbol(), record, openedAt };
+        if (error) showFailureInEditor(error);
+        editing = {
+            ...value,
+            session: Symbol(),
+            record,
+            openedAt,
+            error: error && extractErrorMessage(error),
+        };
         editDraft.open(value, "edit");
     }
 
@@ -331,23 +341,31 @@
         openedAt: number;
         consumedAtEdited: boolean;
         input: RecordInput;
+        error?: Error;
     };
     const sender = createPanelSender<RecordRow, FormValue, Job>({
         failedKey: draftKeys.failedRecords,
         createPath: "calories.createRecord",
         updatePath: "calories.updateRecord",
         create: ({ input }) => onCreate(input),
-        update: (record, { input, openedAt, draft }) =>
-            onUpdate(
-                { recordId: record.id, ...input },
-                { record, openedAt, draft },
-            ),
+        update: async (record, job) => {
+            try {
+                await onUpdate(
+                    { recordId: record.id, ...job.input },
+                    { record, openedAt: job.openedAt, draft: job.draft },
+                );
+            } catch (error) {
+                job.error = error instanceof Error ? error : undefined;
+                throw error;
+            }
+        },
         requestId: ({ input }) => input.requestId ?? undefined,
         label: ({ value }) => value.itemName.trim(),
         addDraft,
         editDraft,
         editing: () => editing,
-        openEdit: (record, { openedAt }) => edit(record, openedAt),
+        openEdit: (record, { openedAt, error }) =>
+            edit(record, openedAt, error),
         closeEdit,
         fillAdd: ({ value, consumedAtEdited: edited }) => {
             add = {
@@ -529,6 +547,7 @@
     <CalorieEntryForm
         editing={editing !== undefined}
         editTitle="記録の編集"
+        editError={editing?.error}
         addLabel="記録を追加"
         addGridClass="sm:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
         {addDraft}

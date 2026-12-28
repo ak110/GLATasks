@@ -201,6 +201,15 @@ function isShownInline(meta: MutationMeta | undefined): boolean {
 }
 
 const pendingNotices = new WeakMap<object, unknown>();
+const operationNotices = new WeakMap<Error, number | "inline">();
+
+// pyfltr: allow-comment — 失敗した入力を編集画面へ戻すのと、接続確認を終えて通知するのは、どちらが先にもなる。
+export function showFailureInEditor(error: Error): void {
+  const id = operationNotices.get(error);
+  if (typeof id === "number") dismissToast(id);
+  operationNotices.set(error, "inline");
+}
+
 function handleError(error: unknown, meta: MutationMeta | undefined): void {
   const key = meta?.dismissOnSuccess ? meta : undefined;
   if (key) pendingNotices.set(key, error);
@@ -212,6 +221,11 @@ function handleError(error: unknown, meta: MutationMeta | undefined): void {
       if (!pendingNotices.has(key) || pendingNotices.get(key) !== error) return;
       dismissMutationToast(key);
       mutationToasts.set(key, showErrorToast(describeFailedOperation(error)));
-    } else showErrorToast(describeFailedOperation(error));
+    } else {
+      if (error instanceof Error && operationNotices.get(error) === "inline")
+        return;
+      const id = showErrorToast(describeFailedOperation(error));
+      if (error instanceof Error) operationNotices.set(error, id);
+    }
   })();
 }
