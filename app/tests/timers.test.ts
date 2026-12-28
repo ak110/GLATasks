@@ -1,6 +1,7 @@
 import { expectGroupsReadable } from "./helpers/grouping.ts";
 import { expectButtonContrast } from "./helpers/empty-state-contrast";
 import {
+  expectReachable,
   uniqueTestName,
   makeContextOptions,
   isTrpcUrl,
@@ -91,7 +92,10 @@ test.describe("timers", () => {
   test("タイマー状態回帰: 別タイマーの実行中も再満了を通知する", async ({
     page,
   }) => {
-    const names = [uniqueTestName("通知再実行"), uniqueTestName("実行継続")];
+    const names = [
+      uniqueTestName("通知再実行").padEnd(255, "あ"),
+      uniqueTestName("実行継続"),
+    ];
     const cards = names.map((name) =>
       page.getByTestId("timer-card").filter({ hasText: name }),
     );
@@ -115,12 +119,29 @@ test.describe("timers", () => {
       await expect(
         page.getByRole("alert").filter({ hasText: names[0] }),
       ).toBeVisible();
-      await page
-        .getByRole("button", {
-          name: `タイマー完了の通知を閉じる: ${names[0]}`,
-        })
-        .press("Enter");
+      const close = page.getByRole("button", {
+        name: `タイマー完了の通知を閉じる: ${names[0]}`,
+      });
+      for (const size of [
+        { width: 1280, height: 720 },
+        { width: 320, height: 540 },
+      ]) {
+        await page.setViewportSize(size);
+        await expectReachable(page, page.getByTestId("timer-add-btn"));
+        await expectReachable(
+          page,
+          page.getByTestId("timer-add-ephemeral-btn"),
+        );
+        await expectReachable(page, close);
+      }
+      await page.getByTestId("timer-add-btn").click();
+      await expectReachable(page, page.getByTestId("timer-name-input"));
+      await expectReachable(page, close);
+      await page.keyboard.press("Enter");
       await expect(toast).not.toBeVisible();
+      await expect(page.getByTestId("timer-name-input")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("timer-add-btn")).toBeFocused();
       await cards[0].getByTestId("timer-reset-btn").click();
       await expect(cards[0].getByTestId("timer-display")).toHaveText(
         "00:00:02",

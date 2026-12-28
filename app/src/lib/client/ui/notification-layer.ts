@@ -63,7 +63,7 @@ function insertAboveBody(node: HTMLElement, body: HTMLElement) {
   };
 }
 
-function attachLayer(node: HTMLElement, aboveBody: boolean) {
+function attachLayer(node: HTMLElement, floating: boolean) {
   let takeOut: (() => void) | undefined;
   const home = document.createComment("");
   node.before(home);
@@ -76,15 +76,22 @@ function attachLayer(node: HTMLElement, aboveBody: boolean) {
     takeOut?.();
     takeOut = undefined;
     if (node.matches(":popover-open")) node.hidePopover();
-    const body = aboveBody
-      ? topDialog?.querySelector<HTMLElement>(":scope > [data-dialog-body]")
-      : undefined;
-    if (body) {
+    const body = topDialog?.querySelector<HTMLElement>(
+      ":scope > [data-dialog-body]",
+    );
+    if (body && floating) {
       takeOut = insertAboveBody(node, body);
+      return;
+    }
+    if (body || (!topDialog && !floating)) {
+      node.removeAttribute("popover");
+      if (body) body.before(node);
+      else home.after(node);
       return;
     }
     if (topDialog) topDialog.append(node);
     else home.after(node);
+    node.setAttribute("popover", "manual");
     if (node.isConnected) node.showPopover();
   }
   function rememberFocus({ target }: FocusEvent) {

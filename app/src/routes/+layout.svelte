@@ -233,11 +233,6 @@
 
 <QueryClientProvider client={queryClient}>
     <Toast />
-    {#if data.logged_in}
-        {#key userId}
-            <TimerAlarmMonitor />
-        {/key}
-    {/if}
     <div class="bg-page flex h-screen flex-col">
         <div class="relative shrink-0 {UI_LAYERS.banner}">
             <UpdateBanner />
@@ -250,5 +245,10 @@
             {/if}
         </div>
         {@render children()}
+        {#if data.logged_in}
+            {#key userId}
+                <TimerAlarmMonitor />
+            {/key}
+        {/if}
     </div>
 </QueryClientProvider>

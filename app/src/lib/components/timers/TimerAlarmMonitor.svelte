@@ -288,18 +288,17 @@
 
 {#if alarms.length > 0}
     <div
-        popover="manual"
         {@attach notificationLayer}
-        class="pointer-events-none fixed inset-auto top-10 right-0 m-0 flex max-h-[calc(100dvh-2.5rem)] max-w-full flex-col gap-2 overflow-y-auto border-0 bg-transparent p-4 {UI_LAYERS.notification}"
+        class="inset-auto bottom-0 left-0 m-0 flex max-h-[25dvh] max-w-full min-w-0 shrink-0 flex-col items-center gap-2 overflow-y-auto border-0 bg-transparent px-3 py-2 {UI_LAYERS.notification}"
     >
         {#each alarms as alarm (alarm.timerId)}
             <div
-                class="rounded-block bg-danger-fill text-on-danger shadow-overlay pointer-events-auto flex shrink-0 items-center gap-2"
+                class="rounded-block bg-danger-fill text-on-danger flex max-w-full shrink-0 items-start gap-2"
             >
                 <div role="alert" class="min-w-0 flex-1">
                     <a
                         href={resolve("/timers")}
-                        class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere"
+                        class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere focus-visible:-outline-offset-2"
                     >
                         {alarm.timerName
                             ? `${alarm.timerName} 完了`
@@ -308,7 +307,8 @@
                 </div>
                 <IconButton
                     tone="inherit"
-                    class="mr-2 shrink-0"
+                    size="touch"
+                    class="sticky top-0 mt-0.5 mr-2 shrink-0"
                     aria-label={alarm.timerName
                         ? `タイマー完了の通知を閉じる: ${alarm.timerName}`
                         : "タイマー完了の通知を閉じる"}
