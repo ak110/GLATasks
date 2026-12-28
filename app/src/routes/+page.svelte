@@ -157,8 +157,9 @@
         );
     });
     const editDialogAttachments = $derived(
-        tasks.find((t) => t.id === state.dialogs.editDialog.taskId)
-            ?.attachments ?? [],
+        tasks.find(
+            (t) => t.id === outbox.resolveId(state.dialogs.editDialog.taskId),
+        )?.attachments ?? [],
     );
     const listTagCandidates = $derived.by(() => {
         if (state.showType === "archived") {

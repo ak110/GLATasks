@@ -222,6 +222,75 @@ test.describe("タスクの送信", () => {
     }
   });
 
+  test("通信断で保存しても同じリストの行の位置を保つ", async ({
+    page,
+    context,
+  }) => {
+    const stamp = uniqueTestName("順序");
+    await openList(page, listName);
+    const row = await addTask(page, "先に追加" + stamp);
+    await addTask(page, "後に追加" + stamp);
+    await context.setOffline(true);
+    await row.getByTestId("task-edit-btn").press("Enter");
+    const text = page.getByRole("dialog").getByLabel("内容");
+    await text.fill("保存後" + stamp);
+    await text.press("Control+s");
+    await expect(
+      taskRow(page, "保存後" + stamp).getByTestId("unsent-icon"),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(text).toHaveCount(0);
+    const first = taskRow(page, stamp).first();
+    await expect(first).toContainText("後に追加");
+    await context.setOffline(false);
+    await expect(page.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+    await expect(first).toContainText("後に追加");
+  });
+
+  for (const another of [false, true]) {
+    test(`未送信の編集を開いたまま追加が確定しても添付と書きかけを残す（別タブ送信=${another}）`, async ({
+      page,
+      context,
+    }) => {
+      const title = uniqueTestName("添付");
+      await openList(page, listName);
+      const create = (url: URL) => isTrpcUrl(url.href, "tasks.create");
+      await page.route(create, (route) => route.abort());
+      await submitTask(page, title);
+      const row = taskRow(page, title);
+      await expect(row.getByTestId("unsent-icon")).toBeVisible();
+      const edit = row.getByTestId("task-edit-btn");
+      await edit.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "タスクの編集" });
+      const text = dialog.getByLabel("内容");
+      await text.fill("送信前");
+      const sender = another ? await context.newPage() : page;
+      const sent = waitForSuccessfulMutationResponse(sender, "tasks.create");
+      if (another) await openList(sender, listName);
+      else {
+        await page.unroute(create);
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      }
+      await sent;
+      await expect(row.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+      await expect(row).toHaveCount(1);
+      await expect(text).toHaveValue("送信前");
+      await text.fill("送信後");
+      await dialog.locator('input[type="file"]').setInputFiles({
+        name: "memo.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("memo"),
+      });
+      const file = dialog.getByText("memo.txt", { exact: true });
+      await expect(file).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await edit.press("Enter");
+      await expect(file).toHaveCount(1);
+      await restoreDraftButton(dialog).press("Enter");
+      await expect(text).toHaveValue("送信後");
+    });
+  }
+
   test("追加・編集・完了を受け付け、通信が戻ると別の端末に1件ずつ表示する", async ({
     page,
     context,
@@ -743,6 +812,45 @@ for (const storage of ["通常", "容量不足"]) {
     }
   });
 }
+
+test("別タブが未送信の記録を追加した後に書き始めた数量を戻せる", async ({
+  browser,
+}) => {
+  const { context, page } = await openCaloriesAsNewUser(browser);
+  try {
+    await addItem(page, "米", "200");
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.createRecord"),
+      (route) => route.abort(),
+    );
+    await page.locator("#calorie-record-item").fill("米");
+    await page.getByRole("button", { name: "記録を追加", exact: true }).click();
+    const row = page.getByTestId("calorie-record-row");
+    await expect(row.getByTestId("unsent-icon")).toBeVisible();
+    const edit = async () => {
+      await openRecordMenu(row);
+      await row.getByRole("menuitem", { name: "編集" }).click();
+    };
+    await edit();
+    const sender = await context.newPage();
+    await Promise.all([
+      waitForSuccessfulMutationResponse(sender, "calories.createRecord"),
+      openCalories(sender),
+    ]);
+    await expect(row.getByTestId("unsent-icon")).toHaveCount(0, SENT_TIMEOUT);
+    await expect(row).toHaveCount(1);
+    const dialog = page.getByRole("dialog", { name: "記録の編集" });
+    const quantity = dialog.locator("#calorie-record-quantity");
+    await quantity.fill("3");
+    await page.keyboard.press("Escape");
+    await edit();
+    await expect(restoreDraftButton(dialog)).toBeVisible();
+    await restoreDraftButton(dialog).press("Enter");
+    await expect(quantity).toHaveValue("3");
+  } finally {
+    await context.close();
+  }
+});
 
 test("通信できない間のカロリーの記録を、通信が戻ると別の端末に1件ずつ表示する", async ({
   browser,

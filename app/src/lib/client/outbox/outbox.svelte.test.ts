@@ -115,6 +115,8 @@ function createWorld() {
     };
     const outbox = createOutbox({
       store: {
+        lookup: (id) =>
+          live(() => resolvedIds.find(({ localId }) => localId === id)),
         add: (operation) =>
           live(() => {
             const row = { ...prepare(operation), seq: nextSeq++ };
@@ -489,6 +491,30 @@ describe("送信の開始と停止", () => {
     world.openPage(1);
     await settle();
     expect(world.server.order).toEqual(["前の利用者"]);
+  });
+
+  it("別タブで再送した更新の取り直しが失敗しても、自動で取り直す", async () => {
+    const world = createWorld();
+    const refresh = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
+    const first = world.openPage(1, { refresh });
+    await vi.advanceTimersByTimeAsync(0);
+    world.outcomes.push("lostResponse", "lostRequest");
+    await first.outbox.submit(update(7, "更新"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.outbox.entries).toHaveLength(1);
+    const other = world.openPage();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.rows.size).toBe(0);
+    await first.outbox.reload();
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(first.outbox.entries).toEqual([]);
+    expect(world.server.order).toEqual(["更新"]);
+    first.stop();
+    other.stop();
   });
 
   it("一覧を取り直せるまで、送信済みの操作を表示に残す", async () => {

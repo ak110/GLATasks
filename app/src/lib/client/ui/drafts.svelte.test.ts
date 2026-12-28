@@ -161,6 +161,26 @@ describe("書きかけの保存", () => {
     expect(reopened.text).toBe("書きかけの続き");
   });
 
+  it.each(["task", "record"])(
+    "別タブの送信通知より先に加筆して閉じた%sの書きかけを戻す",
+    async (kind) => {
+      vi.resetModules();
+      const other = await import("./drafts.svelte.ts");
+      other.setDraftUser(1);
+      const from = kind + ":-2";
+      const to = kind + ":8";
+      const form = openForm(from, "元");
+      form.write("送信前");
+      other.moveDraft(from, to);
+      form.write("送信後");
+      form.draft.close();
+      moveDraft(from, to);
+      const reopened = openForm(to, "元");
+      reopened.draft.restore();
+      expect(reopened.text).toBe("送信後");
+    },
+  );
+
   it.each(["{", '{"base":{},"value":{"old":1}}'])(
     "読めない書きかけ（%s）は使わない",
     (raw) => {

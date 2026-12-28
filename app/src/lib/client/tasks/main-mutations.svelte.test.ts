@@ -3,9 +3,21 @@ import { QueryClient } from "@tanstack/svelte-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { createMainMutations } from "./main-mutations.svelte.ts";
 import Fixture from "./main-mutations.test-fixture.svelte";
+import { refetchFull } from "#lib/client/query-refetch.ts";
+import { invalidateEventQueries } from "#lib/client/query-sync.ts";
+import type { OutboxEntry } from "#lib/client/outbox/outbox.svelte.ts";
 
 const server = vi.hoisted(() => ({
   lists: new Map<number, "active" | "archived">(),
+  entries: [] as OutboxEntry[],
+}));
+
+vi.mock("#lib/client/outbox/index.ts", () => ({
+  outbox: {
+    get entries() {
+      return server.entries;
+    },
+  },
 }));
 
 // pyfltr: allow-comment — 差分（sinceあり）は更新日時の変わったタスクだけを返すため、リストの操作の後は空になる。
@@ -58,11 +70,44 @@ vi.mock("#lib/client/trpc.ts", () => ({
 }));
 
 beforeEach(() => {
+  server.entries = [];
   server.lists = new Map([
     [1, "active"],
     [2, "active"],
     [3, "archived"],
   ]);
+});
+
+it("全件から外れた行は再送が済むまで残し、確定後は古い差分に頼らず取り除く", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(Fixture, { client, onready: () => {} });
+  const title = "リスト2のタスク";
+  await screen.findByText(title);
+  const entry: OutboxEntry = {
+    operation: {
+      kind: "task.update",
+      target: 20,
+      input: { listId: 2, text: "変更" },
+      base: { text: title, status: "active", tags: [], kind: "normal" },
+      state: "queued",
+      attempts: 0,
+      userId: 1,
+      requestId: "request",
+      createdAt: "2025-12-01T00:00:00.000Z",
+    },
+  };
+  server.entries = [entry];
+  server.lists.set(2, "archived");
+  await refetchFull(client);
+  expect(screen.getByText(title)).toBeInTheDocument();
+  entry.sentId = 20;
+  await invalidateEventQueries(client, "tasks:updated");
+  await vi.waitFor(() =>
+    expect(screen.queryByText(title)).not.toBeInTheDocument(),
+  );
+  expect(screen.getByText("リスト1のタスク")).toBeInTheDocument();
 });
 
 it.each([

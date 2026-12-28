@@ -25,8 +25,10 @@ export function createMainQueries(queryClient: QueryClient, state: MainState) {
       () => archiveListId,
       () =>
         new SvelteSet(
-          outbox.entries.flatMap(({ operation }) =>
-            operation.kind === "task.update" && operation.state !== "failed"
+          outbox.entries.flatMap(({ operation, sentId }) =>
+            operation.kind === "task.update" &&
+            operation.state !== "failed" &&
+            sentId === undefined
               ? [operation.target]
               : [],
           ),

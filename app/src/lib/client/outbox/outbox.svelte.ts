@@ -78,6 +78,8 @@ export function createOutbox(dependencies: OutboxDependencies) {
     const seen = new SvelteSet<string>();
     const list: OutboxEntry[] = [];
     for (const entry of settling) {
+      // pyfltr: allow-comment — 別タブで消えた操作は破棄された可能性もあるため、一覧の取り直しだけを行う。
+      if (entry.sentId === undefined) continue;
       seen.add(entry.operation.requestId);
       list.push(entry);
     }
@@ -111,11 +113,39 @@ export function createOutbox(dependencies: OutboxDependencies) {
   const targetOf = (operation: Operation) =>
     "target" in operation ? operation.target : operation.localId;
 
-  async function reload(): Promise<void> {
+  function resolveCreation(operation: Operation, pair: ResolvedId): void {
+    if (currentUser !== operation.userId || resolvedIds.has(pair.localId))
+      return;
+    resolvedIds.set(pair.localId, pair.id);
+    if (operation.kind === "task.create")
+      createdTasks.set(pair.id, pair.localId);
+    dependencies.onResolved?.(operation, pair);
+  }
+
+  let reloading = Promise.resolve();
+  function reload(): Promise<void> {
+    reloading = reloading.then(readStored, readStored);
+    return reloading;
+  }
+
+  async function readStored(): Promise<void> {
     const userId = currentUser;
     if (userId === undefined) return;
     const operations = await store.list(userId);
     if (currentUser !== userId) return;
+    // pyfltr: allow-comment — 別のタブで送信が済んだ追加も、仮の行を外す前に、開いている編集の保存先を切り替える。
+    const remaining = new SvelteSet(operations.map(({ seq }) => seq));
+    const removed = stored.filter(
+      (op) =>
+        !remaining.has(op.seq) &&
+        !settling.some(({ operation }) => operation.requestId === op.requestId),
+    );
+    for (const operation of removed) {
+      if (!("localId" in operation)) continue;
+      const pair = await store.lookup(operation.localId);
+      if (currentUser !== userId) return;
+      if (pair) resolveCreation(operation, pair);
+    }
     const waiting = new SvelteSet(
       stored.filter(({ state }) => state === "queued").map(({ seq }) => seq),
     );
@@ -126,6 +156,14 @@ export function createOutbox(dependencies: OutboxDependencies) {
     );
     if (rejected.length > 0)
       void dependencies.refresh(rejected).catch(() => undefined);
+    const changedElsewhere = removed.filter(({ state }) => state === "queued");
+    if (changedElsewhere.length) {
+      settling = [
+        ...settling,
+        ...changedElsewhere.map((operation) => ({ operation })),
+      ];
+      kick();
+    }
   }
 
   async function changed(): Promise<void> {
@@ -211,15 +249,9 @@ export function createOutbox(dependencies: OutboxDependencies) {
       });
       return true;
     }
-    if (operation.kind === "task.create")
-      createdTasks.set(id, operation.localId);
     const resolved =
       "localId" in operation ? { localId: operation.localId, id } : undefined;
-    if (resolved) {
-      resolvedIds.set(resolved.localId, id);
-      if (currentUser === userId)
-        dependencies.onResolved?.(operation, resolved);
-    }
+    if (resolved) resolveCreation(operation, resolved);
     if (currentUser === userId)
       settling = [...settling, { operation, sentId: id }];
     await store.complete(operation, resolved);
@@ -289,14 +321,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
 
   function settleDirect(operation: Operation, id: number): void {
     if (operation.kind === "task.create") {
-      createdTasks.set(id, operation.localId);
-      resolvedIds.set(operation.localId, id);
-      if (currentUser === operation.userId) {
-        dependencies.onResolved?.(operation, {
-          localId: operation.localId,
-          id,
-        });
-      }
+      resolveCreation(operation, { localId: operation.localId, id });
     }
     removeSending(operation.requestId);
     if (

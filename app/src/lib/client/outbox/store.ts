@@ -9,6 +9,7 @@ export type ResolvedId = { localId: number; id: number };
 export interface OutboxStore {
   add(operation: Operation): Promise<StoredOperation>;
   list(userId: number): Promise<StoredOperation[]>;
+  lookup(localId: number): Promise<ResolvedId | undefined>;
   put(operations: readonly StoredOperation[]): Promise<void>;
   remove(seqs: readonly number[]): Promise<void>;
   complete(operation: StoredOperation, resolved?: ResolvedId): Promise<void>;
@@ -116,6 +117,10 @@ export function createIndexedDbStore(): OutboxStore & {
         return { ...prepared, seq };
       }),
     list: (userId) => run("readonly", (operations) => list(operations, userId)),
+    lookup: (localId) =>
+      run("readonly", async (_, resolved) =>
+        requestResult<ResolvedId | undefined>(resolved.get(localId)),
+      ),
     put: (changed) =>
       run("readwrite", async (operations, resolved) => {
         for (const operation of changed)

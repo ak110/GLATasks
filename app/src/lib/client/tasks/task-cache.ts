@@ -91,7 +91,14 @@ export function mergeActiveTasks(
     }
   }
 
-  return { tasks: merged, serverTime: response.serverTime };
+  // pyfltr: allow-comment — 全件から外れた行を送信中だけ残した時は、差分にその行が含まれないことがある。確定後も全件で照合する。
+  const retained =
+    response.mode === "full" &&
+    merged.some(({ id }) => retainedIds?.has(id) && !responseMap.has(id));
+  return {
+    tasks: merged,
+    serverTime: retained ? undefined : response.serverTime,
+  };
 }
 
 export function sortByTaskOrder(tasks: TaskListItem[]): TaskListItem[] {
@@ -177,7 +184,8 @@ export function applyTaskUpdate(
 ): TaskListItem[] {
   const { text, status, tags, kind, moveTo, keepOrder } = input;
   const toHead =
-    text !== undefined && keepOrder !== true ? true : moveTo !== undefined;
+    (text !== undefined && !keepOrder) ||
+    (moveTo !== undefined && moveTo !== input.listId);
   const sortOrder = toHead
     ? headOfList(tasks, moveTo ?? input.listId)
     : undefined;

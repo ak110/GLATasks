@@ -51,6 +51,33 @@ const create = operation({
 });
 
 describe("overlayTasks", () => {
+  it.each([1, 2])(
+    "保存は同じリストで位置を保ち、移動先では先頭に置く（移動先=%s）",
+    (moveTo) => {
+      const { rows } = overlayTasks(
+        [
+          task,
+          { ...task, id: 2, _key: 2, sortOrder: 1000 },
+          { ...task, id: 3, _key: 3, listId: 2 },
+        ],
+        [
+          {
+            operation: operation({
+              kind: "task.update",
+              target: 2,
+              base,
+              input: { listId: 1, text: "変更", keepOrder: true, moveTo },
+            }),
+          },
+        ],
+      );
+      const saved = rows[1];
+      expect(saved.listId).toBe(moveTo);
+      if (moveTo === 1) expect(saved.sortOrder).toBe(1000);
+      else expect(saved.sortOrder).toBeLessThan(rows[2].sortOrder);
+    },
+  );
+
   it("未送信の追加と変更を順に重ね、未送信のIDを返す", () => {
     const { rows, unsentIds } = overlayTasks(
       [task],

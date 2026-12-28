@@ -7,7 +7,12 @@ import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
 // pyfltr: allow-comment — 利用者と`key`（画面と対象）ごとに分け、保存に成功した時と、書いた内容を元に戻した時に消す。
 // pyfltr: allow-comment — パスワードなどの秘密の値には使わない。
 
-type Stored = { revision?: string; base: unknown; value: unknown };
+type Stored = {
+  revision?: string;
+  base: unknown;
+  value: unknown;
+  movedFrom?: string;
+};
 export type DraftSubmission = {
   revision?: string;
   key: string | undefined;
@@ -157,10 +162,14 @@ export function dropDraft({ key, value }: DraftSubmission): void {
 
 // pyfltr: allow-comment — 未送信の項目の仮のIDが実際のIDに替わった時に、書きかけも付け替える。
 export function moveDraft(from: string, to: string): void {
+  if (aliases.has(from)) return;
   const stored = load(from);
-  remove(from);
+  const current = load(to);
+  // pyfltr: allow-comment — 別タブが先に移したままなら、通知が届くまでに仮IDへ書き足した分を反映する。実IDで新しく書いた分は残す。
+  if (stored && (!current || current.movedFrom === from)) {
+    if (save(to, { ...stored, movedFrom: from })) remove(from);
+  } else if (stored) remove(from);
   aliases.set(from, to);
-  if (stored && !load(to)) save(to, stored);
 }
 
 // pyfltr: allow-comment — ファイルは保存できないため、再読み込みするまでの間だけ持つ。
