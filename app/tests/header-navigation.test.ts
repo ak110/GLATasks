@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openPage, PAGE_NAMES } from "./helpers/page-scroll";
+import { expectReachable } from "./helpers/common";
 
 const navigationElements = [
   { testId: "header-nav-tasks", text: "タスク" },
@@ -41,18 +42,38 @@ test.describe("ヘッダーのナビゲーション", () => {
     page,
   }) => {
     const html = page.locator("html");
-    const toggle = page.getByTestId("theme-toggle");
+    const themeSelect = page.getByTestId("theme-select");
     await page.emulateMedia({ colorScheme: "dark" });
     await openPage(page, "tasks");
     await expect(html).toHaveCSS("color-scheme", "dark");
-    await toggle.click();
+    await expect(
+      page.locator("header").getByTestId("theme-select"),
+    ).toHaveCount(0);
+    await page.getByTestId("account-menu-toggle").press("Enter");
+    await page
+      .getByRole("menuitem", { name: "設定", exact: true })
+      .press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "設定", exact: true }),
+    ).toBeVisible();
+    await expectReachable(page, themeSelect);
+    await themeSelect.press("ArrowDown");
     await expect(html).toHaveCSS("color-scheme", "light");
-    await toggle.click();
+    await page.reload();
+    await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+    await expect(html).toHaveCSS("color-scheme", "light");
+    await page.setViewportSize({ width: 320, height: 740 });
+    await expectReachable(page, themeSelect);
+    await themeSelect.selectOption("dark");
     await expect(html).toHaveCSS("color-scheme", "dark");
     await page.emulateMedia({ colorScheme: "light" });
     await expect(html).toHaveCSS("color-scheme", "dark");
-    await toggle.click();
+    await themeSelect.selectOption("system");
     await expect(html).toHaveCSS("color-scheme", "light");
+    await page.getByTestId("header-nav-tasks").click();
+    await expect(page.getByTestId("search-input")).toBeVisible();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html).toHaveCSS("color-scheme", "dark");
   });
 
   test("現在の画面の項目だけをリンクにしない", async ({ page }) => {

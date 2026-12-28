@@ -148,14 +148,14 @@ test.describe("ラベルと欄など一組のものが、次の組より近く�
     }
   });
 
-  test("アカウント設定と共有", async ({ page }) => {
+  test("設定と共有", async ({ page }) => {
     await page.goto("/account/security");
     await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
     await page.getByTestId("new-password").fill("mismatch-password-1");
     await page.getByTestId("new-password-confirm").fill("mismatch-password-2");
     await page.getByTestId("password-set").click();
     await expect(page.getByTestId("new-password-error")).toBeVisible();
-    await expectGroupsReadable(page, "アカウント設定");
+    await expectGroupsReadable(page, "設定");
 
     await page.goto("/share/ingest?text=test");
     await expect(page.getByTestId("tag-editor-input")).toBeEnabled();

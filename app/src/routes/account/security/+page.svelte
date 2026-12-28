@@ -2,11 +2,11 @@
     import {
         actionAreaClass,
         cardClass,
-        emptyTextClass,
         errorTextClass,
         fieldLabelClass,
         hintTextClass,
         inputClass,
+        labelTextClass,
         nameAreaClass,
         rowCardClass,
         sectionTitleClass,
@@ -18,7 +18,9 @@
     import QueryError from "#lib/components/ui/QueryError.svelte";
     import PageBody from "#lib/components/layout/PageBody.svelte";
     import Button from "#lib/components/ui/Button.svelte";
-    import { tick } from "svelte";
+    import Icon from "#lib/components/ui/Icon.svelte";
+    import type { Theme } from "#lib/client/ui/theme.ts";
+    import { getContext, tick } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
     import { createQuery, useQueryClient } from "@tanstack/svelte-query";
     import { invalidateAll } from "$app/navigation";
@@ -46,6 +48,10 @@
     import VerificationDialog from "./VerificationDialog.svelte";
     import type { Proof } from "./verification.ts";
     let { data }: { data: PageData } = $props();
+    const theme = getContext<{
+        readonly theme: Theme;
+        changeTheme: (value: Theme) => void;
+    }>("themeContext");
     let newPassword = $state("");
     let newPasswordConfirm = $state("");
     let passwordError = $state("");
@@ -72,6 +78,8 @@
         cancel: () => void;
     }>();
     const CANCELLED = Symbol("cancelled");
+    const settingsRow =
+        "grid items-start justify-items-start gap-3 md:grid-cols-[2fr_3fr] md:gap-6";
     const dateFormat = { dateStyle: "medium", timeStyle: "short" } as const;
     const queryClient = useQueryClient();
     const passkeyOptions = $derived(passkeysOptions(data.recovery_user_id));
@@ -271,7 +279,7 @@
 </script>
 
 <svelte:head>
-    <title>アカウント設定 - GLATasks</title>
+    <title>設定 - GLATasks</title>
 </svelte:head>
 
 {#snippet passwordErrorText()}
@@ -285,9 +293,24 @@
 {/snippet}
 
 <Header page="security" isLoading={busy} />
-<PageBody title="アカウント設定">
-    <div class="max-w-3xl space-y-5">
-        <div bind:this={feedback} tabindex="-1">
+<PageBody title="設定">
+    {#snippet actions()}
+        <label class="flex items-center gap-2 {labelTextClass}">
+            <Icon name={theme.theme} size="text" />
+            テーマ
+            <select
+                class={inputClass}
+                data-testid="theme-select"
+                bind:value={() => theme.theme, theme.changeTheme}
+            >
+                <option value="system">システム</option>
+                <option value="light">ライト</option>
+                <option value="dark">ダーク</option>
+            </select>
+        </label>
+    {/snippet}
+    <div class="space-y-5">
+        <div bind:this={feedback} tabindex="-1" class="empty:hidden">
             {#if error && editingId === undefined}<p
                     role="alert"
                     class={errorTextClass}
@@ -300,7 +323,25 @@
             class="space-y-3 {cardClass}"
             aria-labelledby="passkeys-heading"
         >
-            <h2 id="passkeys-heading" class={sectionTitleClass}>パスキー</h2>
+            <div class={settingsRow}>
+                <div class="space-y-2">
+                    <h2 id="passkeys-heading" class={sectionTitleClass}>
+                        パスキー
+                    </h2>
+                    {#if !passkeys.length}<p class={hintTextClass}>
+                            登録済みのパスキーはありません
+                        </p>{/if}
+                </div>
+                <Button
+                    variant="primary"
+                    disabled={busy}
+                    bind:element={addPasskeyButton}
+                    onclick={() => run(add)}
+                    data-testid="passkey-add"
+                >
+                    パスキーを追加
+                </Button>
+            </div>
             {#if passkeysQuery.isError && passkeysQuery.data === undefined && !passkeysQuery.isFetching}
                 <QueryError
                     message="パスキーの一覧を取得できませんでした。"
@@ -316,9 +357,6 @@
                     </p>
                 </QueryError>
             {/if}
-            {#if !passkeys.length}<p class={emptyTextClass}>
-                    登録済みのパスキーはありません
-                </p>{/if}
             {#each passkeys as key (key.id)}
                 <div class="space-y-2 {rowCardClass}" data-testid="passkey-row">
                     <div class="flex items-start gap-2">
@@ -378,113 +416,121 @@
                         </p>{/if}
                 </div>
             {/each}
-            <Button
-                variant="primary"
-                disabled={busy}
-                bind:element={addPasskeyButton}
-                onclick={() => run(add)}
-                data-testid="passkey-add"
-            >
-                パスキーを追加
-            </Button>
         </section>
         <section
             class="space-y-3 {cardClass}"
             aria-labelledby="password-heading"
         >
-            <h2 id="password-heading" class={sectionTitleClass}>パスワード</h2>
-            <p data-testid="password-status">
-                {data.passwordEnabled
-                    ? "パスワードでもログインできます。"
-                    : "パスワードは設定されていません。パスキーでログインします。"}
-            </p>
-            <form
-                class="space-y-3"
-                onsubmit={(e) => {
-                    e.preventDefault();
-                    void submitPassword();
-                }}
-            >
-                <div class="space-y-1">
-                    <label class={fieldLabelClass} for="new-password">
-                        新しいパスワード
-                    </label>
-                    <input
-                        bind:this={newPasswordEl}
-                        id="new-password"
-                        type="password"
-                        class={inputClass}
-                        bind:value={newPassword}
-                        autocomplete="new-password"
-                        disabled={busy}
-                        aria-invalid={passwordErrorField === "new"
-                            ? "true"
-                            : undefined}
-                        aria-describedby={passwordErrorField === "new"
-                            ? "new-password-hint new-password-error"
-                            : "new-password-hint"}
-                        data-testid="new-password"
-                    />
-                    <p id="new-password-hint" class={hintTextClass}>
-                        {MIN_PASSWORD_LENGTH}文字以上で入力してください。
+            <div class={settingsRow}>
+                <div class="space-y-2">
+                    <h2 id="password-heading" class={sectionTitleClass}>
+                        パスワード
+                    </h2>
+                    <p data-testid="password-status">
+                        {data.passwordEnabled
+                            ? "パスワードでもログインできます。"
+                            : "パスワードは設定されていません。パスキーでログインします。"}
                     </p>
-                    {#if passwordErrorField === "new"}{@render passwordErrorText()}{/if}
                 </div>
-                <div class="space-y-1">
-                    <label class={fieldLabelClass} for="new-password-confirm">
-                        新しいパスワード（確認用）
-                    </label>
-                    <input
-                        bind:this={newPasswordConfirmEl}
-                        id="new-password-confirm"
-                        type="password"
-                        class={inputClass}
-                        bind:value={newPasswordConfirm}
-                        autocomplete="new-password"
-                        disabled={busy}
-                        aria-invalid={passwordErrorField === "confirm"
-                            ? "true"
-                            : undefined}
-                        aria-describedby={passwordErrorField === "confirm"
-                            ? "new-password-error"
-                            : undefined}
-                        data-testid="new-password-confirm"
-                    />
-                    {#if passwordErrorField === "confirm"}{@render passwordErrorText()}{/if}
-                </div>
-                <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={busy}
-                    data-testid="password-set"
+                <form
+                    class="grid w-full gap-3 lg:grid-cols-2"
+                    onsubmit={(e) => {
+                        e.preventDefault();
+                        void submitPassword();
+                    }}
                 >
-                    {data.passwordEnabled
-                        ? "パスワードを変更"
-                        : "パスワードを設定"}
-                </Button>
-            </form>
+                    <div class="space-y-1">
+                        <label class={fieldLabelClass} for="new-password">
+                            新しいパスワード
+                        </label>
+                        <input
+                            bind:this={newPasswordEl}
+                            id="new-password"
+                            type="password"
+                            class="w-full {inputClass}"
+                            bind:value={newPassword}
+                            autocomplete="new-password"
+                            disabled={busy}
+                            aria-invalid={passwordErrorField === "new"
+                                ? "true"
+                                : undefined}
+                            aria-describedby={passwordErrorField === "new"
+                                ? "new-password-hint new-password-error"
+                                : "new-password-hint"}
+                            data-testid="new-password"
+                        />
+                        <p id="new-password-hint" class={hintTextClass}>
+                            {MIN_PASSWORD_LENGTH}文字以上で入力してください。
+                        </p>
+                        {#if passwordErrorField === "new"}{@render passwordErrorText()}{/if}
+                    </div>
+                    <div class="space-y-1">
+                        <label
+                            class={fieldLabelClass}
+                            for="new-password-confirm"
+                        >
+                            新しいパスワード（確認用）
+                        </label>
+                        <input
+                            bind:this={newPasswordConfirmEl}
+                            id="new-password-confirm"
+                            type="password"
+                            class="w-full {inputClass}"
+                            bind:value={newPasswordConfirm}
+                            autocomplete="new-password"
+                            disabled={busy}
+                            aria-invalid={passwordErrorField === "confirm"
+                                ? "true"
+                                : undefined}
+                            aria-describedby={passwordErrorField === "confirm"
+                                ? "new-password-error"
+                                : undefined}
+                            data-testid="new-password-confirm"
+                        />
+                        {#if passwordErrorField === "confirm"}{@render passwordErrorText()}{/if}
+                    </div>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={busy}
+                        class="justify-self-start lg:col-span-2"
+                        data-testid="password-set"
+                    >
+                        {data.passwordEnabled
+                            ? "パスワードを変更"
+                            : "パスワードを設定"}
+                    </Button>
+                </form>
+            </div>
             {#if data.passwordEnabled}
-                <div class="space-y-3 pt-2">
+                <div class="{settingsRow} border-line border-t pt-3">
                     <p>
                         無効化すると、パスキーでのみログインできます。新しい復旧コードの保存が必要です。
                     </p>
-                    <Button
-                        variant="danger"
-                        disabled={busy || !passkeys.length}
-                        onclick={() => run(disablePassword)}
-                        data-testid="password-disable"
-                    >
-                        パスワードを無効化
-                    </Button>
-                    {#if !passkeys.length}<p class="text-base">
-                            先にパスキーを追加してください。
-                        </p>{/if}
+                    <div class="space-y-2">
+                        <Button
+                            variant="danger"
+                            disabled={busy || !passkeys.length}
+                            onclick={() => run(disablePassword)}
+                            data-testid="password-disable"
+                        >
+                            パスワードを無効化
+                        </Button>
+                        {#if !passkeys.length}<p class="text-base">
+                                先にパスキーを追加してください。
+                            </p>{/if}
+                    </div>
                 </div>
             {/if}
         </section>
-        <section class="space-y-3 {cardClass}" aria-labelledby="codes-heading">
-            <h2 id="codes-heading" class={sectionTitleClass}>復旧コード</h2>
-            <p>再発行すると、以前の復旧コードは使えなくなります。</p>
+        <section
+            class="{settingsRow} {cardClass}"
+            aria-labelledby="codes-heading"
+        >
+            <div class="space-y-2">
+                <h2 id="codes-heading" class={sectionTitleClass}>復旧コード</h2>
+                <p>再発行すると、以前の復旧コードは使えなくなります。</p>
+            </div>
             <Button
                 variant="danger"
                 disabled={busy}

@@ -338,6 +338,28 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
     await expectEmptyStateContrast(
       page.getByText("該当するタスクはありません", { exact: true }),
     );
+    const clear = page.getByRole("button", { name: "検索条件をクリア" });
+    const listHash = new URL(page.url()).hash.split("?")[0];
+    const expectCleared = async () => {
+      await expect(search).toHaveValue("");
+      await expect(showType).toHaveValue("active");
+      await expect(rows).toHaveCount(15);
+      await expect(page).toHaveURL((url) => url.hash === listHash);
+    };
+    await clear.press("Enter");
+    await expectCleared();
+    await expect(clear).toBeFocused();
+    await page.reload();
+    await expectCleared();
+    await showType.selectOption("all");
+    await clear.click();
+    await expectCleared();
+    await showType.selectOption("archived");
+    await next.click();
+    await expect(rows).toHaveCount(1);
+    await clear.click();
+    await expectCleared();
+    await showType.selectOption("archived");
     await search.fill(keyword);
     await expect(pager).toContainText("1 / 2");
     await expect(lastResult).toHaveCount(0);
@@ -361,13 +383,41 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
   }
 });
 
+test("入力直後のクリアで反映待ちの検索語も消える", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/#?show=active&q=before");
+  await expect(page).toHaveURL((url) => url.hash === "#?q=before");
+  const input = page.getByTestId("search-input");
+  await expect(input).toHaveValue("before");
+  // pyfltr: allow-comment — 入力を描画してからタイマーが動く前に、同じタスク内で解除する。
+  const immediate = await page.evaluate(async () => {
+    const field = document.querySelector<HTMLInputElement>(
+      '[data-testid="search-input"]',
+    )!;
+    field.value = "after";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await Promise.resolve();
+    const heading = document.querySelector("main h2")?.textContent;
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="search-clear"]')!
+      .click();
+    await Promise.resolve();
+    return { heading, hash: location.hash };
+  });
+  expect(immediate.heading).toContain("after");
+  expect(immediate.hash).toBe("");
+  await expect(input).toHaveValue("");
+  await page.clock.fastForward(1000);
+  await expect(page).toHaveURL((url) => !url.hash);
+});
+
 for (const title of ["タイトルあり", ""]) {
   test(`一覧と検索結果で幅を変えてメモを展開できる（${title || "タイトルなし"}）`, async ({
     page,
     browser,
   }) => {
     const keyword = uniqueTestName("折り返し");
-    const notes = keyword + "W".repeat(190);
+    const notes = keyword + "N".repeat(190);
     await setupTestLists(browser, [keyword]);
     try {
       await page.setViewportSize({ width: 1600, height: 900 });

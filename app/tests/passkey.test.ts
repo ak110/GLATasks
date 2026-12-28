@@ -362,14 +362,13 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
       path: testInfo.outputPath("security-narrow-light.png"),
       fullPage: true,
     });
-    await page.getByTestId("theme-toggle").click();
-    await page.getByTestId("theme-toggle").click();
+    await page.getByTestId("theme-select").selectOption("dark");
     await expect(page.locator("html")).toHaveClass(/dark/);
     await page.screenshot({
       path: testInfo.outputPath("security-narrow-dark.png"),
       fullPage: true,
     });
-    await page.getByTestId("theme-toggle").click();
+    await page.getByTestId("theme-select").selectOption("system");
     await page.setViewportSize({ width: 1280, height: 720 });
     await logout(page);
     // pyfltr: allow-comment — 間にタブのある「//」は別サイトのURLとして読まれるため、トップ画面へ戻す

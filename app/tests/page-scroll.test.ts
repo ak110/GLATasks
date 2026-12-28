@@ -26,9 +26,67 @@ test.describe("page scroll", () => {
     let expectedX: number | undefined;
     for (const name of PAGE_NAMES) {
       await openPage(page, name);
-      const box = await requireBoundingBox(page.getByTestId("theme-toggle"));
+      const box = await requireBoundingBox(
+        page.getByTestId("account-menu-toggle"),
+      );
       if (expectedX === undefined) expectedX = box.x;
       else expect(box.x, name).toBeCloseTo(expectedX, 1);
+    }
+  });
+
+  test("通常の本文は中央で最大1024px、設定の区画は見出しの下いっぱいに広がる", async ({
+    page,
+  }) => {
+    for (const name of ["tasks", "timers", "calories", "settings"] as const) {
+      if (name === "settings") {
+        await page.goto("/account/security");
+        await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
+      } else await openPage(page, name);
+      const area = page.getByTestId("page-scroll-area");
+      for (const width of [360, 768, 1023, 1024, 1025, 1279, 1280, 1600]) {
+        await page.setViewportSize({ width, height: 800 });
+        const box = await requireBoundingBox(area.getByTestId("page-body"));
+        const available = await area.evaluate((el) => el.clientWidth);
+        expect(box.width, name).toBe(Math.min(available, 1024));
+        expect(box.x * 2 + box.width, name).toBeCloseTo(available);
+        if (name === "tasks") continue;
+        const heading = await requireBoundingBox(
+          page.getByRole("heading", { level: 1 }),
+        );
+        const left = box.x + (width < 640 ? 12 : 16);
+        expect(heading.x, name).toBe(left);
+        if (name === "settings") {
+          const status = await requireBoundingBox(
+            page.getByTestId("password-status"),
+          );
+          const input = await requireBoundingBox(
+            page.getByTestId("new-password"),
+          );
+          if (width >= 768) {
+            expect(input.x).toBeGreaterThan(status.x + status.width);
+            const confirm = await requireBoundingBox(
+              page.getByTestId("new-password-confirm"),
+            );
+            expect(confirm.x + confirm.width).toBeGreaterThan(available / 2);
+          } else {
+            expect(input.y).toBeGreaterThan(status.y + status.height);
+          }
+        }
+        if (name === "settings" || name === "calories") {
+          const sections =
+            name === "settings"
+              ? page.locator("main section")
+              : page.locator(
+                  'section[aria-labelledby="calorie-summary-title"]',
+                );
+          await expect(sections).toHaveCount(name === "settings" ? 3 : 1);
+          for (const section of await sections.all()) {
+            const bounds = await requireBoundingBox(section);
+            expect(bounds.x, name).toBe(left);
+            expect(bounds.x + bounds.width, name).toBe(available - left);
+          }
+        }
+      }
     }
   });
 
@@ -42,50 +100,51 @@ test.describe("page scroll", () => {
     { width: 1280, height: 800 },
     { width: 320, height: 800 },
   ]) {
-    test(`同時バナーがヘッダーとタイマー追加を覆わない（幅${viewport.width}）`, async ({
-      page,
-    }) => {
-      test.setTimeout(120_000);
-      await page.clock.install();
-      await page.setViewportSize(viewport);
-      await installAiStubs(page);
-      let unhealthy = false;
-      const newVersion = "e2e-banner-layout-new-version";
-      let reportNewVersion = false;
-      await page.route("**/__data.json*", async (route) => {
-        if (!reportNewVersion) return route.continue();
-        const response = await route.fetch();
-        await route.fulfill({
-          response,
-          headers: { ...response.headers(), "x-sveltekit-version": newVersion },
+    for (const name of PAGE_NAMES) {
+      test(`同時バナーがヘッダーとタイマー追加を覆わない（${name}、幅${viewport.width}）`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.clock.install();
+        await page.setViewportSize(viewport);
+        await installAiStubs(page);
+        let unhealthy = false;
+        const newVersion = "e2e-banner-layout-new-version";
+        let reportNewVersion = false;
+        await page.route("**/__data.json*", async (route) => {
+          if (!reportNewVersion) return route.continue();
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            headers: {
+              ...response.headers(),
+              "x-sveltekit-version": newVersion,
+            },
+          });
         });
-      });
-      await page.route("**/healthcheck", (route) =>
-        route.fulfill({
-          status: unhealthy ? 503 : 200,
-          json: { status: unhealthy ? "offline" : "ok" },
-        }),
-      );
+        await page.route("**/healthcheck", (route) =>
+          route.fulfill({
+            status: unhealthy ? 503 : 200,
+            json: { status: unhealthy ? "offline" : "ok" },
+          }),
+        );
 
-      async function expectUncovered(locator: Locator) {
-        await expect(locator).toBeVisible();
-        await expect
-          .poll(() =>
-            locator.evaluate((element) => {
-              const box = element.getBoundingClientRect();
-              const hit = document.elementFromPoint(
-                box.x + box.width / 2,
-                box.y + box.height / 2,
-              );
-              return hit !== null && element.contains(hit);
-            }),
-          )
-          .toBe(true);
-      }
+        async function expectUncovered(locator: Locator) {
+          await expect(locator).toBeVisible();
+          await expect
+            .poll(() =>
+              locator.evaluate((element) => {
+                const box = element.getBoundingClientRect();
+                const hit = document.elementFromPoint(
+                  box.x + box.width / 2,
+                  box.y + box.height / 2,
+                );
+                return hit !== null && element.contains(hit);
+              }),
+            )
+            .toBe(true);
+        }
 
-      for (const name of PAGE_NAMES) {
-        unhealthy = false;
-        reportNewVersion = false;
         const otherName = name === "tasks" ? "timers" : "tasks";
         await openPage(page, otherName);
         await page.getByTestId(`header-nav-${name}`).click();
@@ -148,10 +207,7 @@ test.describe("page scroll", () => {
         const updateBox = await requireBoundingBox(update);
         const connectivityBox = await requireBoundingBox(connectivity);
         const headerBox = await requireBoundingBox(page.locator("header"));
-        const contentArea =
-          name === "tasks"
-            ? page.getByRole("main", { includeHidden: true }).locator("..")
-            : page.getByTestId("page-scroll-area");
+        const contentArea = page.getByTestId("page-scroll-area");
         const scrollBox = await requireBoundingBox(contentArea);
         expect(connectivityBox.y, name).toBeGreaterThanOrEqual(
           updateBox.y + updateBox.height,
@@ -169,7 +225,7 @@ test.describe("page scroll", () => {
           await expectUncovered(
             page.getByRole("heading", { name: "タイマー", exact: true }),
           );
-          await expectUncovered(page.getByTestId("theme-toggle"));
+          await expectUncovered(page.getByTestId("account-menu-toggle"));
           const primaryAdd = page.getByTestId("timer-add-btn");
           await expect(primaryAdd).toBeFocused();
           await page.keyboard.press("Shift+Tab");
@@ -192,7 +248,7 @@ test.describe("page scroll", () => {
             await expect(add).toBeFocused();
           }
         }
-      }
-    });
+      });
+    }
   }
 });

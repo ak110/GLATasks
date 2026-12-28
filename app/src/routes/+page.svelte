@@ -41,6 +41,7 @@
     import { overlayTasks } from "#lib/client/outbox/overlay.ts";
     import { groupSearchResultsByList } from "#lib/client/search/search-grouping.ts";
     import { collectTagCandidates, compareTagName } from "#lib/tag-sort.ts";
+    import PageBody from "#lib/components/layout/PageBody.svelte";
     import Header from "#lib/components/layout/Header.svelte";
     import ListSidebar from "#lib/components/lists/ListSidebar.svelte";
     import TaskList from "#lib/components/tasks/TaskList.svelte";
@@ -449,11 +450,10 @@
         };
     }
 
-    let listArea: HTMLElement;
-
     async function focusAfterListRemoval() {
         await restoreFocusAfterTick(
             () => {
+                const listArea = mainEl?.parentElement;
                 if (!listArea?.isConnected) return undefined;
                 return (
                     listArea.querySelector<HTMLElement>(
@@ -465,7 +465,7 @@
                 );
             },
             () =>
-                listArea?.isConnected
+                mainEl?.isConnected
                     ? mainEl?.querySelector<HTMLElement>("[data-back-to-lists]")
                     : undefined,
         );
@@ -666,6 +666,14 @@
         return page;
     }
     let searchResultNavigation = 0;
+    function clearSearch() {
+        searchResultNavigation++;
+        state.pendingResult = undefined;
+        state.searchQuery = "";
+        state.debouncedQuery = "";
+        if (state.showType !== "active") void changeShowType("active");
+    }
+
     async function goToSearchResult(listId: number, taskId?: number) {
         const navigation = ++searchResultNavigation;
         let page = 0;
@@ -720,6 +728,7 @@
     {isLoading}
     onChangeShowType={changeShowType}
     searchQuery={state.searchQuery}
+    onClearSearch={clearSearch}
     onSearchChange={(q) => (state.searchQuery = q)}
 />
 
@@ -733,11 +742,7 @@
     />
 {/snippet}
 
-<!-- eslint-disable-next-line glatasks/shared-ui -- リストとタスクを並べ、それぞれをスクロールさせるため、PageBodyの1列の本文にしない -->
-<div
-    bind:this={listArea}
-    class="mx-auto flex min-h-0 w-full flex-1 xl:max-w-285"
->
+<PageBody>
     <ListSidebar
         {lists}
         selectedListId={state.selectedListId}
@@ -873,7 +878,7 @@
             </div>
         {/if}
     </main>
-</div>
+</PageBody>
 
 <TaskEditDialog
     {lists}

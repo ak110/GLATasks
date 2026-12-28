@@ -28,9 +28,3 @@ export function applyTheme(theme: Theme): void {
     (theme === "system" && matchMedia("(prefers-color-scheme:dark)").matches);
   document.documentElement.classList.toggle("dark", isDark);
 }
-
-export function cycleTheme(current: Theme): Theme {
-  if (current === "light") return "dark";
-  if (current === "dark") return "system";
-  return "light";
-}

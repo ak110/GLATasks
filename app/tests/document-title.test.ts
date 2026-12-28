@@ -5,7 +5,7 @@ const signedInPages = [
   ["/timers", "タイマー - GLATasks"],
   ["/translate", "翻訳 - GLATasks"],
   ["/calories", "カロリー - GLATasks"],
-  ["/account/security", "アカウント設定 - GLATasks"],
+  ["/account/security", "設定 - GLATasks"],
   ["/share/ingest", "タスクを追加 - GLATasks"],
   ["/oauth/authorize", "認可リクエストエラー - GLATasks"],
   ["/no-such-page", "エラー 404 - GLATasks"],
