@@ -8,6 +8,7 @@
         hintTextClass,
     } from "#lib/components/ui/styles.ts";
     import { isSubmitKey } from "#lib/client/ui/submit-key.ts";
+    import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import Button from "#lib/components/ui/Button.svelte";
     import { createAttachmentInput } from "#lib/client/attachments/task-attachments.svelte.ts";
 
@@ -136,7 +137,7 @@
         e.preventDefault();
         if (!text.trimEnd()) return;
         // pyfltr: allow-comment — 本文だけ確定して応答を失っても、ファイルを選び直した後に同じタスクのIDを受け取る。
-        if (selectedAttachments.length && !requestId)
+        if ((selectedAttachments.length || missingFiles.length) && !requestId)
             attempt = { body, id: crypto.randomUUID() };
         const submission = draft.submission();
         const ok = await submitDraft(submission, () =>
@@ -162,6 +163,12 @@
     }
 
     function addAttachments(files: File[]) {
+        if (draft.sending) {
+            showErrorToast(
+                "追加中のタスクには、追加が終わってから編集画面で添付してください",
+            );
+            return;
+        }
         selectedAttachments = [...selectedAttachments, ...files];
         missingFiles = remainingNames(missingFiles, files);
     }
@@ -218,6 +225,7 @@
             {#if expanded}
                 <Button
                     type="submit"
+                    busy={draft.sending}
                     aria-label="タスクを追加"
                     onfocus={() => (formFocused = true)}
                     onblur={handleBlur}
@@ -254,8 +262,9 @@
                     candidates={listTagCandidates}
                 />
             </div>
-            <div
-                class="px-3 sm:px-4"
+            <fieldset
+                class="min-w-0 px-3 sm:px-4"
+                disabled={draft.sending}
                 onfocusin={() => (formFocused = true)}
                 onfocusout={handleBlur}
             >
@@ -279,7 +288,7 @@
                         ? "draft-missing-files"
                         : undefined}
                 />
-            </div>
+            </fieldset>
         {/if}
     </form>
 </div>

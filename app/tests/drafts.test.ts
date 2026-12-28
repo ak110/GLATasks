@@ -119,6 +119,55 @@ test.describe("タスクの書きかけ", () => {
     await expect(addBody(page)).toHaveValue("新しい入力");
   });
 
+  test("添付名だけを戻した追加も通信断なら欄に残り、再送すると編集から付け直せる", async ({
+    page,
+    context,
+  }) => {
+    const title = uniqueTestName("名前だけの添付");
+    const form = page.getByTestId("task-add-form");
+    const row = page.getByTestId("task-item").filter({ hasText: title });
+    const file = {
+      name: "pending.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("memo"),
+    };
+    await openWhenReady(page, "/");
+    await selectList(page, lists[0]);
+    await addBody(page).fill(title);
+    await form.locator('input[type="file"]').setInputFiles(file);
+    await page.reload();
+    await restoreDraftButton(form).click();
+    await context.setOffline(true);
+    try {
+      await addBody(page).press("Control+Enter");
+      await expect(page.getByTestId("toast-error")).toBeVisible();
+      await expect(addBody(page)).toHaveValue(title);
+      await expect(form.getByTestId("draft-missing-files")).toContainText(
+        file.name,
+      );
+    } finally {
+      await context.setOffline(false);
+    }
+    await page.reload();
+    await restoreDraftButton(form).click();
+    await addBody(page).press("Control+Enter");
+    await expect(row.getByTestId("task-missing-files")).toContainText(
+      file.name,
+    );
+    await row.getByTestId("task-edit-btn").click();
+    const editor = page.getByRole("dialog", { name: "タスクの編集" });
+    await editor.locator('input[type="file"]').setInputFiles(file);
+    await expect(row.getByTestId("task-attachment-icon")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(row).toHaveCount(1);
+    await expect(row.getByTestId("task-attachment-icon")).toHaveAttribute(
+      "title",
+      file.name,
+    );
+    await expect(row.getByTestId("task-missing-files")).toHaveCount(0);
+  });
+
   for (const lostResponse of [false, true]) {
     test(`添付の途中で再読み込みしても未送信の1件だけを編集から付け直せる（応答喪失=${lostResponse}）`, async ({
       page,
@@ -156,23 +205,20 @@ test.describe("タスクの書きかけ", () => {
       }
 
       const interrupted = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
       let sends = 0;
       const upload = (url: URL) => isTrpcUrl(url.href, "attachments.create");
       await page.route(upload, async (route) => {
         sends++;
         if (lostResponse) await route.fetch();
         else if (sends === 1) return route.continue();
+        // pyfltr: allow-comment — 応答を返さず、再読み込みでブラウザーに通信を中断させる。
         interrupted.resolve();
-        await release.promise;
-        await route.abort();
       });
       try {
         await submit();
         await interrupted.promise;
         await page.reload();
       } finally {
-        release.resolve();
         await page.unroute(upload);
       }
       await expect(row).toHaveCount(1);
