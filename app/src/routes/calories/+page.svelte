@@ -462,7 +462,7 @@
     </div>
 {/snippet}
 
-<PageBody title="カロリー計算">
+<PageBody title="カロリー">
     {@render queryStatus(
         "カロリー集計",
         summaryQuery,

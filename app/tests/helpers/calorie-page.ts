@@ -18,9 +18,7 @@ export async function openCalories(page: Page): Promise<void> {
     page.goto("/calories"),
     page.waitForResponse((response) => response.url().includes("/api/trpc")),
   ]);
-  await expect(
-    page.getByRole("heading", { name: "カロリー計算" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "カロリー" })).toBeVisible();
 }
 
 // pyfltr: allow-comment — 画面は同時に始まる取得を1つの通信にまとめる。通信ごと失敗させると、日次集計や自動記録の失敗も画面に出る。

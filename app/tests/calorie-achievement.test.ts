@@ -154,6 +154,11 @@ test.describe("calories achievement", () => {
     try {
       const remaining = page.getByTestId("calorie-achievement-remaining");
       await expect(remaining).toHaveText("今日はあと 1,615 kcal");
+      await page.setViewportSize({ width: 360, height: 800 });
+      await expect(remaining).toBeInViewport({ ratio: 1 });
+      await expect(
+        page.getByRole("button", { name: "記録を追加", exact: true }),
+      ).toBeInViewport({ ratio: 1 });
       await addItem(page, "前の週", "1500");
       await addItem(page, "直近の週", "1000");
       await bulkCreate(page, "前の週", 14, 8);

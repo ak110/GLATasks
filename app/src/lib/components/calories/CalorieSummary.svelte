@@ -3,7 +3,6 @@
         inputClass,
         labelTextClass,
         leadTextClass,
-        sectionTitleClass,
         subsectionTitleClass,
     } from "#lib/components/ui/styles.ts";
     import Button from "#lib/components/ui/Button.svelte";
@@ -77,35 +76,36 @@
 </script>
 
 <section aria-labelledby="calorie-summary-title">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="calorie-summary-title" class={sectionTitleClass}>カロリー</h2>
-        <form class="flex items-center gap-2" onsubmit={handleGoalSubmit}>
-            <label for="calorie-goal" class={labelTextClass}> 1日目標 </label>
-            <input
-                id="calorie-goal"
-                name="goalKcal"
-                required
-                type="number"
-                min="1"
-                step="1"
-                value={goalKcal}
-                data-clean-value={goalKcal}
-                class="w-24 text-right {inputClass}"
-            />
-            <span class={leadTextClass}>kcal</span>
-            <Button type="submit" variant="primary">保存</Button>
-        </form>
-    </div>
+    <h2 id="calorie-summary-title" class="sr-only">摂取量の集計</h2>
+    <form
+        class="mb-3 flex flex-wrap items-center justify-end gap-2"
+        onsubmit={handleGoalSubmit}
+    >
+        <label for="calorie-goal" class={labelTextClass}> 1日目標 </label>
+        <input
+            id="calorie-goal"
+            name="goalKcal"
+            required
+            type="number"
+            min="1"
+            step="1"
+            value={goalKcal}
+            data-clean-value={goalKcal}
+            class="w-24 text-right {inputClass}"
+        />
+        <span class={leadTextClass}>kcal</span>
+        <Button type="submit" variant="secondary">保存</Button>
+    </form>
 
     <div class="grid gap-3 md:grid-cols-2">
         {#if dailyPeriod && remaining}
             <article
-                class={`rounded-block flex items-center gap-4 border p-4 ${paceColorClass(dailyPeriod.dailyKcal)}`}
+                class={`rounded-block flex items-center gap-3 border p-3 sm:gap-4 sm:p-4 ${paceColorClass(dailyPeriod.dailyKcal)}`}
                 data-testid="calorie-summary-1"
             >
                 <svg
                     viewBox="0 0 36 36"
-                    class="size-16 shrink-0 -rotate-90"
+                    class="size-10 shrink-0 -rotate-90 sm:size-16"
                     role="img"
                     aria-label={`目標に対して${dailyPeriod.percentage.toFixed(1)}%`}
                     data-testid="calorie-summary-ring"
@@ -164,10 +164,10 @@
                 </div>
             </article>
         {/if}
-        <div class="grid content-center gap-3">
+        <div class="grid grid-cols-2 content-center gap-3 md:grid-cols-1">
             {#each averagePeriods as period (period.days)}
                 <article
-                    class={`rounded-block flex flex-wrap items-baseline justify-between gap-2 border p-4 ${averageColorClass(period.dailyKcal)}`}
+                    class={`rounded-block flex flex-wrap items-baseline justify-between gap-1 border p-2 md:gap-2 md:p-4 ${averageColorClass(period.dailyKcal)}`}
                     data-testid={`calorie-summary-${period.days}`}
                 >
                     <h3 class={subsectionTitleClass}>

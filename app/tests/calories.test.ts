@@ -60,7 +60,7 @@ test.describe("calories", () => {
         page.reload(),
       ]);
       await expect(
-        page.getByRole("heading", { name: "カロリー計算" }),
+        page.getByRole("heading", { name: "カロリー" }),
       ).toBeVisible();
       expect(allRecordRequests).toEqual([]);
       await addItem(page, itemName, "123");
@@ -150,13 +150,11 @@ test.describe("calories", () => {
     }
   });
 
-  test("ヘッダーからカロリー計算へ移動できる", async ({ page }) => {
+  test("ヘッダーからカロリーへ移動できる", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("link", { name: /カロリー/ }).click();
     await expect(page).toHaveURL(/\/calories$/);
-    await expect(
-      page.getByRole("heading", { name: "カロリー計算" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "カロリー" })).toBeVisible();
   });
 
   test("集計カードは見出しと値を1行へ収め、残りの数値だけを強調し、左右の余白を上下均等にする", async ({

@@ -81,7 +81,7 @@
     >
         {#each fields as field (field.id)}
             {#if field.errorId}
-                <div class="min-w-0">
+                <div class="min-w-0 max-sm:col-span-full">
                     <label class="sr-only" for={field.id}>{field.label}</label>
                     {@render field.input()}
                     {#if field.error}
@@ -109,7 +109,7 @@
             {/if}
         </div>
         {#if addAfter}
-            <div class="sm:col-span-4">
+            <div class="col-span-full">
                 {@render addAfter()}
             </div>
         {/if}

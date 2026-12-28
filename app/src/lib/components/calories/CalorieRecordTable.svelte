@@ -444,38 +444,12 @@
 </script>
 
 <section class={cardClass} aria-labelledby="calorie-records-title">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-            <h2 id="calorie-records-title" class={sectionTitleClass}>記録</h2>
-            <BusyIndicator
-                busy={sender.pending || loadingPeriod}
-                label={sender.pending ? "記録を保存中" : "記録を取得中"}
-            />
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <span
-                class="text-sub text-sm whitespace-nowrap"
-                data-testid="calorie-record-period"
-            >
-                {period.startDate}〜{period.endDate}
-            </span>
-            <div class="flex gap-2">
-                <Button
-                    disabled={windowOffset === MAX_CALORIE_WINDOW_OFFSET}
-                    onclick={() => onWindowChange(windowOffset + 1)}
-                    variant="secondary"
-                >
-                    前の30日
-                </Button>
-                <Button
-                    disabled={windowOffset === 0}
-                    onclick={() => onWindowChange(windowOffset - 1)}
-                    variant="secondary"
-                >
-                    次の30日
-                </Button>
-            </div>
-        </div>
+    <div class="mb-3 flex items-center gap-2">
+        <h2 id="calorie-records-title" class={sectionTitleClass}>記録</h2>
+        <BusyIndicator
+            busy={sender.pending || loadingPeriod}
+            label={sender.pending ? "記録を保存中" : "記録を取得中"}
+        />
     </div>
     <CalorieUnsavedList
         entries={sender.entries}
@@ -498,7 +472,7 @@
             required
             pattern={"[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}"}
             placeholder="yyyy/MM/dd HH:mm"
-            class="w-full {inputClass}"
+            class="w-full max-sm:col-span-full {inputClass}"
         />
     {/snippet}
     {#snippet itemInput()}
@@ -549,7 +523,7 @@
         editTitle="記録の編集"
         editError={editing?.error}
         addLabel="記録を追加"
-        addGridClass="sm:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
+        addGridClass="grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
         {addDraft}
         {editDraft}
         {describeForm}
@@ -657,6 +631,30 @@
         {/snippet}
     </CalorieEntryForm>
 
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span
+            class="text-sub text-sm whitespace-nowrap"
+            data-testid="calorie-record-period"
+        >
+            {period.startDate}〜{period.endDate}
+        </span>
+        <div class="flex gap-2">
+            <Button
+                disabled={windowOffset === MAX_CALORIE_WINDOW_OFFSET}
+                onclick={() => onWindowChange(windowOffset + 1)}
+                variant="secondary"
+            >
+                前の30日
+            </Button>
+            <Button
+                disabled={windowOffset === 0}
+                onclick={() => onWindowChange(windowOffset - 1)}
+                variant="secondary"
+            >
+                次の30日
+            </Button>
+        </div>
+    </div>
     <CalorieFilterStatus
         keywords={filterKeywords}
         onClear={onClearFilter}
