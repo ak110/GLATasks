@@ -638,7 +638,7 @@
         >
             {period.startDate}〜{period.endDate}
         </span>
-        <div class="flex gap-2">
+        <nav aria-label="記録の期間" class="flex gap-2">
             <Button
                 disabled={windowOffset === MAX_CALORIE_WINDOW_OFFSET}
                 onclick={() => onWindowChange(windowOffset + 1)}
@@ -653,7 +653,7 @@
             >
                 次の30日
             </Button>
-        </div>
+        </nav>
     </div>
     <CalorieFilterStatus
         keywords={filterKeywords}

@@ -381,7 +381,7 @@
         if (!area) return undefined;
         const control =
             findLastRecordsControl(area) ??
-            area.querySelector<HTMLElement>(RECORDS_CONTROL_SELECTOR);
+            area.querySelector<HTMLButtonElement>("nav button:enabled");
         control?.focus();
         return control ?? undefined;
     }
