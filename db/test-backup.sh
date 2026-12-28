@@ -51,7 +51,7 @@ backup() {
     make -C "$repo_root" backup \
         "DATA_DIR=$data_dir" "BACKUP_DB_CONTAINER=$source_container" \
         DB_APP_USER= DB_APP_PASSWORD= "DB_CREDENTIAL=$DB_CREDENTIAL" \
-        BACKUP_KEEP=2
+        BACKUP_KEEP=2 "$@"
 }
 
 restore_dump() {
@@ -147,6 +147,63 @@ generations=("$data_dir"/backups/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][
 [[ "${#generations[@]}" == 2 ]]
 [[ ! -e "$first_backup" ]]
 [[ -f "${generations[1]}/.mcp_clients.json" ]]
+
+(
+    echo "同じ秒に保存した2件のうち1件だけを確定します"
+    concurrent="$test_root/concurrent"
+    mkdir -p "$test_root/bin" "$concurrent"
+    cp "$restore_dir/.secret_key" "$concurrent/"
+    export PATH="$test_root/bin:$PATH"
+    export stamp=20300101_000000
+    cat >"$test_root/bin/date" <<'EOF'
+#!/usr/bin/env bash
+echo "$stamp"
+EOF
+    chmod +x "$test_root/bin/date"
+    data_dir="$concurrent" backup SKIP_DB_DUMP=1 BACKUP_KEEP=1
+    stamp=20300101_000001
+    cat >"$test_root/bin/mv" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if flock -n "$DATA_DIR/backups" true; then exit 1; fi
+exec /usr/bin/mv "$@"
+EOF
+    chmod +x "$test_root/bin/mv"
+    data_dir="$concurrent" backup >"$test_root/first.log" 2>&1 &
+    first=$!
+    data_dir="$concurrent" backup >"$test_root/second.log" 2>&1 &
+    second=$!
+    successes=0
+    if wait "$first"; then successes=$((successes + 1)); fi
+    if wait "$second"; then successes=$((successes + 1)); fi
+    cat "$test_root/first.log" "$test_root/second.log"
+    [[ "$successes" == 1 ]]
+    grep -q '同じ時刻' "$test_root/first.log" "$test_root/second.log"
+    saved="$concurrent/backups/$stamp"
+    [[ -z "$(find "$saved" -name '.incomplete.*')" ]]
+
+    echo "省略後も最後のSQLと鍵を一緒に復元できます"
+    stamp=20300101_000002
+    data_dir="$concurrent" backup SKIP_DB_DUMP=1 BACKUP_KEEP=1
+    [[ ! -e "$concurrent/backups/$stamp/glatasks.sql" ]]
+    (
+        stamp=20300101_000003
+        mkdir "$test_root/empty"
+        cat >"$test_root/empty/docker" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$1" == inspect ]]; then echo true; fi
+EOF
+        chmod +x "$test_root/empty/docker"
+        if PATH="$test_root/empty:$PATH" data_dir="$concurrent" backup BACKUP_KEEP=1; then exit 1; fi
+        [[ ! -e "$concurrent/backups/$stamp" ]]
+    )
+    restore_dump "$saved/glatasks.sql"
+    verify_restored
+    cmp "$restore_dir/.secret_key" "$saved/.secret_key"
+    stamp=20300101_000004
+    data_dir="$concurrent" backup BACKUP_KEEP=1
+    [[ ! -e "$saved" && -s "$concurrent/backups/$stamp/glatasks.sql" ]]
+)
 
 echo "ダンプ失敗で既存の完成世代を残します"
 docker exec -e "MYSQL_PWD=$DB_CREDENTIAL" "$source_container" \

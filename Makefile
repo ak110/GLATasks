@@ -122,25 +122,9 @@ logs:
 ps:
 	docker compose ps
 
-# 本番のappイメージ（slim）はcurlを持たないため、コンテナ内の確認は稼働に必須のNodeのfetchで行う。
-# signalは応答本文の受信までを2秒の上限の対象にする。
+healthcheck: export GLATASKS_IMAGE := $(GLATASKS_IMAGE)
 healthcheck:
-	@attempt=1; \
-	while [ "$$attempt" -le 30 ]; do \
-		if curl --fail --silent --show-error --max-time 2 http://localhost:3000/healthcheck 2>/dev/null; then \
-			exit 0; \
-		fi; \
-		if docker compose exec -T app node --input-type=module --eval="const res = await fetch('http://localhost:3000/healthcheck', {signal: AbortSignal.timeout(2000)}); const body = await res.text(); if (!res.ok) { console.error('HTTP ' + res.status); process.exit(1); } console.log(body);"; then \
-			exit 0; \
-		fi; \
-		if [ "$$attempt" -lt 30 ]; then \
-			echo "healthcheck: 応答待ちのため2秒後に再試行します（残り$$((30 - attempt))回）" >&2; \
-			sleep 2; \
-		fi; \
-		attempt=$$((attempt + 1)); \
-	done; \
-	echo "healthcheck: 30回試行してもappの/healthcheckが成功しませんでした。make psでappの稼働を、make logs-appで起動時のエラーを確認してください" >&2; \
-	exit 1
+	@bash deploy/healthcheck.sh
 
 start-app:
 	docker compose down app
@@ -200,6 +184,9 @@ db-studio:  # 開発用のDrizzle Studio起動（make startのあとに実行す
 
 test-backup:  # バックアップ機能の隔離復元テスト（Dockerが利用できること）
 	@DB_APP_USER= DB_APP_PASSWORD= DB_CREDENTIAL=glatasks-test bash db/test-backup.sh
+ifeq ($(GITHUB_ACTIONS),true)
+	bash deploy/test-healthcheck.sh
+endif
 
 test-e2e-slot:  # make test-e2eが実行枠を待つことの試験（一時領域の枠と偽のdockerを使い、ホストの枠とDockerには触れない）
 	bash scripts/test-run-in-slot.sh
