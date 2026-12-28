@@ -1,3 +1,4 @@
+import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
 import { and, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import type { Cookies } from "@sveltejs/kit";
@@ -32,6 +33,26 @@ import { createSessionToken, setSessionCookie } from "../session";
 
 const UNKNOWN_BROWSER_NAME = "このブラウザー";
 
+function loginAttemptName(challenge: string) {
+  return `login-${challenge}`;
+}
+
+function loginChallenge(clientDataJSON: string) {
+  // pyfltr: allow-comment — 未検証のchallengeはCookieの選択だけに使い、署名と照合する期待値はDBから取る。
+  let challenge: unknown;
+  try {
+    challenge = decodeClientDataJSON(clientDataJSON)?.challenge;
+  } catch {
+    throw new ApiError("auth_failed");
+  }
+  if (
+    typeof challenge !== "string" ||
+    !/^[A-Za-z0-9_-]{1,128}$/.test(challenge)
+  )
+    throw new ApiError("auth_failed");
+  return challenge;
+}
+
 export async function publicPasskey(
   input: z.infer<typeof PublicPasskeySchema>,
   cookies: Cookies,
@@ -39,7 +60,7 @@ export async function publicPasskey(
 ) {
   if (input.action === "beginLogin") {
     const result = await beginAuthentication();
-    setAttempt(cookies, "login", result.id);
+    setAttempt(cookies, loginAttemptName(result.options.challenge), result.id);
     return { options: result.options };
   }
   if (input.action === "beginRegister") {
@@ -71,9 +92,10 @@ export async function publicPasskey(
   }
   const result = await getDb().transaction(async (tx) => {
     if (input.action === "finishLogin") {
+      const challenge = loginChallenge(input.response.response.clientDataJSON);
       const user = await authenticate(
         tx,
-        getAttempt(cookies, "login"),
+        getAttempt(cookies, loginAttemptName(challenge)),
         input.response,
       );
       await tx

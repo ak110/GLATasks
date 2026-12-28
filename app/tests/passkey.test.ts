@@ -871,7 +871,31 @@ test("パスキー: パスワードの失敗が続いて待つ間も、パスキ
   }
 });
 
-test("パスキー: 別タブで待ち受けた後も、元のタブの入力候補からログインできる", async ({
+test("パスキー: 両方の画面で入力候補を待ち受けたまま、先に開いた画面からログインできる", async ({
+  browser,
+}) => {
+  const context = await freshContext(browser);
+  try {
+    const first = await context.newPage();
+    await installProbe(first);
+    await virtualAuthenticator(first);
+    await registerWithPasskey(first, testUserName("visible"));
+    await logout(first);
+    await waitForCandidates(first, 1);
+
+    const second = await context.newPage();
+    await installProbe(second);
+    await second.goto("/auth/login");
+    await waitForCandidates(second, 1);
+    await waitForCandidates(first, 1);
+    await probe(first, (value) => value.selectCandidate());
+    await expect(first).toHaveURL((url) => url.pathname === "/");
+  } finally {
+    await context.close();
+  }
+});
+
+test("パスキー: 非表示の別タブの開始応答が後から届いても、元のタブの入力候補からログインできる", async ({
   browser,
 }) => {
   const context = await freshContext(browser);
@@ -895,7 +919,18 @@ test("パスキー: 別タブで待ち受けた後も、元のタブの入力候
     await installProbe(second);
     await second.goto("/auth/login");
     await waitForCandidates(second, 1);
-    await second.close();
+    const release = Promise.withResolvers<void>();
+    await second.route("**/auth/passkey", async (route) => {
+      await release.promise;
+      await route.continue();
+    });
+    const pending = second.waitForRequest("**/auth/passkey");
+    await second.reload();
+    await pending;
+    await second.evaluate(() => {
+      Object.defineProperty(document, "hidden", { get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
 
     await first.evaluate(() => {
       Object.defineProperty(document, "hidden", {
@@ -905,6 +940,12 @@ test("パスキー: 別タブで待ち受けた後も、元のタブの入力候
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await waitForCandidates(first, 2);
+    const delayed = second.waitForResponse("**/auth/passkey");
+    release.resolve();
+    const response = await delayed;
+    expect(response.ok()).toBe(true);
+    await response.finished();
+    await second.close();
     await probe(first, (value) => value.selectCandidate());
     await expect(first).toHaveURL((url) => url.pathname === "/");
   } finally {
