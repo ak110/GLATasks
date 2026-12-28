@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { failClipboardWrite } from "./helpers/common";
+import { expectGroupsReadable } from "./helpers/grouping";
 import {
   expectStubbedPageReady,
   fillAndStopTyping,
@@ -310,7 +312,9 @@ test.describe("translate", () => {
       expect(state.translationInputs).toEqual(["最初の段落"]);
     });
 
-    test("段落途中の例外で受信済み訳文を保持する", async ({ page }) => {
+    test("段落途中の例外で受信済み訳文を保持し、コピー後も翻訳失敗を示す", async ({
+      page,
+    }) => {
       await openStubbedPage(page, {
         detectorAvailability: "available",
         detectorLanguages: ["ja", "en", "en"],
@@ -372,15 +376,40 @@ test.describe("translate", () => {
         page.getByTestId("translate-source-input"),
         "最初の段落\n\n途中で失敗\n\n未開始の段落",
       );
-      await expect(page.getByTestId("translate-target-output")).toHaveValue(
-        "[ja>en] 最初の段落\n\n[en>ja] 途中まで",
-        { timeout: 5000 },
-      );
-      await expect(page.getByTestId("translate-failure")).toContainText(
-        "段落翻訳失敗",
-      );
+      const partial = "[ja>en] 最初の段落\n\n[en>ja] 途中まで";
+      const output = page.getByTestId("translate-target-output");
+      const failure = page.getByTestId("translate-failure");
+      await expect(output).toHaveValue(partial, { timeout: 5000 });
+      await expect(failure).toContainText("段落翻訳失敗");
       const state = await getState(page);
       expect(state.translationInputs).toEqual(["最初の段落", "途中で失敗"]);
+
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      const copy = page.getByTestId("translate-copy-btn");
+      const result = page.getByTestId("translate-copy-status");
+      await copy.press("Enter");
+      await expect(result).toHaveText("訳文をコピーしました");
+      await expect(result).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        partial,
+      );
+      await expect(failure).toBeVisible();
+      await expect(failure).toContainText("段落翻訳失敗");
+
+      await failClipboardWrite(page);
+      await copy.click();
+      await expect(result).toHaveText("コピーできませんでした");
+      await expect(result).toBeVisible();
+      await expect(failure).toBeVisible();
+      await expect(failure).toContainText("段落翻訳失敗");
+      await expect(output).toHaveValue(partial);
+      await expectGroupsReadable(page, "途中までの訳文のコピー失敗");
+
+      await translateAutomatically(page, "hello", "[en>ja] hello");
+      await expect(failure).toHaveCount(0);
+      await expect(result).toHaveText("");
     });
 
     test("downloadingのTranslator APIは自動経路で翻訳する", async ({

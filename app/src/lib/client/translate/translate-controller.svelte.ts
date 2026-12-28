@@ -54,6 +54,8 @@ export function createTranslationController() {
   let selectedEngine = $state<TranslateEngine>(TRANSLATE_DEFAULTS.engine);
   let sourceText = $state("");
   let targetText = $state("");
+  let copyResult = $state<"success" | "failure">();
+  let copySequence = 0;
   let availableEngines = $state<TranslateEngine[]>([]);
   let availability = $state<
     "uninitialized" | "checking" | "ready" | "destroyed"
@@ -254,6 +256,7 @@ export function createTranslationController() {
   }
 
   function resetSettings(): void {
+    resetCopy();
     selectedDirection = undefined;
     directionPreparations = [];
     showStatus("");
@@ -282,6 +285,7 @@ export function createTranslationController() {
   function handleSourceInput(value: string): void {
     if (sourceText === value) return;
     sourceText = value;
+    resetCopy();
     showStatus("");
     markPendingPreparationStale();
     if (!sourceText.trim()) targetText = "";
@@ -358,6 +362,7 @@ export function createTranslationController() {
       resume?.translationUnits ?? splitTranslationUnits(request.sourceText);
     const startIndex = resume?.translationIndex ?? 0;
     let translatedText = resume?.translatedText ?? "";
+    resetCopy();
     targetText = translatedText;
     showStatus("");
 
@@ -382,6 +387,7 @@ export function createTranslationController() {
               }
               receivedChunk = true;
               translatedText += chunk;
+              resetCopy();
               targetText = translatedText;
             }
           },
@@ -531,11 +537,20 @@ export function createTranslationController() {
     }
   }
 
+  function resetCopy(): void {
+    copySequence++;
+    copyResult = undefined;
+  }
+
   async function copyTranslation(): Promise<void> {
     if (!targetText) return;
+    resetCopy();
+    const sequence = copySequence;
     const copied = await copyToClipboard(targetText);
-    showStatus(copied ? "訳文をコピーしました" : "");
-    if (!copied) showErrorToast(COPY_FAILED_MESSAGE);
+    if (sequence !== copySequence) return;
+    if (copied) copyResult = "success";
+    else if (translationFailed || work.phase !== "idle") copyResult = "failure";
+    else showErrorToast(COPY_FAILED_MESSAGE);
   }
 
   $effect(() => {
@@ -573,6 +588,7 @@ export function createTranslationController() {
 
   function scheduleTranslation(request: TranslationRequest): void {
     const sequence = ++requestSequence;
+    resetCopy();
     showStatus("");
     if (
       !request.sourceText.trim() ||
@@ -605,6 +621,7 @@ export function createTranslationController() {
   }
 
   function destroy(): void {
+    resetCopy();
     availability = "destroyed";
     availabilitySequence++;
     requestSequence++;
@@ -627,6 +644,9 @@ export function createTranslationController() {
     },
     get targetText() {
       return targetText;
+    },
+    get copyResult() {
+      return copyResult;
     },
     get availableEngines() {
       return availableEngines;
