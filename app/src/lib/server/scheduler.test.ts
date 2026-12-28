@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
+import { createSchedule } from "./api/schedules";
 import {
   createFixtureList,
   cleanupFixtures,
@@ -65,6 +66,29 @@ describeDb("processSchedules", () => {
 
   afterAll(async () => {
     await cleanupFixtures(createdUserIds);
+  });
+
+  it("毎朝9時に1回の新規登録は10時に保存すると翌朝だけ生成し、保存済みの起点は保つ", async () => {
+    const { userId, listId } = await createFixtureList();
+    createdUserIds.push(userId);
+    const rrule =
+      "DTSTART;TZID=Asia/Tokyo:20261228T090000\nRRULE:FREQ=DAILY;COUNT=1";
+    const created = new Date("2026-12-28T10:00:00+09:00");
+    const existingId = await insertSchedule({ listId, rrule, created });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(created);
+      await createSchedule(userId, { listId, title: "朝", rrule });
+    } finally {
+      vi.useRealTimers();
+    }
+    await processSchedules(new Date("2026-12-29T08:59:59+09:00"));
+    expect(await countTodoTasks(listId)).toBe(0);
+    await processSchedules(new Date("2026-12-29T09:00:00+09:00"));
+    expect(await countTodoTasks(listId)).toBe(1);
+    await processSchedules(new Date("2026-12-30T09:00:00+09:00"));
+    expect(await countTodoTasks(listId)).toBe(1);
+    expect(await getLastFired(existingId)).toBeUndefined();
   });
 
   it("フィルフォワードで未発火分が、予定のタグを付けたTODOとしてまとめて生成される", async () => {

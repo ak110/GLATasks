@@ -1,8 +1,15 @@
 import { rrulestr } from "rrule";
 import { describe, expect, it } from "vitest";
 
-import { buildRrule } from "#lib/components/schedules/recurrence-form.ts";
-import { listOccurrences, parseScheduleRule } from "./schedule-rule";
+import {
+  buildRrule,
+  defaultRecurrence,
+} from "#lib/components/schedules/recurrence-form.ts";
+import {
+  listOccurrences,
+  parseScheduleRule,
+  ruleForCreation,
+} from "./schedule-rule";
 import { CreateScheduleSchema, UpdateScheduleSchema } from "./schedule-schemas";
 
 const OFFSET_MS = 9 * 3600_000;
@@ -70,6 +77,47 @@ function* rulesFromForm() {
               start,
             );
 }
+
+describe("定期TODOの新規登録", () => {
+  it.each([
+    ["2026-12-28T08:59:59+09:00", "2026-12-28"],
+    ["2026-12-28T09:00:00+09:00", "2026-12-28"],
+    ["2026-12-28T10:00:00+09:00", "2026-12-29"],
+    ["2026-12-29T00:01:00+09:00", "2026-12-29"],
+  ])("%sに保存した毎朝9時の1回分を%sに生成する", (created, date) => {
+    const rrule = buildRrule(
+      {
+        ...defaultRecurrence(),
+        freq: "DAILY",
+        endCondition: "count",
+        count: 1,
+      },
+      { year: 2026, month: 12, day: 28 },
+    );
+    const saved = ruleForCreation(rrule, new Date(created));
+    expect(occurrences(saved, created, "2027-01-01T00:00:00Z", true)).toEqual([
+      `${date}T00:00:00.000Z`,
+    ]);
+  });
+
+  it.each([
+    ["FREQ=DAILY;INTERVAL=2", "2026-12-30", "2027-01-01"],
+    ["FREQ=WEEKLY;INTERVAL=2", "2027-01-11", "2027-01-25"],
+    ["FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE", "2026-12-30", "2027-01-11"],
+    ["FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=28", "2027-02-28", "2027-04-28"],
+    ["FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=28", "2027-12-28", "2028-12-28"],
+  ])("%sの周期と曜日を保って2回分生成する", (rule, first, second) => {
+    const created = "2026-12-28T10:00:00+09:00";
+    const saved = ruleForCreation(
+      `DTSTART;TZID=Asia/Tokyo:20261228T090000\nRRULE:${rule};COUNT=2`,
+      new Date(created),
+    );
+    expect(occurrences(saved, created, "2030-01-01T00:00:00Z", true)).toEqual([
+      `${first}T00:00:00.000Z`,
+      `${second}T00:00:00.000Z`,
+    ]);
+  });
+});
 
 describe("listOccurrences", () => {
   it("画面で作れるルールの発火時刻が、rruleで起点から数えた時刻と一致する", () => {
