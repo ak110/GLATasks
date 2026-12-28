@@ -42,12 +42,12 @@ test.describe("ヘッダーのナビゲーション", () => {
     page,
   }) => {
     const html = page.locator("html");
-    const toggle = page.getByTestId("theme-toggle");
+    const themeSelect = page.getByTestId("theme-select");
     await page.emulateMedia({ colorScheme: "dark" });
     await openPage(page, "tasks");
     await expect(html).toHaveCSS("color-scheme", "dark");
     await expect(
-      page.locator("header").getByTestId("theme-toggle"),
+      page.locator("header").getByTestId("theme-select"),
     ).toHaveCount(0);
     await page.getByTestId("account-menu-toggle").press("Enter");
     await page
@@ -56,19 +56,19 @@ test.describe("ヘッダーのナビゲーション", () => {
     await expect(
       page.getByRole("heading", { name: "設定", exact: true }),
     ).toBeVisible();
-    await expectReachable(page, toggle);
-    await toggle.press("Enter");
+    await expectReachable(page, themeSelect);
+    await themeSelect.press("ArrowDown");
     await expect(html).toHaveCSS("color-scheme", "light");
     await page.reload();
     await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
     await expect(html).toHaveCSS("color-scheme", "light");
     await page.setViewportSize({ width: 320, height: 740 });
-    await expectReachable(page, toggle);
-    await toggle.click();
+    await expectReachable(page, themeSelect);
+    await themeSelect.selectOption("dark");
     await expect(html).toHaveCSS("color-scheme", "dark");
     await page.emulateMedia({ colorScheme: "light" });
     await expect(html).toHaveCSS("color-scheme", "dark");
-    await toggle.click();
+    await themeSelect.selectOption("system");
     await expect(html).toHaveCSS("color-scheme", "light");
     await page.getByTestId("header-nav-tasks").click();
     await expect(page.getByTestId("search-input")).toBeVisible();

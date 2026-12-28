@@ -1,10 +1,5 @@
 import { describe, test, expect, beforeEach, vi } from "vitest";
-import {
-  getStoredTheme,
-  applyTheme,
-  setTheme,
-  cycleTheme,
-} from "#lib/client/ui/theme.ts";
+import { getStoredTheme, applyTheme, setTheme } from "#lib/client/ui/theme.ts";
 
 const storage = new Map<string, string>();
 const localStorageMock = {
@@ -89,14 +84,6 @@ describe("theme", () => {
       storage.set("theme", "dark");
       setTheme("system");
       expect(storage.has("theme")).toBe(false);
-    });
-  });
-
-  describe("cycleTheme", () => {
-    test("light → dark → system → light の順でトグルする", () => {
-      expect(cycleTheme("light")).toBe("dark");
-      expect(cycleTheme("dark")).toBe("system");
-      expect(cycleTheme("system")).toBe("light");
     });
   });
 });

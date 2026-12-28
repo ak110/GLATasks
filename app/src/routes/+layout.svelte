@@ -12,7 +12,6 @@
         getStoredTheme,
         setTheme,
         applyTheme,
-        cycleTheme,
         type Theme,
     } from "#lib/client/ui/theme.ts";
     import {
@@ -218,8 +217,8 @@
         };
     });
 
-    function handleChangeTheme() {
-        theme = cycleTheme(theme);
+    function handleChangeTheme(value: Theme) {
+        theme = value;
         setTheme(theme);
     }
 

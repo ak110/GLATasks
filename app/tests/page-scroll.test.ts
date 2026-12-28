@@ -43,7 +43,7 @@ test.describe("page scroll", () => {
         await expect(page.getByTestId("account-menu-toggle")).toBeEnabled();
       } else await openPage(page, name);
       const area = page.getByTestId("page-scroll-area");
-      for (const width of [360, 1023, 1024, 1025, 1279, 1280, 1600]) {
+      for (const width of [360, 768, 1023, 1024, 1025, 1279, 1280, 1600]) {
         await page.setViewportSize({ width, height: 800 });
         const box = await requireBoundingBox(area.getByTestId("page-body"));
         const available = await area.evaluate((el) => el.clientWidth);
@@ -55,6 +55,23 @@ test.describe("page scroll", () => {
         );
         const left = box.x + (width < 640 ? 12 : 16);
         expect(heading.x, name).toBe(left);
+        if (name === "settings") {
+          const status = await requireBoundingBox(
+            page.getByTestId("password-status"),
+          );
+          const input = await requireBoundingBox(
+            page.getByTestId("new-password"),
+          );
+          if (width >= 768) {
+            expect(input.x).toBeGreaterThan(status.x + status.width);
+            const confirm = await requireBoundingBox(
+              page.getByTestId("new-password-confirm"),
+            );
+            expect(confirm.x + confirm.width).toBeGreaterThan(available / 2);
+          } else {
+            expect(input.y).toBeGreaterThan(status.y + status.height);
+          }
+        }
         if (name === "settings" || name === "calories") {
           const sections =
             name === "settings"
