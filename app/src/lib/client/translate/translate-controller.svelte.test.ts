@@ -1,7 +1,13 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as clipboard from "#lib/client/ui/clipboard.ts";
 import * as client from "./translate-client.ts";
 import { createTranslationController } from "./translate-controller.svelte.ts";
+
+vi.mock("#lib/client/ui/clipboard.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof clipboard>()),
+  copyToClipboard: vi.fn(),
+}));
 
 vi.mock("./translate-client.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof client>()),
@@ -14,6 +20,7 @@ let controller: ReturnType<typeof createTranslationController>;
 let cleanup: () => void;
 const run = vi.mocked(client.runTranslation);
 const prepare = vi.mocked(client.prepareEngine);
+const copy = vi.mocked(clipboard.copyToClipboard);
 const target = {
   kind: "translator",
   sourceText: "second",
@@ -153,6 +160,36 @@ it("翻訳の通信失敗では、反映の確認を求めずに次の操作を�
   );
   expect(controller.displayedStatus).not.toContain("反映");
 });
+
+it.each(["失敗", "完了"])(
+  "途中のコピーが翻訳%sの後に終わっても、翻訳結果を示す",
+  async (end) => {
+    const result =
+      Promise.withResolvers<
+        Awaited<ReturnType<typeof client.runTranslation>>
+      >();
+    run.mockReturnValueOnce(result.promise);
+    controller.handleSourceInput("原文");
+    await debounce();
+    run.mock.calls[0]?.[5]?.("途中まで");
+    const write = Promise.withResolvers<boolean>();
+    copy.mockReturnValueOnce(write.promise);
+    const copying = controller.copyTranslation();
+    if (end === "失敗") {
+      result.reject(new Error("段落翻訳失敗"));
+      await vi.waitFor(() => expect(controller.translationFailed).toBe(true));
+    } else {
+      run.mock.calls[0]?.[5]?.("の続き");
+      result.resolve({ status: "translated" });
+      await vi.waitFor(() => expect(controller.busyLabel).toBe(""));
+    }
+    write.resolve(true);
+    await copying;
+    if (end === "失敗")
+      expect(controller.displayedStatus).toContain("段落翻訳失敗");
+    else expect(controller.displayedStatus).not.toContain("コピーしました");
+  },
+);
 
 it("同じ原文を伝える入力イベントが続いても予約を取り消さない", async () => {
   run.mockResolvedValueOnce({ status: "translated" });

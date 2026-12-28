@@ -1,11 +1,4 @@
-const URL_PATTERN =
-  /https?:\/\/[^\s<>"'`{}|\\^。、，．；：！？「」『』【】〈〉《》〔〕（）]+/g;
-
-const TRAILING_PUNCT = /[,;)]+$/;
-
-function trimTrailingPunct(url: string): string {
-  return url.replace(TRAILING_PUNCT, "");
-}
+import { textUrls } from "#lib/text-urls.ts";
 
 function escapeHtml(text: string): string {
   return text
@@ -19,10 +12,7 @@ export function linkify(text: string): string {
   const parts: string[] = [];
   let lastIndex = 0;
 
-  for (const match of text.matchAll(URL_PATTERN)) {
-    const rawUrl = match[0];
-    const url = trimTrailingPunct(rawUrl);
-    const start = match.index;
+  for (const { url, start } of textUrls(text)) {
     const end = start + url.length;
 
     if (start > lastIndex) {

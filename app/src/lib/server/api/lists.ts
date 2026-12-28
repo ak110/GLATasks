@@ -235,15 +235,18 @@ function tryMergeLists(
       sourceTasks.map((t, i) => ({ task: t, adjusted: sourceAdjusted[i]! })),
     );
 
-    for (const [i, { task, adjusted }] of merged.entries()) {
+    const mergedAt = new Date();
+    for (const [i, { task }] of merged.entries()) {
+      const sortOrder = i * 1000;
+      if (task.list_id === targetListId && task.sort_order === sortOrder) {
+        continue;
+      }
       await db
         .update(tasks)
         .set({
           list_id: targetListId,
-          sort_order: i * 1000,
-          ...(adjusted !== task.updated.getTime() && {
-            updated: new Date(adjusted),
-          }),
+          sort_order: sortOrder,
+          updated: mergedAt,
         })
         .where(eq(tasks.id, task.id));
     }

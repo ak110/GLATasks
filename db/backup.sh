@@ -13,6 +13,8 @@ keep=$((10#$BACKUP_KEEP))
 
 backup_root="$DATA_DIR/backups"
 mkdir -p -- "$backup_root"
+exec 9<"$backup_root"
+flock 9
 staging="$(mktemp -d "$backup_root/.incomplete.XXXXXXXX")"
 cleanup() {
     if [[ -n "$staging" ]]; then
@@ -49,6 +51,10 @@ else
         mariadb-dump --single-transaction --routines --triggers glatasks \
         < "$(dirname -- "${BASH_SOURCE[0]}")/client.sh" \
         > "$staging/glatasks.sql"
+    if [[ ! -s "$staging/glatasks.sql" ]]; then
+        echo "DBダンプが空です。DBの状態とmariadb-dumpの出力を確認してください" >&2
+        exit 1
+    fi
     echo "DBダンプが完了しました"
 fi
 
@@ -65,14 +71,20 @@ if [[ -e "$destination" || -L "$destination" ]]; then
     echo "同じ時刻のバックアップが既に存在します: $destination。1秒以上待ってから再実行してください" >&2
     exit 1
 fi
-mv -- "$staging" "$destination"
+mv -T -- "$staging" "$destination"
 staging=""
 echo "バックアップが完了しました: $destination"
 
+export LC_ALL=C
 shopt -s nullglob
 generations=("$backup_root"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9])
-remove_count=$((${#generations[@]} - keep))
-for ((index = 0; index < remove_count; index++)); do
-    rm -r -- "${generations[index]}"
+saved_sql=false
+for ((index = ${#generations[@]} - 1; index >= 0; index--)); do
+    dir="${generations[index]}"
+    if ((keep > 0)) && [[ "$saved_sql" == false && -s "$dir/glatasks.sql" ]]; then
+        saved_sql=true
+    elif ((index < ${#generations[@]} - keep)); then
+        rm -r -- "$dir"
+    fi
 done
-echo "古いバックアップを削除しました（保持: $BACKUP_KEEP 世代）"
+echo "バックアップを整理しました（保持設定: $BACKUP_KEEP 世代）"

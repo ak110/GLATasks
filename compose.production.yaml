@@ -12,8 +12,8 @@ services:
         - node
         - -e
         - >-
-          fetch('http://localhost:3000/healthcheck')
-          .then(r => { if (!r.ok) process.exit(1) })
+          fetch('http://localhost:3000/healthcheck', {signal: AbortSignal.timeout(2000), redirect: 'error'})
+          .then(async r => { if (r.status !== 200 || (await r.json()).status !== 'ok') process.exit(1) })
           .catch(() => process.exit(1))
       start_period: 30s
       start_interval: 1s

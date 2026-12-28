@@ -3,7 +3,7 @@ import { fail, redirect } from "@sveltejs/kit";
 import * as operations from "#lib/server/operations/index.ts";
 import { getErrorStatus, getPublicError } from "#lib/server/api-errors.ts";
 import { z } from "zod";
-import { CreateTaskSchema, TagInfoSchema } from "#lib/schemas.ts";
+import { SendTaskCreateSchema, TagInfoSchema } from "#lib/schemas.ts";
 import { buildShareInitialText } from "#lib/server/share-ingest.ts";
 import { getEnv } from "#lib/server/env.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -60,7 +60,8 @@ export const actions: Actions = {
         error: "タグとTODOの指定を確認してください。",
         input,
       });
-    const parsed = CreateTaskSchema.safeParse({
+    const parsed = SendTaskCreateSchema.safeParse({
+      requestId: data.get("request_id") ?? undefined,
       listId,
       text,
       tags,
@@ -84,6 +85,16 @@ export const actions: Actions = {
       });
     }
 
+    if (
+      parsed.data.requestId &&
+      data.get("user_id") !== String(locals.user_id)
+    ) {
+      return fail(403, {
+        error:
+          "別のユーザーでログインしています。元のユーザーでログインし直してください。",
+        input,
+      });
+    }
     try {
       await operations.tasks.create(
         { userId: locals.user_id, tabId: null },

@@ -316,7 +316,11 @@ Composeのmigrate、migrate-devとMakeは同じマイグレーションスクリ
 
 ### 履歴整合のリカバリー
 
-DBが半端な状態になった場合は`make sql`から`__drizzle_migrations`テーブルと実DB状態を整合させる。
+DDLの一部だけが反映された場合は、履歴を追加せず、[リストア](#リストア)で移行前のDBとアプリへ戻す。
+例えば0019で`auth_challenge`だけを作成した時や、0023で`client_operation`を作成して外部キーを追加する前に停止した時が該当する。
+同じ移行の再実行は作成済みの表で止まり、履歴だけを追加すると未適用の変更が残る。
+
+変更がすべて反映されて履歴だけが欠けた場合は、`make sql`から`__drizzle_migrations`テーブルと実DB状態を整合させる。
 整合手順を実行する前に必ず`make backup`を取得する。
 
 典型例として、`make start`時に`migrate-dev`が終了コード1で失敗し
@@ -344,7 +348,8 @@ CIでは失敗したケースを2回まで再試行して証拠を集め、再�
 ### 配備イメージの来歴を検証する
 
 `deploy.yaml`はGHCRにプッシュしたイメージのダイジェストにビルド来歴の証明を付けてから、そのダイジェストでアプリとマイグレーションを起動する。
-配備後はアプリの疎通と実行中のイメージがそのダイジェストに対応することを確かめる。
+配備後は対象のappコンテナー内で`/healthcheck`が直接正常応答を返したことと、同じコンテナーの稼働状態とイメージIDを確かめる。
+開発環境だけはホストの3000番ポートでも確認できる。
 リリース経由の配備では、成功した後にだけ対応するRelease本文へダイジェストと検証コマンドを追記する。
 単独で起動し、`update_release`を指定しない場合は、実行のジョブ要約でプッシュ済みのダイジェストと検証コマンドを確認できる。
 
@@ -385,14 +390,45 @@ make backup
 DBダンプと、存在する`.encrypt_key`・`.secret_key`・`.mcp_clients.json`を同じ世代へ保存する。
 MCP登録ファイルが無い場合も成功する。存在するファイルの保存に失敗した場合は、未完成の世代を残さずエラー終了する。
 何も指定しなければ直近5世代を保持する（`BACKUP_KEEP`で変更可能）。
+保持数が正で直近の世代にSQLが1件もなければ、最後の空でないSQLを含む世代も残す。
+同じ保存先へのバックアップは順番に実行し、同じ秒の世代があれば後の保存はエラーになる。
 DBコンテナが停止中の場合はエラー終了する。初回デプロイなどDBがない状態では`SKIP_DB_DUMP=1`でスキップできるが、その世代にはSQLが入らない。
 `BACKUP_DB_CONTAINER`で別のDBコンテナーを指定できる。この場合は、実行環境に用意した`DB_APP_USER`と`DB_APP_PASSWORD`を優先する。実行環境に指定がなければコンテナーの設定を使う。コマンド引数には値を渡さない。
 
+本番とステージングでDBを移行する場合は、`git pull`や配備の前に次を行う。
+ステージングでは、退避とリストアの例の`production`を`staging`に替える。
+
+自動更新を止め、実行中の配備が終わってから、コミットと稼働中のappのイメージ参照とIDを記録する。
+タグで起動している場合は、最後のコマンドでダイジェスト付きの参照も控える。
+
+```bash
+git rev-parse HEAD
+app="$(docker compose --profile production ps -q app)"
+docker inspect --format '{{.Config.Image}} {{.Image}}' "$app"
+docker image inspect --format '{{.RepoDigests}}' "$(docker inspect --format '{{.Image}}' "$app")"
+```
+
+書き込みを止め、`docker compose --profile production stop web app migrate`でDBだけを残す。
+`make sql SQL='SELECT created_at FROM __drizzle_migrations ORDER BY created_at'`で移行履歴を控え、`make backup`を実行する。
+空でないSQLを含む世代を、記録、Composeの設定、`.env`、`web/ssl`と一緒に世代整理の対象外の安全な場所にコピーする。
+
 ### リストア
+
+移行前へ戻す場合は、再配備と自動更新を止め、退避したコミットと設定を復旧先に用意する。
+`latest`は失敗した移行を含む可能性があるので、シェルの`GLATASKS_IMAGE`を解除し、`.env`で退避時のダイジェスト付き参照を指定する。
+DBを入れ替える前に`docker compose --profile production config`のappとmigrateそれぞれの`image`がこの参照と一致することを確認する（出力に資格情報を含むので保存・共有しない）。
+次の例のダイジェスト付き参照を退避時の値に替え、取得したイメージのIDが記録と一致することを確かめる。
+構成やイメージを特定できない場合はDBを入れ替えない。
+
+```bash
+docker compose --profile production pull app migrate
+docker image inspect --format '{{.Id}}' ダイジェスト付き参照
+```
 
 復旧先のリポジトリルートで、`.env`と`web/ssl`を用意する。これらはバックアップに含まれない。
 `.env`の`DATA_DIR`を復旧先の絶対パスへ設定し、次の例の`DATA_DIR`にも同じ値を指定する。
 `COMPOSE_PROFILES`には`.env`の`COMPOSE_PROFILE`と同じ値を指定する。
+開発環境では次の例の`migrate`を`migrate-dev`に替える。
 元の場所へ戻す場合は、対象DBコンテナーの`com.docker.compose.project`ラベルを確認し、そのプロジェクト名を使う。
 別の場所へ復元する場合は、未使用の`COMPOSE_PROJECT_NAME`を使う。いずれも復元から検証まで同じ名前を指定する。
 別の場所に`web`を起動する場合は、別ホストを使うか、Composeで元のサービスと重ならない公開ポートを使う。
@@ -415,13 +451,13 @@ SQLのある完成世代を選ぶ。以下の操作は復旧先の`glatasks`デ�
         expected_dir=$(realpath -m -- "$DATA_DIR/mariadb")
         test "$current_dir" = "$expected_dir" || { echo '既存DBのデータ保存先が復旧先と一致しません' >&2; exit 1; }
     fi
+    docker compose stop web app migrate
     docker compose up -d --wait db
     db_client() {
         docker compose exec -T db bash /usr/local/bin/glatasks-db-client "$1" mariadb glatasks "${@:2}"
     }
     test "$(db_client root --skip-column-names -e 'SELECT DATABASE()')" = glatasks
     test "$(db_client app --skip-column-names -e 'SELECT DATABASE()')" = glatasks
-    docker compose stop app
     db_client root -e 'DROP DATABASE glatasks; CREATE DATABASE glatasks CHARACTER SET utf8mb4'
     db_client app < "$BACKUP/glatasks.sql"
     mkdir -p "$DATA_DIR"
@@ -442,6 +478,10 @@ SQLのある完成世代を選ぶ。以下の操作は復旧先の`glatasks`デ�
 復旧後にブラウザーでタスクと添付ファイルを開いて内容を確認し、登録済みのMCPクライアントを再接続して登録情報を確認する。
 別の場所へ復元した場合は、手順の末尾に表示されたポートと復旧先のホスト名で開く。元のサービスには接続しない。
 MCP未使用の世代では`.mcp_clients.json`がなく、復旧先に以前の登録ファイルを残さない。
+
+移行前へ戻したら、appとmigrateのイメージID、移行履歴、保存済みのタスクが退避時と同じか確かめる。
+移行の失敗原因を解消したら、更新先のイメージ参照と構成に切り替えて`make deploy`で移行をやり直す。
+移行履歴と外部キーを含む変更がすべて反映されたことを確認してから、書き込みと自動更新を再開する。
 
 ## リリース手順
 

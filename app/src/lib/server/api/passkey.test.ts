@@ -698,6 +698,61 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       );
     return { jar, options: login.options };
   }
+  it("同じブラウザーの各ログイン試行を期限内に一度だけ受け付ける", async () => {
+    const f = await registered();
+    const first = await loginOptions();
+    const second = await loginOptions(first.jar);
+    const finish = (challenge: string, jar = first.jar) =>
+      publicPasskey(
+        {
+          action: "finishLogin",
+          response: f.key.authenticate(challenge, f.options.user.id),
+        },
+        jar.cookies,
+      );
+    const other = await loginOptions();
+    await expect(finish(first.options.challenge, other.jar)).rejects.toThrow(
+      "challenge_expired",
+    );
+    expect(other.jar.values.has(getSessionCookieName())).toBe(false);
+    const mismatched = cookieJar();
+    const name = `__Host-gla-login-${first.options.challenge}`;
+    mismatched.values.set(
+      name,
+      first.jar.values.get(`__Host-gla-login-${second.options.challenge}`)!,
+    );
+    await expect(finish(first.options.challenge, mismatched)).rejects.toThrow(
+      "auth_failed",
+    );
+    expect(mismatched.values.has(getSessionCookieName())).toBe(false);
+    const replay = cookieJar();
+    for (const [name, value] of first.jar.values)
+      replay.values.set(name, value);
+    await finish(first.options.challenge);
+    expect(
+      await verifySessionToken(
+        first.jar.values.get(getSessionCookieName())!,
+        getSessionGeneration,
+      ),
+    ).toBe(f.user.id);
+    await expect(finish(first.options.challenge, replay)).rejects.toThrow(
+      "challenge_expired",
+    );
+    expect(replay.values.has(getSessionCookieName())).toBe(false);
+    await finish(second.options.challenge);
+
+    const expired = await loginOptions();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 300_001);
+      await expect(
+        finish(expired.options.challenge, expired.jar),
+      ).rejects.toThrow("challenge_expired");
+      expect(expired.jar.values.has(getSessionCookieName())).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   async function signedIn(
     f: Awaited<ReturnType<typeof registered>>,
     jar = cookieJar(),

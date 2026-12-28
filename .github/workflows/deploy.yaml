@@ -158,16 +158,8 @@ jobs:
             echo "配備先でGLATASKS_IMAGEに上記の配備イメージを指定して docker compose --profile production config --images app を実行し、appとmigrateのイメージ設定を確認する。" >&2
             exit 1
           fi
-          make deploy
-          make healthcheck
-          app="$(docker compose --profile production ps -q app)"
-          running_image="$(docker inspect --format '{{.Config.Image}} {{.Image}} {{.State.Running}}' "$app")"
-          expected_id="$(docker image inspect --format '{{.Id}}' "$GLATASKS_IMAGE")"
-          if [[ "$running_image" != "$GLATASKS_IMAGE $expected_id true" ]]; then
-            printf 'appの期待値（イメージ参照、ID、稼働状態）: %s %s true\n実測値: %s\n' "$GLATASKS_IMAGE" "$expected_id" "$running_image" >&2
-            printf '配備先で docker inspect %s と docker image inspect %s を実行し、appが使うイメージIDと稼働状態を照合する。\n' "$app" "$GLATASKS_IMAGE" >&2
-            exit 1
-          fi
+          make deploy GLATASKS_IMAGE="$GLATASKS_IMAGE"
+          make healthcheck GLATASKS_IMAGE="$GLATASKS_IMAGE" COMPOSE_PROFILE=production
           docker system prune --all --volumes --force
           printf 'Deployed %s\n' "$GLATASKS_IMAGE"
           BASH
