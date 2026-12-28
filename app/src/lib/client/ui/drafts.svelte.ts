@@ -396,7 +396,8 @@ export function createDraft<T extends object>({
 
   return {
     get sending() {
-      return inFlight.has(requestId({ key: session?.key, value: current }));
+      const prefix = requestId({ key: session?.key, value: "" });
+      return [...inFlight].some((id) => id.startsWith(prefix));
     },
     get dirty() {
       return dirty;

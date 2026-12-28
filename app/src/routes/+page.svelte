@@ -24,7 +24,7 @@
     import { reconcileVisibleQueryErrorToasts } from "#lib/client/query-client.ts";
     import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
-    import { uploadTaskAttachments } from "#lib/client/attachments/pending-attachments.svelte.ts";
+    import { startTaskAttachments } from "#lib/client/attachments/pending-attachments.svelte.ts";
     import type { TaskStatus } from "#lib/schemas.ts";
     import type {
         TaskAddSubmission,
@@ -283,6 +283,8 @@
         const text = data.text.trimEnd();
         if (!text) return false;
         const listId = state.selectedListId;
+        const hasAttachments =
+            data.attachments.length > 0 || data.missingFiles.length > 0;
         try {
             const { localId, directOnly } = await createLocalId();
             const result = await createTaskMutation.mutateAsync({
@@ -292,15 +294,12 @@
                     ...(activeTasksData?.tasks ?? []).map(({ id }) => id),
                 ),
                 input: { listId, text, tags: data.tags, kind: data.kind },
-                queueable: !directOnly && !data.requestId,
+                queueable: !directOnly && !hasAttachments,
                 requestId: data.requestId,
                 draft: data.draft,
             });
-            if (
-                !result.queued &&
-                (data.attachments.length || data.missingFiles.length)
-            )
-                void uploadTaskAttachments(
+            if (hasAttachments)
+                await startTaskAttachments(
                     result.id,
                     data.attachments,
                     data.missingFiles,

@@ -1,5 +1,7 @@
 <script lang="ts">
     import { missingAttachments } from "#lib/client/attachments/pending-attachments.svelte.ts";
+    import { describeFailedOperation } from "#lib/client/ui/extract-error-message.ts";
+    import { showErrorToast } from "#lib/client/ui/toast-store.svelte.ts";
     import { hintTextClass } from "#lib/components/ui/styles.ts";
     import type { AttachmentMeta } from "#lib/types.ts";
     import type { Snippet } from "svelte";
@@ -14,7 +16,19 @@
     const hintId = $props.id();
     let missing = $state.raw<string[]>([]);
     $effect(() => {
-        missing = missingAttachments(taskId, attachments);
+        let active = true;
+        missing = [];
+        void missingAttachments(taskId, attachments).then(
+            (names) => {
+                if (active) missing = names;
+            },
+            (error) => {
+                if (active) showErrorToast(describeFailedOperation(error));
+            },
+        );
+        return () => {
+            active = false;
+        };
     });
 </script>
 

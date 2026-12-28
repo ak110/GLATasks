@@ -58,8 +58,16 @@
         tagInput,
         isTodo,
     });
-    let attempt = $state.raw<{ body: typeof body; id: string }>();
-    const requestId = $derived(attempt?.body === body ? attempt.id : undefined);
+    const input = $derived({
+        text: body.text.trimEnd(),
+        tags: withTag(body.tags, body.tagInput),
+        kind: body.isTodo ? ("todo" as const) : ("normal" as const),
+    });
+    const bodyKey = $derived(JSON.stringify(input));
+    let attempt = $state.raw<{ bodyKey: string; id: string }>();
+    const requestId = $derived(
+        attempt?.bodyKey === bodyKey ? attempt.id : undefined,
+    );
 
     function remainingNames(names: string[], files: File[]) {
         const remaining = [...names];
@@ -74,7 +82,12 @@
         key: () => draftKey,
         read: () => ({
             ...body,
-            ...(requestId && { requestId }),
+            ...(requestId && {
+                text: input.text,
+                tags: input.tags,
+                tagInput: "",
+                requestId,
+            }),
             files: [
                 ...selectedAttachments.map((file) => file.name),
                 ...missingFiles,
@@ -83,7 +96,7 @@
         apply: (value) => {
             ({ text, tags, tagInput, isTodo } = value);
             attempt = value.requestId
-                ? { body, id: value.requestId }
+                ? { bodyKey, id: value.requestId }
                 : undefined;
             selectedAttachments = keptDraftFiles(draftKey).filter((file) =>
                 value.files.includes(file.name),
@@ -135,23 +148,22 @@
 
     async function handleSubmit(e: Event) {
         e.preventDefault();
-        if (!text.trimEnd()) return;
+        if (!input.text || draft.sending) return;
         // pyfltr: allow-comment — 本文だけ確定して応答を失っても、ファイルを選び直した後に同じタスクのIDを受け取る。
         if ((selectedAttachments.length || missingFiles.length) && !requestId)
-            attempt = { body, id: crypto.randomUUID() };
+            attempt = { bodyKey, id: crypto.randomUUID() };
         const submission = draft.submission();
         const ok = await submitDraft(submission, () =>
             onSubmit({
-                text: text.trimEnd(),
-                tags: withTag(tags, tagInput),
+                ...input,
                 attachments: selectedAttachments,
                 missingFiles,
                 requestId,
-                kind: isTodo ? "todo" : "normal",
                 draft: submission,
             }),
         );
         if (!ok) return;
+        attempt = undefined;
         if (!draft.dirty) formFocused = false;
     }
 
