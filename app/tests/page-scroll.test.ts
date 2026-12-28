@@ -83,50 +83,51 @@ test.describe("page scroll", () => {
     { width: 1280, height: 800 },
     { width: 320, height: 800 },
   ]) {
-    test(`同時バナーがヘッダーとタイマー追加を覆わない（幅${viewport.width}）`, async ({
-      page,
-    }) => {
-      test.setTimeout(120_000);
-      await page.clock.install();
-      await page.setViewportSize(viewport);
-      await installAiStubs(page);
-      let unhealthy = false;
-      const newVersion = "e2e-banner-layout-new-version";
-      let reportNewVersion = false;
-      await page.route("**/__data.json*", async (route) => {
-        if (!reportNewVersion) return route.continue();
-        const response = await route.fetch();
-        await route.fulfill({
-          response,
-          headers: { ...response.headers(), "x-sveltekit-version": newVersion },
+    for (const name of PAGE_NAMES) {
+      test(`同時バナーがヘッダーとタイマー追加を覆わない（${name}、幅${viewport.width}）`, async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.clock.install();
+        await page.setViewportSize(viewport);
+        await installAiStubs(page);
+        let unhealthy = false;
+        const newVersion = "e2e-banner-layout-new-version";
+        let reportNewVersion = false;
+        await page.route("**/__data.json*", async (route) => {
+          if (!reportNewVersion) return route.continue();
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            headers: {
+              ...response.headers(),
+              "x-sveltekit-version": newVersion,
+            },
+          });
         });
-      });
-      await page.route("**/healthcheck", (route) =>
-        route.fulfill({
-          status: unhealthy ? 503 : 200,
-          json: { status: unhealthy ? "offline" : "ok" },
-        }),
-      );
+        await page.route("**/healthcheck", (route) =>
+          route.fulfill({
+            status: unhealthy ? 503 : 200,
+            json: { status: unhealthy ? "offline" : "ok" },
+          }),
+        );
 
-      async function expectUncovered(locator: Locator) {
-        await expect(locator).toBeVisible();
-        await expect
-          .poll(() =>
-            locator.evaluate((element) => {
-              const box = element.getBoundingClientRect();
-              const hit = document.elementFromPoint(
-                box.x + box.width / 2,
-                box.y + box.height / 2,
-              );
-              return hit !== null && element.contains(hit);
-            }),
-          )
-          .toBe(true);
-      }
+        async function expectUncovered(locator: Locator) {
+          await expect(locator).toBeVisible();
+          await expect
+            .poll(() =>
+              locator.evaluate((element) => {
+                const box = element.getBoundingClientRect();
+                const hit = document.elementFromPoint(
+                  box.x + box.width / 2,
+                  box.y + box.height / 2,
+                );
+                return hit !== null && element.contains(hit);
+              }),
+            )
+            .toBe(true);
+        }
 
-      for (const name of PAGE_NAMES) {
-        unhealthy = false;
-        reportNewVersion = false;
         const otherName = name === "tasks" ? "timers" : "tasks";
         await openPage(page, otherName);
         await page.getByTestId(`header-nav-${name}`).click();
@@ -230,7 +231,7 @@ test.describe("page scroll", () => {
             await expect(add).toBeFocused();
           }
         }
-      }
-    });
+      });
+    }
   }
 });
