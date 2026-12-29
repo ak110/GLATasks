@@ -17,7 +17,6 @@
         open: boolean;
         sourceList: Pick<ListInfo, "id" | "title">;
         allLists: ListInfo[];
-        taskCount: number;
         submitting?: boolean;
         onSubmit: (targetListId: number, isCurrent: () => boolean) => void;
         onClose: () => void;
@@ -28,7 +27,6 @@
         open,
         sourceList,
         allLists,
-        taskCount,
         submitting = false,
         onSubmit,
         onClose,
@@ -64,8 +62,8 @@
 </script>
 
 <Dialog {open} title="リストの統合" widthClass="max-w-md" {onClose}>
-    <p class="text-body mb-4">
-        「{sourceList.title}」の{taskCount}件のタスクを別のリストに移動し、このリストを削除します。
+    <p class="text-body mb-4 wrap-anywhere">
+        「{sourceList.title}」のすべてのタスク（アーカイブ済みを含む）と定期TODOを統合先に移動し、元のリストを削除しますか？
     </p>
 
     <div class="mb-4">

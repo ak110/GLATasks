@@ -35,7 +35,6 @@ export function createMainDialogs() {
   type MergeSource = {
     sourceListId: number;
     sourceTitle: string;
-    taskCount: number;
   };
   type MergeDialog =
     | { phase: "closed" }

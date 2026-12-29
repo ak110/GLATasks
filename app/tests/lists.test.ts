@@ -368,12 +368,14 @@ test.describe("lists", () => {
     browser,
   }) => {
     const stamp = uniqueTestName("e2e");
-    const sourceListName = `統合元_${stamp}`;
+    const mixed = `混在_${stamp}`;
+    const sourceNames = [mixed, `アーカイブ済みのみ_${stamp}`];
     const targetListName = `統合先_${stamp}`;
     const sourceTaskTitle = `統合元タスク_${stamp}`;
     const targetTaskTitle = `統合先タスク_${stamp}`;
     const addedTaskTitle = `統合後タスク_${stamp}`;
-    await setupTestLists(browser, [sourceListName, targetListName]);
+    const names = [...sourceNames, targetListName];
+    await setupTestLists(browser, names);
 
     try {
       await Promise.all([
@@ -382,33 +384,47 @@ test.describe("lists", () => {
           response.url().includes("/api/trpc"),
         ),
       ]);
-      const sourceList = page
-        .getByTestId("list-item")
-        .filter({ hasText: sourceListName });
       const targetList = page
         .getByTestId("list-item")
         .filter({ hasText: targetListName });
 
-      await sourceList.getByTestId("list-select-btn").click();
-      await addTask(page, sourceTaskTitle);
       await targetList.getByTestId("list-select-btn").click();
       await addTask(page, targetTaskTitle);
 
-      await sourceList.getByTestId("list-menu-btn").click();
-      await page.getByRole("menuitem", { name: "他のリストに統合" }).click();
-      const mergeDialog = page.getByRole("dialog", { name: "リストの統合" });
-      await mergeDialog.getByLabel("統合先リスト").selectOption({
-        label: targetListName,
-      });
-      const mergeResponsePromise = waitForSuccessfulMutationResponse(
-        page,
-        "lists.merge",
-      );
-      await mergeDialog.getByRole("button", { name: "統合" }).click();
-      await mergeResponsePromise;
-
-      await expect(sourceList).toHaveCount(0, { timeout: 15000 });
-      await expect(targetList.getByTestId("list-select-btn")).toBeFocused();
+      for (const name of sourceNames) {
+        const sourceList = page
+          .getByTestId("list-item")
+          .filter({ hasText: name });
+        await sourceList.getByTestId("list-select-btn").click();
+        const archived = await addTask(page, `過去のタスク_${name}`);
+        const checkbox = archived.getByRole("checkbox");
+        await toggleTaskAndWaitForUpdate(page, checkbox);
+        await toggleTaskAndWaitForUpdate(page, checkbox);
+        await Promise.all([
+          waitForSuccessfulMutationResponse(page, "lists.clear"),
+          page.getByTitle("完了済みタスクを非表示にする").click(),
+        ]);
+        await expect(archived).toHaveCount(0);
+        if (name === mixed) await addTask(page, sourceTaskTitle);
+        await targetList.getByTestId("list-select-btn").click();
+        await sourceList.getByTestId("list-menu-btn").click();
+        await page.getByRole("menuitem", { name: "他のリストに統合" }).click();
+        const mergeDialog = page.getByRole("dialog", { name: "リストの統合" });
+        await expect(mergeDialog).toContainText(`「${name}」`);
+        await expect(mergeDialog).toContainText(
+          /すべてのタスク.*アーカイブ済みを含む.*移動/,
+        );
+        await expect(mergeDialog).not.toContainText(/\d+件のタスク/);
+        await mergeDialog.getByLabel("統合先リスト").selectOption({
+          label: targetListName,
+        });
+        await Promise.all([
+          waitForSuccessfulMutationResponse(page, "lists.merge"),
+          mergeDialog.getByRole("button", { name: "統合" }).click(),
+        ]);
+        await expect(sourceList).toHaveCount(0, { timeout: 15000 });
+        await expect(targetList.getByTestId("list-select-btn")).toBeFocused();
+      }
       await expect(
         page.getByTestId("task-item").filter({ hasText: sourceTaskTitle }),
       ).toBeVisible({ timeout: 15000 });
@@ -423,8 +439,16 @@ test.describe("lists", () => {
       await expect(addedTask.getByTestId("task-text")).toHaveClass(
         /line-through/,
       );
+      await page.getByLabel("表示範囲").selectOption("archived");
+      for (const name of sourceNames) {
+        await expect(
+          page
+            .getByTestId("task-item")
+            .filter({ hasText: `過去のタスク_${name}` }),
+        ).toHaveAttribute("data-status", "archived");
+      }
     } finally {
-      await cleanupTestLists(browser, [sourceListName, targetListName]);
+      await cleanupTestLists(browser, names);
     }
   });
 

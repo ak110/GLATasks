@@ -5,8 +5,8 @@ it.each(["close", "reopen"] as const)(
   "送信中の %s 後に古い応答が現在のセッションを変更しない",
   (operation) => {
     const dialogs = createMainDialogs();
-    const first = { sourceListId: 1, sourceTitle: "A", taskCount: 3 };
-    const second = { sourceListId: 2, sourceTitle: "B", taskCount: 5 };
+    const first = { sourceListId: 1, sourceTitle: "A" };
+    const second = { sourceListId: 2, sourceTitle: "B" };
     expect(dialogs.beginMerge()).toBeUndefined();
     dialogs.openMergeDialog(first);
     expect(dialogs.mergeDialog).toEqual({ phase: "input", session: first });

@@ -18,7 +18,6 @@ describe("MergeListDialog", () => {
       open: true,
       sourceList: { id: 1, title: "元リスト" },
       allLists,
-      taskCount: 3,
       onSubmit,
       onClose: vi.fn(),
     });
@@ -63,7 +62,6 @@ describe("MergeListDialog", () => {
             todoCount: 0,
           },
         ],
-        taskCount: 3,
         onSubmit: vi.fn(),
         onClose: vi.fn(),
       },

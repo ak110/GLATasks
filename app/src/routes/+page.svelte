@@ -515,13 +515,9 @@
     function openMergeDialog(listId: number) {
         const list = lists.find((l) => l.id === listId);
         if (!list) return;
-        const count = taskOverlay.rows.filter(
-            (t) => t.listId === listId,
-        ).length;
         state.dialogs.openMergeDialog({
             sourceListId: listId,
             sourceTitle: list.title,
-            taskCount: count,
         });
     }
 
@@ -911,7 +907,6 @@
         open={true}
         sourceList={{ id: session.sourceListId, title: session.sourceTitle }}
         allLists={lists}
-        taskCount={session.taskCount}
         submitting={state.dialogs.mergeDialog.phase === "submitting"}
         onSubmit={submitMerge}
         onClose={state.dialogs.closeMergeDialog}
