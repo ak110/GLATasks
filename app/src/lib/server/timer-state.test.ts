@@ -43,6 +43,28 @@ it("満了後の経過分を延長秒数から差し引いて新しい実行を�
   });
 });
 
+it("秒の途中で延長と短縮を繰り返しても満了時刻がずれない", () => {
+  const start = startedAt.getTime() + 789;
+  const extended = transitionTimer(
+    { kind: "running", remainingSeconds: 120, startedAt: new Date(start) },
+    { kind: "adjust", minutes: 1 },
+    new Date(start + 900),
+  );
+  const shortened = transitionTimer(
+    extended,
+    { kind: "adjust", minutes: -1 },
+    new Date(start + 1500),
+  );
+  expect(
+    transitionTimer(shortened, { kind: "autoExpire" }, new Date(start + 119999))
+      .kind,
+  ).toBe("running");
+  expect(
+    transitionTimer(shortened, { kind: "autoExpire" }, new Date(start + 120000))
+      .kind,
+  ).toBe("expired");
+});
+
 it("0への調整は満了通知を作らず、次の時間設定で再開できる", () => {
   const stopped = transitionTimer(
     { kind: "running", remainingSeconds: 30, startedAt },

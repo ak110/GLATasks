@@ -96,13 +96,16 @@ export function transitionTimer(
     case "reset":
       return { kind: "stopped", remainingSeconds: action.seconds };
     case "adjust": {
-      const seconds = Math.max(
-        0,
-        timerRemainingSeconds(state, now) + action.minutes * 60,
-      );
-      return state.kind === "running" && seconds > 0
-        ? { kind: "running", remainingSeconds: seconds, startedAt: now }
-        : { kind: "stopped", remainingSeconds: seconds };
+      const remaining = timerRemainingSeconds(state, now);
+      const seconds = Math.max(0, remaining + action.minutes * 60);
+      if (state.kind !== "running" || seconds === 0)
+        return { kind: "stopped", remainingSeconds: seconds };
+      const elapsedSeconds = state.remainingSeconds - remaining;
+      return {
+        kind: "running",
+        remainingSeconds: seconds,
+        startedAt: new Date(state.startedAt.getTime() + elapsedSeconds * 1000),
+      };
     }
   }
 }

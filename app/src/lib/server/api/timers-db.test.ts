@@ -62,6 +62,35 @@ describeDb("タイマーAPIの状態遷移", () => {
     },
   );
 
+  it.each([true, false])(
+    "秒の途中に開始しても設定時間の1ms前は実行中（一時: %s）",
+    async (ephemeral) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const start = Date.parse("2026-01-01T00:00:00.789Z");
+      vi.setSystemTime(start);
+      const userId = await createFixtureUser();
+      userIds.push(userId);
+      await createTimer({
+        userId,
+        name: "2秒",
+        mode: "countdown",
+        baseSeconds: 2,
+        adjustMinutes: 1,
+        ringSeconds: 1,
+        ephemeral,
+      });
+      const read = async () => (await listTimers(userId)).timers[0];
+      if (!ephemeral) await startTimer(userId, (await read()).id);
+      vi.setSystemTime(start + 1999);
+      expect(await read()).toMatchObject({
+        running: true,
+        startedAt: new Date(start).toISOString(),
+      });
+      vi.setSystemTime(start + 2000);
+      expect((await read()).expired).toBe(true);
+    },
+  );
+
   it("同じ秒に再開始したら前のタブの満了要求を退ける", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-01-01T00:00:00.123Z"));
@@ -168,7 +197,7 @@ describeDb("タイマーAPIの状態遷移", () => {
       });
       const read = async () => (await listTimers(userId)).timers[0];
       const { id } = await read();
-      vi.setSystemTime(midnight + 30 * 60_000);
+      vi.setSystemTime(midnight + 30 * 60_000 + 789);
       await updateTimer(userId, id, {
         name: "変更後",
         targetMinutes,

@@ -38,6 +38,13 @@ async function getOwnedTimer(
   return rows[0];
 }
 
+function timerNow(mode: TimerInfo["mode"]) {
+  const now = new Date();
+  // pyfltr: allow-comment — アラームは目標の分までの残りを整数秒で求めるため、基点も秒境界にそろえる。
+  if (mode === "alarm") now.setUTCMilliseconds(0);
+  return now;
+}
+
 async function changeTimer(
   userId: number,
   timerId: number,
@@ -50,7 +57,7 @@ async function changeTimer(
     const timer = await getOwnedTimer(timerId, userId, db);
     await db
       .update(timers)
-      .set({ ...change(timer, new Date()), updated: new Date() })
+      .set({ ...change(timer, timerNow(timer.mode)), updated: new Date() })
       .where(eq(timers.id, timerId));
   });
 }
@@ -163,7 +170,7 @@ export async function createTimer(
   } = params;
   const isAlarm = mode === "alarm";
   const startsImmediately = isAlarm || ephemeral;
-  const now = new Date();
+  const now = timerNow(mode);
   const remainingSeconds = isAlarm
     ? calcAlarmRemainingSeconds(targetMinutes!, tzOffsetMinutes!, now.getTime())
     : baseSeconds;
