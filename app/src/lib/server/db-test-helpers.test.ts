@@ -7,7 +7,7 @@ import {
   describeDb,
 } from "./db-test-helpers";
 import { getDb } from "./db";
-import { lists, schedules, users } from "./schema";
+import { lists, schedules, tasks, users } from "./schema";
 
 async function createFixtureWithSchedule() {
   const { userId, listId } = await createFixtureList();
@@ -51,6 +51,38 @@ describeDb("fixture回収と同時更新", () => {
     await cleanupFixtures(leftovers);
   });
 
+  it("回収中のリストを定期処理が確保してタスクを追加できない", async () => {
+    const { userId, listId } = await createFixtureList();
+    const other = await createFixtureList();
+    leftovers.push(userId, other.userId);
+    let acquired: number[] = [];
+    await cleanupFixtures([userId], {
+      afterTaskIdsRead: async () => {
+        await getDb().transaction(async (tx) => {
+          const rows = await tx
+            .select({ id: lists.id })
+            .from(lists, { forceIndex: "PRIMARY" })
+            .where(inArray(lists.id, [listId, other.listId]))
+            .for("update", { skipLocked: true });
+          acquired = rows.map((row) => row.id);
+          if (acquired.includes(listId)) {
+            const now = new Date();
+            await tx.insert(tasks).values({
+              list_id: listId,
+              text: "回収中のタスク",
+              created: now,
+              updated: now,
+            });
+          }
+        });
+      },
+    });
+    expect(acquired).toEqual([other.listId]);
+    expect(
+      await getDb().select().from(lists).where(eq(lists.id, listId)),
+    ).toEqual([]);
+  });
+
   it("REPEATABLE READでは回収中の予定の更新で削除が失敗し、既定の回収は成功する", async () => {
     const before = await createFixtureWithSchedule();
     leftovers.push(before.userId);
@@ -58,7 +90,7 @@ describeDb("fixture回収と同時更新", () => {
     const snapshotIsolation = await snapshotIsolationEnabled();
     const repeatable = cleanupFixtures([before.userId], {
       isolationLevel: "repeatable read",
-      afterFirstRead: () => updateScheduleConcurrently(before.scheduleId),
+      afterTaskIdsRead: () => updateScheduleConcurrently(before.scheduleId),
     });
     if (snapshotIsolation) {
       await expect(repeatable).rejects.toMatchObject({
@@ -70,7 +102,7 @@ describeDb("fixture回収と同時更新", () => {
 
     const after = await createFixtureWithSchedule();
     await cleanupFixtures([after.userId], {
-      afterFirstRead: () => updateScheduleConcurrently(after.scheduleId),
+      afterTaskIdsRead: () => updateScheduleConcurrently(after.scheduleId),
     });
     const db = getDb();
     expect(

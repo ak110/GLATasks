@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect } from "vitest";
 
 import { getDb } from "./db";
@@ -83,7 +83,7 @@ export async function createFixtureTask(userId?: number) {
 
 export type CleanupFixturesOptions = {
   isolationLevel?: "read committed" | "repeatable read";
-  afterFirstRead?: () => Promise<void>;
+  afterTaskIdsRead?: () => Promise<void>;
 };
 
 /**
@@ -106,13 +106,22 @@ export async function cleanupFixtures(
         .select({ id: lists.id })
         .from(lists)
         .where(inArray(lists.user_id, userIds));
-      await options.afterFirstRead?.();
       const listIds = listRows.map((row) => row.id);
       if (listIds.length > 0) {
+        // pyfltr: allow-comment — タスクの列挙後にprocessSchedulesがタスクを追加すると、外部キー制約でリストを削除できない。
+        // pyfltr: allow-comment — 一括のロックでは全表走査で別の試験のリストも確保し、添付の追加とデッドロックする。
+        for (const listId of listIds) {
+          await tx
+            .select({ id: lists.id })
+            .from(lists, { forceIndex: "PRIMARY" })
+            .where(eq(lists.id, listId))
+            .for("update");
+        }
         const taskRows = await tx
           .select({ id: tasks.id })
           .from(tasks)
           .where(inArray(tasks.list_id, listIds));
+        await options.afterTaskIdsRead?.();
         const taskIds = taskRows.map((row) => row.id);
         if (taskIds.length > 0) {
           await tx
