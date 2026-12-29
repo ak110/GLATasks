@@ -40,17 +40,19 @@ vi.mock("#lib/server/api/calories-crud.ts", async (importOriginal) => {
   };
 });
 
-const summary = vi.hoisted(() => ({
-  goalKcal: 1615,
-  periods: [],
-  achievement: {
-    days: [],
-    streakDays: 0,
-    latestAverageKcal: null,
-    todayRemainingKcal: 1615,
-    weeklyChangeKcal: null,
-  },
-}));
+const summary = vi.hoisted(
+  (): Awaited<ReturnType<typeof api.getCalorieSummary>> => ({
+    goalKcal: 1615,
+    periods: [],
+    achievement: {
+      days: [],
+      streakDays: 0,
+      latestAverageKcal: null,
+      todayRemainingKcal: 1615,
+      weeklyChangeKcal: null,
+    },
+  }),
+);
 
 vi.mock("#lib/server/api/calories-summary.ts", async (importOriginal) => {
   const actual =

@@ -40,13 +40,13 @@ vi.mock("#lib/client/query-sync.ts", () => ({
   invalidateEventQueries: vi.fn(),
 }));
 
-const currentRecords = {
+const currentRecords: RouterOutputs["calories"]["records"] = {
   records: [],
   windowOffset: 0,
   period: { startDate: "2026/07/03", endDate: "2026/08/01" },
 };
 const clients: QueryClient[] = [];
-const summary = {
+const summary: RouterOutputs["calories"]["summary"] = {
   periods: [],
   goalKcal: 2000,
   achievement: {

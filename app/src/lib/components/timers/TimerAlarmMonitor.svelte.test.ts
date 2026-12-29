@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 const timer = {
   id: 1,
   name: "作業",
-  mode: "countdown" as const,
+  mode: "countdown",
   targetMinutes: null,
   baseSeconds: 2,
   adjustMinutes: 1,
@@ -30,7 +30,7 @@ const timer = {
   expired: false,
   remainingSeconds: 2,
   ringSeconds: 2,
-};
+} satisfies TimerList["timers"][number];
 const expired = {
   ...timer,
   startedAt: null,
@@ -50,7 +50,10 @@ function open(timers: (typeof timer | typeof expired)[] = [timer]) {
       },
     },
   });
-  const result = () => ({ timers, serverTime: new Date().toISOString() });
+  const result = (): TimerList => ({
+    timers,
+    serverTime: new Date().toISOString(),
+  });
   client.setQueryData(queryKeys.timers, result());
   mocks.list.mockImplementation(async () => result());
   const view = render(TimerAlarmMonitor, { client });
@@ -267,7 +270,7 @@ it("満了確認が応答待ちでも通知し、同じ開始時刻の延長を�
     await vi.advanceTimersByTimeAsync(10);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(mocks.stop).not.toHaveBeenCalled();
-    mocks.list.mockImplementation(async () => ({
+    mocks.list.mockImplementation(async (): Promise<TimerList> => ({
       timers: [expired],
       serverTime: new Date().toISOString(),
     }));
@@ -322,7 +325,7 @@ it.each([false, true])(
       if (dismiss) await fireEvent.click(screen.getByRole("button"));
       setServerOffset(-500);
       await tick();
-      mocks.list.mockImplementation(async () => ({
+      mocks.list.mockImplementation(async (): Promise<TimerList> => ({
         timers: [expired],
         serverTime: new Date().toISOString(),
       }));
@@ -380,7 +383,7 @@ it.each([
       await vi.dynamicImportSettled();
       expect(sound).toHaveBeenCalledOnce();
       expect(notify).toHaveBeenCalledExactlyOnceWith("作業 完了");
-      mocks.list.mockImplementation(async () => ({
+      mocks.list.mockImplementation(async (): Promise<TimerList> => ({
         timers: [...timers],
         serverTime: new Date().toISOString(),
       }));
@@ -426,7 +429,7 @@ it.each([false, true])(
     const second = { id: 2, name: "休憩" };
     const { client, unmount } = open([timer, { ...timer, ...second }]);
     try {
-      const result = () => ({
+      const result = (): TimerList => ({
         timers: [expired, { ...expired, ...second }],
         serverTime: new Date().toISOString(),
       });
@@ -490,7 +493,7 @@ it.each(["往路", "復路"])(
     try {
       const running = { ...timer, remainingSeconds: 30 };
       const start = Date.now();
-      mocks.list.mockImplementation(async () => {
+      mocks.list.mockImplementation(async (): Promise<TimerList> => {
         const requested = Date.now() - start;
         if (requested === 0 || requested === 25000) {
           await new Promise((resolve) =>
@@ -541,7 +544,7 @@ it("復路で満了した可能性があれば受信後すぐに確認する", a
     const delayed = Promise.withResolvers<TimerList>();
     mocks.list
       .mockReturnValueOnce(delayed.promise)
-      .mockImplementation(async () => ({
+      .mockImplementation(async (): Promise<TimerList> => ({
         timers: [expired],
         serverTime: new Date().toISOString(),
       }));
@@ -578,7 +581,7 @@ it.each(["生成失敗", "未定義"])(
     const notify = recordNotifications();
     const { client, unmount } = open();
     try {
-      mocks.list.mockImplementation(async () => ({
+      mocks.list.mockImplementation(async (): Promise<TimerList> => ({
         timers: [expired],
         serverTime: new Date().toISOString(),
       }));

@@ -50,7 +50,7 @@ const key = {
   name: "端末",
   created: "2026-01-01T00:00:00.000Z",
   lastUsed: null,
-};
+} satisfies RouterOutputs["security"]["list"]["passkeys"][number];
 let client: QueryClient;
 async function open(passkeys: (typeof key)[], authenticatedUntil: number) {
   mocks.list.mockResolvedValue({
@@ -158,7 +158,10 @@ it("復旧コードの「続ける」を連打しても、無効化を1回だけ
     Promise.withResolvers<RouterOutputs["security"]["manage"]>();
   mocks.manage.mockImplementation(({ action }) =>
     action === "prepareDisable"
-      ? Promise.resolve({ codes: ["a".repeat(32)], attemptId: "attempt" })
+      ? Promise.resolve<RouterOutputs["security"]["manage"]>({
+          codes: ["a".repeat(32)],
+          attemptId: "attempt",
+        })
       : confirmed.promise,
   );
   await fireEvent.click(screen.getByTestId("password-disable"));

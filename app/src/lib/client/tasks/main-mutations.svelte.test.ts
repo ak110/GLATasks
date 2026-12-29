@@ -8,6 +8,7 @@ import { refetchFull } from "#lib/client/query-refetch.ts";
 import { invalidateEventQueries } from "#lib/client/query-sync.ts";
 import type { OutboxEntry } from "#lib/client/outbox/outbox.svelte.ts";
 
+type ActiveTasks = RouterOutputs["tasks"]["listActive"];
 const server = vi.hoisted(() => ({
   lists: new Map<number, "active" | "archived">(),
   entries: [] as OutboxEntry[],
@@ -27,18 +28,14 @@ vi.mock("#lib/client/trpc.ts", () => ({
   trpc: {
     tasks: {
       listActive: {
-        query: async ({
-          since,
-        }: {
-          since?: string;
-        }): Promise<RouterOutputs["tasks"]["listActive"]> => ({
+        query: async ({ since }: { since?: string }): Promise<ActiveTasks> => ({
           mode: since ? "delta" : "full",
           serverTime: "2026-01-01T00:00:00.000Z",
           tasks: since
             ? []
             : [...server.lists]
                 .filter(([, status]) => status === "active")
-                .map(([listId]) => ({
+                .map(([listId]): ActiveTasks["tasks"][number] => ({
                   id: listId * 10,
                   listId,
                   title: `リスト${listId}のタスク`,

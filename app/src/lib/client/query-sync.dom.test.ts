@@ -5,6 +5,7 @@ import type { ActiveTasksCache } from "#lib/client/tasks/task-cache.ts";
 import { activeTasksOptions, listsOptions } from "./query-options.ts";
 import { subscribeHiddenQueries } from "./query-sync.ts";
 
+type ActiveTasks = RouterOutputs["tasks"]["listActive"];
 const server = vi.hoisted(() => ({
   activeLists: [] as number[],
   handlers: new Map<string, () => void>(),
@@ -15,16 +16,12 @@ vi.mock("#lib/client/trpc.ts", () => ({
   trpc: {
     tasks: {
       listActive: {
-        query: async ({
-          since,
-        }: {
-          since?: string;
-        }): Promise<RouterOutputs["tasks"]["listActive"]> => ({
+        query: async ({ since }: { since?: string }): Promise<ActiveTasks> => ({
           mode: since ? "delta" : "full",
           serverTime: "2026-01-01T00:00:00.000Z",
           tasks: since
             ? []
-            : server.activeLists.map((id) => ({
+            : server.activeLists.map((id): ActiveTasks["tasks"][number] => ({
                 id,
                 listId: id,
                 title: `task-${id}`,
@@ -42,14 +39,16 @@ vi.mock("#lib/client/trpc.ts", () => ({
     lists: {
       list: {
         query: async (): Promise<RouterOutputs["lists"]["list"]> =>
-          server.activeLists.map((id) => ({
-            id,
-            title: `list-${id}`,
-            sortOrder: id,
-            lastUpdated: "2025-12-01T00:00:00.000Z",
-            status: "active",
-            todoCount: 1,
-          })),
+          server.activeLists.map(
+            (id): RouterOutputs["lists"]["list"][number] => ({
+              id,
+              title: `list-${id}`,
+              sortOrder: id,
+              lastUpdated: "2025-12-01T00:00:00.000Z",
+              status: "active",
+              todoCount: 1,
+            }),
+          ),
       },
     },
   },

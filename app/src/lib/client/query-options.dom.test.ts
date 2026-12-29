@@ -29,22 +29,23 @@ vi.mock("#lib/client/sse/sse-subscribe.ts", () => ({
 afterEach(() => vi.restoreAllMocks());
 
 describe("クエリーの取得と同期", () => {
+  const task: RouterOutputs["tasks"]["listActive"]["tasks"][number] = {
+    id: 1,
+    listId: 1,
+    title: "残る",
+    notes: "",
+    status: "active",
+    kind: "normal",
+    tags: [],
+    sortOrder: 0,
+    updated: "2026-01-01T00:00:00.000Z",
+    attachments: [],
+  };
+  const existing = { ...task, _key: 1 };
+  const deleted = { ...existing, _key: 2, id: 2, title: "切断中に削除" };
   it("接続復旧の全件取り直しはデータを残したまま差分カーソルを外し、消えた行を除く", async () => {
     const client = new QueryClient();
-    const existing = {
-      _key: 1,
-      id: 1,
-      listId: 1,
-      title: "残る",
-      notes: "",
-      status: "active" as const,
-      kind: "normal" as const,
-      tags: [],
-      sortOrder: 0,
-      updated: "2026-01-01T00:00:00.000Z",
-      attachments: [],
-    };
-    const deleted = { ...existing, _key: 2, id: 2, title: "切断中に削除" };
+
     client.setQueryData(
       queryKeys.activeTasks,
       {
@@ -55,7 +56,7 @@ describe("クエリーの取得と同期", () => {
     );
     listActiveTasks.mockResolvedValue({
       mode: "full",
-      tasks: [existing],
+      tasks: [task],
       serverTime: "2026-01-02T00:00:00.000Z",
     });
     await refetchFull(client);
@@ -81,20 +82,7 @@ describe("クエリーの取得と同期", () => {
 
   it("進行中の差分取得に全件取り直しが割り込んでも古い差分応答で起点が戻らない", async () => {
     const client = new QueryClient();
-    const existing = {
-      _key: 1,
-      id: 1,
-      listId: 1,
-      title: "残る",
-      notes: "",
-      status: "active" as const,
-      kind: "normal" as const,
-      tags: [],
-      sortOrder: 0,
-      updated: "2026-01-01T00:00:00.000Z",
-      attachments: [],
-    };
-    const deleted = { ...existing, _key: 2, id: 2, title: "切断中に削除" };
+
     client.setQueryData(queryKeys.activeTasks, {
       tasks: [existing, deleted],
       serverTime: "2026-01-01T00:00:00.000Z",
@@ -105,7 +93,7 @@ describe("クエリーの取得と同期", () => {
       .mockReturnValueOnce(deltaGate.promise)
       .mockResolvedValueOnce({
         mode: "full",
-        tasks: [existing],
+        tasks: [task],
         serverTime: "2026-01-02T00:00:00.000Z",
       });
     const observer = new QueryObserver(client, activeTasksOptions(client));
@@ -219,7 +207,10 @@ describe("クエリーの取得と同期", () => {
 
   it("タイマー取得の往復時間の中点でサーバー時刻を補正する", async () => {
     vi.spyOn(Date, "now").mockReturnValueOnce(1000).mockReturnValueOnce(1400);
-    const result = { serverTime: new Date(2000).toISOString(), timers: [] };
+    const result: RouterOutputs["timers"]["list"] = {
+      serverTime: new Date(2000).toISOString(),
+      timers: [],
+    };
     listTimers.mockResolvedValueOnce(result);
     expect(await timersOptions().queryFn()).toBe(result);
     expect(getServerOffset()).toBe(800);

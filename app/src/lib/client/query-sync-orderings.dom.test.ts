@@ -53,27 +53,29 @@ const TARGETS: readonly Target[] = [
     name: "タスク一覧（staleTime: Infinity）",
     queryKey: queryKeys.activeTasks,
     observe: (client, fetchVersion) => {
-      listActiveTasks.mockImplementation(async () => {
-        const version = await fetchVersion();
-        return {
-          mode: "full",
-          tasks: [
-            {
-              id: 1,
-              listId: 1,
-              title: String(version),
-              notes: "",
-              status: "active",
-              kind: "normal",
-              tags: [],
-              sortOrder: 0,
-              updated: new Date(version * 1000).toISOString(),
-              attachments: [],
-            },
-          ],
-          serverTime: new Date(version * 1000).toISOString(),
-        };
-      });
+      listActiveTasks.mockImplementation(
+        async (): Promise<RouterOutputs["tasks"]["listActive"]> => {
+          const version = await fetchVersion();
+          return {
+            mode: "full",
+            tasks: [
+              {
+                id: 1,
+                listId: 1,
+                title: String(version),
+                notes: "",
+                status: "active",
+                kind: "normal",
+                tags: [],
+                sortOrder: 0,
+                updated: new Date(version * 1000).toISOString(),
+                attachments: [],
+              },
+            ],
+            serverTime: new Date(version * 1000).toISOString(),
+          };
+        },
+      );
       return new QueryObserver(client, activeTasksOptions(client));
     },
     versionOf: (data) => {
