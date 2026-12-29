@@ -75,15 +75,28 @@ export async function publicPasskey(
   }
   if (input.action === "recover") {
     const user = await recover(input.userId, input.code);
-    await setRecoveryCookie(cookies, user.id, user.session_generation);
+    await setRecoveryCookie(
+      cookies,
+      user.id,
+      user.session_generation,
+      user.codeId,
+    );
     return { recovery: true };
   }
   if (input.action === "beginRecovery") {
     const recovery = await readRecoveryCookie(cookies);
-    const [user] = await getDb()
-      .select()
+    const [row] = await getDb()
+      .select({ user: users })
       .from(users)
-      .where(eq(users.id, recovery.id));
+      .innerJoin(recoveryCodes, eq(recoveryCodes.user_id, users.id))
+      .where(
+        and(
+          eq(users.id, recovery.id),
+          eq(recoveryCodes.id, recovery.codeId),
+          isNull(recoveryCodes.used),
+        ),
+      );
+    const user = row?.user;
     if (!user || user.session_generation !== recovery.generation)
       throw new ApiError("recovery_session_expired");
     const result = await beginRegistration("recover-register", user.user, user);
@@ -132,6 +145,17 @@ export async function publicPasskey(
     const user = await lockUser(tx, recovery.id);
     if (user.session_generation !== recovery.generation)
       throw new ApiError("recovery_session_expired");
+    const [used] = await tx
+      .update(recoveryCodes)
+      .set({ used: new Date() })
+      .where(
+        and(
+          eq(recoveryCodes.id, recovery.codeId),
+          eq(recoveryCodes.user_id, user.id),
+          isNull(recoveryCodes.used),
+        ),
+      );
+    if (used.affectedRows !== 1) throw new ApiError("recovery_session_expired");
     const challenge = await consumeChallenge(
       tx,
       getAttempt(cookies, "recover-register"),
@@ -188,26 +212,21 @@ export async function publicPasskey(
 }
 
 export async function recover(userName: string, code: string) {
-  const result = await getDb().transaction(async (tx) => {
-    const [user] = await tx
-      .select()
-      .from(users)
-      .where(eq(users.user, userName))
-      .for("update");
-    if (!user) return undefined;
-    const [used] = await tx
-      .update(recoveryCodes)
-      .set({ used: new Date() })
-      .where(
-        and(
-          eq(recoveryCodes.user_id, user.id),
-          eq(recoveryCodes.digest, recoveryDigest(code)),
-          isNull(recoveryCodes.used),
-        ),
-      );
-    if (used.affectedRows !== 1) return undefined;
-    return user;
-  });
+  const [result] = await getDb()
+    .select({
+      id: users.id,
+      session_generation: users.session_generation,
+      codeId: recoveryCodes.id,
+    })
+    .from(users)
+    .innerJoin(recoveryCodes, eq(recoveryCodes.user_id, users.id))
+    .where(
+      and(
+        eq(users.user, userName),
+        eq(recoveryCodes.digest, recoveryDigest(code)),
+        isNull(recoveryCodes.used),
+      ),
+    );
   if (!result) throw new ApiError("recovery_failed");
   return result;
 }

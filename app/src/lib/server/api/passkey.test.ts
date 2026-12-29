@@ -22,7 +22,7 @@ import {
   verifySessionToken,
 } from "../session";
 import { getSessionGeneration } from "./passkey-common";
-import { readRecoveryCookie, setRecoveryCookie } from "../passkey-cookies";
+import { readRecoveryCookie } from "../passkey-cookies";
 import { loginWithPassword, registerUser } from "./auth";
 import { security } from "../operations/security";
 import { sendEvent } from "../sse";
@@ -453,18 +453,48 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       ).rejects.toThrow("auth_failed");
     }
   });
-  it("復旧コードを同時消費できず、復旧状態は登録だけを許し、完了で旧資格情報・コード・セッションを失効する", async () => {
+  it.each(["並行登録", "再発行"])(
+    "同じ復旧コードで始めた登録は先に完了した1件だけを許す: %s",
+    async (scenario) => {
+      const f = await registered();
+      const start = async () => {
+        const { cookies } = cookieJar();
+        await publicPasskey(
+          { action: "recover", userId: f.name, code: f.codes[0] },
+          cookies,
+        );
+        const { options } = await publicPasskey(
+          { action: "beginRecovery" },
+          cookies,
+        );
+        if (!options) throw new Error("登録オプションがない。");
+        const response = authenticator().register(options.challenge);
+        return () =>
+          publicPasskey({ action: "finishRecovery", response }, cookies);
+      };
+      const first = await start();
+      if (scenario === "再発行") {
+        await manageSecurity(f.user.id, f.jar.cookies, { action: "codes" });
+        await expect(first()).rejects.toThrow("recovery_session_expired");
+        return;
+      }
+      const second = await start();
+      const results = await Promise.allSettled([first(), second()]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect(
+        results.find((r) => r.status === "rejected")?.reason,
+      ).toMatchObject({ message: "recovery_session_expired" });
+    },
+  );
+  it("中断後に同じ復旧コードでやり直せ、復旧状態は登録だけを許し、完了で旧資格情報・コード・セッションを失効する", async () => {
     const f = await registered();
     const oldSession = await createSessionToken(f.user.id);
-    const results = await Promise.allSettled([
-      recover(f.name, f.codes[0]),
-      recover(f.name, f.codes[0]),
-    ]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    await expect(recover(f.name, f.codes[0])).rejects.toThrow(
-      "recovery_failed",
-    );
-    await setRecoveryCookie(f.jar.cookies, f.user.id, 0);
+    const check = {
+      action: "recover",
+      userId: f.name,
+      code: f.codes[0],
+    } as const;
+    await publicPasskey(check, f.jar.cookies);
     expect(
       await verifySessionToken(
         f.jar.values.get("__Host-gla-recovery")!,
@@ -480,6 +510,7 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
     );
     if (!start.options || !("user" in start.options))
       throw new Error("登録オプションがない。");
+    await publicPasskey(check, f.jar.cookies);
     const retry = await publicPasskey(
       { action: "beginRecovery" },
       f.jar.cookies,
@@ -503,6 +534,9 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
         .from(passkeys)
         .where(and(eq(passkeys.user_id, f.user.id), eq(passkeys.id, f.key.id))),
     ).toHaveLength(0);
+    await expect(recover(f.name, f.codes[0])).rejects.toThrow(
+      "recovery_failed",
+    );
     await expect(recover(f.name, f.codes[1])).rejects.toThrow(
       "recovery_failed",
     );
@@ -646,11 +680,9 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
         "復旧コードがない。manageSecurityのcodesの戻り値を確認する。",
       );
     const [code] = reissued.codes;
-    const recovered = await recover(google.name, code);
-    await setRecoveryCookie(
+    await publicPasskey(
+      { action: "recover", userId: google.name, code },
       google.jar.cookies,
-      recovered.id,
-      recovered.session_generation,
     );
     const start = await publicPasskey(
       { action: "beginRecovery" },
@@ -873,11 +905,9 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       }),
     ).resolves.toEqual({ success: true });
 
-    await recover(f.name, f.codes[0]);
-    await setRecoveryCookie(
+    await publicPasskey(
+      { action: "recover", userId: f.name, code: f.codes[0] },
       f.jar.cookies,
-      f.user.id,
-      f.user.session_generation,
     );
     const start = await publicPasskey(
       { action: "beginRecovery" },
@@ -1004,11 +1034,9 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       ),
     ).rejects.toThrow("auth_failed");
 
-    await recover(f.name, f.codes[0]);
-    await setRecoveryCookie(
+    await publicPasskey(
+      { action: "recover", userId: f.name, code: f.codes[0] },
       f.jar.cookies,
-      f.user.id,
-      f.user.session_generation,
     );
     const recovery = await publicPasskey(
       { action: "beginRecovery" },
