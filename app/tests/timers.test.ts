@@ -486,6 +486,33 @@ test.describe("timers", () => {
     await deleteTimerCard(page, card);
   });
 
+  test("アラームを残り時間より大きく短縮して再開しても翌日にならない", async ({
+    page,
+  }) => {
+    const name = uniqueTestName("短縮停止");
+    await page.getByTestId("timer-add-btn").click();
+    await page.getByTestId("timer-name-input").fill(name);
+    await page.getByTestId("timer-mode-alarm").click();
+    const target = await page.evaluate(() =>
+      new Date(Date.now() + 3 * 60_000).toTimeString().slice(0, 5),
+    );
+    await page.getByTestId("timer-target-time-input").fill(target);
+    await page.getByTestId("timer-adjust-input").fill("10");
+    await page.getByTestId("timer-submit-btn").click();
+    const card = page.getByTestId("timer-card").filter({ hasText: name });
+    try {
+      await card.getByTestId("timer-minus-btn").press("Enter");
+      await expect(card.getByTestId("timer-start-btn")).toBeEnabled();
+      await expect(card.getByTestId("timer-target-display")).toHaveText(target);
+      await card.getByTestId("timer-start-btn").press("Enter");
+      await expect(card.getByTestId("timer-display")).toHaveText(
+        /^00:0[0-3]:\d{2}$/,
+      );
+    } finally {
+      await deleteTimerCard(page, card);
+    }
+  });
+
   test("アラームモードのリセットで再計算される", async ({ page }) => {
     const timerName = `アラームReset_${uniqueTestName("e2e")}`;
 

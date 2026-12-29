@@ -259,6 +259,9 @@ describe("MCPツール", () => {
       const descriptions = new Map(
         tools.map((tool) => [tool.name, tool.description ?? ""]),
       );
+      expect(descriptions.get("timers.adjust")).toContain(
+        "元の目標時刻を保って停止",
+      );
       for (const group of SIBLING_GROUPS) {
         for (const name of group) {
           for (const sibling of group.filter((other) => other !== name)) {

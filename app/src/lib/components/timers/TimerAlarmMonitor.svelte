@@ -11,6 +11,7 @@
 
     import { createQuery, useQueryClient } from "@tanstack/svelte-query";
     import { trpc } from "#lib/client/trpc.ts";
+    import { startLoopBeep, stopLoopBeep } from "#lib/client/timers/beep.ts";
     import {
         getServerOffset,
         onOffsetChange,
@@ -27,9 +28,14 @@
         runNumber: TimerInfo["runNumber"];
         timerName: TimerInfo["name"];
         startedAt: string | null;
+        remainingSeconds: number;
     } & (
         | { kind: "reserved"; timeout: ReturnType<typeof setTimeout> }
-        | { kind: "checking"; serverTime: string }
+        | {
+              kind: "checking";
+              serverTime: string;
+              timeout: ReturnType<typeof setTimeout>;
+          }
         | { kind: "notifying" }
         | { kind: "dismissed" }
     );
@@ -47,7 +53,7 @@
     }
 
     function replaceRun(run: AlarmRun, next?: AlarmRun) {
-        if (run.kind === "reserved") clearTimeout(run.timeout);
+        if ("timeout" in run) clearTimeout(run.timeout);
         runs = runs.flatMap((current) =>
             current === run ? (next ? [next] : []) : [current],
         );
@@ -56,8 +62,8 @@
     onDestroy(() => {
         disposed = true;
         for (const run of runs) {
-            if (run.kind === "reserved") clearTimeout(run.timeout);
-            stopLoopBeepFor(run.timerId);
+            if ("timeout" in run) clearTimeout(run.timeout);
+            stopLoopBeep(run.timerId);
         }
         runs = [];
     });
@@ -128,22 +134,10 @@
         }
     });
 
-    function stopLoopBeepFor(timerId: number) {
-        void import("#lib/client/timers/beep.ts").then((m) => {
-            if (
-                !runs.some(
-                    (run) =>
-                        run.timerId === timerId && run.kind === "notifying",
-                )
-            )
-                m.stopLoopBeep(timerId);
-        });
-    }
-
     function dismissAlarm(run: AlarmRun) {
         if (!isCurrent(run)) return;
         replaceRun(run, { ...run, kind: "dismissed" });
-        stopLoopBeepFor(run.timerId);
+        stopLoopBeep(run.timerId);
     }
 
     const timersQuery = createQuery(() => ({
@@ -188,25 +182,37 @@
         };
     }
 
-    function handleAlarm(timer: TimerInfo, checking?: AlarmRun) {
+    function handleAlarm(
+        timer: TimerInfo,
+        checking?: AlarmRun,
+        localOnly = false,
+    ) {
         if (checking && !isCurrent(checking)) return;
         const run: AlarmRun = {
             timerId: timer.id,
             runNumber: timer.runNumber,
             startedAt: checking?.startedAt ?? timer.startedAt,
             timerName: timer.name,
+            remainingSeconds: timer.remainingSeconds,
             kind: "notifying",
         };
         if (checking) replaceRun(checking, run);
         else runs = [...runs, run];
 
-        void import("#lib/client/timers/beep.ts").then((m) => {
-            if (!isCurrent(run)) return;
-            m.stopLoopBeep(run.timerId);
-            m.startLoopBeep(run.timerId, timer.ringSeconds);
-        });
+        stopLoopBeep(run.timerId);
+        startLoopBeep(run.timerId, timer.ringSeconds);
         showNotification(run);
 
+        if (localOnly) {
+            console.warn(
+                "タイマーの満了を端末で判定しました。次の一覧取得で状態を同期します。",
+            );
+            void queryClient.invalidateQueries({
+                queryKey: queryKeys.timers,
+                refetchType: "none",
+            });
+            return;
+        }
         if (!checking) return;
         void trpc.timers.stop
             .mutate({
@@ -217,7 +223,15 @@
             .then(() =>
                 queryClient.invalidateQueries({ queryKey: queryKeys.timers }),
             )
-            .catch(() => {});
+            .catch(() => {
+                console.warn(
+                    "タイマーの停止を確認できませんでした。次の一覧取得で状態を同期します。",
+                );
+                return queryClient.invalidateQueries({
+                    queryKey: queryKeys.timers,
+                    refetchType: "none",
+                });
+            });
     }
 
     $effect(() => {
@@ -227,6 +241,32 @@
         if (!list) return;
         untrack(() => syncRuns(list.timers, list.serverTime, updatedAt));
     });
+
+    $effect(() => {
+        const unavailable =
+            timersQuery.fetchStatus === "paused" ||
+            (timersQuery.fetchStatus === "idle" && timersQuery.isError);
+        if (!unavailable) return;
+        for (const run of runs) {
+            if (run.kind !== "checking") continue;
+            checkLocally(run);
+        }
+    });
+
+    function checkLocally(run: AlarmRun) {
+        if (run.kind !== "checking" || !isCurrent(run)) return;
+        const timer = latestList?.timers.find(
+            (item) => item.id === run.timerId,
+        );
+        if (
+            !timer?.running ||
+            timer.runNumber !== run.runNumber ||
+            timer.startedAt !== run.startedAt
+        )
+            return;
+        if (calcRemainingMs(timer) <= 0) handleAlarm(timer, run, true);
+        else replaceRun(run, reserveAlarm(timer, run.serverTime));
+    }
 
     function syncRuns(
         timers: TimerInfo[],
@@ -242,9 +282,19 @@
                 (timer.running
                     ? timer.startedAt === run.startedAt
                     : timer.expired);
-            if (!keep) {
+            if (
+                !keep ||
+                (timer.running &&
+                    (run.kind === "notifying" || run.kind === "dismissed") &&
+                    timer.remainingSeconds > run.remainingSeconds &&
+                    calcRemainingMs(timer) > 0)
+            ) {
                 replaceRun(run);
-                stopLoopBeepFor(run.timerId);
+                stopLoopBeep(run.timerId);
+                continue;
+            }
+            if (run.kind === "notifying" && timer.name !== run.timerName) {
+                replaceRun(run, { ...run, timerName: timer.name });
                 continue;
             }
             if (run.kind !== "reserved" && run.kind !== "checking") continue;
@@ -274,11 +324,19 @@
             timerId: timer.id,
             runNumber: timer.runNumber,
             timerName: timer.name,
+            remainingSeconds: timer.remainingSeconds,
             startedAt: timer.startedAt,
             kind: "reserved",
             timeout: setTimeout(() => {
                 if (!isCurrent(run)) return;
-                replaceRun(run, { ...run, kind: "checking", serverTime });
+                // pyfltr: allow-comment — 通信断をブラウザーが検知できない場合も、満了確認を待つのは1秒までにする。
+                const checking: AlarmRun = {
+                    ...run,
+                    kind: "checking",
+                    serverTime,
+                    timeout: setTimeout(() => checkLocally(checking), 1000),
+                };
+                replaceRun(run, checking);
                 void queryClient.refetchQueries({ queryKey: queryKeys.timers });
             }, calcRemainingMs(timer)),
         };

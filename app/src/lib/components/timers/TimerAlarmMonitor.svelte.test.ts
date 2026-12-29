@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { beforeEach, expect, it, vi } from "vitest";
 import { setServerOffset } from "#lib/client/timers/time-sync.ts";
-import { QueryClient } from "@tanstack/svelte-query";
+import { QueryClient, onlineManager } from "@tanstack/svelte-query";
 import { queryKeys } from "#lib/client/query-options.ts";
 import TimerAlarmMonitor from "./TimerAlarmMonitor.test-fixture.svelte";
 
@@ -239,6 +239,96 @@ it("2つのタイマーが満了したら、デスクトップ通知を互いに
   }
 });
 
+it("満了確認が応答待ちでも通知し、同じ開始時刻の延長を止めずに予約し直す", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(timer.startedAt));
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  const { unmount } = open();
+  try {
+    const delayed = Promise.withResolvers<unknown>();
+    mocks.list.mockReturnValueOnce(delayed.promise);
+    await vi.advanceTimersByTimeAsync(3001);
+    expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
+    expect(mocks.stop).not.toHaveBeenCalled();
+    delayed.resolve({
+      timers: [{ ...timer, remainingSeconds: 5 }],
+      serverTime: new Date().toISOString(),
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mocks.stop).not.toHaveBeenCalled();
+    mocks.list.mockImplementation(() => ({
+      timers: [expired],
+      serverTime: new Date().toISOString(),
+    }));
+    mocks.stop.mockRejectedValueOnce(new Error("offline"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
+      expect(sound).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("停止"));
+    } finally {
+      warn.mockRestore();
+    }
+  } finally {
+    unmount();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([false, true])(
+  "通信断で満了後、時刻差が戻っても同じ満了を再通知しない（消去済み: %s）",
+  async (dismiss) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(timer.startedAt));
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const notify = vi.fn();
+    vi.stubGlobal(
+      "Notification",
+      class {
+        static permission = "granted";
+        constructor(title: string) {
+          notify(title);
+        }
+      },
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { client, unmount } = open();
+    try {
+      onlineManager.setOnline(false);
+      await vi.advanceTimersByTimeAsync(2001);
+      expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
+      expect(sound).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalled();
+      if (dismiss) await fireEvent.click(screen.getByRole("button"));
+      setServerOffset(-500);
+      await tick();
+      mocks.list.mockImplementation(() => ({
+        timers: [expired],
+        serverTime: new Date().toISOString(),
+      }));
+      onlineManager.setOnline(true);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(client.getQueryData(queryKeys.timers)).toMatchObject({
+        timers: [expired],
+      });
+      expect(sound).toHaveBeenCalledOnce();
+      expect(notify).toHaveBeenCalledExactlyOnceWith("作業 完了");
+      expect(screen.queryAllByRole("alert")).toHaveLength(dismiss ? 0 : 1);
+      expect(mocks.stop).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+      unmount();
+      setServerOffset(0);
+      warn.mockRestore();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
 it.each([
   ["満了", [expired], 1],
   ["改名後の満了", [{ ...expired, name: "休憩" }], 1],
@@ -265,14 +355,14 @@ it.each([
     const { client, unmount } = open();
     try {
       mocks.list.mockRejectedValue(new Error("offline"));
-      await vi.advanceTimersByTimeAsync(3000);
+      await vi.advanceTimersByTimeAsync(2010);
       expect(mocks.list).toHaveBeenCalledTimes(2);
       expect(client.getQueryState(queryKeys.timers)?.status).toBe("error");
       setServerOffset(1);
       await tick();
       await vi.dynamicImportSettled();
-      expect(sound).not.toHaveBeenCalled();
-      expect(notify).not.toHaveBeenCalled();
+      expect(sound).toHaveBeenCalledOnce();
+      expect(notify).toHaveBeenCalledExactlyOnceWith("作業 完了");
       mocks.list.mockImplementation(() => ({
         timers,
         serverTime: new Date().toISOString(),
@@ -284,14 +374,13 @@ it.each([
       if (count) {
         const title = timers[0]!.name + " 完了";
         expect(screen.getByRole("alert")).toHaveTextContent(title);
-        expect(notify).toHaveBeenCalledExactlyOnceWith(title);
       }
       await client.refetchQueries();
       await tick();
       await vi.dynamicImportSettled();
-      expect(sound).toHaveBeenCalledTimes(count);
-      expect(notify).toHaveBeenCalledTimes(count);
-      expect(mocks.stop).toHaveBeenCalledTimes(count);
+      expect(sound).toHaveBeenCalledOnce();
+      expect(notify).toHaveBeenCalledOnce();
+      expect(mocks.stop).not.toHaveBeenCalled();
     } finally {
       unmount();
       await vi.dynamicImportSettled();
@@ -324,8 +413,9 @@ it.each([false, true])(
         timers: [expired, { ...expired, ...second }],
         serverTime: new Date().toISOString(),
       });
-      if (offline) mocks.list.mockRejectedValue(new Error("offline"));
-      else mocks.list.mockImplementation(result);
+      if (offline) {
+        mocks.list.mockRejectedValue(new Error("offline"));
+      } else mocks.list.mockImplementation(result);
       await vi.advanceTimersByTimeAsync(2010);
       if (offline) {
         expect(client.getQueryState(queryKeys.timers)?.status).toBe("error");
@@ -348,7 +438,7 @@ it.each([false, true])(
       expect(screen.queryAllByRole("alert")).toHaveLength(0);
       expect(sound).toHaveBeenCalledTimes(2);
       expect(silence).toHaveBeenCalledTimes(2);
-      expect(mocks.stop).toHaveBeenCalledTimes(2);
+      expect(mocks.stop).toHaveBeenCalledTimes(offline ? 0 : 2);
     } finally {
       unmount();
       await vi.dynamicImportSettled();

@@ -355,21 +355,22 @@ export async function adjustTimer(
   minutes: number,
 ): Promise<void> {
   await changeTimer(userId, timerId, (timer, now) => {
-    const targetMinutesUpdate =
-      timer.mode === "alarm" && timer.target_minutes !== null
-        ? (((timer.target_minutes + minutes) % 1440) + 1440) % 1440
-        : undefined;
+    const next = transitionTimer(
+      decodeTimerState(timer),
+      { kind: "adjust", minutes },
+      now,
+    );
+    const columns = timerStateColumns(next);
+    // pyfltr: allow-comment — 短縮で停止した場合は再開用の目標を保つ。現在時刻の秒を切り捨てると、次の秒から翌日の時刻になる。
+    if (
+      timer.mode !== "alarm" ||
+      timer.target_minutes === null ||
+      (minutes < 0 && columns.remaining_seconds === 0)
+    )
+      return columns;
     return {
-      ...timerStateColumns(
-        transitionTimer(
-          decodeTimerState(timer),
-          { kind: "adjust", minutes },
-          now,
-        ),
-      ),
-      ...(targetMinutesUpdate === undefined
-        ? {}
-        : { target_minutes: targetMinutesUpdate }),
+      ...columns,
+      target_minutes: (((timer.target_minutes + minutes) % 1440) + 1440) % 1440,
     };
   });
 }

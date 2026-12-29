@@ -206,7 +206,7 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
             name: "timer",
             mode,
             base_seconds: mode === "alarm" ? 0 : 60,
-            target_minutes: mode === "alarm" ? 60 : null,
+            target_minutes: mode === "alarm" ? 1 : null,
             adjust_minutes: 1,
             remaining_seconds: state === "zero" || state === "expired" ? 0 : 60,
             started_at: state === "running" ? epoch : null,
@@ -268,6 +268,38 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
                       expect(after.started_at, trace).toBeNull();
                     }
                     const nextState = savedState(after);
+                    if (
+                      before?.mode === "alarm" &&
+                      name === "adjustTimer(-1)" &&
+                      after.remaining_seconds === 0
+                    ) {
+                      expect(after.target_minutes, trace).toBe(
+                        before.target_minutes,
+                      );
+                      expect(after.running, trace).toBe(0);
+                      scenarios.add("短縮停止後の目標を保持");
+                    }
+                    if (
+                      before?.mode === "alarm" &&
+                      after.running &&
+                      (name.startsWith("adjustTimer") ||
+                        (name === "startTimer" && !before.running))
+                    ) {
+                      const deadline =
+                        Date.now() + after.remaining_seconds * 1000;
+                      expect(deadline % 86_400_000, trace).toBe(
+                        after.target_minutes! * 60_000,
+                      );
+                      if (
+                        first[0] === "adjustTimer(-1)" &&
+                        index === 1 &&
+                        state === "running" &&
+                        elapsed === 1
+                      ) {
+                        expect(after.remaining_seconds, trace).toBe(58);
+                        scenarios.add("短縮停止直後の再開");
+                      }
+                    }
                     if (
                       name === "updateTimer(target)" &&
                       before?.mode === "alarm" &&
@@ -345,6 +377,8 @@ it("単一タイマーの有界な操作列で保存状態と拒否条件を保�
       new Set([
         "削除後の更新を拒否",
         "動作中の目標時刻の更新",
+        "短縮停止後の目標を保持",
+        "短縮停止直後の再開",
         "実行中の setTimerTime(0) を拒否",
         "実行中の setTimerTime(60) を拒否",
         "実行中の updateTimer(mode) を拒否",

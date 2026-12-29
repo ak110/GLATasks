@@ -494,7 +494,7 @@ export function createMcpServer(): McpServer {
       title: "残り時間の増減",
       description:
         "タイマーの残り時間を minutes 分だけ増減する。実行中でも使え、残り時間は0秒未満にならない。" +
-        "アラームでは目標時刻も同じ分だけずらす。" +
+        "アラームでは目標時刻も同じ分だけずらす。ただし短縮で残りが0秒になると、元の目標時刻を保って停止する。" +
         "残り時間を指定した値にするには timers.setTime、初期の時間へ戻すには timers.reset、" +
         "一時停止には timers.pause、満了状態にして止めるには timers.stop を使う。成功すると success: true だけを返す。",
       inputSchema: AdjustTimerSchema,
