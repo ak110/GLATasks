@@ -1,16 +1,30 @@
-async function beep(
-  count: number,
-  freq: number,
-  duration: number,
-  interval: number,
-): Promise<void> {
+function createAudioContext() {
   if (typeof AudioContext === "undefined") {
     console.warn(
       "AudioContext が利用できないためビープ音を再生できません。タイマーの画面表示と通知は続きます。音を鳴らすにはAudioContextに対応したブラウザーで開いてください",
     );
     return;
   }
-  const ctx = new AudioContext();
+  try {
+    return new AudioContext();
+  } catch (error) {
+    if (!(error instanceof Error || error instanceof DOMException)) throw error;
+    console.warn(
+      "ビープ音を準備できません。タイマーの画面表示と通知は続きます。",
+      error,
+    );
+    return;
+  }
+}
+
+async function beep(
+  count: number,
+  freq: number,
+  duration: number,
+  interval: number,
+): Promise<void> {
+  const ctx = createAudioContext();
+  if (!ctx) return;
   try {
     for (let i = 0; i < count; i++) {
       if (i > 0) await sleep(interval);
@@ -43,13 +57,8 @@ const loopHandles = new Map<number, LoopHandle>();
 
 export function startLoopBeep(timerId: number, ringSeconds: number): void {
   if (loopHandles.has(timerId)) return;
-  if (typeof AudioContext === "undefined") {
-    console.warn(
-      "AudioContext が利用できないためビープ音を再生できません。タイマーの画面表示と通知は続きます。音を鳴らすにはAudioContextに対応したブラウザーで開いてください",
-    );
-    return;
-  }
-  const ctx = new AudioContext();
+  const ctx = createAudioContext();
+  if (!ctx) return;
   const autoStopTimeoutId = setTimeout(
     () => stopLoopBeep(timerId),
     ringSeconds * 1000,

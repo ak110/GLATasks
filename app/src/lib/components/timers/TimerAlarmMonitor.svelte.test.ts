@@ -447,3 +447,106 @@ it.each([false, true])(
     }
   },
 );
+
+function recordNotifications() {
+  const notify = vi.fn();
+  vi.stubGlobal(
+    "Notification",
+    class {
+      static permission = "granted";
+      constructor(title: string) {
+        notify(title, Date.now() - Date.parse(timer.startedAt));
+      }
+    },
+  );
+  return notify;
+}
+
+it.each(["往路", "復路"])(
+  "初回の一覧取得で%sに10秒かかっても、満了後に一度だけ通知する",
+  async (direction) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(timer.startedAt));
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const notify = recordNotifications();
+    const { client, unmount } = open([]);
+    try {
+      const running = { ...timer, remainingSeconds: 30 };
+      const start = Date.now();
+      mocks.list.mockImplementation(async () => {
+        const requested = Date.now() - start;
+        if (requested === 0 || requested === 25000) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, requested === 0 ? 10000 : 2000),
+          );
+        }
+        const now =
+          direction === "復路" && requested === 0 ? start : Date.now();
+        return {
+          timers: [now - start < 30000 ? running : expired],
+          serverTime: new Date(now).toISOString(),
+        };
+      });
+      const first = client.refetchQueries();
+      await vi.advanceTimersByTimeAsync(10000);
+      await first;
+      await vi.advanceTimersByTimeAsync(16000);
+      const close = screen.queryByRole("button");
+      if (close) await fireEvent.click(close);
+      await vi.advanceTimersByTimeAsync(3999);
+      expect.soft(notify).not.toHaveBeenCalled();
+      expect.soft(sound).not.toHaveBeenCalled();
+      expect.soft(mocks.stop).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(direction === "往路" ? 1 : 5001);
+      expect.soft(screen.queryByRole("alert")).toBeInTheDocument();
+      await client.refetchQueries();
+      await tick();
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        "作業 完了",
+        direction === "往路" ? 30000 : expect.any(Number),
+      );
+    } finally {
+      unmount();
+      setServerOffset(0);
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+it.each(["生成失敗", "未定義"])(
+  "AudioContextの%sでも満了を画面とデスクトップに一度表示して停止を同期する",
+  async (failure) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(timer.startedAt));
+    vi.stubGlobal(
+      "AudioContext",
+      failure === "未定義"
+        ? undefined
+        : class {
+            constructor() {
+              throw new DOMException("limit", "NotSupportedError");
+            }
+          },
+    );
+    const notify = recordNotifications();
+    const { client, unmount } = open();
+    try {
+      mocks.list.mockImplementation(() => ({
+        timers: [expired],
+        serverTime: new Date().toISOString(),
+      }));
+      await vi.advanceTimersByTimeAsync(2010);
+      expect.soft(mocks.stop).toHaveBeenCalledOnce();
+      expect.soft(mocks.list).toHaveBeenCalledTimes(2);
+      await client.refetchQueries();
+      await tick();
+      expect.soft(notify).toHaveBeenCalledExactlyOnceWith("作業 完了", 2000);
+      expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
+    } finally {
+      unmount();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  },
+);

@@ -148,8 +148,12 @@
     const latestList = $derived(timersQuery.data);
     const timersUpdatedAt = $derived(timersQuery.dataUpdatedAt);
 
-    function calcRemainingMs(timer: TimerInfo): number {
-        return calcTimerRemainingMs(timer, localOffset);
+    function remainingUntilConfirmedExpiryMs(timer: TimerInfo): number {
+        // pyfltr: allow-comment — 往路が遅いと往復の中点はサーバー時計を進めすぎる。通知には受信時点で確実に過ぎていた時刻を使う。
+        const offset = latestList
+            ? Date.parse(latestList.serverTime) - timersUpdatedAt
+            : localOffset;
+        return calcTimerRemainingMs(timer, offset);
     }
 
     function showNotification({ timerId, timerName }: AlarmRun) {
@@ -264,7 +268,8 @@
             timer.startedAt !== run.startedAt
         )
             return;
-        if (calcRemainingMs(timer) <= 0) handleAlarm(timer, run, true);
+        if (remainingUntilConfirmedExpiryMs(timer) <= 0)
+            handleAlarm(timer, run, true);
         else replaceRun(run, reserveAlarm(timer, run.serverTime));
     }
 
@@ -287,7 +292,7 @@
                 (timer.running &&
                     (run.kind === "notifying" || run.kind === "dismissed") &&
                     timer.remainingSeconds > run.remainingSeconds &&
-                    calcRemainingMs(timer) > 0)
+                    remainingUntilConfirmedExpiryMs(timer) > 0)
             ) {
                 replaceRun(run);
                 stopLoopBeep(run.timerId);
@@ -303,7 +308,7 @@
             } else if (run.kind === "reserved") {
                 replaceRun(run);
             } else if (serverTime !== run.serverTime) {
-                if (calcRemainingMs(timer) > 0) replaceRun(run);
+                if (remainingUntilConfirmedExpiryMs(timer) > 0) replaceRun(run);
                 else handleAlarm(timer, run);
             }
         }
@@ -320,6 +325,9 @@
     }
 
     function reserveAlarm(timer: TimerInfo, serverTime: string): AlarmRun {
+        const checkDelay =
+            calcTimerRemainingMs(timer, localOffset) ||
+            remainingUntilConfirmedExpiryMs(timer);
         const run: AlarmRun = {
             timerId: timer.id,
             runNumber: timer.runNumber,
@@ -337,8 +345,10 @@
                     timeout: setTimeout(() => checkLocally(checking), 1000),
                 };
                 replaceRun(run, checking);
-                void queryClient.refetchQueries({ queryKey: queryKeys.timers });
-            }, calcRemainingMs(timer)),
+                void queryClient.refetchQueries({
+                    queryKey: queryKeys.timers,
+                });
+            }, checkDelay),
         };
         return run;
     }
