@@ -156,6 +156,72 @@ describeDb("端末から後で届く操作", () => {
     });
   });
 
+  it("削除後に品目の追加を送り直しても復活せず、同名で失敗した別の追加はやり直せる", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const ctx = { userId, tabId: "first" };
+    const input = {
+      name: "米",
+      kcal: 200,
+      note: "",
+      requestId: crypto.randomUUID(),
+    };
+    const next = { ...input, requestId: crypto.randomUUID() };
+    await Promise.all([
+      calories.createItem(ctx, input),
+      calories.createItem(ctx, input),
+    ]);
+    await expect(calories.createItem(ctx, next)).rejects.toThrow(
+      "calorie_item_name_conflict",
+    );
+    const [item] = await calories.items(ctx);
+    await calories.deleteItem({ userId, tabId: "other" }, { itemId: item.id });
+    await calories.createItem(ctx, input);
+    expect(await calories.items(ctx)).toEqual([]);
+    await calories.createItem(ctx, next);
+    expect(await calories.items(ctx)).toMatchObject([{ name: input.name }]);
+  });
+
+  it("削除後に自動記録の追加を送り直しても復活せず、新しい要求なら同じ内容を追加できる", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const ctx = { userId, tabId: "first" };
+    const requestId = crypto.randomUUID();
+    await calories.createItem(ctx, {
+      name: "米",
+      kcal: 200,
+      note: "",
+      requestId,
+    });
+    const [item] = await calories.items(ctx);
+    const input = {
+      itemId: item.id,
+      timeOfDay: "08:00",
+      quantity: 1,
+      enabled: true,
+      tzOffsetMinutes: 540,
+      requestId,
+    };
+    await Promise.all([
+      calories.createAutoRecord(ctx, input),
+      calories.createAutoRecord(ctx, input),
+    ]);
+    const [auto] = await calories.autoRecords(ctx);
+    await calories.deleteAutoRecord(
+      { userId, tabId: "other" },
+      { autoRecordId: auto.id },
+    );
+    await calories.createAutoRecord(ctx, input);
+    expect(await calories.autoRecords(ctx)).toEqual([]);
+    await calories.createAutoRecord(ctx, {
+      ...input,
+      requestId: crypto.randomUUID(),
+    });
+    expect(await calories.autoRecords(ctx)).toMatchObject([
+      { itemId: item.id },
+    ]);
+  });
+
   it("カロリーの記録も1件だけ追加し、削除後の送り直しで復活させず、変更の衝突を断る", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);

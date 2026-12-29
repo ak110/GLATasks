@@ -98,9 +98,7 @@ export const calories = {
     ctx: OperationContext,
     input: z.infer<typeof CreateCalorieRecordSchema>,
   ) {
-    const recordId = await runOnce(ctx.userId, input.requestId, (db) =>
-      api.createCalorieRecord(ctx.userId, input, db),
-    );
+    const recordId = await api.createCalorieRecord(ctx.userId, input);
 
     notify(ctx, [SSE_EVENTS.caloriesUpdated]);
     return { success: true as const, recordId };

@@ -30,6 +30,7 @@ import {
 } from "#lib/schemas.ts";
 import { getDb } from "../db";
 import { calorieAutoRecords, calorieItems, calorieRecords } from "../schema";
+import { runOnce } from "./client-operations";
 import {
   hasDbErrorCode,
   isDuplicateEntry,
@@ -91,44 +92,29 @@ export async function createCalorieItem(
   userId: number,
   input: CalorieItemInput,
 ): Promise<void> {
-  const now = new Date();
-  try {
-    await getDb()
-      .insert(calorieItems)
-      .values({
-        user_id: userId,
-        name: input.name,
-        kcal: input.kcal,
-        note: input.note,
-        request_id: input.requestId ?? null,
-        created: now,
-        updated: now,
-      });
-  } catch (error) {
-    if (isDuplicateEntry(error)) {
-      if (await createdByRequest(userId, input.requestId)) return;
-      throw new ApiError("calorie_item_name_conflict", { cause: error });
+  const requestId = input.requestId && `item:${input.requestId}`;
+  await runOnce(userId, requestId, async (db = getDb()) => {
+    const now = new Date();
+    try {
+      const [{ id }] = await db
+        .insert(calorieItems)
+        .values({
+          user_id: userId,
+          name: input.name,
+          kcal: input.kcal,
+          note: input.note,
+          created: now,
+          updated: now,
+        })
+        .$returningId();
+      return id;
+    } catch (error) {
+      if (isDuplicateEntry(error)) {
+        throw new ApiError("calorie_item_name_conflict", { cause: error });
+      }
+      throw error;
     }
-    throw error;
-  }
-}
-
-async function createdByRequest(
-  userId: number,
-  requestId: string | undefined,
-): Promise<boolean> {
-  if (requestId === undefined) return false;
-  const rows = await getDb()
-    .select({ id: calorieItems.id })
-    .from(calorieItems)
-    .where(
-      and(
-        eq(calorieItems.user_id, userId),
-        eq(calorieItems.request_id, requestId),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
+  });
 }
 
 export async function updateCalorieItem(
@@ -275,23 +261,23 @@ function recordContent(record: {
 export async function createCalorieRecord(
   userId: number,
   input: CalorieRecordInput,
-  db: DbConnection = getDb(),
 ): Promise<number> {
-  const target = await recordTargetValues(userId, input, db);
-  const now = new Date();
-  const [{ insertId }] = await db
-    .insert(calorieRecords)
-    .values({
-      user_id: userId,
-      ...target,
-      consumed_at: localMinuteToUtc(input.consumedAt, input.tzOffsetMinutes),
-      quantity: input.quantity,
-      request_id: input.requestId ?? null,
-      created: now,
-      updated: now,
-    })
-    .onDuplicateKeyUpdate({ set: { id: sql`LAST_INSERT_ID(id)` } });
-  return insertId;
+  return runOnce(userId, input.requestId, async (db = getDb()) => {
+    const target = await recordTargetValues(userId, input, db);
+    const now = new Date();
+    const [{ id }] = await db
+      .insert(calorieRecords)
+      .values({
+        user_id: userId,
+        ...target,
+        consumed_at: localMinuteToUtc(input.consumedAt, input.tzOffsetMinutes),
+        quantity: input.quantity,
+        created: now,
+        updated: now,
+      })
+      .$returningId();
+    return id;
+  });
 }
 
 export async function updateCalorieRecord(
@@ -477,16 +463,19 @@ export async function createCalorieAutoRecord(
   input: CalorieAutoRecordInput,
   now = new Date(),
 ): Promise<void> {
-  await assertOwnedItem(userId, input.itemId);
-  await getDb()
-    .insert(calorieAutoRecords)
-    .values({
-      user_id: userId,
-      ...autoRecordValues(input, now),
-      request_id: input.requestId ?? null,
-      created: now,
-    })
-    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
+  const requestId = input.requestId && `auto:${input.requestId}`;
+  await runOnce(userId, requestId, async (db = getDb()) => {
+    await assertOwnedItem(userId, input.itemId, db);
+    const [{ id }] = await db
+      .insert(calorieAutoRecords)
+      .values({
+        user_id: userId,
+        ...autoRecordValues(input, now),
+        created: now,
+      })
+      .$returningId();
+    return id;
+  });
 }
 
 export async function updateCalorieAutoRecord(

@@ -190,6 +190,13 @@
       "when": 1798437532004,
       "tag": "0026_bright_the_enforcers",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1798508156547,
+      "tag": "0027_famous_maggott",
+      "breakpoints": true
     }
   ]
 }

@@ -83,7 +83,7 @@ export const clientOperations = mysqlTable(
     user_id: int("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    request_id: varchar("request_id", { length: 36 }).notNull(),
+    request_id: varchar("request_id", { length: 41 }).notNull(),
     target_id: int("target_id"),
     created: timestamp("created").notNull(),
   },
@@ -121,7 +121,6 @@ export const calorieItems = mysqlTable(
     name: calorieItemName("name").notNull(),
     kcal: int("kcal").notNull(),
     note: mediumtext("note").notNull().default(""),
-    request_id: varchar("request_id", { length: 36 }),
     created: timestamp("created").notNull(),
     updated: timestamp("updated").notNull(),
   },
@@ -129,10 +128,6 @@ export const calorieItems = mysqlTable(
     user_name_unique: uniqueIndex("calorie_item_user_name_unique").on(
       t.user_id,
       t.name,
-    ),
-    user_request_unique: uniqueIndex("calorie_item_user_request_unique").on(
-      t.user_id,
-      t.request_id,
     ),
   }),
 );
@@ -157,7 +152,6 @@ export const calorieRecords = mysqlTable(
     temporary_name: varchar("temporary_name", { length: 255 }),
     consumed_at: timestamp("consumed_at").notNull(),
     quantity: int("quantity").notNull(),
-    request_id: varchar("request_id", { length: 36 }),
     created: timestamp("created").notNull(),
     updated: timestamp("updated").notNull(),
   },
@@ -166,10 +160,6 @@ export const calorieRecords = mysqlTable(
       t.user_id,
       t.consumed_at,
       t.id,
-    ),
-    user_request_unique: uniqueIndex("calorie_record_user_request_unique").on(
-      t.user_id,
-      t.request_id,
     ),
   }),
 );
@@ -192,15 +182,11 @@ export const calorieAutoRecords = mysqlTable(
     // pyfltr: allow-comment — 列の追加前に保存した設定はNULLで、tz_offset_minutesの固定の時差で動く。
     time_zone: varchar("time_zone", { length: 64 }),
     next_run_at: timestamp("next_run_at").notNull(),
-    request_id: varchar("request_id", { length: 36 }),
     created: timestamp("created").notNull(),
     updated: timestamp("updated").notNull(),
   },
   (t) => ({
     user_id_idx: index("calorie_auto_record_user_id_idx").on(t.user_id),
-    user_request_unique: uniqueIndex(
-      "calorie_auto_record_user_request_unique",
-    ).on(t.user_id, t.request_id),
   }),
 );
 
