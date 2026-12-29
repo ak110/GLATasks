@@ -2,6 +2,7 @@
     import type { Snippet } from "svelte";
     import {
         errorTextClass,
+        fieldLabelClass,
         labelTextClass,
         sideFieldClass,
         sideFieldsClass,
@@ -18,6 +19,7 @@
         id: string;
         label: string;
         input: Snippet;
+        showLabelWhenStacked?: boolean;
         error?: string;
         errorId?: string;
     }
@@ -80,9 +82,16 @@
         onsubmit={onSubmit}
     >
         {#each fields as field (field.id)}
-            {#if field.errorId}
+            {#if field.errorId || field.showLabelWhenStacked}
                 <div class="min-w-0 max-sm:col-span-full">
-                    <label class="sr-only" for={field.id}>{field.label}</label>
+                    <label
+                        class={field.showLabelWhenStacked
+                            ? `${fieldLabelClass} sm:sr-only`
+                            : "sr-only"}
+                        for={field.id}
+                    >
+                        {field.label}
+                    </label>
                     {@render field.input()}
                     {#if field.error}
                         <p

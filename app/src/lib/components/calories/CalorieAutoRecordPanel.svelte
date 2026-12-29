@@ -252,6 +252,7 @@
                 id: "calorie-auto-quantity",
                 label: "数量",
                 input: quantityInput,
+                showLabelWhenStacked: true,
             },
         ]}
         onSubmit={submit}
