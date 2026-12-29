@@ -356,7 +356,7 @@
                 <div role="alert" class="min-w-0 flex-1">
                     <a
                         href={resolve("/timers")}
-                        class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere focus-visible:-outline-offset-2"
+                        class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere focus-visible:-outline-offset-2 focus-visible:outline-current"
                     >
                         {alarm.timerName
                             ? `${alarm.timerName} 完了`
