@@ -50,10 +50,15 @@ export function createTranslationController() {
 
   let nativeLanguage = $state<string>(TRANSLATE_DEFAULTS.nativeLanguage);
   let foreignLanguage = $state<string>(TRANSLATE_DEFAULTS.foreignLanguage);
-  let selectedEngine = $state<TranslateEngine>(TRANSLATE_DEFAULTS.engine);
+  let preferredEngine = $state<TranslateEngine>(TRANSLATE_DEFAULTS.engine);
   let sourceText = $state("");
   let targetText = $state("");
   let availableEngines = $state<TranslateEngine[]>([]);
+  const selectedEngine = $derived(
+    availableEngines.includes(preferredEngine)
+      ? preferredEngine
+      : (availableEngines[0] ?? TRANSLATE_DEFAULTS.engine),
+  );
   let availability = $state<
     "uninitialized" | "checking" | "ready" | "destroyed"
   >("uninitialized");
@@ -233,7 +238,7 @@ export function createTranslationController() {
     setStoredTranslateSettings({
       nativeLanguage,
       foreignLanguage,
-      engine: selectedEngine,
+      engine: preferredEngine,
     });
   }
 
@@ -275,8 +280,8 @@ export function createTranslationController() {
   }
 
   function handleEngineChange(value: TranslateEngine): void {
-    if (selectedEngine === value) return;
-    selectedEngine = value;
+    if (preferredEngine === value) return;
+    preferredEngine = value;
     resetSettings();
   }
 
@@ -569,14 +574,6 @@ export function createTranslationController() {
       });
   });
 
-  $effect(() => {
-    if (!initialized || !availabilityReady) return;
-    if (availableEngines.includes(selectedEngine)) return;
-
-    selectedEngine = availableEngines[0] ?? TRANSLATE_DEFAULTS.engine;
-    saveSettings();
-  });
-
   function scheduleTranslation(request: TranslationRequest): void {
     const sequence = ++requestSequence;
     copyFailed = false;
@@ -607,7 +604,7 @@ export function createTranslationController() {
     const settings = getStoredTranslateSettings();
     nativeLanguage = settings.nativeLanguage;
     foreignLanguage = settings.foreignLanguage;
-    selectedEngine = settings.engine;
+    preferredEngine = settings.engine;
     availability = "checking";
   }
 

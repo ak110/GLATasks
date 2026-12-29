@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { COPY_FAILED_TEXT, failClipboardWrite } from "./helpers/common";
+import {
+  COPY_FAILED_TEXT,
+  failClipboardWrite,
+  requireBoundingBox,
+} from "./helpers/common";
 import { expectGroupsReadable } from "./helpers/grouping";
 import {
   expectStubbedPageReady,
@@ -439,18 +443,36 @@ test.describe("translate", () => {
       );
     });
 
-    test("Prompt APIの選択を保存して自動実行する", async ({ page }) => {
+    test("言語を書き換えてもPrompt APIの選択を保ち、再訪後も自動実行する", async ({
+      page,
+    }) => {
       await openStubbedPage(page);
       const engineSelect = page.getByTestId("translate-engine-select");
       await engineSelect.selectOption("prompt");
+      const source = page.getByTestId("translate-source-input");
+      for (const [field, language, width] of [
+        ["translate-native-input", "de", 1280],
+        ["translate-foreign-input", "fr", 320],
+      ] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        const top = (await requireBoundingBox(source)).y;
+        const input = page.getByTestId(field);
+        await input.clear();
+        await expect(engineSelect).toHaveCount(0);
+        expect((await requireBoundingBox(source)).y).toBe(top);
+        await input.fill(language);
+        await expect(engineSelect).toHaveValue("prompt");
+        expect((await requireBoundingBox(source)).y).toBe(top);
+      }
       await page.reload();
-      await expect(page.getByTestId("translate-engine-select")).toHaveValue(
-        "prompt",
-      );
+      await expect(engineSelect).toHaveValue("prompt");
       await translateAutomatically(page, "hello", "[prompt] hello");
       await expect
         .poll(async () => (await getState(page)).promptCreateCount)
         .toBe(1);
+      await engineSelect.selectOption("translator");
+      await page.reload();
+      await expect(engineSelect).toHaveValue("translator");
     });
 
     test("準備中の原文変更後は最新の原文を1回の準備で翻訳する", async ({

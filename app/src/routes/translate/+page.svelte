@@ -77,6 +77,14 @@
         );
     }
 
+    const showsEngineSelect = $derived(
+        translation.availableEngines.includes("prompt"),
+    );
+    let hasShownEngineSelect = $state(false);
+    $effect(() => {
+        if (showsEngineSelect) hasShownEngineSelect = true;
+    });
+
     const showsDirectionSelect = $derived(
         !translation.sourceDisabled &&
             translation.directionPreparations.length > 1,
@@ -132,7 +140,12 @@
     wide
     failure={translation.failureMessage ? failure : undefined}
 >
-    <div class="mb-4 grid shrink-0 gap-3 sm:grid-cols-2">
+    <div
+        class={[
+            "mb-4 grid shrink-0 gap-3 sm:grid-cols-2",
+            hasShownEngineSelect && "grid-rows-3 sm:grid-rows-2",
+        ]}
+    >
         <label class="grid gap-1 {labelTextClass}">
             <span>入力側の言語（母語）</span>
             <input
@@ -153,7 +166,7 @@
                 data-testid="translate-foreign-input"
             />
         </label>
-        {#if translation.availableEngines.length > 1 || translation.availableEngines.includes("prompt")}
+        {#if showsEngineSelect}
             <label class="grid gap-1 {labelTextClass}">
                 <span>翻訳エンジン</span>
                 <select
