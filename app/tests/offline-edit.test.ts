@@ -574,6 +574,7 @@ test.describe("タスクの送信", () => {
           .getByRole("dialog", {
             name: name === "上書き" ? "変更の上書き" : "変更の破棄",
           })
+          .filter({ hasText: `「${name}自分_${stamp}」` })
           .getByRole("button", { name, exact: true });
       for (const name of ["上書き", "破棄"]) {
         await expect(taskRow(page, `${name}別端末_${stamp}`)).toHaveCount(1);
