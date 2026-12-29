@@ -1,3 +1,4 @@
+import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
 import {
   render,
   screen,
@@ -11,8 +12,14 @@ import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
 import TaskEditDialog from "./TaskEditDialog.svelte";
 
 const { createMutateMock, deleteMutateMock } = vi.hoisted(() => ({
-  createMutateMock: vi.fn().mockResolvedValue({ success: true }),
-  deleteMutateMock: vi.fn().mockResolvedValue({ success: true }),
+  createMutateMock:
+    vi.fn<
+      (
+        input: RouterInputs["attachments"]["create"],
+      ) => Promise<RouterOutputs["attachments"]["create"]>
+    >(),
+  deleteMutateMock:
+    vi.fn<() => Promise<RouterOutputs["attachments"]["delete"]>>(),
 }));
 
 vi.mock("#lib/client/trpc.ts", () => ({
@@ -51,7 +58,8 @@ describe("TaskEditDialog", () => {
 
   it("複数添付の途中で対象が切り替わっても全ファイルを開始時のタスクへ送る", async () => {
     const props = makeDefaultProps();
-    const upload = Promise.withResolvers<{ success: boolean }>();
+    const upload =
+      Promise.withResolvers<RouterOutputs["attachments"]["create"]>();
     createMutateMock.mockReturnValueOnce(upload.promise);
     const view = render(TaskEditDialog, { props });
     const files = [new File(["a"], "a.txt"), new File(["b"], "b.txt")];

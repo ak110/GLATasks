@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -6,13 +7,22 @@ import { QueryClient, onlineManager } from "@tanstack/svelte-query";
 import { queryKeys } from "#lib/client/query-options.ts";
 import TimerAlarmMonitor from "./TimerAlarmMonitor.test-fixture.svelte";
 
+type TimerList = RouterOutputs["timers"]["list"];
 const mocks = vi.hoisted(() => ({
-  stop: vi.fn().mockResolvedValue(undefined),
-  list: vi.fn(),
+  stop: vi
+    .fn<() => Promise<RouterOutputs["timers"]["stop"]>>()
+    .mockResolvedValue({ success: true }),
+  list: vi.fn<() => Promise<TimerList>>(),
 }));
 const timer = {
   id: 1,
   name: "作業",
+  mode: "countdown" as const,
+  targetMinutes: null,
+  baseSeconds: 2,
+  adjustMinutes: 1,
+  ephemeral: false,
+  sortOrder: 0,
   runNumber: 1,
   startedHere: false,
   startedAt: "2026-01-01T00:00:00.000Z",
@@ -42,7 +52,7 @@ function open(timers: (typeof timer | typeof expired)[] = [timer]) {
   });
   const result = () => ({ timers, serverTime: new Date().toISOString() });
   client.setQueryData(queryKeys.timers, result());
-  mocks.list.mockImplementation(result);
+  mocks.list.mockImplementation(async () => result());
   const view = render(TimerAlarmMonitor, { client });
   return {
     client,
@@ -245,7 +255,7 @@ it("満了確認が応答待ちでも通知し、同じ開始時刻の延長を�
   vi.stubGlobal("AudioContext", FakeAudioContext);
   const { unmount } = open();
   try {
-    const delayed = Promise.withResolvers<unknown>();
+    const delayed = Promise.withResolvers<TimerList>();
     mocks.list.mockReturnValueOnce(delayed.promise);
     await vi.advanceTimersByTimeAsync(3001);
     expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
@@ -257,7 +267,7 @@ it("満了確認が応答待ちでも通知し、同じ開始時刻の延長を�
     await vi.advanceTimersByTimeAsync(10);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(mocks.stop).not.toHaveBeenCalled();
-    mocks.list.mockImplementation(() => ({
+    mocks.list.mockImplementation(async () => ({
       timers: [expired],
       serverTime: new Date().toISOString(),
     }));
@@ -312,7 +322,7 @@ it.each([false, true])(
       if (dismiss) await fireEvent.click(screen.getByRole("button"));
       setServerOffset(-500);
       await tick();
-      mocks.list.mockImplementation(() => ({
+      mocks.list.mockImplementation(async () => ({
         timers: [expired],
         serverTime: new Date().toISOString(),
       }));
@@ -370,8 +380,8 @@ it.each([
       await vi.dynamicImportSettled();
       expect(sound).toHaveBeenCalledOnce();
       expect(notify).toHaveBeenCalledExactlyOnceWith("作業 完了");
-      mocks.list.mockImplementation(() => ({
-        timers,
+      mocks.list.mockImplementation(async () => ({
+        timers: [...timers],
         serverTime: new Date().toISOString(),
       }));
       await client.refetchQueries();
@@ -422,11 +432,11 @@ it.each([false, true])(
       });
       if (offline) {
         mocks.list.mockRejectedValue(new Error("offline"));
-      } else mocks.list.mockImplementation(result);
+      } else mocks.list.mockImplementation(async () => result());
       await vi.advanceTimersByTimeAsync(2010);
       if (offline) {
         expect(client.getQueryState(queryKeys.timers)?.status).toBe("error");
-        mocks.list.mockImplementation(result);
+        mocks.list.mockImplementation(async () => result());
         await client.refetchQueries();
       }
       await tick();
@@ -528,11 +538,13 @@ it("復路で満了した可能性があれば受信後すぐに確認する", a
   const notify = recordNotifications();
   const { client, unmount } = open([]);
   try {
-    const delayed = Promise.withResolvers<unknown>();
-    mocks.list.mockReturnValueOnce(delayed.promise).mockImplementation(() => ({
-      timers: [expired],
-      serverTime: new Date().toISOString(),
-    }));
+    const delayed = Promise.withResolvers<TimerList>();
+    mocks.list
+      .mockReturnValueOnce(delayed.promise)
+      .mockImplementation(async () => ({
+        timers: [expired],
+        serverTime: new Date().toISOString(),
+      }));
     const first = client.refetchQueries();
     await vi.advanceTimersByTimeAsync(10000);
     delayed.resolve({ timers: [timer], serverTime: timer.startedAt });
@@ -566,7 +578,7 @@ it.each(["生成失敗", "未定義"])(
     const notify = recordNotifications();
     const { client, unmount } = open();
     try {
-      mocks.list.mockImplementation(() => ({
+      mocks.list.mockImplementation(async () => ({
         timers: [expired],
         serverTime: new Date().toISOString(),
       }));

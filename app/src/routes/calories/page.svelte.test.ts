@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import {
   fireEvent,
   render,
@@ -15,10 +16,10 @@ vi.mock("#lib/client/request-start.ts", () => ({
 }));
 
 const queries = vi.hoisted(() => ({
-  items: vi.fn(),
-  records: vi.fn(),
-  autoRecords: vi.fn(),
-  summary: vi.fn(),
+  items: vi.fn<() => Promise<RouterOutputs["calories"]["items"]>>(),
+  records: vi.fn<() => Promise<RouterOutputs["calories"]["records"]>>(),
+  autoRecords: vi.fn<() => Promise<RouterOutputs["calories"]["autoRecords"]>>(),
+  summary: vi.fn<() => Promise<RouterOutputs["calories"]["summary"]>>(),
 }));
 vi.mock("#lib/client/trpc.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("#lib/client/trpc.ts")>()),
@@ -73,12 +74,8 @@ describe("カロリー画面の取得状態", () => {
       queries.records.mockResolvedValue(currentRecords);
       queries.autoRecords.mockResolvedValue([]);
       queries.summary.mockResolvedValue(summary);
-      const result =
-        name === "records" ? currentRecords : name === "summary" ? summary : [];
-      const pending = Promise.withResolvers<unknown>();
-      queries[name]
-        .mockReturnValueOnce(pending.promise)
-        .mockResolvedValue(result);
+      const pending = Promise.withResolvers<never>();
+      queries[name].mockReturnValueOnce(pending.promise);
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, gcTime: 0 } },
       });

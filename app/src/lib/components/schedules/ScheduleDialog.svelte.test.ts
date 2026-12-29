@@ -1,11 +1,29 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ScheduleDialog from "./ScheduleDialog.svelte";
 import { tick } from "svelte";
 import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
 
+type Created = RouterOutputs["schedules"]["create"];
+function created(title: string, rrule: string): Created {
+  return {
+    success: true,
+    schedule: {
+      id: 1,
+      listId: 1,
+      title,
+      tags: [],
+      rrule,
+      lastFired: null,
+      enabled: true,
+      sortOrder: 0,
+    },
+  };
+}
+
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(),
+  create: vi.fn<() => Promise<Created>>(),
   refetch: vi.fn(),
   query: { data: undefined, isPending: false, isError: false },
 }));
@@ -35,7 +53,7 @@ describe("ScheduleDialogの非同期応答", () => {
   });
 
   it("保存中に始めた次の入力を古い成功で閉じない", async () => {
-    const save = Promise.withResolvers<unknown>();
+    const save = Promise.withResolvers<Created>();
     mocks.create.mockReturnValue(save.promise);
     const props = { open: true, listId: 1, onClose: vi.fn() };
     render(ScheduleDialog, props);
@@ -49,7 +67,7 @@ describe("ScheduleDialogの非同期応答", () => {
     await fireEvent.input(screen.getByLabelText("タイトル"), {
       target: { value: "B" },
     });
-    save.resolve({});
+    save.resolve(created("A", "FREQ=DAILY"));
     await save.promise;
     await tick();
     await waitFor(() =>
@@ -85,7 +103,7 @@ describe("ScheduleDialogの非同期応答", () => {
   it("追加を書きかけて閉じても、繰り返しの指定まで残り、保存すると消える", async () => {
     localStorage.clear();
     setDraftUser(1);
-    mocks.create.mockResolvedValue({});
+    mocks.create.mockResolvedValue(created("書きかけ", "FREQ=WEEKLY;BYDAY=WE"));
     try {
       const onClose = vi.fn();
       const props = { open: true, listId: 1, onClose };

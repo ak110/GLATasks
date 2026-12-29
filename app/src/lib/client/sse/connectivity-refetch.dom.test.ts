@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { QueryObserver } from "@tanstack/svelte-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "#lib/client/query-client.ts";
@@ -8,17 +9,24 @@ import {
   stopConnectivityWatch,
 } from "./connection-recovery.svelte.ts";
 
-const { listActiveTasks } = vi.hoisted(() => ({ listActiveTasks: vi.fn() }));
+const { listActiveTasks } = vi.hoisted(() => ({
+  listActiveTasks: vi.fn<() => Promise<RouterOutputs["tasks"]["listActive"]>>(),
+}));
 vi.mock("#lib/client/trpc.ts", () => ({
   trpc: { tasks: { listActive: { query: listActiveTasks } } },
 }));
 
-function task(id: number) {
+function task(
+  id: number,
+): RouterOutputs["tasks"]["listActive"]["tasks"][number] {
   return {
     id,
     title: `task-${id}`,
     notes: "",
     status: "active",
+    kind: "normal",
+    tags: [],
+    attachments: [],
     listId: 1,
     sortOrder: id,
     updated: "2026-01-01T00:00:00.000Z",

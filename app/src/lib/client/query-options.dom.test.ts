@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { QueryClient, QueryObserver } from "@tanstack/svelte-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -12,8 +13,8 @@ import { eventQueryKeys, invalidateEventQueries } from "./query-sync.ts";
 import { getServerOffset } from "./timers/time-sync.ts";
 
 const { listTimers, listActiveTasks } = vi.hoisted(() => ({
-  listTimers: vi.fn(),
-  listActiveTasks: vi.fn(),
+  listTimers: vi.fn<() => Promise<RouterOutputs["timers"]["list"]>>(),
+  listActiveTasks: vi.fn<() => Promise<RouterOutputs["tasks"]["listActive"]>>(),
 }));
 vi.mock("#lib/client/trpc.ts", () => ({
   trpc: {
@@ -98,7 +99,8 @@ describe("クエリーの取得と同期", () => {
       tasks: [existing, deleted],
       serverTime: "2026-01-01T00:00:00.000Z",
     });
-    const deltaGate = Promise.withResolvers<unknown>();
+    const deltaGate =
+      Promise.withResolvers<RouterOutputs["tasks"]["listActive"]>();
     listActiveTasks
       .mockReturnValueOnce(deltaGate.promise)
       .mockResolvedValueOnce({
@@ -167,7 +169,7 @@ describe("クエリーの取得と同期", () => {
       tasks: [{ id: -1 }],
       serverTime,
     });
-    const gate = Promise.withResolvers<unknown>();
+    const gate = Promise.withResolvers<RouterOutputs["tasks"]["listActive"]>();
     listActiveTasks.mockReturnValueOnce(gate.promise);
     await client.invalidateQueries();
     const pending = client.fetchQuery(activeTasksOptions(client, () => 12));

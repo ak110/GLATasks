@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { render, screen } from "@testing-library/svelte";
 import { QueryClient } from "@tanstack/svelte-query";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -26,7 +27,11 @@ vi.mock("#lib/client/trpc.ts", () => ({
   trpc: {
     tasks: {
       listActive: {
-        query: async ({ since }: { since?: string }) => ({
+        query: async ({
+          since,
+        }: {
+          since?: string;
+        }): Promise<RouterOutputs["tasks"]["listActive"]> => ({
           mode: since ? "delta" : "full",
           serverTime: "2026-01-01T00:00:00.000Z",
           tasks: since
@@ -49,20 +54,35 @@ vi.mock("#lib/client/trpc.ts", () => ({
       },
     },
     lists: {
-      list: { query: async () => [] },
+      list: { query: async (): Promise<RouterOutputs["lists"]["list"]> => [] },
       archive: {
-        mutate: async ({ listId }: { listId: number }) => {
+        mutate: async ({
+          listId,
+        }: {
+          listId: number;
+        }): Promise<RouterOutputs["lists"]["archive"]> => {
           server.lists.set(listId, "archived");
+          return { success: true };
         },
       },
       unarchive: {
-        mutate: async ({ listId }: { listId: number }) => {
+        mutate: async ({
+          listId,
+        }: {
+          listId: number;
+        }): Promise<RouterOutputs["lists"]["unarchive"]> => {
           server.lists.set(listId, "active");
+          return { success: true };
         },
       },
       delete: {
-        mutate: async ({ listId }: { listId: number }) => {
+        mutate: async ({
+          listId,
+        }: {
+          listId: number;
+        }): Promise<RouterOutputs["lists"]["delete"]> => {
           server.lists.delete(listId);
+          return { success: true };
         },
       },
     },

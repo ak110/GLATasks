@@ -1,3 +1,4 @@
+import type { publicPasskeyRequest } from "#lib/client/passkey.ts";
 import { afterEach, expect, test, vi } from "vitest";
 import { createPasskeyLogin } from "./passkey-login.ts";
 
@@ -16,9 +17,20 @@ function setup() {
   );
   const get = vi.fn();
   vi.stubGlobal("navigator", { credentials: { get } });
-  const request = vi.fn(async () =>
-    Response.json({ options: { rpId: "localhost", challenge: "AQID" } }),
-  );
+  const request = vi.fn(async (_url: string, init: RequestInit) => {
+    const result: Awaited<ReturnType<typeof publicPasskeyRequest>> =
+      typeof init.body === "string" &&
+      JSON.parse(init.body).action === "finishLogin"
+        ? { success: true, codes: undefined, removed: undefined }
+        : {
+            options: {
+              extensions: undefined,
+              rpId: "localhost",
+              challenge: "AQID",
+            },
+          };
+    return Response.json(result);
+  });
   vi.stubGlobal("fetch", request);
   const onSuccess = vi.fn(async () => {});
   const login = createPasskeyLogin({

@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { QueryClient, QueryObserver } from "@tanstack/svelte-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ActiveTasksCache } from "#lib/client/tasks/task-cache.ts";
@@ -14,15 +15,42 @@ vi.mock("#lib/client/trpc.ts", () => ({
   trpc: {
     tasks: {
       listActive: {
-        query: async ({ since }: { since?: string }) => ({
+        query: async ({
+          since,
+        }: {
+          since?: string;
+        }): Promise<RouterOutputs["tasks"]["listActive"]> => ({
           mode: since ? "delta" : "full",
           serverTime: "2026-01-01T00:00:00.000Z",
-          tasks: since ? [] : server.activeLists.map((id) => ({ id })),
+          tasks: since
+            ? []
+            : server.activeLists.map((id) => ({
+                id,
+                listId: id,
+                title: `task-${id}`,
+                notes: "",
+                status: "active",
+                kind: "normal",
+                tags: [],
+                attachments: [],
+                sortOrder: id,
+                updated: "2025-12-01T00:00:00.000Z",
+              })),
         }),
       },
     },
     lists: {
-      list: { query: async () => server.activeLists.map((id) => ({ id })) },
+      list: {
+        query: async (): Promise<RouterOutputs["lists"]["list"]> =>
+          server.activeLists.map((id) => ({
+            id,
+            title: `list-${id}`,
+            sortOrder: id,
+            lastUpdated: "2025-12-01T00:00:00.000Z",
+            status: "active",
+            todoCount: 1,
+          })),
+      },
     },
   },
 }));

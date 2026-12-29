@@ -40,6 +40,18 @@ vi.mock("#lib/server/api/calories-crud.ts", async (importOriginal) => {
   };
 });
 
+const summary = vi.hoisted(() => ({
+  goalKcal: 1615,
+  periods: [],
+  achievement: {
+    days: [],
+    streakDays: 0,
+    latestAverageKcal: null,
+    todayRemainingKcal: 1615,
+    weeklyChangeKcal: null,
+  },
+}));
+
 vi.mock("#lib/server/api/calories-summary.ts", async (importOriginal) => {
   const actual =
     await importOriginal<
@@ -48,8 +60,8 @@ vi.mock("#lib/server/api/calories-summary.ts", async (importOriginal) => {
   return {
     ...actual,
     getCalorieSummary: vi
-      .fn()
-      .mockResolvedValue({ goalKcal: 1615, periods: [] }),
+      .fn<typeof actual.getCalorieSummary>()
+      .mockResolvedValue(summary),
   };
 });
 
@@ -199,7 +211,7 @@ describe("tRPCクライアントの送信本文の暗号化", () => {
   it("GETのqueryは入力をURLで送り、応答を復号する", async () => {
     const result = await trpc.calories.summary.query({ tzOffsetMinutes: 540 });
 
-    expect(result).toEqual({ goalKcal: 1615, periods: [] });
+    expect(result).toEqual(summary);
     expect(sent[0].body).toBeUndefined();
     expect(sent[0].url).toContain("tzOffsetMinutes");
     expect(api.getCalorieSummary).toHaveBeenCalledWith(42, 540);

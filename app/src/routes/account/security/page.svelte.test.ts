@@ -1,3 +1,4 @@
+import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
 import {
   fireEvent,
   render,
@@ -12,8 +13,13 @@ import { isUserBusy, saveRecoveryDrafts } from "#lib/client/ui/user-busy.ts";
 import SecurityFixture from "./SecurityPage.test-fixture.svelte";
 
 const mocks = vi.hoisted(() => ({
-  list: vi.fn(),
-  manage: vi.fn(),
+  list: vi.fn<() => Promise<RouterOutputs["security"]["list"]>>(),
+  manage:
+    vi.fn<
+      (
+        input: RouterInputs["security"]["manage"],
+      ) => Promise<RouterOutputs["security"]["manage"]>
+    >(),
   register: vi.fn(),
 }));
 vi.mock("@simplewebauthn/browser", async (load) => ({
@@ -47,7 +53,11 @@ const key = {
 };
 let client: QueryClient;
 async function open(passkeys: (typeof key)[], authenticatedUntil: number) {
-  mocks.list.mockResolvedValue({ passkeys });
+  mocks.list.mockResolvedValue({
+    passkeys,
+    authenticatedUntil,
+    passwordEnabled: true,
+  });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(SecurityFixture, {
     client,
@@ -66,7 +76,11 @@ async function open(passkeys: (typeof key)[], authenticatedUntil: number) {
   );
 }
 async function changeInAnotherTab(passkeys: (typeof key)[]) {
-  mocks.list.mockResolvedValue({ passkeys });
+  mocks.list.mockResolvedValue({
+    passkeys,
+    authenticatedUntil: 0,
+    passwordEnabled: true,
+  });
   await client.refetchQueries({ queryKey: queryKeys.passkeys });
 }
 afterEach(() => {
@@ -115,14 +129,22 @@ it("別タブでのパスキーの追加と削除を、無効化のボタンと�
 
 it("パスキーの追加で通信と認証器の応答を待つ間は再読み込みを保留し、取り消し後に解除する", async () => {
   await open([], Date.now() + 60_000);
-  const begin = Promise.withResolvers<{ options: object }>();
+  const begin = Promise.withResolvers<RouterOutputs["security"]["manage"]>();
   const registration = Promise.withResolvers<never>();
   mocks.manage.mockReturnValueOnce(begin.promise);
   mocks.register.mockReturnValueOnce(registration.promise);
 
   await fireEvent.click(screen.getByTestId("passkey-add"));
   expect(isUserBusy()).toBe(true);
-  begin.resolve({ options: {} });
+  begin.resolve({
+    options: {
+      rp: { name: "GLATasks" },
+      extensions: { credProps: true },
+      user: { id: "AQ", name: "test", displayName: "test" },
+      challenge: "AQID",
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+    },
+  });
   await waitFor(() => expect(mocks.register).toHaveBeenCalledOnce());
   expect(isUserBusy()).toBe(true);
   registration.reject(new DOMException("", "NotAllowedError"));
@@ -132,8 +154,9 @@ it("パスキーの追加で通信と認証器の応答を待つ間は再読み�
 
 it("復旧コードの「続ける」を連打しても、無効化を1回だけ確定する", async () => {
   await open([key], Date.now() + 60_000);
-  const confirmed = Promise.withResolvers<{ success: boolean }>();
-  mocks.manage.mockImplementation(({ action }: { action: string }) =>
+  const confirmed =
+    Promise.withResolvers<RouterOutputs["security"]["manage"]>();
+  mocks.manage.mockImplementation(({ action }) =>
     action === "prepareDisable"
       ? Promise.resolve({ codes: ["a".repeat(32)], attemptId: "attempt" })
       : confirmed.promise,

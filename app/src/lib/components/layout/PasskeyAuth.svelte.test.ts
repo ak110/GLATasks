@@ -1,3 +1,4 @@
+import type { publicPasskeyRequest } from "#lib/client/passkey.ts";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -7,6 +8,7 @@ import {
 import { isUserBusy } from "#lib/client/ui/user-busy.ts";
 import PasskeyAuth from "./PasskeyAuth.svelte";
 
+type PasskeyResponse = Awaited<ReturnType<typeof publicPasskeyRequest>>;
 const register = vi.hoisted(() => vi.fn());
 vi.mock("@simplewebauthn/browser", async (load) => ({
   ...(await load<typeof import("@simplewebauthn/browser")>()),
@@ -33,8 +35,24 @@ it.each(["register", "recover"] as const)(
       "fetch",
       vi
         .fn()
-        .mockResolvedValueOnce(Response.json({ options: { rp: {} } }))
-        .mockResolvedValueOnce(Response.json({ codes })),
+        .mockResolvedValueOnce(
+          Response.json({
+            options: {
+              rp: { name: "GLATasks" },
+              extensions: { credProps: true },
+              user: { id: "AQ", name: "test", displayName: "test" },
+              challenge: "AQID",
+              pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+            },
+          } satisfies PasskeyResponse),
+        )
+        .mockResolvedValueOnce(
+          Response.json({
+            success: true,
+            codes,
+            removed: undefined,
+          } satisfies PasskeyResponse),
+        ),
     );
     const reload = vi
       .spyOn(window.location, "reload")

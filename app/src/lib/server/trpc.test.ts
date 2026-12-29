@@ -26,16 +26,20 @@ vi.mock("#lib/server/api/calories-crud.ts", async (importOriginal) => {
     await importOriginal<typeof import("#lib/server/api/calories-crud.ts")>();
   return {
     ...actual,
-    getCalorieItems: vi.fn().mockResolvedValue([]),
+    getCalorieItems: vi
+      .fn<typeof actual.getCalorieItems>()
+      .mockResolvedValue([]),
     createCalorieItem: vi.fn().mockResolvedValue(undefined),
-    getCalorieRecords: vi.fn().mockResolvedValue({
-      records: [],
-      windowOffset: 2,
-      range: {
-        start: new Date("2026-10-11T15:00:00.000Z"),
-        endExclusive: new Date("2026-11-10T15:00:00.000Z"),
-      },
-    }),
+    getCalorieRecords: vi
+      .fn<typeof actual.getCalorieRecords>()
+      .mockResolvedValue({
+        records: [],
+        windowOffset: 2,
+        range: {
+          start: new Date("2026-10-11T15:00:00.000Z"),
+          endExclusive: new Date("2026-11-10T15:00:00.000Z"),
+        },
+      }),
   };
 });
 

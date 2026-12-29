@@ -1,7 +1,13 @@
+import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { downloadQueryMock } = vi.hoisted(() => ({
-  downloadQueryMock: vi.fn(),
+  downloadQueryMock:
+    vi.fn<
+      (
+        input: RouterInputs["attachments"]["download"],
+      ) => Promise<RouterOutputs["attachments"]["download"]>
+    >(),
 }));
 
 vi.mock("#lib/client/trpc.ts", () => ({
@@ -28,7 +34,9 @@ function installUrlSpies() {
   return { createSpy, revokeSpy, revoked };
 }
 
-function makeDownloadResponse(id: number) {
+function makeDownloadResponse(
+  id: number,
+): RouterOutputs["attachments"]["download"] {
   return {
     filename: `file-${id}.png`,
     mimeType: "image/png",

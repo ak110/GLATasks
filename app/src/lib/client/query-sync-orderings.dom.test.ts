@@ -1,3 +1,4 @@
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { type QueryClient, QueryObserver } from "@tanstack/svelte-query";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { queryClient } from "./query-client.ts";
@@ -6,7 +7,9 @@ import { refetchFull } from "./query-refetch.ts";
 import { invalidateEventQueries } from "./query-sync.ts";
 import { CONNECTIVITY_RECOVERED_EVENT } from "./sse/connection-recovery.svelte.ts";
 
-const { listActiveTasks } = vi.hoisted(() => ({ listActiveTasks: vi.fn() }));
+const { listActiveTasks } = vi.hoisted(() => ({
+  listActiveTasks: vi.fn<() => Promise<RouterOutputs["tasks"]["listActive"]>>(),
+}));
 vi.mock("#lib/client/trpc.ts", () => ({
   trpc: { tasks: { listActive: { query: listActiveTasks } } },
 }));
