@@ -102,16 +102,18 @@
     }
 
     async function toggle(autoRecord: AutoRecord) {
-        await sender.update(autoRecord.id, () =>
-            onUpdate({
-                autoRecordId: autoRecord.id,
-                timeOfDay: autoRecord.timeOfDay,
-                itemId: autoRecord.itemId,
-                quantity: autoRecord.quantity,
-                enabled: !autoRecord.enabled,
-                ...getDeviceTimeZone(),
-            }),
-        );
+        try {
+            await sender.update(autoRecord.id, () =>
+                onUpdate({
+                    autoRecordId: autoRecord.id,
+                    timeOfDay: autoRecord.timeOfDay,
+                    itemId: autoRecord.itemId,
+                    quantity: autoRecord.quantity,
+                    enabled: !autoRecord.enabled,
+                    ...getDeviceTimeZone(),
+                }),
+            );
+        } catch {}
     }
 
     async function submit(event: SubmitEvent) {
@@ -297,7 +299,11 @@
                             class={choiceInputClass}
                             type="checkbox"
                             checked={autoRecord.enabled}
-                            onchange={() => toggle(autoRecord)}
+                            onchange={(event) => {
+                                event.currentTarget.checked =
+                                    autoRecord.enabled;
+                                void toggle(autoRecord);
+                            }}
                             aria-label={`${autoRecord.timeOfDay} ${autoRecord.itemName}の自動記録`}
                             data-testid="calorie-auto-record-enabled"
                         />

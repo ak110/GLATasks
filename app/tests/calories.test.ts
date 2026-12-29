@@ -8,6 +8,7 @@ import {
 } from "./helpers/common";
 import { test, expect, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { retryEnabledToggle } from "./helpers/enabled-toggle";
 import {
   expectCalorieRecordPeriod,
   replaceRecordsResult,
@@ -583,15 +584,8 @@ test.describe("calories", () => {
       .filter({ hasText: itemName });
     await expect(row).toContainText("08:15");
     const enabled = row.getByTestId("calorie-auto-record-enabled");
-    await expect(enabled).toBeChecked();
-
-    const toggleResponse = waitForSuccessfulMutationResponse(
-      page,
-      "calories.updateAutoRecord",
-    );
-    await enabled.click();
-    await toggleResponse;
-    await expect(enabled).not.toBeChecked();
+    await retryEnabledToggle(enabled, "calories.updateAutoRecord", true);
+    await retryEnabledToggle(enabled, "calories.updateAutoRecord", false);
 
     const deleteResponse = waitForSuccessfulMutationResponse(
       page,

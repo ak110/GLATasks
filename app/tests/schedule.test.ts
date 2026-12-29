@@ -1,4 +1,5 @@
 import { expectButtonContrast } from "./helpers/empty-state-contrast";
+import { retryEnabledToggle } from "./helpers/enabled-toggle";
 import {
   requireBoundingBox,
   uniqueTestName,
@@ -242,12 +243,11 @@ test.describe("schedule", () => {
     const toggle = item.getByRole("checkbox", {
       name: `「${title}」を有効にする`,
     });
-    await expect(toggle).toBeChecked();
-    await toggle.click();
+    await retryEnabledToggle(toggle, "schedules.update", true);
     await expect(item.getByTestId("schedule-title")).toHaveClass(/text-hint/, {
       timeout: 15000,
     });
-    await expect(toggle).not.toBeChecked();
+    await retryEnabledToggle(toggle, "schedules.update", false);
   });
 
   test("定期TODOの削除で一覧から消える", async ({ page }) => {

@@ -51,7 +51,10 @@
                             type="checkbox"
                             checked={schedule.enabled}
                             aria-label="「{schedule.title}」を有効にする"
-                            onchange={() => onToggle(schedule)}
+                            onchange={(event) => {
+                                event.currentTarget.checked = schedule.enabled;
+                                onToggle(schedule);
+                            }}
                             data-testid="schedule-enabled-toggle"
                         />
                         有効
