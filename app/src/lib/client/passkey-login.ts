@@ -49,7 +49,12 @@ export function createPasskeyLogin(handlers: Handlers) {
   function stop() {
     generation++;
     clearTimeout(refreshTimer);
+    window.removeEventListener("online", handleOnline);
     WebAuthnAbortService.cancelCeremony();
+  }
+
+  function handleOnline() {
+    void listen();
   }
 
   async function complete(
@@ -61,32 +66,48 @@ export function createPasskeyLogin(handlers: Handlers) {
     if (current === generation) await handlers.onSuccess();
   }
 
-  async function listen() {
+  async function listen(
+    retryDelay = 1_000,
+    previous?: {
+      options: PublicKeyCredentialRequestOptionsJSON;
+      refreshAt: number;
+    },
+  ) {
     if (!autofill || disposed || busy || document.hidden) return;
     stop();
     const current = generation;
-    let options: PublicKeyCredentialRequestOptionsJSON;
-    try {
-      options = await beginLogin();
-    } catch {
-      return;
-    }
-    if (current !== generation) return;
-    refreshTimer = setTimeout(() => void listen(), AUTOFILL_REFRESH_MS);
+    let pending =
+      previous && performance.now() < previous.refreshAt ? previous : undefined;
     let response: AuthenticationResponseJSON;
     try {
+      pending ??= {
+        options: await beginLogin(),
+        refreshAt: performance.now() + AUTOFILL_REFRESH_MS,
+      };
+      if (current !== generation) return;
+      refreshTimer = setTimeout(
+        () => void listen(),
+        pending.refreshAt - performance.now(),
+      );
       response = await startAuthentication({
-        optionsJSON: options,
+        optionsJSON: pending.options,
         useBrowserAutofill: true,
       });
     } catch {
+      if (current !== generation) return;
+      clearTimeout(refreshTimer);
+      if (!pending) window.addEventListener("online", handleOnline);
+      refreshTimer = setTimeout(
+        () => void listen(Math.min(retryDelay * 2, 24_000), pending),
+        retryDelay * (1 + Math.random() / 4),
+      );
       return;
     }
     if (current !== generation) return;
     clearTimeout(refreshTimer);
     setBusy(true);
     try {
-      await complete(options, response, current);
+      await complete(pending.options, response, current);
       return;
     } catch (error) {
       if (current === generation) handlers.onError(error);
