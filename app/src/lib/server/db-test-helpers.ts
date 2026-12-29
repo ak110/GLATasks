@@ -109,7 +109,7 @@ export async function cleanupFixtures(
       const listIds = listRows.map((row) => row.id);
       if (listIds.length > 0) {
         // pyfltr: allow-comment — タスクの列挙後にprocessSchedulesがタスクを追加すると、外部キー制約でリストを削除できない。
-        // pyfltr: allow-comment — 一括のロックでは全表走査で別の試験のリストも確保し、添付の追加とデッドロックする。
+        // pyfltr: allow-comment — 一括のロックや削除では全表走査で別の試験のリストも確保し、添付の追加や他の回収とデッドロックする。
         for (const listId of listIds) {
           await tx
             .select({ id: lists.id })
@@ -130,7 +130,9 @@ export async function cleanupFixtures(
           await tx.delete(tasks).where(inArray(tasks.id, taskIds));
         }
         await tx.delete(schedules).where(inArray(schedules.list_id, listIds));
-        await tx.delete(lists).where(inArray(lists.id, listIds));
+        for (const listId of listIds) {
+          await tx.delete(lists).where(eq(lists.id, listId));
+        }
       }
       await tx.delete(timers).where(inArray(timers.user_id, userIds));
       await tx
