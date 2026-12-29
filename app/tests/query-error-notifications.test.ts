@@ -1,9 +1,78 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
+import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { advanceClockUntilVisible, isTrpcUrl } from "./helpers/common";
 
 const timerFailure = `タイマー取得失敗。${"接続状態を確認してから再試行してください。".repeat(8)}`;
 const searchFailure = `検索取得失敗。${"接続状態を確認してから再試行してください。".repeat(8)}`;
 const scheduleFailure = `スケジュール取得失敗。${"接続状態を確認してから再試行してください。".repeat(8)}`;
+
+function fulfillTrpc(
+  route: Route,
+  options: {
+    failure?: (procedure: string) => string | undefined;
+    listTitle?: string;
+    timers?: RouterOutputs["timers"]["list"]["timers"];
+  },
+) {
+  const procedures = new URL(route.request().url()).pathname
+    .split("/")
+    .at(-1)!
+    .split(",");
+  const serverTime = new Date().toISOString();
+  const data: Record<string, unknown> = {
+    "timers.list": {
+      timers: options.timers ?? [],
+      serverTime,
+    } satisfies RouterOutputs["timers"]["list"],
+    "users.getPreferences":
+      {} satisfies RouterOutputs["users"]["getPreferences"],
+    "lists.list": (options.listTitle
+      ? [
+          {
+            id: 91001,
+            title: options.listTitle,
+            sortOrder: 1,
+            status: "active",
+            todoCount: 0,
+            lastUpdated: serverTime,
+          },
+        ]
+      : []) satisfies RouterOutputs["lists"]["list"],
+    "tasks.listActive": {
+      mode: "full",
+      tasks: [],
+      serverTime,
+    } satisfies RouterOutputs["tasks"]["listActive"],
+    "tasks.searchPage": {
+      tasks: [],
+      page: 0,
+      pageSize: 50,
+      total: 0,
+      hasPrevious: false,
+      hasNext: false,
+    } satisfies RouterOutputs["tasks"]["searchPage"],
+    "schedules.list": [] satisfies RouterOutputs["schedules"]["list"],
+  };
+  const responses = procedures.map((procedure) => {
+    const message = options.failure?.(procedure);
+    if (message)
+      return {
+        error: {
+          message,
+          code: -32603,
+          data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+        },
+      };
+    if (!Object.hasOwn(data, procedure))
+      throw new Error(`未定義のtRPCモック: ${procedure}`);
+    return { result: { data: data[procedure] } };
+  });
+  return route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(responses),
+  });
+}
 
 async function routeFailures(page: Page, failures: Set<string>) {
   await page.route("**/healthcheck", (route) =>
@@ -21,71 +90,16 @@ async function routeFailures(page: Page, failures: Set<string>) {
     }),
   );
   await page.route("**/api/trpc/**", async (route) => {
-    const request = route.request();
-    const responses = new URL(request.url()).pathname
-      .split("/")
-      .at(-1)!
-      .split(",")
-      .map((procedure) => {
-        if (request.method() !== "GET" || failures.has(procedure))
-          return {
-            error: {
-              message:
-                request.method() !== "GET"
-                  ? "保存失敗"
-                  : procedure === "timers.list"
-                    ? timerFailure
-                    : procedure === "tasks.searchPage"
-                      ? searchFailure
-                      : procedure === "schedules.list"
-                        ? scheduleFailure
-                        : "リスト取得失敗",
-              code: -32603,
-              data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
-            },
-          };
-        if (procedure === "tasks.searchPage")
-          return {
-            result: {
-              data: {
-                tasks: [],
-                page: 0,
-                pageSize: 50,
-                total: 0,
-                hasPrevious: false,
-                hasNext: false,
-              },
-            },
-          };
-        const data =
-          procedure === "timers.list"
-            ? { timers: [], serverTime: new Date().toISOString() }
-            : procedure === "users.getPreferences"
-              ? {}
-              : procedure === "lists.list"
-                ? [
-                    {
-                      id: 91001,
-                      title: "通知確認リスト",
-                      sortOrder: 1,
-                      status: "active",
-                      todoCount: 0,
-                      lastUpdated: new Date().toISOString(),
-                    },
-                  ]
-                : procedure === "tasks.listActive"
-                  ? {
-                      mode: "full",
-                      tasks: [],
-                      serverTime: new Date().toISOString(),
-                    }
-                  : [];
-        return { result: { data } };
-      });
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(responses),
+    await fulfillTrpc(route, {
+      listTitle: "通知確認リスト",
+      failure: (procedure) => {
+        if (route.request().method() !== "GET") return "保存失敗";
+        if (!failures.has(procedure)) return;
+        if (procedure === "timers.list") return timerFailure;
+        if (procedure === "tasks.searchPage") return searchFailure;
+        if (procedure === "schedules.list") return scheduleFailure;
+        return "リスト取得失敗";
+      },
     });
   });
 }
@@ -363,43 +377,14 @@ test("Query通知は画面内の復旧と現在pathを尊重し、未指定Query
     }),
   );
   await page.route("**/api/trpc/**", async (route) => {
-    const request = route.request();
-    const procedures = new URL(request.url()).pathname
-      .split("/")
-      .at(-1)!
-      .split(",");
-    const responses = procedures.map((procedure) => {
-      if (request.method() !== "GET" || failures.has(procedure))
-        return {
-          error: {
-            message:
-              request.method() !== "GET"
-                ? "保存失敗"
-                : procedure === "users.getPreferences"
-                  ? "設定取得失敗"
-                  : "タイマー取得失敗",
-            code: -32603,
-            data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
-          },
-        };
-      const data =
-        procedure === "timers.list"
-          ? { timers: [], serverTime: new Date().toISOString() }
-          : procedure === "users.getPreferences"
-            ? {}
-            : procedure === "tasks.listActive"
-              ? {
-                  mode: "full",
-                  tasks: [],
-                  serverTime: new Date().toISOString(),
-                }
-              : [];
-      return { result: { data } };
-    });
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(responses),
+    await fulfillTrpc(route, {
+      failure: (procedure) => {
+        if (route.request().method() !== "GET") return "保存失敗";
+        if (!failures.has(procedure)) return;
+        return procedure === "users.getPreferences"
+          ? "設定取得失敗"
+          : "タイマー取得失敗";
+      },
     });
   });
   await page.goto("/timers");
@@ -468,41 +453,7 @@ test("Query通知: 一時的な接続断では個別通知を出さず、6秒以
       await route.fulfill({ status: 502, body: "bad gateway" });
       return;
     }
-    const procedures = new URL(route.request().url()).pathname
-      .split("/")
-      .at(-1)!
-      .split(",");
-    const responses = procedures.map((procedure) => {
-      const data =
-        procedure === "timers.list"
-          ? { timers: [], serverTime: new Date().toISOString() }
-          : procedure === "users.getPreferences"
-            ? {}
-            : procedure === "lists.list"
-              ? [
-                  {
-                    id: 91001,
-                    title: listTitle,
-                    sortOrder: 1,
-                    status: "active",
-                    todoCount: 0,
-                    lastUpdated: new Date().toISOString(),
-                  },
-                ]
-              : procedure === "tasks.listActive"
-                ? {
-                    mode: "full",
-                    tasks: [],
-                    serverTime: new Date().toISOString(),
-                  }
-                : [];
-      return { result: { data } };
-    });
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(responses),
-    });
+    await fulfillTrpc(route, { listTitle });
   });
 
   await page.goto("/");
@@ -593,46 +544,30 @@ test("Query通知: タイマー画面でデータ表示後の短い接続断で�
       await route.fulfill({ status: 502, body: "bad gateway" });
       return;
     }
-    const procedures = new URL(route.request().url()).pathname
-      .split("/")
-      .at(-1)!
-      .split(",");
-    const responses = procedures.map((procedure) => {
-      if (mode === "server-error" && procedure === "timers.list") {
-        return {
-          error: {
-            message: timerFailure,
-            code: -32603,
-            data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
-          },
-        };
-      }
-      const data =
-        procedure === "timers.list"
-          ? {
-              timers: [
-                {
-                  id: 92001,
-                  name: "洗濯",
-                  durationSeconds: 300,
-                  remainingSeconds: 180,
-                  ringSeconds: 30,
-                  running: true,
-                  startedAt: new Date().toISOString(),
-                  expired: false,
-                  ephemeral: false,
-                  sortOrder: 1,
-                },
-              ],
-              serverTime: new Date().toISOString(),
-            }
-          : {};
-      return { result: { data } };
-    });
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(responses),
+    await fulfillTrpc(route, {
+      failure: (procedure) =>
+        mode === "server-error" && procedure === "timers.list"
+          ? timerFailure
+          : undefined,
+      timers: [
+        {
+          id: 92001,
+          name: "洗濯",
+          mode: "countdown",
+          targetMinutes: null,
+          baseSeconds: 300,
+          adjustMinutes: 1,
+          runNumber: 1,
+          startedHere: true,
+          remainingSeconds: 180,
+          ringSeconds: 30,
+          running: true,
+          startedAt: new Date().toISOString(),
+          expired: false,
+          ephemeral: false,
+          sortOrder: 1,
+        },
+      ],
     });
   });
 
