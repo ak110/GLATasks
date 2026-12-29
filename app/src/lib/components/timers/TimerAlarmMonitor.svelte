@@ -14,6 +14,7 @@
     import { startLoopBeep, stopLoopBeep } from "#lib/client/timers/beep.ts";
     import {
         getServerOffset,
+        getServerOffsetLowerBound,
         onOffsetChange,
     } from "#lib/client/timers/time-sync.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
@@ -149,11 +150,7 @@
     const timersUpdatedAt = $derived(timersQuery.dataUpdatedAt);
 
     function remainingUntilConfirmedExpiryMs(timer: TimerInfo): number {
-        // pyfltr: allow-comment — 往路が遅いと往復の中点はサーバー時計を進めすぎる。通知には受信時点で確実に過ぎていた時刻を使う。
-        const offset = latestList
-            ? Date.parse(latestList.serverTime) - timersUpdatedAt
-            : localOffset;
-        return calcTimerRemainingMs(timer, offset);
+        return calcTimerRemainingMs(timer, getServerOffsetLowerBound());
     }
 
     function showNotification({ timerId, timerName }: AlarmRun) {
@@ -268,9 +265,23 @@
             timer.startedAt !== run.startedAt
         )
             return;
-        if (remainingUntilConfirmedExpiryMs(timer) <= 0)
-            handleAlarm(timer, run, true);
-        else replaceRun(run, reserveAlarm(timer, run.serverTime));
+        finishCheck(timer, run, run.serverTime, true);
+    }
+
+    function finishCheck(
+        timer: TimerInfo,
+        run: AlarmRun,
+        serverTime: string,
+        localOnly: boolean,
+    ) {
+        const remaining = remainingUntilConfirmedExpiryMs(timer);
+        if (remaining <= 0) {
+            handleAlarm(timer, run, localOnly);
+            return;
+        }
+        // pyfltr: allow-comment — 推定の満了時刻を過ぎていれば即時の再照会を繰り返さず、確実に満了する時刻まで待つ。
+        const delay = calcTimerRemainingMs(timer, localOffset) || remaining;
+        replaceRun(run, reserveAlarm(timer, serverTime, delay));
     }
 
     function syncRuns(
@@ -308,8 +319,7 @@
             } else if (run.kind === "reserved") {
                 replaceRun(run);
             } else if (serverTime !== run.serverTime) {
-                if (remainingUntilConfirmedExpiryMs(timer) > 0) replaceRun(run);
-                else handleAlarm(timer, run);
+                finishCheck(timer, run, serverTime, false);
             }
         }
 
@@ -324,10 +334,11 @@
         }
     }
 
-    function reserveAlarm(timer: TimerInfo, serverTime: string): AlarmRun {
-        const checkDelay =
-            calcTimerRemainingMs(timer, localOffset) ||
-            remainingUntilConfirmedExpiryMs(timer);
+    function reserveAlarm(
+        timer: TimerInfo,
+        serverTime: string,
+        checkDelay = calcTimerRemainingMs(timer, localOffset),
+    ): AlarmRun {
         const run: AlarmRun = {
             timerId: timer.id,
             runNumber: timer.runNumber,

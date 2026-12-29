@@ -295,10 +295,17 @@ it.each([false, true])(
       },
     );
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { client, unmount } = open();
+    const other = { ...timer, id: 2, remainingSeconds: 60 };
+    const { client, unmount } = open([timer, other]);
     try {
       onlineManager.setOnline(false);
-      await vi.advanceTimersByTimeAsync(2001);
+      await vi.advanceTimersByTimeAsync(1000);
+      client.setQueryData(queryKeys.timers, {
+        timers: [other, timer],
+        serverTime: timer.startedAt,
+      });
+      await tick();
+      await vi.advanceTimersByTimeAsync(1001);
       expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
       expect(sound).toHaveBeenCalledOnce();
       expect(warn).toHaveBeenCalled();
@@ -513,6 +520,33 @@ it.each(["往路", "復路"])(
     }
   },
 );
+
+it("復路で満了した可能性があれば受信後すぐに確認する", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(timer.startedAt));
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  const notify = recordNotifications();
+  const { client, unmount } = open([]);
+  try {
+    const delayed = Promise.withResolvers<unknown>();
+    mocks.list.mockReturnValueOnce(delayed.promise).mockImplementation(() => ({
+      timers: [expired],
+      serverTime: new Date().toISOString(),
+    }));
+    const first = client.refetchQueries();
+    await vi.advanceTimersByTimeAsync(10000);
+    delayed.resolve({ timers: [timer], serverTime: timer.startedAt });
+    await first;
+    await vi.advanceTimersByTimeAsync(10);
+    expect(notify).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert")).toHaveTextContent("作業 完了");
+  } finally {
+    unmount();
+    setServerOffset(0);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
 
 it.each(["生成失敗", "未定義"])(
   "AudioContextの%sでも満了を画面とデスクトップに一度表示して停止を同期する",

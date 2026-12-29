@@ -151,8 +151,12 @@ export const timersOptions = () => ({
   queryFn: async () => {
     const started = Date.now();
     const result = await trpc.timers.list.query();
+    const received = Date.now();
+    const serverTime = Date.parse(result.serverTime);
+    // pyfltr: allow-comment — 往路が遅いと往復の中点はサーバー時計を進めすぎる。満了判定用に受信時点の時刻差の下限も残す。
     setServerOffset(
-      new Date(result.serverTime).getTime() - (started + Date.now()) / 2,
+      serverTime - (started + received) / 2,
+      serverTime - received,
     );
     return result;
   },
