@@ -192,6 +192,7 @@ describe("connection-recovery", () => {
     await recovery.checkConnectivity(fetch);
     await vi.advanceTimersByTimeAsync(recovery.UNREACHABLE_NOTICE_DELAY_MS * 2);
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(recovery.isDisconnected()).toBe(true);
 
     visibility.mockReturnValue("visible");
     await recovery.checkConnectivity(fetch);
@@ -199,7 +200,7 @@ describe("connection-recovery", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("案内の表示中に非表示へ移ると案内と再判定を打ち切り、可視復帰後は新しい猶予の後にだけ案内する", async () => {
+  it("非表示で案内と再判定を止め、復帰後は猶予を取り直し、通信が戻った時だけ回復を通知する", async () => {
     const recovery: Recovery =
       await import("#lib/client/sse/connection-recovery.svelte.ts");
     const visibility = vi
@@ -207,14 +208,20 @@ describe("connection-recovery", () => {
       .mockReturnValue("visible");
     const fetch = sequenceFetch(makeFetch({ reject: true }));
     vi.stubGlobal("fetch", fetch);
+    const recovered = vi.fn();
+    window.addEventListener(recovery.CONNECTIVITY_RECOVERED_EVENT, recovered);
+    const changeVisibility = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
     recovery.startConnectivityWatch();
     try {
+      expect(navigator.onLine).toBe(true);
       await recovery.checkConnectivity();
       await vi.advanceTimersByTimeAsync(recovery.UNREACHABLE_NOTICE_DELAY_MS);
       expect(recovery.connectivityState.notice).toBe("unreachable");
 
-      visibility.mockReturnValue("hidden");
-      document.dispatchEvent(new Event("visibilitychange"));
+      changeVisibility("hidden");
       expect(recovery.connectivityState.notice).toBe("none");
       const callsAtHidden = vi.mocked(fetch).mock.calls.length;
       await vi.advanceTimersByTimeAsync(
@@ -222,15 +229,32 @@ describe("connection-recovery", () => {
       );
       expect(fetch).toHaveBeenCalledTimes(callsAtHidden);
 
-      visibility.mockReturnValue("visible");
-      document.dispatchEvent(new Event("visibilitychange"));
+      changeVisibility("visible");
       await vi.advanceTimersByTimeAsync(0);
       expect(fetch).toHaveBeenCalledTimes(callsAtHidden + 1);
       expect(recovery.connectivityState.notice).toBe("none");
 
       await vi.advanceTimersByTimeAsync(recovery.UNREACHABLE_NOTICE_DELAY_MS);
       expect(recovery.connectivityState.notice).toBe("unreachable");
+
+      changeVisibility("hidden");
+      vi.stubGlobal("fetch", makeFetch({}));
+      changeVisibility("visible");
+      expect(recovered).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(recovered).toHaveBeenCalledOnce();
+      expect(recovery.isDisconnected()).toBe(false);
+      expect(recovery.connectivityState.notice).toBe("none");
+
+      changeVisibility("hidden");
+      changeVisibility("visible");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(recovered).toHaveBeenCalledOnce();
     } finally {
+      window.removeEventListener(
+        recovery.CONNECTIVITY_RECOVERED_EVENT,
+        recovered,
+      );
       recovery.stopConnectivityWatch();
       vi.unstubAllGlobals();
     }

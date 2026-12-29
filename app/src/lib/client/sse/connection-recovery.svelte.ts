@@ -31,7 +31,7 @@ type RecheckTimer = ReturnType<typeof setTimeout>;
 type ConnectionPhase =
   | { phase: "healthy" }
   | { phase: "unreachable"; since: number; timer: RecheckTimer }
-  | { phase: "intercepted" };
+  | { phase: "disconnected" };
 type AuthWatch = { phase: "monitoring"; window: Window; timer?: RecheckTimer };
 
 let connection: ConnectionPhase = { phase: "healthy" };
@@ -93,14 +93,19 @@ function recoverConnectivity(): void {
 }
 
 function handleVisibilityChange(): void {
-  if (document.visibilityState !== "hidden") return;
-  if (connection.phase === "unreachable") {
-    if (isAuthNotice(connectivityState.notice)) {
-      transitionConnection({ phase: "intercepted" }, connectivityState.notice);
-    } else {
-      transitionConnection({ phase: "healthy" }, "none");
-    }
+  if (
+    document.visibilityState === "hidden" &&
+    connection.phase === "unreachable"
+  ) {
+    pauseUnreachableRechecks();
   }
+}
+
+function pauseUnreachableRechecks(): void {
+  transitionConnection(
+    { phase: "disconnected" },
+    isAuthNotice(connectivityState.notice) ? connectivityState.notice : "none",
+  );
 }
 
 export async function checkConnectivity(
@@ -126,12 +131,7 @@ async function runCheck(
   } else if (health === "unreachable") {
     handleUnreachable(fetchFn);
   } else {
-    transitionConnection(
-      { phase: "intercepted" },
-      isAuthNotice(connectivityState.notice)
-        ? connectivityState.notice
-        : "none",
-    );
+    pauseUnreachableRechecks();
     const afterPass = await trySilentPass(fetchFn, current);
     if (current !== generation) return health;
     if (afterPass === "healthy") {
@@ -166,7 +166,10 @@ async function trySilentPass(
 }
 
 function handleUnreachable(fetchFn: typeof fetch): void {
-  if (document.visibilityState === "hidden") return;
+  if (document.visibilityState === "hidden") {
+    pauseUnreachableRechecks();
+    return;
+  }
   const now = Date.now();
   const since = connection.phase === "unreachable" ? connection.since : now;
   const notice =
