@@ -295,7 +295,8 @@
                     ...(activeTasksData?.tasks ?? []).map(({ id }) => id),
                 ),
                 input: { listId, text, tags: data.tags, kind: data.kind },
-                queueable: !directOnly && !hasAttachments,
+                directOnly:
+                    directOnly ?? (hasAttachments ? "attachments" : undefined),
                 requestId: data.requestId,
                 draft: data.draft,
             });

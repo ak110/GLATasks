@@ -12,7 +12,7 @@ export interface OutboxStore {
   lookup(localId: number): Promise<ResolvedId | undefined>;
   put(operations: readonly StoredOperation[]): Promise<void>;
   remove(seqs: readonly number[]): Promise<void>;
-  complete(operation: StoredOperation, resolved?: ResolvedId): Promise<void>;
+  complete(operation: Operation, resolved?: ResolvedId): Promise<void>;
 }
 
 export function retarget<T extends Operation>(
@@ -132,7 +132,7 @@ export function createIndexedDbStore(): OutboxStore & {
       }),
     complete: (operation, pair) =>
       run("readwrite", async (operations, resolved) => {
-        operations.delete(operation.seq);
+        if (operation.seq !== undefined) operations.delete(operation.seq);
         if (!pair) return;
         resolved.put(pair);
         resolved.delete(

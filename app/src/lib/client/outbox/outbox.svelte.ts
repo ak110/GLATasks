@@ -122,6 +122,13 @@ export function createOutbox(dependencies: OutboxDependencies) {
     dependencies.onResolved?.(operation, pair);
   }
 
+  function resolveSent(operation: Operation, id: number) {
+    if (!("localId" in operation)) return;
+    const pair = { localId: operation.localId, id };
+    resolveCreation(operation, pair);
+    return pair;
+  }
+
   let reloading = Promise.resolve();
   function reload(): Promise<void> {
     reloading = reloading.then(readStored, readStored);
@@ -188,7 +195,19 @@ export function createOutbox(dependencies: OutboxDependencies) {
   async function nextOperation(
     userId: number,
   ): Promise<StoredOperation | undefined> {
-    for (const operation of await store.list(userId)) {
+    const operations = await store.list(userId);
+    for (const operation of operations) {
+      if (
+        "target" in operation &&
+        operation.target < 0 &&
+        operations.some(
+          (other) =>
+            "localId" in other &&
+            other.localId === operation.target &&
+            other.state === "sending",
+        )
+      )
+        continue;
       if (operation.state === "queued") return operation;
       if (
         operation.state === "sending" &&
@@ -251,9 +270,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
       });
       return true;
     }
-    const resolved =
-      "localId" in operation ? { localId: operation.localId, id } : undefined;
-    if (resolved) resolveCreation(operation, resolved);
+    const resolved = resolveSent(operation, id);
     if (currentUser === userId)
       settling = [...settling, { operation, sentId: id }];
     await store.complete(operation, resolved);
@@ -321,10 +338,12 @@ export function createOutbox(dependencies: OutboxDependencies) {
     }
   }
 
-  function settleDirect(operation: Operation, id: number): void {
-    if (operation.kind === "task.create") {
-      resolveCreation(operation, { localId: operation.localId, id });
-    }
+  async function settleDirect(
+    operation: Operation,
+    id: number,
+    shared: boolean,
+  ): Promise<void> {
+    const resolved = resolveSent(operation, id);
     removeSending(operation.requestId);
     if (
       operation.kind.startsWith("task.") &&
@@ -335,14 +354,20 @@ export function createOutbox(dependencies: OutboxDependencies) {
         if (settling.length > 0) schedule();
       });
     }
+    if (operation.seq !== undefined || (shared && resolved)) {
+      await store.complete(operation, resolved).catch(() => schedule());
+    }
   }
 
   // pyfltr: allow-comment — 保存先を使えない時も衝突した変更をこのタブで選べるようにする。IndexedDBの自動採番と区別するためseqは0にする。
-  async function sendUnstored(operation: Operation): Promise<SubmitResult> {
+  async function sendUnstored(
+    operation: Operation,
+    shared: boolean,
+  ): Promise<SubmitResult> {
     const target = resolveId(targetOf(operation));
     try {
       const id = await dependencies.send(operation, target, false);
-      settleDirect(operation, id);
+      await settleDirect(operation, id, shared);
       return { queued: false, id };
     } catch (error) {
       if (
@@ -369,6 +394,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
   async function submitDirect(
     operation: Operation,
     previous: Promise<StatusRollback | undefined> | undefined,
+    shared: boolean,
     persist: boolean,
   ): Promise<SubmitResult> {
     const added = persist
@@ -386,7 +412,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
         await store.put([added]);
       }
     }
-    if (!added) return sendUnstored(operation);
+    if (!added) return sendUnstored(operation, shared);
     let waiting: boolean;
     try {
       waiting = (await store.list(operation.userId)).some(
@@ -427,13 +453,12 @@ export function createOutbox(dependencies: OutboxDependencies) {
       await store.remove([added.seq]);
       throw error;
     }
-    settleDirect(added, id);
-    await store.remove([added.seq]).catch(() => undefined);
+    await settleDirect(added, id, shared);
     return { queued: false, id };
   }
 
   async function submit(
-    draft: SubmittedOperation & { directOnly?: true },
+    draft: SubmittedOperation & { directOnly?: true | "attachments" },
   ): Promise<SubmitResult> {
     const operation: Operation = {
       requestId: crypto.randomUUID(),
@@ -443,10 +468,11 @@ export function createOutbox(dependencies: OutboxDependencies) {
       state: "sending",
       attempts: 0,
     };
-    const persist =
-      !draft.directOnly &&
+    const shared =
+      draft.directOnly !== true &&
       currentUser !== undefined &&
       dependencies.isAvailable();
+    const persist = shared && !draft.directOnly;
     if (operation.kind.startsWith("task.")) {
       sending = [...sending, operation];
     }
@@ -456,7 +482,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
     const key = `${operation.userId}:${operation.kind.startsWith("task.") ? "task" : "record"}:${resolveId(targetOf(operation))}`;
     try {
       const previous = directByTarget.get(key);
-      const send = () => submitDirect(operation, previous, persist);
+      const send = () => submitDirect(operation, previous, shared, persist);
       const sendingPromise = persist
         ? locks.hold(operationLock(operation), send)
         : send();

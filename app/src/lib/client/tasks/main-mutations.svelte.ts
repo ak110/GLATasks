@@ -17,7 +17,7 @@ import type { MainState } from "./main-state.svelte.ts";
 type TaskCreateRequest = Pick<
   Extract<OperationDraft, { kind: "task.create" }>,
   "localId" | "afterId" | "input" | "requestId"
-> & { queueable: boolean; draft: DraftSubmission };
+> & { directOnly?: true | "attachments"; draft: DraftSubmission };
 type TaskUpdateRequest = Pick<
   Extract<OperationDraft, { kind: "task.update" }>,
   "input" | "base" | "moveToTitle"
@@ -62,7 +62,7 @@ export function createMainMutations(
       localId,
       afterId,
       input,
-      queueable,
+      directOnly,
       draft,
       requestId,
     }: TaskCreateRequest) =>
@@ -73,7 +73,7 @@ export function createMainMutations(
         input,
         draft,
         ...(requestId && { requestId }),
-        ...(queueable ? {} : { directOnly: true as const }),
+        directOnly,
       }),
   }));
 

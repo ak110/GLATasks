@@ -14,6 +14,13 @@ import {
 } from "./outbox.svelte.ts";
 import { overlayTasks } from "./overlay.ts";
 import { retarget, type ResolvedId } from "./store.ts";
+import { draftKeys } from "../ui/draft-keys.ts";
+import {
+  readKept,
+  recoverMovedDrafts,
+  setDraftUser,
+  writeKept,
+} from "../ui/drafts.svelte.ts";
 
 const base = {
   text: "元",
@@ -85,7 +92,7 @@ function createWorld() {
   function openPage(
     userId = 1,
     overrides: Partial<OutboxDependencies> = {},
-    failRemove = false,
+    failDirectCompletion = false,
   ) {
     const page = Symbol("page");
     let alive = true;
@@ -135,12 +142,13 @@ function createWorld() {
           ),
         remove: (seqs) =>
           live(() => {
-            if (failRemove) throw new Error("削除失敗");
             seqs.forEach((seq) => rows.delete(seq));
           }),
         complete: (operation, resolved) =>
           live(() => {
-            rows.delete(operation.seq);
+            if (failDirectCompletion && operation.state === "sending")
+              throw new Error("削除失敗");
+            if (operation.seq !== undefined) rows.delete(operation.seq);
             if (!resolved) return;
             resolvedIds.push(resolved);
             for (const row of rows.values()) rows.set(row.seq, prepare(row));
@@ -188,7 +196,14 @@ function createWorld() {
     const stop = outbox.start(userId);
     return { outbox, stop, isAlive: () => alive };
   }
-  return { rows, server, outcomes, openPage };
+  return {
+    rows,
+    server,
+    outcomes,
+    openPage,
+    lookup: async (id: number) =>
+      resolvedIds.find((pair) => pair.localId === id),
+  };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(300_000);
@@ -251,6 +266,65 @@ describe("送り直しの順序と重複", () => {
 });
 
 describe("送信の開始と停止", () => {
+  it.each(["crashBefore", "lostRequest"] as const)(
+    "直接追加の応答待ちに保存した編集と書きかけを確定IDへ引き継ぐ: %s",
+    async (failure) => {
+      const world = createWorld();
+      const first = world.openPage();
+      await vi.advanceTimersByTimeAsync(0);
+      setDraftUser(1);
+      try {
+        writeKept(draftKeys.taskEdit(-1), { value: "書きかけ" });
+        world.outcomes.push("ok", failure);
+        const created = first.outbox.submit(create(-1, "追加"));
+        void first.outbox.submit(update(-1, "編集", "追加"));
+        await expect(created).resolves.toEqual({ id: 100, queued: false });
+        await vi.advanceTimersByTimeAsync(0);
+        const reopened = world.openPage();
+        await recoverMovedDrafts(world.lookup);
+        expect(readKept(draftKeys.taskEdit(100))).toMatchObject({
+          value: "書きかけ",
+        });
+        await settle();
+        expect(world.server.order).toEqual(["追加", "編集"]);
+        expect(world.server.texts.get(100)).toBe("編集");
+        expect(world.rows.size).toBe(0);
+        reopened.stop();
+      } finally {
+        first.stop();
+        localStorage.clear();
+        setDraftUser(undefined);
+      }
+    },
+  );
+
+  it("添付付きタスクとカロリー記録の直接追加でも仮IDの対応を残す", async () => {
+    const world = createWorld();
+    const { outbox, stop } = world.openPage(1, {
+      send: async (op) => (op.kind === "task.create" ? 100 : 200),
+    });
+    await outbox.submit({ ...create(-1, "添付"), directOnly: "attachments" });
+    await outbox.submit({
+      kind: "record.create",
+      localId: -2,
+      input: {
+        consumedAt: "2026/08/01 12:00",
+        itemId: 1,
+        quantity: 1,
+        tzOffsetMinutes: 540,
+      },
+      view: { itemName: "食品", itemKcal: 120 },
+    });
+    for (const [localId, id] of [
+      [-1, 100],
+      [-2, 200],
+    ]) {
+      expect(outbox.resolveId(localId)).toBe(id);
+      expect(await world.lookup(localId)).toEqual({ localId, id });
+    }
+    stop();
+  });
+
   it("共有の採番に失敗した追加は保存先が復旧しても別タブへ渡さない", async () => {
     const world = createWorld();
     const first = world.openPage();
