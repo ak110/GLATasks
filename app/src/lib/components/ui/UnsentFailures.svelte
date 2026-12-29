@@ -123,7 +123,7 @@
         title={confirming?.overwrite ? "変更の上書き" : "変更の破棄"}
         message={confirming?.overwrite
             ? "別の端末で変えた内容を、この端末の内容で上書きしますか？"
-            : "この端末の内容を破棄しますか？元に戻せません。"}
+            : "この端末の内容を破棄しますか？"}
         confirmLabel={confirming?.overwrite ? "上書き" : "破棄"}
         variant="danger"
         busyLabel={processing ? "処理中" : undefined}

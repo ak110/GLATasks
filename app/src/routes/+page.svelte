@@ -916,7 +916,7 @@
 <ConfirmDialog
     open={state.dialogs.confirmDeleteListDialog.open}
     title="リストの削除"
-    message={`「${state.dialogs.confirmDeleteListDialog.title}」と全てのタスクを削除しますか？`}
+    message={`「${state.dialogs.confirmDeleteListDialog.title}」を削除しますか？`}
     confirmLabel="削除"
     variant="danger"
     onConfirm={submitDeleteList}

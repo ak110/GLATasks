@@ -296,7 +296,7 @@
     open={importState.kind === "confirmItems"}
     title="品目CSVのインポート"
     message={importState.kind === "confirmItems"
-        ? `登録済みの品目${importState.overwritten}件のkcalと備考を、CSVの内容で上書きします。元に戻せません。取り込みますか？`
+        ? `登録済みの品目${importState.overwritten}件のkcalと備考を、CSVの内容で上書きしますか？`
         : ""}
     confirmLabel="上書き"
     variant="danger"

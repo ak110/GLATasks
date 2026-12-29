@@ -622,7 +622,7 @@
 <ConfirmDialog
     open={deleteTarget !== undefined}
     title="パスキーの削除"
-    message="「{deleteTarget?.name}」を削除しますか？削除したパスキーではログインできなくなります。"
+    message="「{deleteTarget?.name}」を削除しますか？"
     confirmLabel="削除"
     variant="danger"
     onCancel={() => (deleteTarget = undefined)}
@@ -635,7 +635,7 @@
 <ConfirmDialog
     open={confirmingReissue}
     title="復旧コードの再発行"
-    message="復旧コードを再発行しますか？以前の復旧コードは使えなくなります。新しい復旧コードを保存してください。"
+    message="復旧コードを再発行しますか？"
     confirmLabel="再発行"
     variant="danger"
     onCancel={() => (confirmingReissue = false)}

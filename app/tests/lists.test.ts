@@ -353,11 +353,11 @@ test.describe("lists", () => {
       await row.getByTestId("list-menu-btn").click();
       await page.getByTestId("list-delete-btn").click();
       const dialog = page.getByRole("dialog", { name: "リストの削除" });
-      await expect(dialog).toContainText(`「${listName}」と全てのタスク`);
+      await expect(dialog).toContainText(`「${listName}」を削除しますか？`);
       await cleanupTestLists(browser, [listName]);
       removed = true;
       await expect(row).toHaveCount(0, { timeout: 15000 });
-      await expect(dialog).toContainText(`「${listName}」と全てのタスク`);
+      await expect(dialog).toContainText(`「${listName}」を削除しますか？`);
     } finally {
       if (!removed) await cleanupTestLists(browser, [listName]);
     }
@@ -411,9 +411,7 @@ test.describe("lists", () => {
         await page.getByRole("menuitem", { name: "他のリストに統合" }).click();
         const mergeDialog = page.getByRole("dialog", { name: "リストの統合" });
         await expect(mergeDialog).toContainText(`「${name}」`);
-        await expect(mergeDialog).toContainText(
-          /すべてのタスク.*アーカイブ済みを含む.*移動/,
-        );
+        await expect(mergeDialog).toContainText(/すべてのタスク.*移動/);
         await expect(mergeDialog).not.toContainText(/\d+件のタスク/);
         await mergeDialog.getByLabel("統合先リスト").selectOption({
           label: targetListName,

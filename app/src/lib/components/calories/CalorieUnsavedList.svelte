@@ -80,7 +80,7 @@
     open={dismissing !== undefined}
     title="入力の破棄"
     message={dismissing
-        ? `保存できなかった「${dismissing.label}」の入力を破棄しますか？元に戻せません。`
+        ? `保存できなかった「${dismissing.label}」の入力を破棄しますか？`
         : ""}
     confirmLabel="破棄"
     variant="danger"

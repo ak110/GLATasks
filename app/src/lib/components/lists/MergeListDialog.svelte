@@ -1,9 +1,5 @@
 <script lang="ts">
-    import {
-        errorTextClass,
-        fieldLabelClass,
-        inputClass,
-    } from "#lib/components/ui/styles.ts";
+    import { fieldLabelClass, inputClass } from "#lib/components/ui/styles.ts";
     import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import Button from "#lib/components/ui/Button.svelte";
@@ -63,7 +59,7 @@
 
 <Dialog {open} title="リストの統合" widthClass="max-w-md" {onClose}>
     <p class="text-body mb-4 wrap-anywhere">
-        「{sourceList.title}」のすべてのタスク（アーカイブ済みを含む）と定期TODOを統合先に移動し、元のリストを削除しますか？
+        「{sourceList.title}」のすべてのタスクと定期TODOを統合先に移動し、元のリストを削除しますか？
     </p>
 
     <div class="mb-4">
@@ -78,8 +74,6 @@
             {/each}
         </select>
     </div>
-
-    <p class={errorTextClass}>この操作は元に戻せません。</p>
 
     <DialogActions busy={submitting} busyLabel="統合中">
         <CancelButton />

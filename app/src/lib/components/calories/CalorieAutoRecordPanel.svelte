@@ -352,7 +352,7 @@
     open={deletion.target !== undefined}
     title="自動記録の削除"
     message={deletion.target
-        ? `${deletion.target.timeOfDay}の「${deletion.target.itemName}」の自動記録を削除しますか？追加済みの記録は残ります。`
+        ? `${deletion.target.timeOfDay}の「${deletion.target.itemName}」の自動記録を削除しますか？`
         : ""}
     confirmLabel="削除"
     variant="danger"
