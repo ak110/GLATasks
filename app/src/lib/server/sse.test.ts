@@ -332,6 +332,26 @@ describe("SSEのモジュール再評価をまたぐ接続と通知", () => {
     }
   });
 
+  it("旧版の接続を保持して再評価すると、同じ利用者の別タブにも通知が届く", async () => {
+    const { processState } = await import("./process-state");
+    const previous = makeController();
+    processState("sse", () => ({
+      connections: new Map([[1, new Set([previous.controller])]]),
+      buffers: new Map(),
+      nextEventId: 1,
+    }));
+    const { route, sse } = await loadGeneration();
+    const stream = await connect(route, 1);
+    try {
+      expect(await stream.next()).toContain(`event: ${SSE_EVENTS.connected}`);
+      sse.sendEvent(1, SSE_EVENTS.tasksUpdated);
+      expect(previous.payloads).toEqual([await stream.next()]);
+      expect(extractIds(previous.payloads)).toEqual([1]);
+    } finally {
+      await stream.cancel();
+    }
+  });
+
   it("再評価前の接続へ再評価後の通知が届き、採番が継続する", async () => {
     const before = await loadGeneration();
     const stream = await connect(before.route, 1);

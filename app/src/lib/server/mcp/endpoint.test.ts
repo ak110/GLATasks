@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgetProcessState } from "../process-state.test-support";
+import {
+  forgetProcessState,
+  simulateShutdown,
+} from "../process-state.test-support";
+
+vi.mock("$app/env", () => ({ building: false }));
+vi.mock("../scheduler", () => ({
+  startScheduler: vi.fn(),
+  stopScheduler: vi.fn(),
+}));
+vi.mock("../db", () => ({ closeDb: vi.fn() }));
+vi.mock("../operations", () => ({ lists: { create: vi.fn() } }));
 
 vi.mock("#lib/server/mcp/oauth.ts", () => ({
   verifyAccessToken: vi.fn(async () => ({
@@ -74,6 +85,51 @@ describe("MCP sessionのHTTP応答", () => {
     await ownMcpSessions().stop();
     vi.restoreAllMocks();
     forgetProcessState("mcp.sessions", "interval.mcp.sessions.expire");
+  });
+
+  it("応答を閉じても実行中のツールを待ち、停止待ちに入った後のツールは開始しない", async () => {
+    const { signal, restore } = simulateShutdown();
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    try {
+      const route = await loadRoute();
+      const { init } = await import("../../../hooks.server");
+      const { closeDb } = await import("../db");
+      const { lists } = await import("../operations");
+      vi.mocked(lists.create).mockImplementationOnce(async () => {
+        started.resolve();
+        await release.promise;
+        return { success: true, listId: 1 };
+      });
+      await init();
+      const call = (id: string) =>
+        route.POST(
+          rpc("POST", id, {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/call",
+            params: { name: "lists.create", arguments: { title: "仕事" } },
+          }),
+        );
+      const response = await call(await initializeSession(route));
+      expect(response.status).toBe(200);
+      await started.promise;
+      signal("SIGTERM");
+      await response.text();
+      signal("sveltekit:shutdown");
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(closeDb).not.toHaveBeenCalled();
+      const late = await call(await initializeSession(route));
+      expect(await late.text()).toContain('"isError":true');
+      expect(lists.create).toHaveBeenCalledOnce();
+      release.resolve();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(closeDb).toHaveBeenCalledOnce();
+    } finally {
+      release.resolve();
+      restore();
+      forgetProcessState("shutdown.mcp.sessions");
+    }
   });
 
   it("初期化を含むPOSTでも未知のsession IDは404を返す", async () => {

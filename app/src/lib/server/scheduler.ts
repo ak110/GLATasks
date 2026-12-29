@@ -3,7 +3,11 @@ import { and, eq } from "drizzle-orm";
 import { formatLocalIso } from "#lib/date-time.ts";
 
 import { getDb } from "./db";
-import { processInterval, processState } from "./process-state";
+import {
+  processInterval,
+  processState,
+  runServerOperation,
+} from "./process-state";
 import { lists, schedules } from "./schema";
 import { processCalorieAutoRecords } from "./calorie-scheduler";
 import { parseTags } from "./api/common";
@@ -19,14 +23,14 @@ const POLL_INTERVAL_MS = 60 * 1000;
 const FILL_FORWARD_LIMIT = 30;
 
 interface SchedulerState {
-  processing: Promise<void> | undefined;
+  processing: boolean;
   lastSuccessAt: Date | undefined;
   lastFinishedAt: Date | undefined;
   lastRunFailed: boolean;
 }
 
 const state = processState<SchedulerState>("scheduler", () => ({
-  processing: undefined,
+  processing: false,
   lastSuccessAt: undefined,
   lastFinishedAt: undefined,
   lastRunFailed: false,
@@ -137,10 +141,12 @@ export async function processSchedules(now: Date): Promise<boolean> {
 }
 
 function tick(): void {
-  state.processing ??= runSchedules();
+  void runServerOperation(runSchedules);
 }
 
 async function runSchedules(): Promise<void> {
+  if (state.processing) return;
+  state.processing = true;
   try {
     const now = new Date();
     const schedulesSucceeded = await processSchedules(now);
@@ -155,7 +161,7 @@ async function runSchedules(): Promise<void> {
     logFailure("poll");
   } finally {
     state.lastFinishedAt = new Date();
-    state.processing = undefined;
+    state.processing = false;
   }
 }
 
@@ -165,7 +171,6 @@ export function startScheduler(): void {
   tick();
 }
 
-export async function stopScheduler(): Promise<void> {
+export function stopScheduler(): void {
   poll.stop();
-  await state.processing;
 }

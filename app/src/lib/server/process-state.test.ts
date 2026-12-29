@@ -188,10 +188,31 @@ describe("schedulerのモジュール再評価", () => {
       formatLocalIso(new Date("2026-01-01T00:01:00.000Z")),
     );
 
-    await after.scheduler.stopScheduler();
+    after.scheduler.stopScheduler();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(generations.calls).toEqual([1, 2]);
   });
+
+  it.each([false, true])(
+    "旧版の終了後の次の周期から実行する（再評価時に実行中: %s）",
+    async (processing) => {
+      const { processState, processInterval } = await loadProcessState();
+      const previous = processState("scheduler", () => ({
+        started: true,
+        processing,
+        lastRunFailed: false,
+      }));
+      processInterval("scheduler.poll", 60_000, vi.fn()).start();
+      const { scheduler } = await loadGeneration();
+      scheduler.startScheduler();
+      await vi.advanceTimersByTimeAsync(processing ? 60_000 : 0);
+      expect(generations.calls).toEqual([]);
+      previous.processing = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(generations.calls).toEqual([1]);
+      scheduler.stopScheduler();
+    },
+  );
 
   it("実行中の排他は再評価をまたいで同じ実行に適用される", async () => {
     let release: () => void = () => {};
@@ -216,7 +237,7 @@ describe("schedulerのモジュール再評価", () => {
     release();
     await vi.advanceTimersByTimeAsync(0);
     expect(after.scheduler.getSchedulerHealth().status).toBe("ok");
-    await after.scheduler.stopScheduler();
+    after.scheduler.stopScheduler();
   });
 
   it.each(["scheduler", "http", "request"] as const)(

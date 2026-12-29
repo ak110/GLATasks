@@ -11,7 +11,11 @@ import {
   verifySessionToken,
 } from "#lib/server/session.ts";
 import { closeDb } from "#lib/server/db.ts";
-import { onProcessShutdown } from "#lib/server/process-state.ts";
+import {
+  drainServerOperations,
+  onProcessShutdown,
+  runServerOperation,
+} from "#lib/server/process-state.ts";
 import { startScheduler, stopScheduler } from "#lib/server/scheduler.ts";
 import { getSessionGeneration } from "#lib/server/api/passkey-common.ts";
 import {
@@ -23,7 +27,6 @@ import {
 
 const REJECTED_FETCH_SITES = new Set(["same-site", "cross-site"]);
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
-const pendingRequests = new Set<Promise<Response>>();
 
 export const handleError: HandleServerError = ({ kind }) => {
   if (kind === "unknown") logFailure("request");
@@ -34,25 +37,18 @@ export const init: ServerInit = () => {
   if (building) return;
   startScheduler();
   if (import.meta.env.PROD) {
-    onProcessShutdown("scheduler", () => void stopScheduler());
+    onProcessShutdown("scheduler", stopScheduler);
     process.once("sveltekit:shutdown", async () => {
-      await stopScheduler();
-      // pyfltr: allow-comment — クライアントが先に切断すると、HTTP接続が閉じても更新処理が続く。
-      await Promise.allSettled(pendingRequests);
+      stopScheduler();
+      await drainServerOperations();
       await closeDb();
     });
   }
 };
 
-export const handle: Handle = async (input) => {
-  const pending = handleRequest(input);
-  pendingRequests.add(pending);
-  try {
-    return await pending;
-  } finally {
-    pendingRequests.delete(pending);
-  }
-};
+export const handle: Handle = (input) =>
+  runServerOperation(() => handleRequest(input)) ??
+  new Response(null, { status: 503 });
 
 /**
  * セッションCookieは`SameSite=None`（Chrome拡張のポップアップ内iframeでログイン状態を使うため）なので、

@@ -67,6 +67,24 @@ export function processInterval(
   };
 }
 
+// pyfltr: allow-comment — HTTP切断後にもリクエスト処理が続き、MCPでは応答を返した後にもツールが動く。
+const pending = new Set<Promise<unknown>>();
+let draining = false;
+
+export function runServerOperation<T>(
+  operation: () => Promise<T>,
+): Promise<T> | undefined {
+  if (draining) return undefined;
+  const task = Promise.resolve().then(operation);
+  pending.add(task);
+  return task.finally(() => pending.delete(task));
+}
+
+export async function drainServerOperations(): Promise<void> {
+  draining = true;
+  await Promise.allSettled(pending);
+}
+
 interface ShutdownEntry {
   handler: () => void;
 }

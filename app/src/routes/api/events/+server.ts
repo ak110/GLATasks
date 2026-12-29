@@ -36,13 +36,17 @@ export const GET: RequestHandler = async ({ locals, request, url }) => {
         release?.();
         controller.close();
       };
-      if (!addConnection(userId, controller, close)) {
+      const connection = {
+        enqueue: controller.enqueue.bind(controller),
+        close,
+      };
+      if (!addConnection(userId, connection)) {
         controller.close();
         return;
       }
       accepted = true;
       if (signal.aborted) {
-        removeConnection(userId, controller);
+        removeConnection(userId, connection);
         controller.close();
         return;
       }
@@ -69,7 +73,7 @@ export const GET: RequestHandler = async ({ locals, request, url }) => {
       release = () => {
         clearInterval(heartbeat);
         signal.removeEventListener("abort", close);
-        removeConnection(userId, controller);
+        removeConnection(userId, connection);
       };
       signal.addEventListener("abort", close, { once: true });
     },

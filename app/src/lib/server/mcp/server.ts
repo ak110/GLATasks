@@ -14,6 +14,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { z } from "zod";
 import * as operations from "../operations";
+import { runServerOperation } from "../process-state";
 import type { OperationContext } from "../operations/context";
 import { getPublicError } from "../api-errors";
 import {
@@ -75,7 +76,15 @@ function jsonResult(value: unknown) {
 
 async function toolResult(operation: () => Promise<unknown>) {
   try {
-    return jsonResult(await operation());
+    const task = runServerOperation(operation);
+    if (!task)
+      return {
+        ...jsonResult({
+          error: "サーバーを停止中です。再接続してから操作してください。",
+        }),
+        isError: true,
+      };
+    return jsonResult(await task);
   } catch (error) {
     return {
       ...jsonResult({ error: getPublicError(error).message }),

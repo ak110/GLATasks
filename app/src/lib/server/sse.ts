@@ -22,8 +22,13 @@ interface UserBuffer {
   lastTouchAt: number;
 }
 
+type Connection = Pick<
+  ReadableStreamDefaultController<Uint8Array>,
+  "enqueue" | "close"
+>;
+
 interface SseState {
-  connections: Map<number, Map<ReadableStreamDefaultController, () => void>>;
+  connections: Map<number, Set<Connection>>;
   stopping: boolean;
   buffers: Map<number, UserBuffer>;
   nextEventId: number;
@@ -41,27 +46,20 @@ onProcessShutdown("sse", () => {
   closeAllConnections();
 });
 
-export function addConnection(
-  userId: number,
-  controller: ReadableStreamDefaultController,
-  close = () => controller.close(),
-): boolean {
+export function addConnection(userId: number, controller: Connection): boolean {
   if (state.stopping) return false;
   let userConnections = connections.get(userId);
   if (!userConnections) {
-    userConnections = new Map();
+    userConnections = new Set();
     connections.set(userId, userConnections);
   }
   if (userConnections.has(controller)) return true;
   if (userConnections.size >= MAX_CONNECTIONS_PER_USER) return false;
-  userConnections.set(controller, close);
+  userConnections.add(controller);
   return true;
 }
 
-export function removeConnection(
-  userId: number,
-  controller: ReadableStreamDefaultController,
-): void {
+export function removeConnection(userId: number, controller: Connection): void {
   const userConnections = connections.get(userId);
   if (!userConnections) return;
   userConnections.delete(controller);
@@ -72,9 +70,9 @@ export function removeConnection(
 
 export function closeAllConnections(): void {
   for (const userConnections of connections.values()) {
-    for (const close of userConnections.values()) {
+    for (const controller of userConnections) {
       try {
-        close();
+        controller.close();
       } catch {}
     }
   }
@@ -97,7 +95,7 @@ export function sendEvent(
   const userConnections = connections.get(userId);
   if (!userConnections) return;
   const encoded = encoder.encode(formatEvent(id, eventType, sourceTabId ?? ""));
-  for (const controller of userConnections.keys()) {
+  for (const controller of userConnections) {
     try {
       controller.enqueue(encoded);
     } catch {}
