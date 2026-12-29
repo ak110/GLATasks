@@ -10,7 +10,9 @@ import {
   getSessionCookieName,
   verifySessionToken,
 } from "#lib/server/session.ts";
-import { startScheduler } from "#lib/server/scheduler.ts";
+import { closeDb } from "#lib/server/db.ts";
+import { onProcessShutdown } from "#lib/server/process-state.ts";
+import { startScheduler, stopScheduler } from "#lib/server/scheduler.ts";
 import { getSessionGeneration } from "#lib/server/api/passkey-common.ts";
 import {
   COOKIELESS_MUTATION_PATHS,
@@ -21,6 +23,7 @@ import {
 
 const REJECTED_FETCH_SITES = new Set(["same-site", "cross-site"]);
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+const pendingRequests = new Set<Promise<Response>>();
 
 export const handleError: HandleServerError = ({ kind }) => {
   if (kind === "unknown") logFailure("request");
@@ -30,6 +33,25 @@ export const handleError: HandleServerError = ({ kind }) => {
 export const init: ServerInit = () => {
   if (building) return;
   startScheduler();
+  if (import.meta.env.PROD) {
+    onProcessShutdown("scheduler", () => void stopScheduler());
+    process.once("sveltekit:shutdown", async () => {
+      await stopScheduler();
+      // pyfltr: allow-comment — クライアントが先に切断すると、HTTP接続が閉じても更新処理が続く。
+      await Promise.allSettled(pendingRequests);
+      await closeDb();
+    });
+  }
+};
+
+export const handle: Handle = async (input) => {
+  const pending = handleRequest(input);
+  pendingRequests.add(pending);
+  try {
+    return await pending;
+  } finally {
+    pendingRequests.delete(pending);
+  }
 };
 
 /**
@@ -42,7 +64,7 @@ export const init: ServerInit = () => {
  * SvelteKit組み込みのOrigin検査はリバースプロキシ経由の利用でOriginが一致しないため無効のまま保つ。
  * `Sec-Fetch-Site`はブラウザーが自分の見ているオリジン同士で判定するため、プロキシ経由でも同じ画面からの送信はsame-originになる。
  */
-export const handle: Handle = async ({ event, resolve }) => {
+async function handleRequest({ event, resolve }: Parameters<Handle>[0]) {
   const secFetchSite = event.request.headers.get("sec-fetch-site");
   if (
     MUTATING_METHODS.has(event.request.method) &&
@@ -85,7 +107,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     preventRestoringAfterLogout(response);
   }
   return response;
-};
+}
 
 function preventRestoringAfterLogout(response: Response): void {
   if (response.headers.has("Cache-Control")) return;

@@ -23,31 +23,38 @@ interface UserBuffer {
 }
 
 interface SseState {
-  connections: Map<number, Set<ReadableStreamDefaultController>>;
+  connections: Map<number, Map<ReadableStreamDefaultController, () => void>>;
+  stopping: boolean;
   buffers: Map<number, UserBuffer>;
   nextEventId: number;
 }
 
 const state = processState<SseState>("sse", () => ({
   connections: new Map(),
+  stopping: false,
   buffers: new Map(),
   nextEventId: 1,
 }));
 const { connections, buffers } = state;
-onProcessShutdown("sse", closeAllConnections);
+onProcessShutdown("sse", () => {
+  state.stopping = true;
+  closeAllConnections();
+});
 
 export function addConnection(
   userId: number,
   controller: ReadableStreamDefaultController,
+  close = () => controller.close(),
 ): boolean {
+  if (state.stopping) return false;
   let userConnections = connections.get(userId);
   if (!userConnections) {
-    userConnections = new Set();
+    userConnections = new Map();
     connections.set(userId, userConnections);
   }
   if (userConnections.has(controller)) return true;
   if (userConnections.size >= MAX_CONNECTIONS_PER_USER) return false;
-  userConnections.add(controller);
+  userConnections.set(controller, close);
   return true;
 }
 
@@ -65,9 +72,9 @@ export function removeConnection(
 
 export function closeAllConnections(): void {
   for (const userConnections of connections.values()) {
-    for (const controller of userConnections) {
+    for (const close of userConnections.values()) {
       try {
-        controller.close();
+        close();
       } catch {}
     }
   }
@@ -90,7 +97,7 @@ export function sendEvent(
   const userConnections = connections.get(userId);
   if (!userConnections) return;
   const encoded = encoder.encode(formatEvent(id, eventType, sourceTabId ?? ""));
-  for (const controller of userConnections) {
+  for (const controller of userConnections.keys()) {
     try {
       controller.enqueue(encoded);
     } catch {}

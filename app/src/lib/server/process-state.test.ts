@@ -9,11 +9,16 @@ import {
   vi,
 } from "vitest";
 
-import { forgetProcessState } from "./process-state.test-support";
+import {
+  forgetProcessState,
+  simulateShutdown,
+} from "./process-state.test-support";
 
 const generations = vi.hoisted(() => ({ evaluated: 0, calls: [] as number[] }));
 
+vi.mock("$app/env", () => ({ building: false }));
 vi.mock("./db", () => ({
+  closeDb: vi.fn(),
   getDb: () => ({
     execute: vi.fn(async () => []),
     select: () => ({
@@ -183,7 +188,7 @@ describe("schedulerのモジュール再評価", () => {
       formatLocalIso(new Date("2026-01-01T00:01:00.000Z")),
     );
 
-    after.scheduler.stopScheduler();
+    await after.scheduler.stopScheduler();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(generations.calls).toEqual([1, 2]);
   });
@@ -211,6 +216,57 @@ describe("schedulerのモジュール再評価", () => {
     release();
     await vi.advanceTimersByTimeAsync(0);
     expect(after.scheduler.getSchedulerHealth().status).toBe("ok");
-    after.scheduler.stopScheduler();
+    await after.scheduler.stopScheduler();
   });
+
+  it.each(["scheduler", "http", "request"] as const)(
+    "%sが最後に終わるときも、全処理が終わってからDBを閉じる",
+    async (last) => {
+      const { signal, restore } = simulateShutdown();
+      try {
+        const { scheduler } = await loadGeneration();
+        const { closeDb } = await import("./db");
+        vi.mocked(closeDb).mockClear();
+        const { init, handle } = await import("../../hooks.server");
+        const cycle = Promise.withResolvers<{
+          userIds: number[];
+          succeeded: boolean;
+        }>();
+        vi.mocked(
+          (await import("./calorie-scheduler")).processCalorieAutoRecords,
+        ).mockReturnValueOnce(cycle.promise);
+        await init();
+        await vi.advanceTimersByTimeAsync(0);
+        const request = Promise.withResolvers<Response>();
+        const url = new URL("http://localhost/healthcheck");
+        const pending = handle({
+          event: {
+            request: new Request(url),
+            url,
+            cookies: { get: () => undefined },
+            locals: {},
+          } as unknown as Parameters<typeof handle>[0]["event"],
+          resolve: () => request.promise,
+        });
+        signal("SIGTERM");
+        const finish = {
+          scheduler: () => cycle.resolve({ userIds: [], succeeded: true }),
+          http: () => signal("sveltekit:shutdown"),
+          request: () => request.resolve(new Response()),
+        };
+        for (const [name, done] of Object.entries(finish))
+          if (name !== last) done();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(closeDb).not.toHaveBeenCalled();
+        finish[last]();
+        await pending;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(scheduler.getSchedulerHealth().status).toBe("ok");
+        expect(generations.calls).toEqual([]);
+        expect(closeDb).toHaveBeenCalledOnce();
+      } finally {
+        restore();
+      }
+    },
+  );
 });

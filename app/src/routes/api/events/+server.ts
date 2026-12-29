@@ -32,7 +32,11 @@ export const GET: RequestHandler = async ({ locals, request, url }) => {
   let release: (() => void) | undefined;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      if (!addConnection(userId, controller)) {
+      const close = () => {
+        release?.();
+        controller.close();
+      };
+      if (!addConnection(userId, controller, close)) {
         controller.close();
         return;
       }
@@ -62,10 +66,6 @@ export const GET: RequestHandler = async ({ locals, request, url }) => {
           release?.();
         }
       }, 30_000);
-      const close = () => {
-        release?.();
-        controller.close();
-      };
       release = () => {
         clearInterval(heartbeat);
         signal.removeEventListener("abort", close);

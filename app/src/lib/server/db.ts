@@ -13,7 +13,7 @@ import * as schema from "./schema";
  */
 const DEV_POOL_KEY = Symbol.for("glatasks.server.db.pool");
 
-let _db: MySql2Database<typeof schema> | null = null;
+let _db: (MySql2Database<typeof schema> & { $client: mysql.Pool }) | undefined;
 
 function createPool(): mysql.Pool {
   const pool = mysql.createPool({
@@ -41,4 +41,8 @@ function getPool(): mysql.Pool {
 export function getDb(): MySql2Database<typeof schema> {
   _db ??= drizzle(getPool(), { schema, mode: "default" });
   return _db;
+}
+
+export async function closeDb(): Promise<void> {
+  await _db?.$client.end();
 }

@@ -19,24 +19,20 @@ const POLL_INTERVAL_MS = 60 * 1000;
 const FILL_FORWARD_LIMIT = 30;
 
 interface SchedulerState {
-  started: boolean;
-  processing: boolean;
+  processing: Promise<void> | undefined;
   lastSuccessAt: Date | undefined;
   lastFinishedAt: Date | undefined;
   lastRunFailed: boolean;
 }
 
 const state = processState<SchedulerState>("scheduler", () => ({
-  started: false,
-  processing: false,
+  processing: undefined,
   lastSuccessAt: undefined,
   lastFinishedAt: undefined,
   lastRunFailed: false,
 }));
 
-const poll = processInterval("scheduler.poll", POLL_INTERVAL_MS, () => {
-  void tick();
-});
+const poll = processInterval("scheduler.poll", POLL_INTERVAL_MS, tick);
 
 export function getSchedulerHealth(now = new Date()) {
   const { lastSuccessAt, lastFinishedAt, lastRunFailed } = state;
@@ -140,9 +136,11 @@ export async function processSchedules(now: Date): Promise<boolean> {
   return succeeded;
 }
 
-async function tick(): Promise<void> {
-  if (state.processing) return;
-  state.processing = true;
+function tick(): void {
+  state.processing ??= runSchedules();
+}
+
+async function runSchedules(): Promise<void> {
   try {
     const now = new Date();
     const schedulesSucceeded = await processSchedules(now);
@@ -157,18 +155,17 @@ async function tick(): Promise<void> {
     logFailure("poll");
   } finally {
     state.lastFinishedAt = new Date();
-    state.processing = false;
+    state.processing = undefined;
   }
 }
 
 export function startScheduler(): void {
-  if (state.started) return;
-  state.started = true;
-  void tick();
+  if (poll.running) return;
   poll.start();
+  tick();
 }
 
-export function stopScheduler(): void {
+export async function stopScheduler(): Promise<void> {
   poll.stop();
-  state.started = false;
+  await state.processing;
 }

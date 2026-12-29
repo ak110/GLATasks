@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetProcessState } from "./process-state.test-support";
+import {
+  forgetProcessState,
+  simulateShutdown,
+} from "./process-state.test-support";
 import { SSE_EVENTS } from "#lib/sse-events.ts";
 
 type SseModule = typeof import("./sse");
@@ -257,6 +260,27 @@ describe("SSEのモジュール再評価をまたぐ接続と通知", () => {
     vi.clearAllTimers();
     vi.useRealTimers();
     forgetProcessState("sse");
+  });
+
+  it("停止時は開いている接続とheartbeatを終了し、遅れた接続には再接続を促す", async () => {
+    vi.useFakeTimers();
+    const { signal, restore } = simulateShutdown();
+    try {
+      const { route } = await loadGeneration();
+      const baseline = vi.getTimerCount();
+      const stream = await connect(route, 1);
+      expect(await stream.next()).toContain(`event: ${SSE_EVENTS.connected}`);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await stream.next()).toContain(`event: ${SSE_EVENTS.heartbeat}`);
+      signal("SIGTERM");
+      expect(vi.getTimerCount()).toBe(baseline);
+      expect(await stream.next()).toBe("");
+      expect(await (await requestEvents(route, 2)).text()).toBe(
+        "retry: 30000\n",
+      );
+    } finally {
+      restore();
+    }
   });
 
   it("同じユーザーの8接続を上限とし、キャンセルと切断の後は枠を再利用できる", async () => {
