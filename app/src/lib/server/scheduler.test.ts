@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
-import { createSchedule } from "./api/schedules";
+import { createSchedule, updateSchedule } from "./api/schedules";
 import {
   createFixtureList,
   cleanupFixtures,
@@ -66,6 +66,74 @@ describeDb("processSchedules", () => {
 
   afterAll(async () => {
     await cleanupFixtures(createdUserIds);
+  });
+
+  it.each([
+    ["再有効化", "2026-01-10T10:00:00+09:00", 0, 4],
+    ["回数指定", "2026-01-10T10:00:00+09:00", 0, 3],
+    ["回数指定", "2026-01-10T09:00:00+09:00", 1, 3],
+  ] as const)(
+    "%s（%s）以降の予定だけを生成する",
+    async (action, time, first, total) => {
+      const { userId, listId } = await createFixtureList();
+      createdUserIds.push(userId);
+      const rrule = "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY";
+      const id = await insertSchedule({
+        listId,
+        rrule,
+        created: new Date("2026-01-01T00:00:00Z"),
+      });
+      const now = new Date(time);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        if (action === "再有効化") {
+          vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+          await updateSchedule(userId, id, { enabled: false });
+        }
+        vi.setSystemTime(now);
+        await updateSchedule(
+          userId,
+          id,
+          action === "再有効化"
+            ? { enabled: true }
+            : { rrule: rrule + ";COUNT=3" },
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+      await processSchedules(now);
+      expect(await countTodoTasks(listId)).toBe(first);
+      if (action === "回数指定" && first === 1) {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime(new Date(now.getTime() + 60000));
+          await updateSchedule(userId, id, { rrule: rrule + ";COUNT=3" });
+        } finally {
+          vi.useRealTimers();
+        }
+      }
+      await processSchedules(new Date("2026-01-14T00:00:00Z"));
+      expect(await countTodoTasks(listId)).toBe(total);
+    },
+  );
+
+  it("タイトルと同じ意味の繰り返し条件を保存しても残り回数を保つ", async () => {
+    const { userId, listId } = await createFixtureList();
+    createdUserIds.push(userId);
+    const rrule =
+      "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=WEEKLY;COUNT=2";
+    const id = await insertSchedule({
+      listId,
+      rrule,
+      created: new Date("2026-01-01T00:00:00Z"),
+    });
+    const updated = await updateSchedule(userId, id, {
+      title: "更新",
+      rrule: rrule + ";BYDAY=TH;INTERVAL=1",
+    });
+    expect(updated.lastFired).toBeNull();
+    await processSchedules(new Date("2026-01-15T00:00:00Z"));
+    expect(await countTodoTasks(listId)).toBe(2);
   });
 
   it("毎朝9時に1回の新規登録は10時に保存すると翌朝だけ生成し、保存済みの起点は保つ", async () => {

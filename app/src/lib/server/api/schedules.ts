@@ -1,5 +1,7 @@
 import { ApiError } from "../api-errors";
 
+import { SCHEDULE_UTC_OFFSET_MS } from "#lib/date-time.ts";
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq, min } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -8,9 +10,15 @@ import type {
   UpdateScheduleSchema,
 } from "../schedule-schemas";
 import { getDb } from "../db";
-import { ruleForCreation } from "../schedule-rule";
+import { parseScheduleRule, ruleForCreation } from "../schedule-rule";
 import { lists, schedules } from "../schema";
-import { parseTags, serializeTags, toUtcIso, getOwnedList } from "./common";
+import {
+  parseTags,
+  serializeTags,
+  toUtcIso,
+  getOwnedList,
+  lockOwnedLists,
+} from "./common";
 
 export type ScheduleInfo = ReturnType<typeof toScheduleInfo>;
 
@@ -30,18 +38,6 @@ function toScheduleInfo(row: typeof schedules.$inferSelect) {
     enabled: row.enabled === 1,
     sortOrder: row.sort_order,
   };
-}
-
-async function getOwnedSchedule(scheduleId: number, userId: number) {
-  const db = getDb();
-  const rows = await db
-    .select({ schedule: schedules, list: lists })
-    .from(schedules)
-    .innerJoin(lists, eq(schedules.list_id, lists.id))
-    .where(and(eq(schedules.id, scheduleId), eq(lists.user_id, userId)))
-    .limit(1);
-  if (rows.length === 0) throw new ApiError("schedule_not_found");
-  return rows[0]!.schedule;
 }
 
 export async function listSchedules(
@@ -91,28 +87,60 @@ export async function createSchedule(
   return toScheduleInfo(rows[0]!);
 }
 
+function sameRule(saved: string, submitted: string, now: Date) {
+  const current = parseScheduleRule(saved);
+  if (!current) return false;
+  // pyfltr: allow-comment — 保存の応答を失うと、初回の実行後でも編集画面は補正前の開始日を送る。保存済みの開始日時で同じ補正を再現する。
+  const start = new Date(current.start - SCHEDULE_UTC_OFFSET_MS);
+  const normalized =
+    start <= now ? ruleForCreation(submitted, start) : submitted;
+  return isDeepStrictEqual(parseScheduleRule(normalized), current);
+}
+
 export async function updateSchedule(
   userId: number,
   scheduleId: number,
   data: UpdateScheduleData,
 ): Promise<ScheduleInfo> {
-  await getOwnedSchedule(scheduleId, userId);
-  const db = getDb();
-  const updates: Partial<typeof schedules.$inferInsert> = {
-    updated: new Date(),
-  };
-  if (data.title !== undefined) updates.title = data.title;
-  if (data.tags !== undefined) updates.tags = serializeTags(data.tags);
-  if (data.rrule !== undefined) updates.rrule = data.rrule;
-  if (data.enabled !== undefined) updates.enabled = data.enabled ? 1 : 0;
+  return getDb().transaction(async (tx) => {
+    const [candidate] = await tx
+      .select({ listId: schedules.list_id })
+      .from(schedules)
+      .innerJoin(lists, eq(schedules.list_id, lists.id))
+      .where(and(eq(schedules.id, scheduleId), eq(lists.user_id, userId)));
+    if (!candidate) throw new ApiError("schedule_not_found");
+    await lockOwnedLists(tx, userId, [candidate.listId]);
+    const [current] = await tx
+      .select()
+      .from(schedules, { forceIndex: "PRIMARY" })
+      .where(
+        and(
+          eq(schedules.id, scheduleId),
+          eq(schedules.list_id, candidate.listId),
+        ),
+      )
+      .for("update");
+    if (!current) throw new ApiError("schedule_not_found");
 
-  await db.update(schedules).set(updates).where(eq(schedules.id, scheduleId));
-  const rows = await db
-    .select()
-    .from(schedules)
-    .where(eq(schedules.id, scheduleId))
-    .limit(1);
-  return toScheduleInfo(rows[0]!);
+    const now = new Date();
+    const updates: Partial<typeof schedules.$inferInsert> = { updated: now };
+    if (data.title !== undefined) updates.title = data.title;
+    if (data.tags !== undefined) updates.tags = serializeTags(data.tags);
+    if (data.enabled !== undefined) updates.enabled = data.enabled ? 1 : 0;
+    if (data.rrule !== undefined && !sameRule(current.rrule, data.rrule, now)) {
+      updates.rrule = ruleForCreation(data.rrule, now);
+      // pyfltr: allow-comment — last_fired は検索区間に含まない。新規登録と同じく保存時刻ちょうどの予定も初回に含める。
+      updates.last_fired = new Date(now.getTime() - 1);
+    } else if (data.enabled && !current.enabled) {
+      updates.last_fired = now;
+    }
+    await tx.update(schedules).set(updates).where(eq(schedules.id, scheduleId));
+    const [saved] = await tx
+      .select()
+      .from(schedules)
+      .where(eq(schedules.id, scheduleId));
+    return toScheduleInfo(saved!);
+  });
 }
 
 export async function deleteSchedule(
