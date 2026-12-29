@@ -75,8 +75,9 @@ wait_for_database "$source_container"
 wait_for_database "$restore_container"
 
 for migration in "$repo_root"/drizzle/migrations/*.sql; do
-    docker exec -i -e "MYSQL_PWD=$DB_CREDENTIAL" "$source_container" \
-        mariadb "-u$DB_CREDENTIAL" --default-character-set=utf8mb4 glatasks <"$migration"
+    sed 's/--> statement-breakpoint/$$/g' "$migration" |
+        docker exec -i -e "MYSQL_PWD=$DB_CREDENTIAL" "$source_container" \
+            mariadb "-u$DB_CREDENTIAL" --default-character-set=utf8mb4 --delimiter='$$' glatasks
 done
 
 docker exec -i -e "MYSQL_PWD=$DB_CREDENTIAL" "$source_container" \
