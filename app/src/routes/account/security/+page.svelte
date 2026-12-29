@@ -20,6 +20,7 @@
     import Button from "#lib/components/ui/Button.svelte";
     import Icon from "#lib/components/ui/Icon.svelte";
     import type { Theme } from "#lib/client/ui/theme.ts";
+    import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
     import { getContext, tick } from "svelte";
     import { startRegistration } from "@simplewebauthn/browser";
     import { createQuery, useQueryClient } from "@tanstack/svelte-query";
@@ -113,6 +114,10 @@
         }
     });
     subscribeQueryEvents(queryClient, [SSE_EVENTS.passkeysUpdated]);
+
+    $effect(() => {
+        if (busy) return holdUnsavedDraft();
+    });
 
     const refreshSecurity = () =>
         Promise.all([invalidateAll(), passkeysQuery.refetch()]);

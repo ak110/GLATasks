@@ -8,9 +8,19 @@ import {
 import { QueryClient } from "@tanstack/svelte-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { queryKeys } from "#lib/client/query-options.ts";
+import { isUserBusy, saveRecoveryDrafts } from "#lib/client/ui/user-busy.ts";
 import SecurityFixture from "./SecurityPage.test-fixture.svelte";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), manage: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  manage: vi.fn(),
+  register: vi.fn(),
+}));
+vi.mock("@simplewebauthn/browser", async (load) => ({
+  ...(await load<typeof import("@simplewebauthn/browser")>()),
+  browserSupportsWebAuthn: () => true,
+  startRegistration: mocks.register,
+}));
 vi.mock("#lib/client/trpc.ts", () => ({
   trpc: {
     security: {
@@ -103,6 +113,23 @@ it("別タブでのパスキーの追加と削除を、無効化のボタンと�
   expect(disable).toBeDisabled();
 });
 
+it("パスキーの追加で通信と認証器の応答を待つ間は再読み込みを保留し、取り消し後に解除する", async () => {
+  await open([], Date.now() + 60_000);
+  const begin = Promise.withResolvers<{ options: object }>();
+  const registration = Promise.withResolvers<never>();
+  mocks.manage.mockReturnValueOnce(begin.promise);
+  mocks.register.mockReturnValueOnce(registration.promise);
+
+  await fireEvent.click(screen.getByTestId("passkey-add"));
+  expect(isUserBusy()).toBe(true);
+  begin.resolve({ options: {} });
+  await waitFor(() => expect(mocks.register).toHaveBeenCalledOnce());
+  expect(isUserBusy()).toBe(true);
+  registration.reject(new DOMException("", "NotAllowedError"));
+  await screen.findByRole("alert");
+  expect(isUserBusy()).toBe(false);
+});
+
 it("復旧コードの「続ける」を連打しても、無効化を1回だけ確定する", async () => {
   await open([key], Date.now() + 60_000);
   const confirmed = Promise.withResolvers<{ success: boolean }>();
@@ -112,9 +139,12 @@ it("復旧コードの「続ける」を連打しても、無効化を1回だけ
       : confirmed.promise,
   );
   await fireEvent.click(screen.getByTestId("password-disable"));
-  await fireEvent.click(await screen.findByTestId("codes-saved"));
-  const next = screen.getByTestId("codes-continue");
+  const next = await screen.findByTestId("codes-continue");
   await waitFor(() => expect(next).not.toHaveAttribute("aria-disabled"));
+  expect(isUserBusy()).toBe(true);
+  expect(saveRecoveryDrafts()).toBe(false);
+  await fireEvent.click(screen.getByTestId("codes-saved"));
+  expect(isUserBusy()).toBe(true);
   await fireEvent.click(next);
   await fireEvent.click(next);
   expect(next).toHaveAttribute("aria-disabled", "true");
@@ -128,4 +158,6 @@ it("復旧コードの「続ける」を連打しても、無効化を1回だけ
     ),
   ).toHaveLength(1);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(isUserBusy()).toBe(false);
+  expect(saveRecoveryDrafts()).toBe(true);
 });

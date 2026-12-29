@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { onMount } from "svelte";
+    import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
     import {
         choiceInputClass,
         choiceLabelClass,
@@ -16,6 +18,7 @@
     } = $props();
     let savedCodes = $state<string>();
     const displayedCodes = $derived(codes.join("\n"));
+    onMount(() => holdUnsavedDraft());
 </script>
 
 <section
@@ -28,7 +31,9 @@
         再表示できません。安全な場所に保存してください。各コードは1回だけ使えます。
     </p>
     <pre
-        class="rounded-control bg-page p-3 text-base break-all whitespace-pre-wrap max-sm:text-sm">{displayedCodes}</pre>
+        class="rounded-control bg-page p-3 text-base break-all whitespace-pre-wrap max-sm:text-sm">{#each codes as code (code)}<span
+                class="block pl-4 -indent-4">{code}</span
+            >{/each}</pre>
     <label class={choiceLabelClass}>
         <input
             class={choiceInputClass}

@@ -19,6 +19,7 @@
         signalRemovedPasskeys,
     } from "#lib/client/passkey.ts";
     import { createPasskeyLogin } from "#lib/client/passkey-login.ts";
+    import { holdUnsavedDraft } from "#lib/client/ui/user-busy.ts";
     import { safeReturnTo } from "#lib/return-to.ts";
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import RecoveryCodes from "./RecoveryCodes.svelte";
@@ -37,6 +38,9 @@
         onBusy: (value) => (busy = value),
         onSuccess: finish,
         onError: (e) => (error = passkeyError(e)),
+    });
+    $effect(() => {
+        if (busy && mode !== "login") return holdUnsavedDraft();
     });
     onMount(() => {
         embedded = window.self !== window.top;
