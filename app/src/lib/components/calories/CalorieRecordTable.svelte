@@ -531,6 +531,7 @@
                 id: "calorie-record-quantity",
                 label: quantityLabel,
                 input: quantityInput,
+                showLabelWhenStacked: true,
             },
         ]}
         onSubmit={submit}

@@ -83,7 +83,12 @@
     >
         {#each fields as field (field.id)}
             {#if field.errorId || field.showLabelWhenStacked}
-                <div class="compact:col-span-full min-w-0">
+                <div
+                    class={[
+                        "min-w-0",
+                        !field.showLabelWhenStacked && "compact:col-span-full",
+                    ]}
+                >
                     <label
                         class={field.showLabelWhenStacked
                             ? `${fieldLabelClass} roomy:sr-only`
@@ -109,7 +114,7 @@
             {/if}
         {/each}
         {@render datalist?.()}
-        <div class="flex items-start gap-2">
+        <div class="compact:self-end flex items-start gap-2">
             <Button type="submit" variant="primary" aria-label={addLabel}>
                 追加
             </Button>
