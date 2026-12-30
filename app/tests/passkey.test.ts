@@ -285,7 +285,25 @@ test("パスキー: パスワードアカウントの初回追加は認証getな
     await page.getByTestId("new-password").fill("");
     await page.getByTestId("new-password-confirm").fill("");
     await expect(page.getByTestId("new-key-name")).toHaveCount(0);
-    await page.getByTestId("passkey-add").click();
+    const add = page.getByTestId("passkey-add");
+    const begin = Promise.withResolvers<void>();
+    const manage = (url: URL) => isTrpcUrl(url.href, "security.manage");
+    let requests = 0;
+    await page.route(manage, async (route) => {
+      requests++;
+      await begin.promise;
+      await route.continue();
+    });
+    try {
+      await add.press("Enter");
+      await expect(page.getByTestId("busy-indicator")).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath("passkey-focus.png") });
+      await expect(add).toBeFocused();
+      await expect(add).toHaveAttribute("aria-disabled", "true");
+      await page.keyboard.press("Enter");
+    } finally {
+      begin.resolve();
+    }
     await expect(dialog).toHaveCount(0);
     const calls = () =>
       page.evaluate(
@@ -305,6 +323,8 @@ test("パスキー: パスワードアカウントの初回追加は認証getな
       "パスキーを追加しました。",
     );
     await expect(page.getByTestId("passkey-add")).toBeEnabled();
+    await page.unroute(manage);
+    expect(requests).toBe(2);
     await page.clock.fastForward(900_001);
     await expect(currentPassword).toHaveCount(0);
     await page.getByTestId("passkey-add").click();

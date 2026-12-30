@@ -2,6 +2,7 @@
     import type { HTMLButtonAttributes } from "svelte/elements";
     import {
         buttonClass,
+        blockBusyClick,
         type ButtonSize,
         type ButtonVariant,
     } from "./button.ts";
@@ -10,7 +11,7 @@
         variant: ButtonVariant;
         size?: ButtonSize;
         class?: string;
-        // pyfltr: allow-comment — 送信中。`disabled`と違い、押したボタンにフォーカスが残る。押せてしまうため、送る側でも二重の送信を止める。
+        // pyfltr: allow-comment — 送信中。`disabled`と違い、押したボタンにフォーカスが残る。フォームからの送信は送る側でも止める。
         busy?: boolean;
         element?: HTMLButtonElement | null;
     }
@@ -23,6 +24,7 @@
         busy = false,
         element = $bindable(null),
         children,
+        onclick,
         ...rest
     }: Props = $props();
 </script>
@@ -30,6 +32,7 @@
 <button
     {...rest}
     {type}
+    onclick={busy ? blockBusyClick : onclick}
     aria-disabled={busy || undefined}
     class={[buttonClass(variant, size), className]}
     bind:this={element}

@@ -55,6 +55,7 @@
         );
     }
     async function run() {
+        if (busy) return;
         error = "";
         if (mode === "login") {
             await login.loginWithButton();
@@ -169,7 +170,8 @@
         <div class="flex items-center gap-2">
             <Button
                 variant={mode === "recover" ? "primary" : "secondary"}
-                disabled={busy || !ready}
+                disabled={!ready}
+                {busy}
                 onclick={run}
                 data-testid="passkey-submit"
             >

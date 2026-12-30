@@ -5,6 +5,7 @@
     interface Props {
         label?: string;
         disabled?: boolean;
+        busy?: boolean;
         onclick?: () => void;
         "data-testid"?: string;
     }

@@ -181,3 +181,46 @@ describe("glatasks/irreversible-action", () => {
     expect(await lintAction(markup)).toEqual([]);
   });
 });
+
+describe("glatasks/busy-button", () => {
+  beforeAll(() => lint(""), 60_000);
+  const check = (markup: string) =>
+    lint(markup, "", {
+      rule: "busy-button",
+      file: "lib/components/ui/Sample.svelte",
+    });
+  it.each([
+    "busy || !editingAvailable",
+    "busy || (usePassword && !password)",
+    "processing || !current || query.isFetching",
+    "isFetching",
+    "submitting !== undefined",
+    "!selectedTargetId || submitting",
+    "!!saving",
+    "pending",
+    "draft.sending",
+    "mutation.isPending",
+    "createState.kind === 'sending'",
+    'deleteState.kind === "sending"',
+    "exportState.kind === 'sending'",
+    "isSaving",
+    "savingDefaults",
+    "requestBusy",
+  ])("処理中の式 %s を見つける", async (expression) => {
+    for (const component of ["Button", "IconButton", "CancelButton"]) {
+      expect(await check(`<${component} disabled={${expression}} />`)).toEqual([
+        expect.stringContaining("busy"),
+      ]);
+    }
+  });
+  it.each([
+    "<Button disabled={!ready} />",
+    "<Button disabled={!input.trim()} />",
+    "<Button disabled={!editingAvailable} {busy} />",
+    "<input disabled={busy} />",
+    "<Button disabled={name === 'busy day'} />",
+    "<Button disabled={!pendingItems.length} />",
+  ])("%sを通す", async (markup) => {
+    expect(await check(markup)).toEqual([]);
+  });
+});

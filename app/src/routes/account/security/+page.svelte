@@ -224,6 +224,7 @@
         return "パスキーを削除しました。";
     }
     async function submitPassword() {
+        if (busy) return;
         if (!newPassword) {
             passwordError = "新しいパスワードを入力してください。";
             passwordErrorField = "new";
@@ -352,7 +353,7 @@
                 </div>
                 <Button
                     variant="primary"
-                    disabled={busy}
+                    {busy}
                     bind:element={addPasskeyButton}
                     onclick={() => run(add)}
                     data-testid="passkey-add"
@@ -387,7 +388,8 @@
                         <div class="{actionAreaClass} flex gap-2">
                             <Button
                                 variant="secondary"
-                                disabled={busy || editingId === key.id}
+                                {busy}
+                                disabled={editingId === key.id}
                                 onclick={(e) =>
                                     beginRename(
                                         key.id,
@@ -400,8 +402,8 @@
                             </Button>
                             <Button
                                 variant="danger"
-                                disabled={busy ||
-                                    editingId === key.id ||
+                                {busy}
+                                disabled={editingId === key.id ||
                                     (!data.passwordEnabled &&
                                         passkeys.length === 1)}
                                 onclick={() =>
@@ -468,7 +470,7 @@
                             class="w-full {inputClass}"
                             bind:value={newPassword}
                             autocomplete="new-password"
-                            disabled={busy}
+                            readonly={busy}
                             aria-invalid={passwordErrorField === "new"
                                 ? "true"
                                 : undefined}
@@ -496,7 +498,7 @@
                             class="w-full {inputClass}"
                             bind:value={newPasswordConfirm}
                             autocomplete="new-password"
-                            disabled={busy}
+                            readonly={busy}
                             aria-invalid={passwordErrorField === "confirm"
                                 ? "true"
                                 : undefined}
@@ -510,7 +512,7 @@
                     <Button
                         type="submit"
                         variant="primary"
-                        disabled={busy}
+                        {busy}
                         class="justify-self-start lg:col-span-2"
                         data-testid="password-set"
                     >
@@ -528,7 +530,8 @@
                     <div class="space-y-2">
                         <Button
                             variant="danger"
-                            disabled={busy || !passkeys.length}
+                            {busy}
+                            disabled={!passkeys.length}
                             onclick={() => run(disablePassword)}
                             data-testid="password-disable"
                         >
@@ -551,7 +554,7 @@
             </div>
             <Button
                 variant="danger"
-                disabled={busy}
+                {busy}
                 onclick={() => (confirmingReissue = true)}
                 data-testid="codes-reissue"
             >
@@ -614,10 +617,7 @@
                 </p>
             {/if}
             <DialogActions {busy}>
-                <CancelButton
-                    disabled={busy}
-                    data-testid="passkey-name-cancel"
-                />
+                <CancelButton {busy} data-testid="passkey-name-cancel" />
                 <Button
                     type="submit"
                     variant="primary"

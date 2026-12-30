@@ -2,11 +2,16 @@ import js from "@eslint/js";
 import ts from "typescript-eslint";
 import svelte from "eslint-plugin-svelte";
 import globals from "globals";
+import busyButton from "./eslint-rules/busy-button.js";
 import irreversibleAction from "./eslint-rules/irreversible-action.js";
 import sharedUi from "./eslint-rules/shared-ui.js";
 
 const glatasks = {
-  rules: { "shared-ui": sharedUi, "irreversible-action": irreversibleAction },
+  rules: {
+    "busy-button": busyButton,
+    "shared-ui": sharedUi,
+    "irreversible-action": irreversibleAction,
+  },
 };
 
 export default [
@@ -47,7 +52,10 @@ export default [
   {
     files: ["app/src/**/*.svelte"],
     plugins: { glatasks },
-    rules: { "glatasks/irreversible-action": "error" },
+    rules: {
+      "glatasks/busy-button": "error",
+      "glatasks/irreversible-action": "error",
+    },
   },
   {
     // 再読み込みと完全な画面遷移の検出。通信断の間はService Workerのオフライン画面へ移り、表示中の画面を失う。

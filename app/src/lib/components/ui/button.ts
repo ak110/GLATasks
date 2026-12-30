@@ -38,3 +38,8 @@ export function buttonClass(
 }
 
 export const filePickerClass = `${buttonClass("secondary")} has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus has-aria-disabled:cursor-not-allowed has-aria-disabled:not-has-focus-visible:opacity-50`;
+
+export function blockBusyClick(event: MouseEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
+}

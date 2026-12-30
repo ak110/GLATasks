@@ -62,7 +62,13 @@
     }
 
     async function retry(operation: StoredOperation) {
-        await outbox.retry(operation);
+        if (processing) return;
+        processing = true;
+        try {
+            await outbox.retry(operation);
+        } finally {
+            processing = false;
+        }
         await focusAfterAction();
     }
 

@@ -119,7 +119,8 @@
             <Button
                 variant="danger"
                 aria-label="この内容で上書き: {name}"
-                disabled={processing || !current || query.isFetching}
+                disabled={!current}
+                busy={processing || query.isFetching}
                 onclick={onOverwrite}
             >
                 この内容で上書き
@@ -128,6 +129,7 @@
             <Button
                 variant="secondary"
                 aria-label="送り直す: {name}"
+                busy={processing}
                 onclick={onRetry}
             >
                 送り直す
@@ -143,7 +145,7 @@
         </Button>
         <Button
             variant="danger"
-            disabled={processing}
+            busy={processing}
             aria-label="破棄: {name}"
             onclick={onDiscard}
         >

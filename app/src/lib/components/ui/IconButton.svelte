@@ -1,11 +1,14 @@
 <script lang="ts">
     import type { HTMLButtonAttributes } from "svelte/elements";
 
+    import { blockBusyClick } from "./button.ts";
+
     interface Props extends HTMLButtonAttributes {
         "aria-label": string;
         tone?: "default" | "danger" | "dangerActive" | "inherit" | "overlay";
         size?: "md" | "touch";
         class?: string;
+        busy?: boolean;
     }
 
     let {
@@ -13,7 +16,9 @@
         size = "md",
         class: className = "",
         type = "button",
+        busy = false,
         children,
+        onclick,
         ...rest
     }: Props = $props();
 
@@ -37,8 +42,10 @@
 <button
     {...rest}
     {type}
+    onclick={busy ? blockBusyClick : onclick}
+    aria-disabled={busy || undefined}
     class={[
-        "inline-grid cursor-pointer place-items-center align-middle text-base focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-grid cursor-pointer place-items-center align-middle text-base focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:not-focus-visible:opacity-50",
         toneClasses[tone],
         tone === "overlay" ? "p-2" : sizeClasses[size],
         className,
