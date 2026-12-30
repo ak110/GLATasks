@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Browser, CDPSession, Page } from "@playwright/test";
 import {
   isTrpcUrl,
+  requireBoundingBox,
   makeContextOptions,
   uniqueTestName,
   waitForSuccessfulMutationResponse,
@@ -83,7 +84,7 @@ async function credentials(cdp: CDPSession, id: string) {
 for (const focusedField of ["名前欄", "パスワード欄"]) {
   test(`パスキー: 別タブの追加・名前変更・削除を反映し、編集中の入力を保つ (${focusedField})`, async ({
     browser,
-  }) => {
+  }, testInfo) => {
     const context = await freshContext(browser);
     try {
       const actor = await context.newPage();
@@ -119,11 +120,41 @@ for (const focusedField of ["名前欄", "パスワード欄"]) {
 
       await actor.getByTestId("passkey-rename").click();
       await actor.getByTestId("passkey-name-input").fill("別タブで変更");
-      await actor.getByTestId("passkey-name-save").click();
+      const input = actor.getByTestId("passkey-name-input");
+      const save = actor.getByTestId("passkey-name-save");
+      const enter = focusedField === "名前欄";
+      const release = Promise.withResolvers<void>();
+      let requests = 0;
+      const matches = (url: URL) => isTrpcUrl(url.href, "security.manage");
+      await actor.route(matches, async (route) => {
+        requests++;
+        await release.promise;
+        await route.continue();
+      });
+      const position = await requireBoundingBox(save);
+      try {
+        if (enter) await input.press("Enter");
+        else await save.click();
+        const indicator = actor
+          .getByRole("dialog")
+          .getByTestId("busy-indicator");
+        await expect(indicator).toBeVisible();
+        await actor.screenshot({ path: testInfo.outputPath("rename.png") });
+        await expect(enter ? input : save).toBeFocused();
+        expect(await requireBoundingBox(save)).toEqual(position);
+        expect((await requireBoundingBox(indicator)).y).toBeLessThan(
+          position.y,
+        );
+        await actor.keyboard.press("Enter");
+      } finally {
+        release.resolve();
+      }
       await expect(observer.getByTestId("passkey-name")).toHaveText(
         "別タブで変更",
       );
 
+      await actor.unroute(matches);
+      expect(requests).toBe(1);
       const nameDraft = observer.getByTestId("passkey-name-input");
       const renames = focusedField === "名前欄";
       const focused = renames ? nameDraft : passwordDraft;
@@ -259,7 +290,24 @@ test("パスキー: パスワードアカウントの初回追加は認証getな
     await expect(page.getByTestId("passkey-row")).toHaveCount(1);
     await page.getByTestId("passkey-add").click();
     await currentPassword.fill("incorrect-password");
-    await page.getByTestId("verification-submit").click();
+    const method = page.getByTestId("verification-method-password");
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      (url) => isTrpcUrl(url.href, "security.manage"),
+      async (route) => {
+        await release.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await method.press("Enter");
+      await expect(dialog.getByTestId("busy-indicator")).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath("verify.png") });
+      await expect(dialog.locator(":focus")).toHaveCount(1);
+    } finally {
+      release.resolve();
+    }
     await expect(dialog.getByRole("alert")).toBeVisible();
     expect(await calls()).toEqual(["create"]);
     await page.screenshot({

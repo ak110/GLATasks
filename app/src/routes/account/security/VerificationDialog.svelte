@@ -56,6 +56,8 @@
     async function submit(event: SubmitEvent) {
         event.preventDefault();
         if (busy) return;
+        if (document.activeElement?.matches('input[type="radio"]'))
+            event.submitter?.focus();
         busy = true;
         error = "";
         try {

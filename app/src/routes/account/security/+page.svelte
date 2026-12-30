@@ -12,7 +12,6 @@
         sectionTitleClass,
     } from "#lib/components/ui/styles.ts";
     import CancelButton from "#lib/components/dialogs/CancelButton.svelte";
-    import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import Dialog from "#lib/components/dialogs/Dialog.svelte";
     import DialogActions from "#lib/components/dialogs/DialogActions.svelte";
     import QueryError from "#lib/components/ui/QueryError.svelte";
@@ -588,7 +587,7 @@
                 aria-invalid={error ? "true" : undefined}
                 aria-describedby={error ? `rename-${id}-error` : undefined}
                 bind:this={editingInput}
-                disabled={busy}
+                readonly={busy}
                 data-testid="passkey-name-input"
             />
             {#if error}
@@ -600,8 +599,7 @@
                     {error}
                 </p>
             {/if}
-            <DialogActions>
-                <BusyIndicator {busy} label="保存中" />
+            <DialogActions {busy}>
                 <CancelButton
                     disabled={busy}
                     data-testid="passkey-name-cancel"
@@ -610,7 +608,8 @@
                     type="submit"
                     variant="primary"
                     size="lg"
-                    disabled={busy || !editingAvailable}
+                    disabled={!editingAvailable}
+                    {busy}
                     data-testid="passkey-name-save"
                 >
                     保存
