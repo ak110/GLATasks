@@ -94,11 +94,11 @@ describe("CalorieRecordTable", () => {
     renderTable({ records: [{ ...record, consumedAt: consumedAt }] });
 
     const mobile = screen.getByText("08/01").parentElement;
-    expect(mobile).toHaveClass("sm:hidden");
+    expect(mobile).toHaveClass("roomy:hidden");
     expect(mobile).toHaveTextContent("08/0101:00");
     expect(screen.getByText("2026/08/01 01:00")).toHaveClass(
       "hidden",
-      "sm:inline",
+      "roomy:inline",
     );
   });
 

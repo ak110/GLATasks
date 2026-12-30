@@ -135,7 +135,6 @@
 
 <PageBody
     title="翻訳"
-    description="入力を止めると、ブラウザ内蔵AIで自動的に翻訳します。"
     fill
     wide
     failure={translation.failureMessage ? failure : undefined}

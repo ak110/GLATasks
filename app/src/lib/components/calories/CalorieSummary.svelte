@@ -1,25 +1,14 @@
 <script lang="ts">
-    import {
-        inputClass,
-        labelTextClass,
-        leadTextClass,
-        subsectionTitleClass,
-    } from "#lib/components/ui/styles.ts";
-    import Button from "#lib/components/ui/Button.svelte";
-    import type { RouterInputs, RouterOutputs } from "#lib/client/trpc.ts";
+    import { subsectionTitleClass } from "#lib/components/ui/styles.ts";
+    import type { RouterOutputs } from "#lib/client/trpc.ts";
     type Period = RouterOutputs["calories"]["summary"]["periods"][number];
 
     interface Props {
         periods: Period[];
         goalKcal: number;
-        onSaveGoal: (
-            goalKcal: NonNullable<
-                RouterInputs["users"]["updatePreferences"]["calorieGoalKcal"]
-            >,
-        ) => unknown;
     }
 
-    let { periods, goalKcal, onSaveGoal }: Props = $props();
+    let { periods, goalKcal }: Props = $props();
 
     const periodLabels = {
         1: "1日当たりペース",
@@ -66,37 +55,10 @@
         if (diff >= AVERAGE_MARGIN_KCAL) return toneClasses.caution;
         return toneClasses.neutral;
     }
-
-    function handleGoalSubmit(event: SubmitEvent) {
-        event.preventDefault();
-        const form = event.currentTarget as HTMLFormElement;
-        const value = Number(new FormData(form).get("goalKcal"));
-        if (Number.isInteger(value) && value > 0) void onSaveGoal(value);
-    }
 </script>
 
 <section aria-labelledby="calorie-summary-title">
     <h2 id="calorie-summary-title" class="sr-only">摂取量の集計</h2>
-    <form
-        class="mb-3 flex flex-wrap items-center justify-end gap-2"
-        onsubmit={handleGoalSubmit}
-    >
-        <label for="calorie-goal" class={labelTextClass}> 1日目標 </label>
-        <input
-            id="calorie-goal"
-            name="goalKcal"
-            required
-            type="number"
-            min="1"
-            step="1"
-            value={goalKcal}
-            data-clean-value={goalKcal}
-            class="w-24 text-right {inputClass}"
-        />
-        <span class={leadTextClass}>kcal</span>
-        <Button type="submit" variant="secondary">保存</Button>
-    </form>
-
     <div class="grid gap-3 md:grid-cols-2">
         {#if dailyPeriod && remaining}
             <article

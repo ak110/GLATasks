@@ -83,10 +83,10 @@
     >
         {#each fields as field (field.id)}
             {#if field.errorId || field.showLabelWhenStacked}
-                <div class="min-w-0 max-sm:col-span-full">
+                <div class="compact:col-span-full min-w-0">
                     <label
                         class={field.showLabelWhenStacked
-                            ? `${fieldLabelClass} sm:sr-only`
+                            ? `${fieldLabelClass} roomy:sr-only`
                             : "sr-only"}
                         for={field.id}
                     >
