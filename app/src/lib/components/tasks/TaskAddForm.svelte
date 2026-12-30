@@ -103,6 +103,18 @@
             );
             missingFiles = remainingNames(value.files, selectedAttachments);
         },
+        // pyfltr: allow-comment — 別タブの同じ書きかけは、追加の要求IDの有無だけが違うことがある。
+        normalize: (value) => ({
+            ...value,
+            text: value.text.trimEnd(),
+            tags: withTag(value.tags, value.tagInput),
+            tagInput: "",
+            requestId: undefined,
+        }),
+        // pyfltr: allow-comment — 追加が済んだIDを、同じ内容の次のタスクに使わない。
+        onAdded: ({ requestId: added }) => {
+            if (attempt?.id === added) attempt = undefined;
+        },
         volatile: () => selectedAttachments.length > 0,
     });
     draft.open(
@@ -162,7 +174,6 @@
             }),
         );
         if (!ok) return;
-        attempt = undefined;
         if (!draft.dirty) formFocused = false;
     }
 

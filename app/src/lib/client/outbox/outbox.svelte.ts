@@ -32,8 +32,8 @@ export interface OutboxDependencies {
   onAdopted?: (operation: Operation) => void;
   // pyfltr: allow-comment — 仮のIDが実際のIDに替わったことを伝える。
   onResolved?: (operation: Operation, resolved: ResolvedId) => void;
-  // pyfltr: allow-comment — 保存した操作が変わったことを他のタブへ伝える。
-  announce?: () => void;
+  // pyfltr: allow-comment — 保存した操作が変わったことを他のタブへ伝える。送信が済んだ操作は`requestId`も渡し、破棄と区別させる。
+  announce?: (sentRequestId?: string) => void;
 }
 
 const DIRECT_TIMEOUT_MS = 10_000;
@@ -78,7 +78,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
     const seen = new SvelteSet<string>();
     const list: OutboxEntry[] = [];
     for (const entry of settling) {
-      // pyfltr: allow-comment — 別タブで消えた操作は破棄された可能性もあるため、一覧の取り直しだけを行う。
+      // pyfltr: allow-comment — 別タブで送信が済んだと分からない操作は破棄された可能性もあるため、一覧の取り直しだけを行う。
       if (entry.sentId === undefined) continue;
       seen.add(entry.operation.requestId);
       list.push(entry);
@@ -105,6 +105,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
   const resolvedIds = new SvelteMap<number, number>();
   const createdRecords = new SvelteMap<number, number>();
   const createdTasks = new SvelteMap<number, number>();
+  const sentElsewhere = new SvelteSet<string>();
   const directByTarget = new SvelteMap<
     string,
     Promise<StatusRollback | undefined>
@@ -133,7 +134,8 @@ export function createOutbox(dependencies: OutboxDependencies) {
   }
 
   let reloading = Promise.resolve();
-  function reload(): Promise<void> {
+  function reload(sentRequestId?: string): Promise<void> {
+    if (sentRequestId) sentElsewhere.add(sentRequestId);
     reloading = reloading.then(readStored, readStored);
     return reloading;
   }
@@ -141,6 +143,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
   async function readStored(): Promise<void> {
     const userId = currentUser;
     if (userId === undefined) return;
+    const created = await store.createdRecords();
     const operations = await store.list(userId);
     if (currentUser !== userId) return;
     // pyfltr: allow-comment — 別のタブで送信が済んだ追加も、仮の行を外す前に、開いている編集の保存先を切り替える。
@@ -162,6 +165,8 @@ export function createOutbox(dependencies: OutboxDependencies) {
     );
     stored = operations.filter(({ state }) => state !== "sending");
     for (const [operation, pair] of resolved) resolveCreation(operation, pair);
+    // pyfltr: allow-comment — 再読み込みの前や別タブで追加した同じ内容の記録を、未送信の追加が届いたものと取り違えない。
+    for (const { localId, id } of created) createdRecords.set(id, localId);
     // pyfltr: allow-comment — 送れないと決まった操作は一覧に重ねなくなる。一覧を取り直してサーバーの最新状態へそろえる。
     const rejected = stored.filter(
       ({ seq, state }) => state === "failed" && waiting.has(seq),
@@ -172,17 +177,19 @@ export function createOutbox(dependencies: OutboxDependencies) {
     if (changedElsewhere.length) {
       settling = [
         ...settling,
-        ...changedElsewhere.map((operation) => ({
-          operation,
-          sentId: resolvedIds.get(targetOf(operation)),
-        })),
+        ...changedElsewhere.map((operation) => {
+          const id = resolveId(targetOf(operation));
+          const sent =
+            sentElsewhere.delete(operation.requestId) || "localId" in operation;
+          return { operation, sentId: sent && id > 0 ? id : undefined };
+        }),
       ];
       kick();
     }
   }
 
-  async function changed(): Promise<void> {
-    dependencies.announce?.();
+  async function changed(sentRequestId?: string): Promise<void> {
+    dependencies.announce?.(sentRequestId);
     await reload();
   }
 
@@ -280,7 +287,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
     if (currentUser === userId)
       settling = [...settling, { operation, sentId: id }];
     await store.complete(operation, resolved);
-    await changed();
+    await changed(operation.requestId);
     retryDelay = RETRY_BASE_MS;
     return true;
   }

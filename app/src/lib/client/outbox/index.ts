@@ -92,14 +92,15 @@ export const outbox = createOutbox({
       kind === "task.create" ? draftKeys.taskEdit : draftKeys.recordEdit;
     moveDraft(keyOf(localId), keyOf(id));
   },
-  announce: () => channel?.postMessage(null),
+  announce: (sentRequestId) => channel?.postMessage(sentRequestId),
 });
 
 export function startOutbox(userId: number): () => void {
   void recoverMovedDrafts(store.lookup).catch(() => undefined);
   if ("BroadcastChannel" in globalThis) {
     channel = new BroadcastChannel(CHANNEL_NAME);
-    channel.onmessage = () => void outbox.reload();
+    channel.onmessage = ({ data }: MessageEvent<string | undefined>) =>
+      void outbox.reload(data);
   }
   const kick = () => outbox.kick();
   window.addEventListener("online", kick);

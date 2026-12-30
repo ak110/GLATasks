@@ -14,7 +14,7 @@ import {
   type SubmitResult,
 } from "./outbox.svelte.ts";
 import { overlayRecords, overlayTasks } from "./overlay.ts";
-import { afterCreation, retarget, type ResolvedId } from "./store.ts";
+import { retarget, type ResolvedId } from "./store.ts";
 import { draftKeys } from "../ui/draft-keys.ts";
 import {
   moveDraft,
@@ -66,6 +66,7 @@ function createWorld() {
   const rows = new Map<number, StoredOperation>();
   const locks = new Map<string, symbol>();
   const resolvedIds: ResolvedId[] = [];
+  const createdRecords: ResolvedId[] = [];
   const prepare = <T extends Operation>(operation: T) =>
     resolvedIds.reduce(retarget, operation) as T;
   const server = {
@@ -127,6 +128,7 @@ function createWorld() {
       store: {
         lookup: (id) =>
           live(() => resolvedIds.find(({ localId }) => localId === id)),
+        createdRecords: () => live(() => createdRecords),
         add: (operation) =>
           live(() => {
             const row = { ...prepare(operation), seq: nextSeq++ };
@@ -154,8 +156,10 @@ function createWorld() {
             if (operation.seq !== undefined) rows.delete(operation.seq);
             if (!resolved) return;
             resolvedIds.push(resolved);
+            if (operation.kind === "record.create")
+              createdRecords.push(resolved);
             for (const row of rows.values())
-              rows.set(row.seq, afterCreation(row, operation, resolved));
+              rows.set(row.seq, retarget(row, resolved));
           }),
       },
       locks: {
@@ -811,6 +815,35 @@ describe("送れなかった操作", () => {
     expect(onAdopted).toHaveBeenCalledWith(expect.objectContaining({ draft }));
     expect(world.server.order).toEqual(["一度目", "二度目"]);
   });
+
+  it("別タブで追加を送り、後続の変更を破棄した時は、捨てた変更を重ねない", async () => {
+    const world = createWorld();
+    const first = world.openPage(1, {
+      send: async () => {
+        throw new Rejection("retry");
+      },
+      refresh: async () => false,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await first.outbox.submit(create(-1, "追加"));
+    await first.outbox.submit(update(-1, "変更", "追加"));
+    await vi.advanceTimersByTimeAsync(0);
+    const notices: (string | undefined)[] = [];
+    const other = world.openPage(1, {
+      announce: (sent) => void notices.push(sent),
+    });
+    world.outcomes.push("ok", "conflict");
+    await vi.advanceTimersByTimeAsync(0);
+    await other.outbox.discard(other.outbox.failures[0].operation);
+    for (const sent of notices) void first.outbox.reload(sent);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(world.rows.size).toBe(0);
+    expect(
+      overlayTasks([], first.outbox.entries, first.outbox.createdTasks).rows,
+    ).toMatchObject([{ id: 100, title: "追加" }]);
+    first.stop();
+    other.stop();
+  });
 });
 describe("有界網羅: 未送信キュー", () => {
   it("編集、移動、完了切替と一覧取得が応答の前後で重なる", async () => {
@@ -946,7 +979,12 @@ describe("有界網羅: 未送信キュー", () => {
   it("別タブの追加確定と一覧取得をまたいで行と追記を保つ", async () => {
     let count = 0;
     for (const kind of ["task.create", "record.create"] as const)
-      for (const loaded of [true, false])
+      for (const [loaded, eachNotified] of [
+        [true, true],
+        [true, false],
+        [false, true],
+        [false, false],
+      ])
         for (const append of [true, false]) {
           const world = createWorld();
           const refresh = Promise.withResolvers<boolean>();
@@ -1012,9 +1050,17 @@ describe("有界網羅: 未送信キュー", () => {
           await vi.advanceTimersByTimeAsync(0);
           writeKept(key(-1), { value: "編集" });
           const send = vi.fn(async () => 100);
-          const other = world.openPage(1, { send });
+          const notices: (string | undefined)[] = [];
+          const other = world.openPage(1, {
+            send,
+            announce: (sent) => {
+              if (eachNotified) void first.outbox.reload(sent);
+              else notices.push(sent);
+            },
+          });
           await vi.advanceTimersByTimeAsync(0);
-          await first.outbox.reload();
+          for (const sent of notices) void first.outbox.reload(sent);
+          await vi.advanceTimersByTimeAsync(0);
           if (append) writeKept(key(-1), { value: "追記" });
           expect(readKept(key(100))).toMatchObject({
             value: append ? "追記" : "編集",
@@ -1056,8 +1102,86 @@ describe("有界網羅: 未送信キュー", () => {
           localStorage.clear();
           count++;
         }
-    expect(count).toBe(8);
-    console.info("別タブ: 種類2 × 一覧2 × 追記2 =", count);
+    expect(count).toBe(16);
+    console.info("別タブ: 種類2 × 一覧2 × 通知の届き方2 × 追記2 =", count);
+  });
+
+  it("同じ内容の記録を続けて追加し、片方だけ未送信のまま開き直しても2件表示する", async () => {
+    const add = (localId: number): OperationDraft => ({
+      kind: "record.create",
+      localId,
+      afterId: 0,
+      input: {
+        itemId: 2,
+        quantity: 1,
+        consumedAt: "2026/01/09 12:00",
+        tzOffsetMinutes: 540,
+      },
+      view: { itemName: "米", itemKcal: 200 },
+    });
+    let count = 0;
+    // pyfltr: allow-comment — 確定した方の番号と、もう片方を保存した時点。
+    for (const [saved, timing] of [
+      [-1, "確定後"],
+      [-1, "確定前"],
+      [-2, "確定前"],
+    ] as const) {
+      const world = createWorld();
+      const acks = new Map(
+        [-1, -2].map((id) => [id, Promise.withResolvers<number>()]),
+      );
+      const first = world.openPage(1, {
+        send: async (op, _target, late) => {
+          if (late) throw new Rejection("retry");
+          return acks.get((op as { localId: number }).localId)!.promise;
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      const lost = saved === -1 ? -2 : -1;
+      const submitted = [first.outbox.submit(add(-1))];
+      if (timing === "確定後") {
+        acks.get(saved)!.resolve(100);
+        await vi.advanceTimersByTimeAsync(0);
+      }
+      submitted.push(first.outbox.submit(add(-2)));
+      acks.get(saved)!.resolve(100);
+      await vi.advanceTimersByTimeAsync(0);
+      acks.get(lost)!.reject(new Rejection("retry"));
+      await Promise.all(submitted);
+      first.stop();
+      const page = world.openPage(1, {
+        send: async () => {
+          throw new Rejection("retry");
+        },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      const consumedAt = "2026-01-09T03:00:00.000Z";
+      const shown = overlayRecords(
+        [
+          {
+            id: 100,
+            itemId: 2,
+            itemName: "米",
+            itemKcal: 200,
+            quantity: 1,
+            totalKcal: 200,
+            temporary: false,
+            consumedAt,
+          },
+        ],
+        page.outbox.entries,
+        { offset: 0, tzOffsetMinutes: 540, now: new Date(consumedAt) },
+        page.outbox.createdRecords,
+      );
+      expect(
+        shown.rows.map(({ id }) => id),
+        `${saved} ${timing}`,
+      ).toEqual([100, lost]);
+      page.stop();
+      count++;
+    }
+    expect(count).toBe(3);
+    console.info("続けて追加した記録: 確定の順と保存の時点 =", count);
   });
   it("閉じたタブの操作を引き継ぎ、再送と衝突が重なっても新しい入力を残す", async () => {
     let count = 0;

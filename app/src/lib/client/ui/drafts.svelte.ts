@@ -240,6 +240,8 @@ interface DraftOptions<T> {
   apply: (value: T) => void;
   // pyfltr: allow-comment — 編集前の内容が変わったかを比べる前に、保存で変わる表記をそろえる。
   normalize?: (value: T) => T;
+  // pyfltr: allow-comment — 送った内容の追加が済んだ時に、欄がすでに書き換わっていれば呼ぶ。
+  onAdded?: (submitted: T) => void;
   // pyfltr: allow-comment — 再読み込みすると失う入力があるか。
   volatile?: () => boolean;
 }
@@ -249,6 +251,7 @@ export function createDraft<T extends object>({
   read,
   apply,
   normalize = (value) => value,
+  onAdded,
   volatile = () => false,
 }: DraftOptions<T>) {
   // pyfltr: allow-comment — 保存先は開いた時に決める。開いたまま対象が変わる間に、前の対象の入力を次の対象へ書かないため。
@@ -266,6 +269,7 @@ export function createDraft<T extends object>({
   let owned = false;
   let persisted = false;
   let revision: string | undefined;
+  let saved: string | undefined;
   const current = $derived(JSON.stringify(read()));
   const dirty = $derived(
     session !== undefined &&
@@ -273,19 +277,31 @@ export function createDraft<T extends object>({
       current !== session.initial,
   );
   const parse = (value: string) => JSON.parse(value) as T;
+  const normalized = (value: T) => JSON.stringify(normalize(value));
+
+  function persist(): void {
+    if (session?.key === undefined) return;
+    const source = JSON.stringify([session.key, session.initial, current]);
+    if (saved === source) return;
+    saved = source;
+    revision = crypto.randomUUID();
+    persisted = save(session.key, {
+      revision,
+      base: parse(session.initial),
+      value: parse(current),
+    });
+  }
 
   $effect(() => {
     if (!session || conflict || session.key === undefined) return;
     if (dirty) {
       offered = false;
       owned = true;
-      revision = crypto.randomUUID();
-      persisted = save(session.key, {
-        revision,
-        base: parse(session.initial),
-        value: parse(current),
-      });
-    } else if (!offered && owned && !isSending(session.key, current)) {
+      persist();
+      return;
+    }
+    saved = undefined;
+    if (!offered && owned && !isSending(session.key, current)) {
       owned = false;
       remove(session.key);
     }
@@ -340,7 +356,7 @@ export function createDraft<T extends object>({
       } else if (current === submitted) {
         reserved = false;
         apply(parse(session.initial));
-      }
+      } else onAdded?.(parse(submitted));
     };
     mounted = [...mounted, settle];
     return () => {
@@ -354,8 +370,12 @@ export function createDraft<T extends object>({
       if (!session?.key || target !== storageKey(session.key)) return;
       if (offered && !dirty) offered = findOffer() !== undefined;
       if (!dirty || newValue !== null || oldValue === null) return;
-      const removed = JSON.stringify((JSON.parse(oldValue) as Stored).value);
-      if (session.kind === "add" && removed === current)
+      const removed = (JSON.parse(oldValue) as Stored).value;
+      if (
+        session.kind === "add" &&
+        sameShape(parse(session.initial), removed) &&
+        normalized(removed as T) === normalized(parse(current))
+      )
         show(parse(session.initial));
       else
         persisted = save(session.key, {
@@ -443,8 +463,7 @@ export function createDraft<T extends object>({
       const changed =
         session.kind === "edit" &&
         (!sameShape(base, found.base) ||
-          JSON.stringify(normalize(found.base as T)) !==
-            JSON.stringify(normalize(base)));
+          normalized(found.base as T) !== normalized(base));
       if (changed) conflict = { draft: found.value, current: base };
       else show(found.value);
     },
@@ -465,6 +484,8 @@ export function createDraft<T extends object>({
       if (conflict) show(conflict.current);
     },
     submission(): DraftSubmission {
+      // pyfltr: allow-comment — 送信に付ける`revision`を、端末に残す書きかけと一致させる。
+      if (dirty) persist();
       return {
         key: session?.key,
         revision,

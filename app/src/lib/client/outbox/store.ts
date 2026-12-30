@@ -10,6 +10,8 @@ export interface OutboxStore {
   add(operation: Operation): Promise<StoredOperation>;
   list(userId: number): Promise<StoredOperation[]>;
   lookup(localId: number): Promise<ResolvedId | undefined>;
+  // pyfltr: allow-comment — この端末で追加し、送信が済んだ記録。
+  createdRecords(): Promise<ResolvedId[]>;
   put(operations: readonly StoredOperation[]): Promise<void>;
   remove(seqs: readonly number[]): Promise<void>;
   complete(operation: Operation, resolved?: ResolvedId): Promise<void>;
@@ -22,23 +24,6 @@ export function retarget<T extends Operation>(
   return "target" in operation && operation.target === localId
     ? { ...operation, target: id }
     : operation;
-}
-
-// pyfltr: allow-comment — 同じ一覧から続けて追加した記録も、再読み込み後に先の確定行を自分の追加と取り違えないようにする。
-export function afterCreation(
-  other: StoredOperation,
-  created: Operation,
-  pair: ResolvedId,
-): StoredOperation {
-  if (
-    created.kind === "record.create" &&
-    other.kind === "record.create" &&
-    other.afterId !== undefined &&
-    created.seq !== undefined &&
-    other.seq > created.seq
-  )
-    return { ...other, afterId: Math.max(other.afterId, pair.id) };
-  return retarget(other, pair);
 }
 
 const DB_NAME = "glatasks-outbox";
@@ -138,6 +123,13 @@ export function createIndexedDbStore(): OutboxStore & {
       run("readonly", async (_, resolved) =>
         requestResult<ResolvedId | undefined>(resolved.get(localId)),
       ),
+    createdRecords: () =>
+      run("readonly", async (_, resolved) => {
+        const pairs = await requestResult<
+          (ResolvedId & { kind?: Operation["kind"] })[]
+        >(resolved.getAll());
+        return pairs.filter(({ kind }) => kind === "record.create");
+      }),
     put: (changed) =>
       run("readwrite", async (operations, resolved) => {
         for (const operation of changed)
@@ -151,12 +143,12 @@ export function createIndexedDbStore(): OutboxStore & {
       run("readwrite", async (operations, resolved) => {
         if (operation.seq !== undefined) operations.delete(operation.seq);
         if (!pair) return;
-        resolved.put(pair);
+        resolved.put({ ...pair, kind: operation.kind });
         resolved.delete(
           IDBKeyRange.lowerBound(-(Date.now() - RESOLVED_TTL_MS)),
         );
         for (const other of await list(operations, operation.userId))
-          operations.put(afterCreation(other, operation, pair));
+          operations.put(retarget(other, pair));
       }),
   };
 }

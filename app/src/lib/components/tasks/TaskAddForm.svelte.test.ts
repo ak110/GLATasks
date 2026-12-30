@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isUserBusy } from "#lib/client/ui/user-busy.ts";
-import { setDraftUser } from "#lib/client/ui/drafts.svelte.ts";
+import {
+  setDraftUser,
+  settleAdoptedDraft,
+} from "#lib/client/ui/drafts.svelte.ts";
+import type { TaskAddSubmission } from "#lib/client/tasks/task-form-types.ts";
 import TaskAddForm from "./TaskAddForm.svelte";
 
 const body = () => screen.getByPlaceholderText(/タスクを追加/);
@@ -189,5 +193,88 @@ describe("タスクの追加欄の書きかけ", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(body()).toHaveValue("次のタスク");
     expect(localStorage).toHaveLength(1);
+  });
+
+  it.each([
+    { file: false, append: false },
+    { file: false, append: true },
+    { file: true, append: false },
+    { file: true, append: true },
+  ])(
+    "応答の前に閉じた追加を引き継ぐと、送った書きかけだけを消す: $file $append",
+    async ({ file, append }) => {
+      const save = Promise.withResolvers<boolean>();
+      const onSubmit = vi.fn(() => save.promise);
+      const view = open(1, onSubmit);
+      await fireEvent.input(body(), { target: { value: "送信中" } });
+      if (file) await attach("a.txt");
+      await fireEvent.submit(body().closest("form")!);
+      if (append)
+        await fireEvent.input(body(), { target: { value: "書き足し" } });
+      view.unmount();
+      expect(localStorage).toHaveLength(1);
+      const [[{ draft }]] = onSubmit.mock.calls as unknown as [
+        [TaskAddSubmission],
+      ];
+      settleAdoptedDraft(draft!);
+      expect(localStorage).toHaveLength(append ? 1 : 0);
+      save.resolve(false);
+      await save.promise;
+    },
+  );
+
+  it("開き直した欄で書き換えて元に戻しても、追加が済んだ後は別のタスクとして送る", async () => {
+    const save = Promise.withResolvers<boolean>();
+    const onSubmit = vi.fn().mockReturnValueOnce(save.promise);
+    onSubmit.mockResolvedValue(true);
+    const view = open(1, onSubmit);
+    await fireEvent.input(body(), { target: { value: "牛乳" } });
+    await fireEvent.submit(body().closest("form")!);
+    view.unmount();
+    open(1, onSubmit);
+    await fireEvent.input(body(), { target: { value: "牛乳2" } });
+    save.resolve(true);
+    await save.promise;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fireEvent.input(body(), { target: { value: "牛乳" } });
+    await fireEvent.submit(body().closest("form")!);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    const [first, second] = onSubmit.mock.calls.map(([data]) => data.requestId);
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(first);
+  });
+
+  it("別タブが同じ書きかけを送ると、戻していた欄からも消す", async () => {
+    const save = Promise.withResolvers<boolean>();
+    const other = open(
+      1,
+      vi.fn(() => save.promise),
+    );
+    await fireEvent.input(body(), { target: { value: "牛乳 " } });
+    const key = Object.keys(localStorage)[0];
+    const before = localStorage.getItem(key)!;
+    await fireEvent.submit(body().closest("form")!);
+    const sent = localStorage.getItem(key)!;
+    expect(sent).toContain("requestId");
+    other.unmount();
+    save.resolve(false);
+    await save.promise;
+    setDraftUser(++userId);
+    const target = key.replace(/:\d+:/, `:${userId}:`);
+    localStorage.clear();
+    localStorage.setItem(target, before);
+    open(1);
+    await restore();
+    expect(body()).toHaveValue("牛乳 ");
+    localStorage.removeItem(target);
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: target,
+        oldValue: sent,
+        newValue: null,
+      }),
+    );
+    await waitFor(() => expect(body()).toHaveValue(""));
+    expect(localStorage).toHaveLength(0);
   });
 });
