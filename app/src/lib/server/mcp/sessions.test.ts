@@ -23,15 +23,17 @@ describe("MCP sessionの寿命", () => {
     let now = 0;
     const closed: string[] = [];
     const sessions = new McpSessions(new Map(), () => now);
-    sessions.set("idle", transport("idle", closed));
-    sessions.set("active", transport("active", closed));
+    sessions.set("idle", 42, transport("idle", closed));
+    sessions.set("active", 42, transport("active", closed));
     now = 23 * 60 * 60 * 1000;
-    expect(sessions.get("active")).toBeDefined();
+    expect(sessions.get("active", 42)).toBeDefined();
+    expect(sessions.get("idle", 43)).toBeUndefined();
+    sessions.delete("idle", 43);
     now = 24 * 60 * 60 * 1000;
     await sessions.expire();
-    expect(sessions.get("idle")).toBeUndefined();
+    expect(sessions.get("idle", 42)).toBeUndefined();
     expect(closed).toEqual(["idle"]);
-    expect(sessions.get("active")).toBeDefined();
+    expect(sessions.get("active", 42)).toBeDefined();
     now += 24 * 60 * 60 * 1000;
     await sessions.expire();
     expect(closed).toEqual(["idle", "active"]);
@@ -46,19 +48,19 @@ describe("MCP sessionの同時数の上限", () => {
     const sessions = new McpSessions(new Map(), () => now);
     for (let i = 0; i < MAX_SESSIONS; i++) {
       now = i;
-      sessions.set(`s${i}`, transport(`s${i}`, closed));
+      sessions.set(`s${i}`, 42, transport(`s${i}`, closed));
     }
     now = MAX_SESSIONS;
-    expect(sessions.get("s0")).toBeDefined();
-    sessions.set("s1", transport("s1-renewed", closed));
+    expect(sessions.get("s0", 42)).toBeDefined();
+    sessions.set("s1", 42, transport("s1-renewed", closed));
     expect(closed).toEqual([]);
 
-    sessions.set("new", transport("new", closed));
+    sessions.set("new", 42, transport("new", closed));
     await Promise.resolve();
     expect(closed).toEqual(["s2"]);
-    expect(sessions.get("s2")).toBeUndefined();
-    expect(sessions.get("s0")).toBeDefined();
-    expect(sessions.get("new")).toBeDefined();
+    expect(sessions.get("s2", 42)).toBeUndefined();
+    expect(sessions.get("s0", 42)).toBeDefined();
+    expect(sessions.get("new", 42)).toBeDefined();
   });
 });
 
@@ -77,22 +79,22 @@ describe("MCP sessionの所有と回収周期", () => {
     const first = (await loadSessions()).ownMcpSessions<
       ReturnType<typeof transport>
     >();
-    first.sessions.set("idle", transport("idle", closed));
+    first.sessions.set("idle", 42, transport("idle", closed));
     const second = (await loadSessions()).ownMcpSessions<
       ReturnType<typeof transport>
     >();
     const third = (await loadSessions()).ownMcpSessions<
       ReturnType<typeof transport>
     >();
-    expect(third.sessions.get("idle")).toBeDefined();
+    expect(third.sessions.get("idle", 42)).toBeDefined();
 
-    second.sessions.set("active", transport("active", closed));
+    second.sessions.set("active", 42, transport("active", closed));
     await vi.advanceTimersByTimeAsync(23 * 60 * 60 * 1000);
-    expect(third.sessions.get("active")).toBeDefined();
+    expect(third.sessions.get("active", 42)).toBeDefined();
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000 + 60_000);
     expect(closed).toEqual(["idle"]);
-    expect(first.sessions.get("idle")).toBeUndefined();
-    expect(first.sessions.get("active")).toBeDefined();
+    expect(first.sessions.get("idle", 42)).toBeUndefined();
+    expect(first.sessions.get("active", 42)).toBeDefined();
   });
 
   it("明示停止は周期を取り消し、保持中のtransportを閉じる", async () => {
@@ -100,15 +102,15 @@ describe("MCP sessionの所有と回収周期", () => {
     const owner = (await loadSessions()).ownMcpSessions<
       ReturnType<typeof transport>
     >();
-    owner.sessions.set("a", transport("a", closed));
-    owner.sessions.set("b", transport("b", closed));
+    owner.sessions.set("a", 42, transport("a", closed));
+    owner.sessions.set("b", 42, transport("b", closed));
     const latest = (await loadSessions()).ownMcpSessions<
       ReturnType<typeof transport>
     >();
     await latest.stop();
     expect(closed).toEqual(["a", "b"]);
-    expect(owner.sessions.get("a")).toBeUndefined();
-    owner.sessions.set("stopped", transport("stopped", closed));
+    expect(owner.sessions.get("a", 42)).toBeUndefined();
+    owner.sessions.set("stopped", 42, transport("stopped", closed));
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
     expect(closed).toEqual(["a", "b"]);
   });

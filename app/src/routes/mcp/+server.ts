@@ -30,7 +30,7 @@ function unauthorized(originUrl: URL): Response {
 async function authenticate(
   request: Request,
   url: URL,
-): Promise<AuthInfo | Response> {
+): Promise<(AuthInfo & { extra: { userId: number } }) | Response> {
   const authHeader = request.headers.get("authorization");
   if (!authHeader?.toLowerCase().startsWith("bearer ")) {
     return unauthorized(url);
@@ -50,17 +50,18 @@ async function authenticate(
 async function getOrCreateTransport(
   sessionId: string | undefined,
   isInitialize: boolean,
+  userId: number,
 ): Promise<WebStandardStreamableHTTPServerTransport | null> {
-  if (sessionId) return sessions.get(sessionId) ?? null;
+  if (sessionId) return sessions.get(sessionId, userId) ?? null;
   if (!isInitialize) return null;
   const transport: WebStandardStreamableHTTPServerTransport =
     new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: () => crypto.randomUUID(),
       onsessioninitialized: (id: string) => {
-        sessions.set(id, transport);
+        sessions.set(id, userId, transport);
       },
       onsessionclosed: (id: string) => {
-        sessions.delete(id);
+        sessions.delete(id, userId);
       },
     });
   const server = createMcpServer();
@@ -81,7 +82,11 @@ export const POST: RequestHandler = async ({ request, url }) => {
     : typeof body === "object" && body && body.method === "initialize";
 
   const sessionId = request.headers.get("mcp-session-id") ?? undefined;
-  const transport = await getOrCreateTransport(sessionId, isInitialize);
+  const transport = await getOrCreateTransport(
+    sessionId,
+    isInitialize,
+    auth.extra.userId,
+  );
   if (!transport) {
     return new Response(
       JSON.stringify({
@@ -103,7 +108,9 @@ export const GET: RequestHandler = async ({ request, url }) => {
   const auth = await authenticate(request, url);
   if (auth instanceof Response) return auth;
   const sessionId = request.headers.get("mcp-session-id") ?? undefined;
-  const transport = sessionId ? sessions.get(sessionId) : undefined;
+  const transport = sessionId
+    ? sessions.get(sessionId, auth.extra.userId)
+    : undefined;
   if (!transport) {
     return new Response(
       "session not found: the session is unknown or has ended. Start a new session with an initialize request.",
@@ -117,7 +124,9 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
   const auth = await authenticate(request, url);
   if (auth instanceof Response) return auth;
   const sessionId = request.headers.get("mcp-session-id") ?? undefined;
-  const transport = sessionId ? sessions.get(sessionId) : undefined;
+  const transport = sessionId
+    ? sessions.get(sessionId, auth.extra.userId)
+    : undefined;
   if (!transport) {
     return new Response(null, { status: 204 });
   }

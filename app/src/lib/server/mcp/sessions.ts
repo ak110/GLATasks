@@ -11,10 +11,9 @@ const EXPIRE_INTERVAL_MS = 60 * 1000;
 
 export const MAX_SESSIONS = 100;
 
-export type McpSessionEntries<T> = Map<
-  string,
-  { transport: T; lastRequestAt: number }
->;
+type McpSession<T> = { userId: number; transport: T; lastRequestAt: number };
+
+export type McpSessionEntries<T> = Map<string, McpSession<T>>;
 
 export class McpSessions<T extends { close(): Promise<void> }> {
   constructor(
@@ -22,15 +21,15 @@ export class McpSessions<T extends { close(): Promise<void> }> {
     private readonly now: () => number = Date.now,
   ) {}
 
-  set(id: string, transport: T): void {
+  set(id: string, userId: number, transport: T): void {
     if (!this.entries.has(id) && this.entries.size >= MAX_SESSIONS) {
       this.evictLeastRecent();
     }
-    this.entries.set(id, { transport, lastRequestAt: this.now() });
+    this.entries.set(id, { userId, transport, lastRequestAt: this.now() });
   }
 
   private evictLeastRecent(): void {
-    let oldest: [string, { transport: T; lastRequestAt: number }] | undefined;
+    let oldest: [string, McpSession<T>] | undefined;
     for (const item of this.entries) {
       if (!oldest || item[1].lastRequestAt < oldest[1].lastRequestAt) {
         oldest = item;
@@ -41,9 +40,9 @@ export class McpSessions<T extends { close(): Promise<void> }> {
     void oldest[1].transport.close().catch(() => logFailure("mcp_close"));
   }
 
-  get(id: string): T | undefined {
+  get(id: string, userId: number): T | undefined {
     const entry = this.entries.get(id);
-    if (!entry) return undefined;
+    if (!entry || entry.userId !== userId) return undefined;
     if (this.now() - entry.lastRequestAt >= SESSION_IDLE_MS) {
       this.entries.delete(id);
       void entry.transport.close().catch(() => logFailure("mcp_close"));
@@ -53,7 +52,8 @@ export class McpSessions<T extends { close(): Promise<void> }> {
     return entry.transport;
   }
 
-  delete(id: string): void {
+  delete(id: string, userId: number): void {
+    if (this.entries.get(id)?.userId !== userId) return;
     this.entries.delete(id);
   }
 

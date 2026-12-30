@@ -13,8 +13,8 @@ vi.mock("../db", () => ({ closeDb: vi.fn() }));
 vi.mock("../operations", () => ({ lists: { create: vi.fn() } }));
 
 vi.mock("#lib/server/mcp/oauth.ts", () => ({
-  verifyAccessToken: vi.fn(async () => ({
-    userId: 42,
+  verifyAccessToken: vi.fn(async (token: string) => ({
+    userId: token === "other" ? 43 : 42,
     clientId: "client",
     scope: "mcp",
     expiresAt: 1000,
@@ -34,9 +34,10 @@ function rpc(
   method: "POST" | "GET" | "DELETE",
   sessionId?: string,
   body?: unknown,
+  token = "token",
 ): Parameters<Route["POST"]>[0] {
   const headers: Record<string, string> = {
-    Authorization: "Bearer token",
+    Authorization: `Bearer ${token}`,
     Accept:
       method === "GET"
         ? "text/event-stream"
@@ -136,6 +137,21 @@ describe("MCP sessionのHTTP応答", () => {
     const { POST } = await loadRoute();
     const response = await POST(rpc("POST", "unknown", initialize));
     expect(response.status).toBe(404);
+  });
+
+  it("別利用者の要求を未知のセッションとして扱い、作成者の接続を保つ", async () => {
+    const route = await loadRoute();
+    const id = await initializeSession(route);
+    const post = await route.POST(rpc("POST", id, ping(2), "other"));
+    expect(post.status).toBe(404);
+    const stream = await route.GET(rpc("GET", id, undefined, "other"));
+    expect(stream.status).toBe(404);
+    const deleted = await route.DELETE(rpc("DELETE", id, undefined, "other"));
+    expect(deleted.status).toBe(204);
+
+    const response = await route.POST(rpc("POST", id, ping(3)));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('"id":3');
   });
 
   it("再評価前に初期化したsessionへ、再評価後のPOST・GET・DELETEが届く", async () => {
