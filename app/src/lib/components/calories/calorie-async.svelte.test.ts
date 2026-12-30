@@ -28,7 +28,13 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-const period = { startDate: "2026/07/03", endDate: "2026/08/01" };
+function recordWindow() {
+  return {
+    period: { startDate: "2026/07/03", endDate: "2026/08/01" },
+    windowOffset: 0,
+    onWindowChange: vi.fn(),
+  };
+}
 const items = [
   {
     id: 1,
@@ -65,6 +71,66 @@ const autoRecords = items.map((item) => ({
   quantity: 1,
   enabled: true,
 }));
+
+const panelKinds = ["記録", "品目", "自動記録"] as const;
+type PanelKind = (typeof panelKinds)[number];
+
+function renderPanel(
+  kind: PanelKind,
+  {
+    withRecords,
+    onCreate = vi.fn(),
+    onUpdate = vi.fn(),
+    onDelete = vi.fn(),
+  }: {
+    withRecords: boolean;
+    onCreate?: (input: { requestId?: string }) => unknown;
+    onUpdate?: (input: unknown) => unknown;
+    onDelete?: () => unknown;
+  },
+) {
+  const common = { items, onCreate, onUpdate, onDelete };
+  if (kind === "自動記録")
+    return render(CalorieAutoRecordPanel, {
+      ...common,
+      autoRecords: withRecords ? autoRecords : [],
+    });
+  const filter = { filterKeywords: [], onClearFilter: vi.fn() };
+  if (kind === "品目")
+    return render(CalorieItemTable, { ...common, ...filter });
+  return render(CalorieRecordTable, {
+    ...common,
+    ...filter,
+    records: withRecords ? records : [],
+    ...recordWindow(),
+  });
+}
+
+async function submitAddition(kind: PanelKind, name = "食品") {
+  const label = kind === "品目" ? "品目名" : "品目";
+  await fireEvent.input(screen.getByLabelText(label), {
+    target: { value: name },
+  });
+  if (kind === "品目")
+    await fireEvent.input(screen.getByLabelText("kcal"), {
+      target: { value: "120" },
+    });
+  if (kind === "自動記録")
+    await fireEvent.input(screen.getByLabelText("時刻"), {
+      target: { value: "08:30" },
+    });
+  await fireEvent.click(screen.getByRole("button", { name: `${kind}を追加` }));
+}
+
+async function saveFirstRowTwice(kind: PanelKind) {
+  const field = kind === "品目" ? "kcal" : "数量";
+  for (const value of ["3", "4"]) {
+    await editRow(`${kind}の操作`, 0);
+    await fireEvent.input(screen.getByLabelText(field), { target: { value } });
+    await fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  }
+}
+
 async function editRow(menu: string, index: number) {
   await fireEvent.click(
     screen.getAllByRole("button", { name: new RegExp(`の${menu}$`) })[index],
@@ -82,30 +148,11 @@ afterEach(() => {
 });
 
 describe("カロリーの非同期フォーム", () => {
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの編集を開いて閉じても、保存しても、追加欄の書きかけを残す",
     async (kind) => {
-      const common = {
-        items,
-        onCreate: vi.fn(),
-        onUpdate: vi.fn(() => Promise.resolve()),
-        onDelete: vi.fn(),
-      };
-      const filter = { filterKeywords: [], onClearFilter: vi.fn() };
-      const renderPanel = () =>
-        kind === "記録"
-          ? render(CalorieRecordTable, {
-              ...common,
-              ...filter,
-              records,
-              windowOffset: 0,
-              period,
-              onWindowChange: vi.fn(),
-            })
-          : kind === "品目"
-            ? render(CalorieItemTable, { ...common, ...filter })
-            : render(CalorieAutoRecordPanel, { ...common, autoRecords });
-      const view = renderPanel();
+      const onUpdate = vi.fn(() => Promise.resolve());
+      const view = renderPanel(kind, { withRecords: true, onUpdate });
       const added = kind === "記録" ? "飲料" : "追加中の名前";
       const name = () =>
         screen.getByLabelText(kind === "品目" ? "品目名" : "品目");
@@ -129,7 +176,7 @@ describe("カロリーの非同期フォーム", () => {
       await waitFor(() => expect(localStorage).toHaveLength(1));
 
       view.unmount();
-      renderPanel();
+      renderPanel(kind, { withRecords: true, onUpdate });
       expect(name()).toHaveValue("");
       await fireEvent.click(
         screen.getByRole("button", { name: "前回の書きかけを戻す" }),
@@ -139,7 +186,7 @@ describe("カロリーの非同期フォーム", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの追加は送信を始めてから入力欄を空ける",
     async (kind) => {
       const label = kind === "品目" ? "品目名" : "品目";
@@ -148,56 +195,14 @@ describe("カロリーの非同期フォーム", () => {
         valueAtSend = (screen.getByLabelText(label) as HTMLInputElement).value;
         return Promise.resolve();
       });
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          items,
-          records: [],
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords: [],
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-        });
-      await fireEvent.input(screen.getByLabelText(label), {
-        target: { value: "食品" },
-      });
-      if (kind === "品目")
-        await fireEvent.input(screen.getByLabelText("kcal"), {
-          target: { value: "120" },
-        });
-      if (kind === "自動記録")
-        await fireEvent.input(screen.getByLabelText("時刻"), {
-          target: { value: "08:30" },
-        });
-      await fireEvent.click(
-        screen.getByRole("button", { name: `${kind}を追加` }),
-      );
+      renderPanel(kind, { withRecords: false, onCreate });
+      await submitAddition(kind);
       await waitFor(() => expect(screen.getByLabelText(label)).toHaveValue(""));
       expect(valueAtSend).toBe("食品");
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの同じ行への変更は、先の変更の完了後に送り、最後の入力を最後に保存する",
     async (kind) => {
       const first = deferred<void>();
@@ -205,45 +210,8 @@ describe("カロリーの非同期フォーム", () => {
         .fn<(input: unknown) => Promise<void>>()
         .mockImplementationOnce(() => first.promise)
         .mockImplementation(() => Promise.resolve());
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          items,
-          records,
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-          onCreate: vi.fn(),
-          onUpdate,
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate: vi.fn(),
-          onUpdate,
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords,
-          onCreate: vi.fn(),
-          onUpdate,
-          onDelete: vi.fn(),
-        });
-      const field =
-        kind === "品目" ? "kcal" : kind === "記録" ? "数量" : "数量";
-      for (const value of ["3", "4"]) {
-        await editRow(`${kind}の操作`, 0);
-        await fireEvent.input(screen.getByLabelText(field), {
-          target: { value },
-        });
-        await fireEvent.click(screen.getByRole("button", { name: "保存" }));
-      }
+      renderPanel(kind, { withRecords: true, onUpdate });
+      await saveFirstRowTwice(kind);
       expect(onUpdate).toHaveBeenCalledOnce();
       first.resolve();
       await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(2));
@@ -256,7 +224,7 @@ describe("カロリーの非同期フォーム", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの追加の送出を待つ間に入力を書き換えたら、入力欄を空けない",
     async (kind) => {
       const label = kind === "品目" ? "品目名" : "品目";
@@ -264,50 +232,8 @@ describe("カロリーの非同期フォーム", () => {
       requestStart.wait = () => started.promise;
       const onCreate = vi.fn(() => new Promise<void>(() => {}));
       try {
-        if (kind === "記録")
-          render(CalorieRecordTable, {
-            items,
-            records: [],
-            windowOffset: 0,
-            period,
-            onWindowChange: vi.fn(),
-            onCreate: onCreate,
-            onUpdate: vi.fn(),
-            onDelete: vi.fn(),
-            filterKeywords: [],
-            onClearFilter: vi.fn(),
-          });
-        else if (kind === "品目")
-          render(CalorieItemTable, {
-            items,
-            onCreate: onCreate,
-            onUpdate: vi.fn(),
-            onDelete: vi.fn(),
-            filterKeywords: [],
-            onClearFilter: vi.fn(),
-          });
-        else
-          render(CalorieAutoRecordPanel, {
-            items,
-            autoRecords: [],
-            onCreate: onCreate,
-            onUpdate: vi.fn(),
-            onDelete: vi.fn(),
-          });
-        await fireEvent.input(screen.getByLabelText(label), {
-          target: { value: "食品" },
-        });
-        if (kind === "品目")
-          await fireEvent.input(screen.getByLabelText("kcal"), {
-            target: { value: "120" },
-          });
-        if (kind === "自動記録")
-          await fireEvent.input(screen.getByLabelText("時刻"), {
-            target: { value: "08:30" },
-          });
-        await fireEvent.click(
-          screen.getByRole("button", { name: `${kind}を追加` }),
-        );
+        renderPanel(kind, { withRecords: false, onCreate });
+        await submitAddition(kind);
         expect(onCreate).toHaveBeenCalledOnce();
         await fireEvent.input(screen.getByLabelText(label), {
           target: { value: "飲料" },
@@ -321,7 +247,7 @@ describe("カロリーの非同期フォーム", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの古い変更が失敗しても、後から送った値を戻さず再送信の対象にも残さない",
     async (kind) => {
       const first = deferred<void>();
@@ -331,44 +257,11 @@ describe("カロリーの非同期フォーム", () => {
           first.promise.then(() => Promise.reject(new Error("失敗"))),
         )
         .mockImplementation(() => Promise.resolve());
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          items,
-          records: records,
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-          onCreate: vi.fn(),
-          onUpdate: (input) => onUpdate(input),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate: vi.fn(),
-          onUpdate: onUpdate,
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords: autoRecords,
-          onCreate: vi.fn(),
-          onUpdate: onUpdate,
-          onDelete: vi.fn(),
-        });
-      const field = kind === "品目" ? "kcal" : "数量";
-      for (const value of ["3", "4"]) {
-        await editRow(`${kind}の操作`, 0);
-        await fireEvent.input(screen.getByLabelText(field), {
-          target: { value },
-        });
-        await fireEvent.click(screen.getByRole("button", { name: "保存" }));
-      }
+      renderPanel(kind, {
+        withRecords: true,
+        onUpdate: (input) => onUpdate(input),
+      });
+      await saveFirstRowTwice(kind);
       first.resolve();
       await waitFor(() => {
         expect(onUpdate).toHaveBeenCalledWith(
@@ -382,41 +275,12 @@ describe("カロリーの非同期フォーム", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの変更の応答を待たずに編集画面を閉じ、別の編集を受け付ける",
     async (kind) => {
       const save = deferred<void>();
       const onUpdate = vi.fn(() => save.promise);
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          items,
-          records,
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-          onCreate: vi.fn(),
-          onUpdate,
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate: vi.fn(),
-          onUpdate,
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords,
-          onCreate: vi.fn(),
-          onUpdate,
-          onDelete: vi.fn(),
-        });
+      renderPanel(kind, { withRecords: true, onUpdate });
       await editRow(`${kind}の操作`, 0);
       await fireEvent.click(screen.getByRole("button", { name: "保存" }));
       expect(onUpdate).toHaveBeenCalledOnce();
@@ -445,24 +309,11 @@ describe("カロリーの非同期フォーム", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの変更の保存に失敗したら入力を戻し、閉じて開き直してもボタンで戻せる",
     async (kind) => {
       const onUpdate = vi.fn(() => Promise.reject(new Error("失敗")));
-      const common = { items, onCreate: vi.fn(), onUpdate, onDelete: vi.fn() };
-      const filter = { filterKeywords: [], onClearFilter: vi.fn() };
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          ...common,
-          ...filter,
-          records,
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, { ...common, ...filter });
-      else render(CalorieAutoRecordPanel, { ...common, autoRecords });
+      renderPanel(kind, { withRecords: true, onUpdate });
       const field = kind === "品目" ? "kcal" : "数量";
       await editRow(`${kind}の操作`, 0);
       await fireEvent.input(screen.getByLabelText(field), {
@@ -493,24 +344,11 @@ describe("カロリーの非同期フォーム", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの書きかけを戻さずに保存して失敗しても、書きかけを残す",
     async (kind) => {
       const onUpdate = vi.fn(() => Promise.reject(new Error("失敗")));
-      const common = { items, onCreate: vi.fn(), onUpdate, onDelete: vi.fn() };
-      const filter = { filterKeywords: [], onClearFilter: vi.fn() };
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          ...common,
-          ...filter,
-          records,
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, { ...common, ...filter });
-      else render(CalorieAutoRecordPanel, { ...common, autoRecords });
+      renderPanel(kind, { withRecords: true, onUpdate });
       const field = kind === "品目" ? "kcal" : "数量";
       await editRow(`${kind}の操作`, 0);
       await fireEvent.input(screen.getByLabelText(field), {
@@ -532,22 +370,8 @@ describe("カロリーの非同期フォーム", () => {
   it("送信後に書き換えた追加入力を残し、同じ送信を重複しない", async () => {
     const save = deferred<void>();
     const onCreate = vi.fn(() => save.promise);
-    render(CalorieRecordTable, {
-      items,
-      records: [],
-      windowOffset: 0,
-      period,
-      onWindowChange: vi.fn(),
-      onCreate,
-      onUpdate: vi.fn(),
-      onDelete: vi.fn(),
-      filterKeywords: [],
-      onClearFilter: vi.fn(),
-    });
-    await fireEvent.input(screen.getByLabelText("品目"), {
-      target: { value: "食品" },
-    });
-    await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
+    renderPanel("記録", { withRecords: false, onCreate });
+    await submitAddition("記録");
     expect(screen.getByLabelText("品目")).toHaveValue("");
     await fireEvent.click(screen.getByRole("button", { name: "記録を追加" }));
     await fireEvent.input(screen.getByLabelText("品目"), {
@@ -625,51 +449,9 @@ describe("保存対象と確認対象の寿命", () => {
       const onCreate = vi.fn((): Promise<void> =>
         save.promise.then(() => Promise.reject(new Error("失敗"))),
       );
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          items,
-          records: [],
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords: [],
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-        });
+      renderPanel(kind, { withRecords: false, onCreate });
       const label = kind === "品目" ? "品目名" : "品目";
-      await fireEvent.input(screen.getByLabelText(label), {
-        target: { value: "食品" },
-      });
-      if (kind === "品目")
-        await fireEvent.input(screen.getByLabelText("kcal"), {
-          target: { value: "120" },
-        });
-      if (kind === "自動記録")
-        await fireEvent.input(screen.getByLabelText("時刻"), {
-          target: { value: "08:30" },
-        });
-      await fireEvent.click(
-        screen.getByRole("button", { name: `${kind}を追加` }),
-      );
+      await submitAddition(kind);
       expect(onCreate).toHaveBeenCalledOnce();
       expect(screen.getByLabelText(label)).toHaveValue("");
       if (typedNext)
@@ -707,65 +489,17 @@ describe("保存対象と確認対象の寿命", () => {
     },
   );
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの戻せなかった送信は、入力欄が空の時だけ入力欄へ戻せる",
     async (kind) => {
       const first = deferred<void>();
       const onCreate = vi.fn((): Promise<void> =>
         first.promise.then(() => Promise.reject(new Error("失敗"))),
       );
-      if (kind === "記録")
-        render(CalorieRecordTable, {
-          items,
-          records: [],
-          windowOffset: 0,
-          period,
-          onWindowChange: vi.fn(),
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords: [],
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-        });
+      renderPanel(kind, { withRecords: false, onCreate });
       const label = kind === "品目" ? "品目名" : "品目";
-      const fill = async () => {
-        await fireEvent.input(screen.getByLabelText(label), {
-          target: { value: "食品" },
-        });
-        if (kind === "品目")
-          await fireEvent.input(screen.getByLabelText("kcal"), {
-            target: { value: "120" },
-          });
-        if (kind === "自動記録")
-          await fireEvent.input(screen.getByLabelText("時刻"), {
-            target: { value: "08:30" },
-          });
-      };
-      await fill();
-      await fireEvent.click(
-        screen.getByRole("button", { name: `${kind}を追加` }),
-      );
-      await fill();
-      await fireEvent.click(
-        screen.getByRole("button", { name: `${kind}を追加` }),
-      );
+      await submitAddition(kind);
+      await submitAddition(kind);
       first.resolve();
       await waitFor(() =>
         expect(screen.getAllByRole("button", { name: /を破棄$/ })).toHaveLength(
@@ -794,39 +528,14 @@ describe("保存対象と確認対象の寿命", () => {
     },
   );
 
-  it.each(["品目", "自動記録"])(
+  it.each(["品目", "自動記録"] as const)(
     "%sの同じフォームを書き換えても古い成功で消去しない",
     async (kind) => {
       const save = deferred<void>();
       const onCreate = vi.fn(() => save.promise);
-      if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords,
-          onCreate,
-          onUpdate: vi.fn(),
-          onDelete: vi.fn(),
-        });
+      renderPanel(kind, { withRecords: true, onCreate });
       const label = kind === "品目" ? "品目名" : "品目";
-      await fireEvent.input(screen.getByLabelText(label), {
-        target: { value: "食品" },
-      });
-      await fireEvent.input(
-        screen.getByLabelText(kind === "品目" ? "kcal" : "時刻"),
-        { target: { value: kind === "品目" ? "120" : "08:30" } },
-      );
-      await fireEvent.click(
-        screen.getByRole("button", { name: `${kind}を追加` }),
-      );
+      await submitAddition(kind);
       await fireEvent.input(screen.getByLabelText(label), {
         target: { value: "飲料" },
       });
@@ -839,28 +548,12 @@ describe("保存対象と確認対象の寿命", () => {
     },
   );
 
-  it.each(["品目", "自動記録"])(
+  it.each(["品目", "自動記録"] as const)(
     "%sの削除中に開いた別の確認を閉じない",
     async (kind) => {
       const save = deferred<void>();
       const onDelete = vi.fn(() => save.promise);
-      if (kind === "品目")
-        render(CalorieItemTable, {
-          items,
-          onCreate: vi.fn(),
-          onUpdate: vi.fn(),
-          onDelete,
-          filterKeywords: [],
-          onClearFilter: vi.fn(),
-        });
-      else
-        render(CalorieAutoRecordPanel, {
-          items,
-          autoRecords,
-          onCreate: vi.fn(),
-          onUpdate: vi.fn(),
-          onDelete,
-        });
+      renderPanel(kind, { withRecords: true, onDelete });
       await fireEvent.click(
         screen.getAllByRole("button", {
           name: new RegExp(`の${kind}の操作$`),
@@ -908,9 +601,7 @@ describe("保存対象と確認対象の寿命", () => {
             itemKcal: temporary ? null : 120,
           },
         ],
-        period,
-        windowOffset: 0,
-        onWindowChange: vi.fn(),
+        ...recordWindow(),
         onCreate: vi.fn(),
         onUpdate,
         onDelete: vi.fn(),
@@ -964,9 +655,7 @@ describe("保存対象と確認対象の寿命", () => {
           },
           records[1],
         ],
-        windowOffset: 0,
-        period,
-        onWindowChange: vi.fn(),
+        ...recordWindow(),
         onCreate: vi.fn(),
         onUpdate,
         onDelete: vi.fn(),
@@ -1011,62 +700,28 @@ describe("保存対象と確認対象の寿命", () => {
 });
 
 describe("保存されたのに応答を受け取れなかった追加", () => {
-  function setup(kind: string) {
+  function setup(kind: PanelKind) {
     const onCreate = vi.fn((input: { requestId?: string }) => {
       void input;
       return Promise.reject(new Error("失敗"));
     });
     const label = kind === "品目" ? "品目名" : "品目";
     const name = kind === "品目" ? "新品目" : "食品";
-    const common = { onCreate, onUpdate: vi.fn(), onDelete: vi.fn() };
-    if (kind === "記録")
-      render(CalorieRecordTable, {
-        items,
-        records: [],
-        windowOffset: 0,
-        period,
-        onWindowChange: vi.fn(),
-        filterKeywords: [],
-        onClearFilter: vi.fn(),
-        ...common,
-      });
-    else if (kind === "品目")
-      render(CalorieItemTable, {
-        items,
-        filterKeywords: [],
-        onClearFilter: vi.fn(),
-        ...common,
-      });
-    else render(CalorieAutoRecordPanel, { items, autoRecords: [], ...common });
-    const fill = async () => {
-      await fireEvent.input(screen.getByLabelText(label), {
-        target: { value: name },
-      });
-      if (kind === "品目")
-        await fireEvent.input(screen.getByLabelText("kcal"), {
-          target: { value: "120" },
-        });
-      if (kind === "自動記録")
-        await fireEvent.input(screen.getByLabelText("時刻"), {
-          target: { value: "08:30" },
-        });
-    };
+    renderPanel(kind, { withRecords: false, onCreate });
+    const submit = () => submitAddition(kind, name);
     const failedLabel = kind === "自動記録" ? `08:30 ${name}` : name;
-    return { onCreate, label, fill, failedLabel };
+    return { onCreate, label, submit, failedLabel };
   }
 
-  it.each(["記録", "品目", "自動記録"])(
+  it.each(panelKinds)(
     "%sの再送信と入力欄へ戻した内容の送り直しは、最初の送信と同じ要求IDで送り、新しい追加は別の要求IDで送る",
     async (kind) => {
-      const { onCreate, label, fill, failedLabel } = setup(kind);
+      const { onCreate, label, submit, failedLabel } = setup(kind);
       const first = deferred<void>();
       onCreate.mockImplementationOnce(() =>
         first.promise.then(() => Promise.reject(new Error("失敗"))),
       );
-      await fill();
-      await fireEvent.click(
-        screen.getByRole("button", { name: `${kind}を追加` }),
-      );
+      await submit();
       await fireEvent.input(screen.getByLabelText(label), {
         target: { value: "飲料" },
       });
@@ -1078,10 +733,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
       await fireEvent.input(screen.getByLabelText(label), {
         target: { value: "" },
       });
-      await fill();
-      await fireEvent.click(
-        screen.getByRole("button", { name: `${kind}を追加` }),
-      );
+      await submit();
       await waitFor(() =>
         expect(screen.getByLabelText(label)).not.toHaveValue(""),
       );
@@ -1097,24 +749,11 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
     },
   );
 
-  describe.each(["記録", "品目", "自動記録"])("%sの追加の失敗", (kind) => {
+  describe.each(panelKinds)("%sの追加の失敗", (kind) => {
     const name = () =>
       screen.getByLabelText(kind === "品目" ? "品目名" : "品目");
     function open(onCreate: () => Promise<void>) {
-      const common = { items, onCreate, onUpdate: vi.fn(), onDelete: vi.fn() };
-      const filter = { filterKeywords: [], onClearFilter: vi.fn() };
-      if (kind === "品目")
-        return render(CalorieItemTable, { ...common, ...filter });
-      if (kind === "自動記録")
-        return render(CalorieAutoRecordPanel, { ...common, autoRecords });
-      return render(CalorieRecordTable, {
-        ...common,
-        ...filter,
-        records,
-        windowOffset: 0,
-        period,
-        onWindowChange: vi.fn(),
-      });
+      return renderPanel(kind, { withRecords: true, onCreate });
     }
     async function send() {
       await fireEvent.input(name(), { target: { value: "食品" } });
@@ -1200,18 +839,7 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
   it("記録の追加・編集で品目に空白だけを入れて送ると理由を示して送信しない", async () => {
     const onCreate = vi.fn();
     const onUpdate = vi.fn();
-    render(CalorieRecordTable, {
-      items,
-      records,
-      windowOffset: 0,
-      period,
-      onWindowChange: vi.fn(),
-      onCreate,
-      onUpdate,
-      onDelete: vi.fn(),
-      filterKeywords: [],
-      onClearFilter: vi.fn(),
-    });
+    renderPanel("記録", { withRecords: true, onCreate, onUpdate });
     const addInput = screen.getByLabelText("品目") as HTMLInputElement;
     expect(addInput).toHaveAttribute("pattern", ".*\\S.*");
     expect(addInput).toHaveAttribute(
