@@ -203,7 +203,9 @@
                     aria-disabled={loggingOut || undefined}
                     data-testid="account-logout"
                 >
-                    {loggingOut ? "ログアウト中" : "ログアウト"}
+                    <span class="inline-block min-w-[6em]">
+                        {loggingOut ? "ログアウト中" : "ログアウト"}
+                    </span>
                 </button>
             </form>
         </ActionMenu>
