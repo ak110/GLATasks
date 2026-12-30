@@ -27,18 +27,20 @@
           const form = event.target;
           if (event.defaultPrevented || !form.matches("form[data-native-post]"))
             return;
-          if (pending.has(form)) {
-            event.preventDefault();
-            return;
-          }
-          pending.add(form);
+          if (pending.has(form.action)) event.preventDefault();
+          pending.add(form.action);
           for (const button of form.querySelectorAll('button[type="submit"]'))
             button.setAttribute("aria-disabled", "true");
         });
         function reset() {
-          for (const form of pending)
-            for (const button of form.querySelectorAll('button[type="submit"]'))
-              button.removeAttribute("aria-disabled");
+          for (const form of document.querySelectorAll(
+            "form[data-native-post]",
+          ))
+            if (pending.has(form.action))
+              for (const button of form.querySelectorAll(
+                'button[type="submit"]',
+              ))
+                button.removeAttribute("aria-disabled");
           pending.clear();
         }
         window.addEventListener("pageshow", (event) => {

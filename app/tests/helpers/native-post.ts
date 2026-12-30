@@ -15,6 +15,33 @@ export async function postOnce(page: Page, button: Locator, path: string) {
   try {
     await button.focus();
     await button.evaluate((node) => {
+      if (node.matches('[data-testid="account-logout"]')) {
+        window.addEventListener(
+          "keyup",
+          () => {
+            window.addEventListener(
+              "keyup",
+              () => {
+                const toggle = document.querySelector<HTMLButtonElement>(
+                  '[data-testid="account-menu-toggle"]',
+                )!;
+                toggle.click();
+                toggle.click();
+                const next = document.querySelector<HTMLButtonElement>(
+                  '[data-testid="account-logout"]',
+                )!;
+                next.focus();
+                console.info(
+                  "再表示:" +
+                    String(next !== node && document.activeElement === next),
+                );
+              },
+              { once: true },
+            );
+          },
+          { once: true },
+        );
+      }
       window.addEventListener(
         "keyup",
         () =>
@@ -40,8 +67,18 @@ export async function postOnce(page: Page, button: Locator, path: string) {
     const repeated = page.waitForEvent("console", (message) =>
       message.text().startsWith("再押下:"),
     );
+    const reopened =
+      path === "/auth/logout"
+        ? page.waitForEvent("console", (message) =>
+            message.text().startsWith("再表示:"),
+          )
+        : undefined;
     await page.keyboard.press("Enter");
     expect((await repeated).text()).toBe("再押下:true");
+    if (reopened) {
+      expect((await reopened).text()).toBe("再表示:true");
+      await page.keyboard.press("Enter");
+    }
     const response = page.waitForResponse(
       (r) => match(new URL(r.url())) && r.request().method() === "POST",
     );

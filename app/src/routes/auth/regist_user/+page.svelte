@@ -32,7 +32,7 @@
     <title>ユーザー登録 - GLATasks</title>
 </svelte:head>
 
-<CardPage title="GLATasksに登録" error={form?.error}>
+<CardPage title="GLATasksに登録" error={registered ? undefined : form?.error}>
     <PasskeyAuth mode="register" onRegistered={() => (registered = true)} />
     {#if !registered}
         <div class="border-line my-5 border-t"></div>

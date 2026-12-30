@@ -516,12 +516,20 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
     .slice(0, 32);
   try {
     await page.goto("/auth/regist_user?returnTo=%2Faccount%2Fsecurity");
+    await page.locator("#user_id").fill(name);
+    await page.locator("#password").fill("mismatch-password-1");
+    await page.locator("#password_confirm").fill("mismatch-password-2");
+    await page
+      .getByRole("button", { name: "登録", exact: true })
+      .press("Enter");
+    await expect(page.getByRole("alert")).toContainText("一致しません");
     await page.getByTestId("passkey-user").fill(name);
     await page.getByTestId("passkey-submit").click();
     await expect(page.getByTestId("recovery-codes")).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "パスワードで登録" }),
     ).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
     await page.keyboard.press("Tab");
     await expect(page.getByTestId("codes-saved")).toBeFocused();
     await whenReady(page, () => codes(page));
