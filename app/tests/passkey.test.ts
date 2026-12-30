@@ -81,7 +81,7 @@ async function credentials(cdp: CDPSession, id: string) {
     .credentials;
 }
 
-for (const focusedField of ["名前欄", "パスワード欄"]) {
+for (const focusedField of ["名前欄", "パスワード欄", "送信中の保存ボタン"]) {
   test(`パスキー: 別タブの追加・名前変更・削除を反映し、編集中の入力を保つ (${focusedField})`, async ({
     browser,
   }, testInfo) => {
@@ -139,6 +139,7 @@ for (const focusedField of ["名前欄", "パスワード欄"]) {
           .getByRole("dialog")
           .getByTestId("busy-indicator");
         await expect(indicator).toBeVisible();
+        await expect(actor.getByTestId("busy-indicator")).toHaveCount(1);
         await actor.screenshot({ path: testInfo.outputPath("rename.png") });
         await expect(enter ? input : save).toBeFocused();
         expect(await requireBoundingBox(save)).toEqual(position);
@@ -146,6 +147,7 @@ for (const focusedField of ["名前欄", "パスワード欄"]) {
           position.y,
         );
         await actor.keyboard.press("Enter");
+        if (!enter) await expect(save).toHaveCSS("opacity", "1");
       } finally {
         release.resolve();
       }
@@ -156,16 +158,48 @@ for (const focusedField of ["名前欄", "パスワード欄"]) {
       await actor.unroute(matches);
       expect(requests).toBe(1);
       const nameDraft = observer.getByTestId("passkey-name-input");
-      const renames = focusedField === "名前欄";
+      const saving = focusedField === "送信中の保存ボタン";
+      const renames = focusedField !== "パスワード欄";
       const focused = renames ? nameDraft : passwordDraft;
       if (renames) {
         await observer.getByTestId("passkey-rename").click();
         await nameDraft.fill("保存前のパスキー名");
       }
       await focused.focus();
-      await actor.getByTestId("passkey-delete").click();
-      await confirmDialog(actor, "パスキーの削除", "削除");
-      await expect(rows).toHaveCount(0);
+      const resume = Promise.withResolvers<void>();
+      let submissions = 0;
+      const observerSave = observer.getByTestId("passkey-name-save");
+      try {
+        if (saving) {
+          await observer.route(matches, async (route) => {
+            submissions++;
+            await resume.promise;
+            await route.continue();
+          });
+          await observerSave.click();
+          await expect.poll(() => submissions).toBe(1);
+          await expect(observerSave).toBeFocused();
+        }
+        await actor.getByTestId("passkey-delete").click();
+        await confirmDialog(actor, "パスキーの削除", "削除");
+        await expect(rows).toHaveCount(0);
+        expect(fullPageDataRequests).toEqual([]);
+        if (saving) {
+          await expect(observerSave).toHaveJSProperty("disabled", true);
+          await expect(nameDraft).toBeFocused();
+          await observer.screenshot({
+            path: testInfo.outputPath("removed.png"),
+          });
+        }
+      } finally {
+        resume.resolve();
+      }
+      if (saving) {
+        await expect(nameDraft).toBeEditable();
+        await expect(nameDraft).toBeFocused();
+        await nameDraft.press("Enter");
+        expect(submissions).toBe(1);
+      }
       await expect(passwordDraft).toHaveValue("保存前のパスワード");
       await expect(focused).toBeFocused();
       if (renames) {
@@ -181,7 +215,7 @@ for (const focusedField of ["名前欄", "パスワード欄"]) {
         await expect(nameDraft).toHaveCount(0);
         await expect(observer.getByTestId("passkey-add")).toBeFocused();
       }
-      expect(fullPageDataRequests).toEqual([]);
+      if (!saving) expect(fullPageDataRequests).toEqual([]);
     } finally {
       await context.close();
     }
@@ -304,11 +338,15 @@ test("パスキー: パスワードアカウントの初回追加は認証getな
       await method.press("Enter");
       await expect(dialog.getByTestId("busy-indicator")).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath("verify.png") });
-      await expect(dialog.locator(":focus")).toHaveCount(1);
+      await expect(page.getByTestId("busy-indicator")).toHaveCount(1);
+      const confirm = dialog.getByTestId("verification-submit");
+      await expect(confirm).toBeFocused();
+      await expect(confirm).toHaveCSS("opacity", "1");
     } finally {
       release.resolve();
     }
     await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
     expect(await calls()).toEqual(["create"]);
     await page.screenshot({
       path: testInfo.outputPath("security-error-360.png"),

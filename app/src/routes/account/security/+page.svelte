@@ -61,6 +61,7 @@
     let editingId = $state<string>();
     let editingName = $state("");
     let editingInput = $state<HTMLInputElement>();
+    let renameSave = $state<HTMLButtonElement | null>(null);
     let renameTrigger: HTMLButtonElement | undefined;
     let addPasskeyButton = $state<HTMLButtonElement | null>(null);
     let deleteTarget = $state<{ id: string; name: string }>();
@@ -99,6 +100,15 @@
     const editingAvailable = $derived(
         passkeys.some((key) => key.id === editingId),
     );
+    $effect.pre(() => {
+        if (
+            editingId !== undefined &&
+            !editingAvailable &&
+            renameSave &&
+            document.activeElement === renameSave
+        )
+            editingInput?.focus();
+    });
     const passkeysFetchedAt = $derived(
         new Date(latestPasskeyList?.fetchedAt ?? data.passkeysLoadedAt),
     );
@@ -179,6 +189,7 @@
     }
     async function rename(id: string) {
         await manage({ action: "rename", id, name: editingName });
+        if (editingId === id && !editingAvailable) return;
         editingId = undefined;
         return "パスキーの名前を変更しました。";
     }
@@ -296,7 +307,10 @@
     </p>
 {/snippet}
 
-<Header page="security" isLoading={busy} />
+<Header
+    page="security"
+    isLoading={busy && editingId === undefined && !pendingVerification}
+/>
 <PageBody title="設定">
     {#snippet actions()}
         <label class="flex items-center gap-2 {labelTextClass}">
@@ -608,6 +622,7 @@
                     type="submit"
                     variant="primary"
                     size="lg"
+                    bind:element={renameSave}
                     disabled={!editingAvailable}
                     {busy}
                     data-testid="passkey-name-save"
