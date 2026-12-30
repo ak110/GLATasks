@@ -456,10 +456,40 @@ describe("overlayRecords", () => {
               quantity,
               totalKcal: 200 * quantity,
             });
+            expect(shown.uncounted).toBe(
+              first === "queued" || last === "queued" || (!sent && !loaded),
+            );
             count++;
           }
     expect(count).toBe(16);
     console.info("記録: 一覧2 × 応答2 × 先行と後続の成否4 =", count);
+  });
+
+  it("同じ分に続けて追加した記録は、送信の前後で行の順を変えない", () => {
+    const entries = [-1001, -1002].map((localId, i) => ({
+      operation: operation({
+        kind: "record.create",
+        localId,
+        input: {
+          itemId: 2,
+          quantity: i + 3,
+          consumedAt: "2026/01/09 12:00",
+          tzOffsetMinutes: 540,
+        },
+        view,
+      }),
+    }));
+    for (const sent of [0, 1, 2])
+      expect(
+        overlayRecords(
+          [record],
+          entries.map((entry, i) => ({
+            ...entry,
+            sentId: i < sent ? i + 2 : undefined,
+          })),
+          window,
+        ).rows.map(({ quantity }) => quantity),
+      ).toEqual([4, 3, record.quantity]);
   });
 
   it("送信済みの追加と仮ID宛ての変更を実IDの1行に重ねる", () => {

@@ -501,7 +501,7 @@
         queryKeys.calorieSummaryAt(tzOffsetMinutes),
     )}
     {#if summaryQuery.data}
-        {#if recordOverlay.unsentIds.size > 0}
+        {#if recordOverlay.uncounted}
             <p
                 class="text-sub mb-2 flex items-center gap-1 text-base"
                 data-testid="calorie-unsent-notice"

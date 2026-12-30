@@ -1176,7 +1176,7 @@ describe("有界網羅: 未送信キュー", () => {
       expect(
         shown.rows.map(({ id }) => id),
         `${saved} ${timing}`,
-      ).toEqual([100, lost]);
+      ).toEqual([lost, 100]);
       page.stop();
       count++;
     }

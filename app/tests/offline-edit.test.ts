@@ -1026,6 +1026,7 @@ test("記録の追加応答より先に一覧が届いても同じ1件だけを�
     await expect(row.getByTestId("unsent-icon")).toBeVisible();
     await expect(page.getByTestId("calorie-record-period")).toBeVisible();
     await expect(row).toHaveCount(1);
+    await expect(page.getByTestId("calorie-unsent-notice")).toBeHidden();
   } finally {
     await context.close();
   }

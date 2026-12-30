@@ -117,13 +117,17 @@ export function overlayRecords(
     period?: { startDate: string; endDate: string };
   },
   createdBy: ReadonlyMap<number, number> = new Map(),
-): Overlay<CalorieRecordRow & { _key?: number }> {
+): Overlay<CalorieRecordRow & { _key?: number }> & {
+  // pyfltr: allow-comment — 表示中の集計にまだ入っていない操作があるか。
+  uncounted: boolean;
+} {
   const unsentIds = new Set<number>();
   const { start, endExclusive } = window.period
     ? periodRange(window.period, window)
     : calculateWindow(window.offset, window, window.now);
   const sentLocalIds = new Map<number, number>();
   let changed = false;
+  let uncounted = false;
   let rows = [...records];
   for (const { operation, sentId } of visibleEntries(entries)) {
     let id: number;
@@ -136,6 +140,7 @@ export function overlayRecords(
       rows = rows.filter((record) => record.id !== id);
     } else continue;
     changed = true;
+    let arrived = false;
     const row = toRecordRow(operation, id);
     // pyfltr: allow-comment — 追加の応答より早く届いた一覧では、追加時より新しく、同じ内容の1件だけを仮の行で示す。
     if (
@@ -151,7 +156,8 @@ export function overlayRecords(
           !createdBy.has(candidate.id) &&
           JSON.stringify(recordBase(candidate)) === content,
       );
-      if (index >= 0) rows.splice(index, 1);
+      arrived = index >= 0;
+      if (arrived) rows.splice(index, 1);
     }
     const consumedAt = new Date(row.consumedAt);
     if (
@@ -159,19 +165,28 @@ export function overlayRecords(
       (window.offset === 0 || consumedAt < endExclusive)
     )
       rows.push(row);
-    if (sentId === undefined) unsentIds.add(id);
+    if (sentId === undefined) {
+      unsentIds.add(id);
+      if (!arrived) uncounted = true;
+    }
   }
-  if (changed)
+  if (changed) {
+    // pyfltr: allow-comment — 仮のIDは負の値で、新しいほど小さい。送信の前後で行の位置を変えないよう、確定IDより新しいものとして並べる。
+    const newerFirst = (a: number, b: number) =>
+      a < 0 === b < 0 ? Math.abs(b) - Math.abs(a) : a - b;
     rows.sort(
       (a, b) =>
-        Date.parse(b.consumedAt) - Date.parse(a.consumedAt) || b.id - a.id,
+        Date.parse(b.consumedAt) - Date.parse(a.consumedAt) ||
+        newerFirst(a.id, b.id),
     );
+  }
   return {
     rows: rows.map((row) => {
       const key = createdBy.get(row.id);
       return key === undefined ? row : { ...row, _key: key };
     }),
     unsentIds,
+    uncounted,
   };
 }
 
