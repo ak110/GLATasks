@@ -36,6 +36,35 @@ describeDb("updateUserPreferences", () => {
     });
   });
 
+  it("未知の設定と未対応のモードを保存したまま、他の項目を取得・更新する", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const stored = {
+      ringSeconds: 10,
+      mode: "stopwatch",
+      future: { active: true },
+    };
+    await getDb()
+      .update(users)
+      .set({ preferences: JSON.stringify(stored) })
+      .where(eq(users.id, userId));
+    expect(await getUserPreferences(userId)).toEqual({ ringSeconds: 10 });
+
+    await updateUserPreferences(userId, { calorieGoalKcal: 1800 });
+    const [row] = await getDb()
+      .select({ preferences: users.preferences })
+      .from(users)
+      .where(eq(users.id, userId));
+    expect(JSON.parse(row.preferences)).toEqual({
+      ...stored,
+      calorieGoalKcal: 1800,
+    });
+    expect(await getUserPreferences(userId)).toEqual({
+      ringSeconds: 10,
+      calorieGoalKcal: 1800,
+    });
+  });
+
   it("保存された全設定を読み取り、不正なJSONは空設定として扱う", async () => {
     const userId = await createFixtureUser();
     userIds.push(userId);

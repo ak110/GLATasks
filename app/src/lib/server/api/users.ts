@@ -5,11 +5,14 @@ import { UserPreferencesSchema } from "#lib/schemas.ts";
 import { getDb } from "../db";
 import { users } from "../schema";
 
-function parsePreferences(raw: string): UserPreferences {
+function parsePreferences(raw: string): Record<string, unknown> {
   try {
-    const result = UserPreferencesSchema.safeParse(JSON.parse(raw));
-    return result.success ? result.data : {};
-  } catch {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? { ...value }
+      : {};
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
     return {};
   }
 }
@@ -24,7 +27,14 @@ export async function getUserPreferences(
     .where(eq(users.id, userId))
     .limit(1);
   if (rows.length === 0) return {};
-  return parsePreferences(rows[0].preferences);
+  const stored = parsePreferences(rows[0].preferences);
+  const preferences: UserPreferences = {};
+  for (const [key, schema] of Object.entries(UserPreferencesSchema.shape)) {
+    if (!Object.hasOwn(stored, key)) continue;
+    const result = schema.safeParse(stored[key]);
+    if (result.success) Object.assign(preferences, { [key]: result.data });
+  }
+  return preferences;
 }
 
 export async function updateUserPreferences(
