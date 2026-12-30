@@ -6,9 +6,19 @@
     import ActionMenu from "#lib/components/ui/ActionMenu.svelte";
     import { menuItemClass, UI_LAYERS } from "#lib/components/ui/styles.ts";
 
+    let loggingOut = $state(false);
     let menuReady = $state(false);
     onMount(() => {
         menuReady = true;
+        const reset = () => {
+            loggingOut = false;
+        };
+        window.addEventListener("pageshow", reset);
+        window.navigation?.addEventListener("navigateerror", reset);
+        return () => {
+            window.removeEventListener("pageshow", reset);
+            window.navigation?.removeEventListener("navigateerror", reset);
+        };
     });
 
     const taskButtonPadding = "px-0.5 min-[390px]:px-2";
@@ -178,14 +188,22 @@
             >
                 設定
             </a>
-            <form method="post" action="/auth/logout" data-native-post>
+            <form
+                method="post"
+                action="/auth/logout"
+                onsubmit={(e) => {
+                    if (loggingOut) e.preventDefault();
+                    else loggingOut = true;
+                }}
+            >
                 <button
                     type="submit"
                     role="menuitem"
-                    class={menuItemClass}
+                    class="{menuItemClass} aria-disabled:text-hint aria-disabled:cursor-not-allowed"
+                    aria-disabled={loggingOut || undefined}
                     data-testid="account-logout"
                 >
-                    ログアウト
+                    {loggingOut ? "ログアウト中" : "ログアウト"}
                 </button>
             </form>
         </ActionMenu>

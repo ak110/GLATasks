@@ -33,7 +33,12 @@ export async function postOnce(page: Page, button: Locator, path: string) {
                 next.focus();
                 console.info(
                   "再表示:" +
-                    String(next !== node && document.activeElement === next),
+                    String(
+                      next !== node &&
+                        document.activeElement === next &&
+                        next.getAttribute("aria-disabled") === "true" &&
+                        next.textContent?.trim() === "ログアウト中",
+                    ),
                 );
               },
               { once: true },
