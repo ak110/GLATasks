@@ -826,8 +826,43 @@ test.describe("calories", () => {
         .click();
       await expect(page.getByTestId("calorie-auto-record-row")).toHaveCount(2);
 
-      for (const width of [640, 1024, 1280]) {
+      for (const width of [640, 767, 768, 895, 896, 1024, 1280]) {
         await page.setViewportSize({ width, height: 800 });
+        const region = (name: string) =>
+          requireBoundingBox(page.getByRole("region", { name, exact: true }));
+        for (const [left, right] of [
+          ["記録", "品目"],
+          ["自動記録", "一括操作"],
+        ] as const) {
+          const [leftBox, rightBox] = [await region(left), await region(right)];
+          if (width >= 768) {
+            expect(rightBox.y, `${right} w=${width}`).toBe(leftBox.y);
+            expect(rightBox.x, `${right} w=${width}`).toBeGreaterThan(
+              leftBox.x + leftBox.width,
+            );
+          } else {
+            expect(rightBox.y, `${right} w=${width}`).toBeGreaterThan(
+              leftBox.y + leftBox.height,
+            );
+          }
+        }
+        const title = await requireBoundingBox(
+          page.getByRole("heading", { level: 1 }),
+        );
+        const goal = await requireBoundingBox(page.locator("#calorie-goal"));
+        expect(goal.y, `1日目標 w=${width}`).toBeCloseTo(title.y, 0);
+        for (const testId of [
+          "calorie-bulk-create-form",
+          "calorie-bulk-delete-form",
+        ]) {
+          const form = page.getByTestId(testId);
+          const cell = (await requireBoundingBox(form)).width / 2;
+          for (const input of await form.locator("input").all())
+            expect(
+              (await requireBoundingBox(input)).width,
+              `${testId} w=${width}`,
+            ).toBeLessThan(cell);
+        }
         const itemRow = page
           .getByTestId("calorie-item-row")
           .filter({ hasText: itemName });
@@ -845,7 +880,7 @@ test.describe("calories", () => {
         expect(
           (await requireBoundingBox(itemRow)).height,
           `calorie-item-row w=${width}`,
-        ).toBeLessThanOrEqual(width === 640 ? 120 : 180);
+        ).toBeLessThanOrEqual(width === 640 ? 120 : width === 896 ? 230 : 180);
 
         for (const testId of [
           "calorie-record-row",

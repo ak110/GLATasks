@@ -459,7 +459,7 @@
             required
             pattern={"[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}"}
             placeholder="yyyy/MM/dd HH:mm"
-            class="w-full max-sm:col-span-full {inputClass}"
+            class="compact:col-span-full w-full {inputClass}"
         />
     {/snippet}
     {#snippet itemInput()}
@@ -510,7 +510,7 @@
         editTitle="記録の編集"
         editError={sender.editError}
         addLabel="記録を追加"
-        addGridClass="grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
+        addGridClass="grid-cols-[minmax(0,1fr)_auto] roomy:grid-cols-[9rem_minmax(0,1fr)_4rem_auto]"
         {addDraft}
         {editDraft}
         {describeForm}
@@ -531,6 +531,7 @@
                 id: "calorie-record-quantity",
                 label: quantityLabel,
                 input: quantityInput,
+                showLabelWhenStacked: true,
             },
         ]}
         onSubmit={submit}
@@ -671,7 +672,7 @@
             {#each visibleRecords as record (record._key ?? record.id)}
                 <tr class={tableRowClass} data-testid="calorie-record-row">
                     <td class="p-2 whitespace-nowrap">
-                        <span class="flex gap-x-1 sm:hidden">
+                        <span class="roomy:hidden flex gap-x-1">
                             <span>
                                 {formatLocalMonthDay(
                                     new Date(record.consumedAt),
@@ -680,7 +681,7 @@
                                 {formatLocalTime(new Date(record.consumedAt))}
                             </span>
                         </span>
-                        <span class="hidden sm:inline">
+                        <span class="roomy:inline hidden">
                             {formatLocalMinute(new Date(record.consumedAt))}
                         </span>
                     </td>

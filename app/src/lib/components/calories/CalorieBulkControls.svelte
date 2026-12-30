@@ -215,7 +215,7 @@
                 data-clean-value={savedCreate.start}
                 type="date"
                 required
-                class={inputClass}
+                class="w-full {inputClass}"
             />
         </label>
         <label class="grid gap-1 {labelTextClass}">
@@ -225,7 +225,7 @@
                 data-clean-value={savedCreate.end}
                 type="date"
                 required
-                class={inputClass}
+                class="w-full {inputClass}"
             />
         </label>
         <label class="grid content-start gap-1 {labelTextClass}">
@@ -235,7 +235,7 @@
                 data-clean-value={savedCreate.time}
                 type="time"
                 required
-                class={inputClass}
+                class="w-full {inputClass}"
             />
         </label>
         <div>
@@ -253,7 +253,7 @@
                     list="calorie-bulk-item-options"
                     required
                     autocomplete="off"
-                    class={inputClass}
+                    class="w-full {inputClass}"
                 />
             </label>
             {#if createItemError}<p
@@ -273,7 +273,7 @@
                 min="0"
                 step="1"
                 required
-                class={inputClass}
+                class="w-full {inputClass}"
             />
         </label>
         <div class="flex items-end gap-2">
@@ -307,7 +307,7 @@
                 data-clean-value={savedDelete.start}
                 type="date"
                 required
-                class={inputClass}
+                class="w-full {inputClass}"
             />
         </label>
         <label class="grid gap-1 {labelTextClass}">
@@ -317,7 +317,7 @@
                 data-clean-value={savedDelete.end}
                 type="date"
                 required
-                class={inputClass}
+                class="w-full {inputClass}"
             />
         </label>
         <div>
@@ -335,7 +335,7 @@
                     list="calorie-bulk-item-options"
                     required
                     autocomplete="off"
-                    class={inputClass}
+                    class="w-full {inputClass}"
                 />
             </label>
             {#if deleteItemError}<p

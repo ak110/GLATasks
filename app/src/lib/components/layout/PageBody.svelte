@@ -1,14 +1,10 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import {
-        leadTextClass,
-        pageTitleClass,
-    } from "#lib/components/ui/styles.ts";
+    import { pageTitleClass } from "#lib/components/ui/styles.ts";
     import PageScrollArea from "./PageScrollArea.svelte";
 
     interface Props {
         title?: string;
-        description?: string;
         actions?: Snippet;
         fill?: boolean;
         wide?: boolean;
@@ -18,7 +14,6 @@
 
     let {
         title,
-        description,
         actions,
         fill = false,
         wide = false,
@@ -43,16 +38,9 @@
                 <div
                     class="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-2"
                 >
-                    <div>
-                        <h1
-                            class="flex min-h-9.5 items-center {pageTitleClass}"
-                        >
-                            {title}
-                        </h1>
-                        {#if description}
-                            <p class="mt-1 {leadTextClass}">{description}</p>
-                        {/if}
-                    </div>
+                    <h1 class="flex min-h-9.5 items-center {pageTitleClass}">
+                        {title}
+                    </h1>
                     {#if actions}
                         <div class="flex flex-wrap gap-2">
                             {@render actions()}

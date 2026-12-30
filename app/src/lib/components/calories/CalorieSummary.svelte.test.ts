@@ -1,5 +1,5 @@
-import { fireEvent, render } from "@testing-library/svelte";
-import { describe, expect, it, vi } from "vitest";
+import { render } from "@testing-library/svelte";
+import { describe, expect, it } from "vitest";
 
 import CalorieSummary from "./CalorieSummary.svelte";
 
@@ -21,7 +21,6 @@ describe("CalorieSummary", () => {
           { days: 28, dailyKcal: dailyKcal, percentage: 0 },
         ],
         goalKcal: 1615,
-        onSaveGoal: vi.fn(),
       });
       expect(getByTestId("calorie-summary-7")).toHaveClass(color);
       expect(getByTestId("calorie-summary-28")).toHaveClass(color);
@@ -39,7 +38,6 @@ describe("CalorieSummary", () => {
       const { getByTestId } = render(CalorieSummary, {
         periods: [{ days: 1, dailyKcal: dailyKcal, percentage: 0 }],
         goalKcal: 1615,
-        onSaveGoal: vi.fn(),
       });
       expect(getByTestId("calorie-summary-1")).toHaveClass(color);
     },
@@ -49,7 +47,6 @@ describe("CalorieSummary", () => {
     const { getByTestId, queryByText } = render(CalorieSummary, {
       periods: [{ days: 7, dailyKcal: 969, percentage: 60 }],
       goalKcal: 1615,
-      onSaveGoal: vi.fn(),
     });
     const card = getByTestId("calorie-summary-7");
     expect(card).toHaveTextContent("直近7日間平均");
@@ -61,7 +58,6 @@ describe("CalorieSummary", () => {
     const { getByTestId } = render(CalorieSummary, {
       periods: [{ days: 1, dailyKcal: 1000, percentage: 61.9 }],
       goalKcal: 1615,
-      onSaveGoal: vi.fn(),
     });
     expect(getByTestId("calorie-summary-remaining")).toHaveTextContent(
       "ペースであと 615 kcal",
@@ -72,7 +68,6 @@ describe("CalorieSummary", () => {
     const { getByTestId } = render(CalorieSummary, {
       periods: [{ days: 1, dailyKcal: 1080, percentage: 67.5 }],
       goalKcal: 1600,
-      onSaveGoal: vi.fn(),
     });
     const pace = getByTestId("calorie-summary-pace");
     expect(pace.parentElement?.querySelector("h3")).toHaveTextContent(
@@ -97,7 +92,6 @@ describe("CalorieSummary", () => {
       const { getByTestId } = render(CalorieSummary, {
         periods: [{ days: 1, dailyKcal: 1000, percentage }],
         goalKcal: 1615,
-        onSaveGoal: vi.fn(),
       });
       expect(getByTestId("calorie-summary-ring-arc")).toHaveAttribute(
         "stroke-dasharray",
@@ -113,7 +107,6 @@ describe("CalorieSummary", () => {
     const { getByTestId } = render(CalorieSummary, {
       periods: [{ days: 1, dailyKcal: 1800, percentage: 111.5 }],
       goalKcal: 1615,
-      onSaveGoal: vi.fn(),
     });
     expect(getByTestId("calorie-summary-remaining")).toHaveTextContent(
       "ペースで 185 kcal 超過",
@@ -127,23 +120,7 @@ describe("CalorieSummary", () => {
         { days: 28, dailyKcal: 969, percentage: 60 },
       ],
       goalKcal: 1615,
-      onSaveGoal: vi.fn(),
     });
     expect(queryByTestId("calorie-summary-remaining")).not.toBeInTheDocument();
-  });
-
-  it("既定の整数目標値を妥当な値として保存できる", async () => {
-    const onSaveGoal = vi.fn();
-    const { getByLabelText, getByRole } = render(CalorieSummary, {
-      periods: [],
-      goalKcal: 1615,
-      onSaveGoal,
-    });
-    const goalInput = getByLabelText("1日目標") as HTMLInputElement;
-
-    expect(goalInput.validity.stepMismatch).toBe(false);
-    expect(goalInput.checkValidity()).toBe(true);
-    await fireEvent.click(getByRole("button", { name: "保存" }));
-    expect(onSaveGoal).toHaveBeenCalledWith(1615);
   });
 });

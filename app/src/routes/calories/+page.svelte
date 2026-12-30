@@ -46,6 +46,7 @@
     import CalorieAutoRecordPanel from "#lib/components/calories/CalorieAutoRecordPanel.svelte";
     import CalorieBulkControls from "#lib/components/calories/CalorieBulkControls.svelte";
     import CalorieCsvControls from "#lib/components/calories/CalorieCsvControls.svelte";
+    import CalorieGoalForm from "#lib/components/calories/CalorieGoalForm.svelte";
     import CalorieItemTable from "#lib/components/calories/CalorieItemTable.svelte";
     import CalorieRecordTable from "#lib/components/calories/CalorieRecordTable.svelte";
     import CalorieSummary from "#lib/components/calories/CalorieSummary.svelte";
@@ -482,7 +483,18 @@
     </div>
 {/snippet}
 
-<PageBody title="カロリー">
+{#snippet goalForm()}
+    {#if summaryQuery.data}
+        <CalorieGoalForm
+            goalKcal={summaryQuery.data.goalKcal}
+            saving={updateGoalMutation.isPending}
+            onSaveGoal={(goal) => updateGoalMutation.mutateAsync(goal)}
+        />
+    {/if}
+{/snippet}
+
+<!-- pyfltr: allow-comment(判断の理由) — 利用者の決定: 題名と1日目標は、幅が足りれば1行に置く（20261230-230157-602.md） -->
+<PageBody title="カロリー" actions={goalForm}>
     {@render queryStatus(
         "カロリー集計",
         summaryQuery,
@@ -501,11 +513,11 @@
         <CalorieSummary
             periods={summaryQuery.data.periods}
             goalKcal={summaryQuery.data.goalKcal}
-            onSaveGoal={(goal) => updateGoalMutation.mutateAsync(goal)}
         />
         <CalorieAchievement achievement={summaryQuery.data.achievement} />
     {/if}
-    <div class="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+    <!-- pyfltr: allow-comment(判断の理由) — 利用者の決定: 記録と品目は、1024pxより狭い幅でも横に並べる（20261230-230157-602.md） -->
+    <div class="mt-5 grid gap-5 md:grid-cols-[1.4fr_1fr]">
         <div
             bind:this={recordsArea}
             tabindex="-1"
@@ -558,7 +570,7 @@
             {/if}
         </div>
     </div>
-    <div class="mt-5 grid gap-5 lg:grid-cols-2">
+    <div class="mt-5 grid gap-5 md:grid-cols-2">
         <div>
             {@render queryStatus(
                 "自動記録",

@@ -56,7 +56,7 @@ status、kind、modeなどは入力スキーマの列挙値とDBのTypeScript列
 失敗した操作で画面が更新されないよう、operationsは操作が成功してから必要なドメインの更新イベントを送る。
 送出元のタブIDは操作コンテキストから渡し、イベントのdataへ載せる。
 共有接続は自タブの通知も配送し、送出元タブの扱いは各購読処理が担当する。
-イベント集合は`docs/development/architecture.md`「リアルタイム同期（SSE）」を参照。
+イベントの種別は`app/src/lib/sse-events.ts`で定める。
 リストのマージはlists、tasks、schedulesへ通知する。
 リストの完了済みタスクの非表示はtasksへ通知する。
 

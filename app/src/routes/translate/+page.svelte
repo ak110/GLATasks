@@ -133,9 +133,9 @@
     </p>
 {/snippet}
 
+<!-- pyfltr: allow-comment(判断の理由) — 利用者の決定: 題名の下に、自動で翻訳することの説明を置かない（20261230-230157-602.md） -->
 <PageBody
     title="翻訳"
-    description="入力を止めると、ブラウザ内蔵AIで自動的に翻訳します。"
     fill
     wide
     failure={translation.failureMessage ? failure : undefined}

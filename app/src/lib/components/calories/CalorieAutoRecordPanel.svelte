@@ -6,7 +6,6 @@
         choiceInputClass,
         emptyTextClass,
         inputClass,
-        leadTextClass,
         menuItemClass,
         menuDangerItemClass,
         sectionTitleClass,
@@ -190,9 +189,6 @@
         onRestore={sender.restore}
         onDismiss={sender.dismiss}
     />
-    <p class="mb-3 {leadTextClass}">
-        ONの設定は、毎日指定した時刻に記録を追加します。
-    </p>
 
     {#snippet timeInput()}
         <input
@@ -236,7 +232,7 @@
         editError={sender.editError}
         editTitle="自動記録の編集"
         addLabel="自動記録を追加"
-        addGridClass="sm:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"
+        addGridClass="roomy:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"
         {addDraft}
         {editDraft}
         {describeForm}

@@ -2,6 +2,18 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* カロリー画面の区画の中の並べ方。1列の狭い画面と、2列にして区画が狭くなる幅では`compact`、ほかは`roomy`にする。 pyfltr: allow-comment(判断の理由) */
+@custom-variant compact {
+  @media (width < 40rem) or (48rem <= width < 56rem) {
+    @slot;
+  }
+}
+@custom-variant roomy {
+  @media (40rem <= width < 48rem) or (width >= 56rem) {
+    @slot;
+  }
+}
+
 /* 文字・色・角丸・影の値の表。方針は`docs/DESIGN.md`にあり、画面は値を直に書かずここの名前から選ぶ。
    Tailwindの既定の色・文字の大きさ・角丸・影は消してあり、表にない名前（`bg-blue-600`や`rounded`など）を書いても何も付かない。
    役割ごとの組み合わせは`lib/components/ui/styles.ts`、アイコンは`lib/components/ui/Icon.svelte`にある。 pyfltr: allow-comment(判断の理由) */
@@ -137,7 +149,7 @@
 
 @layer components {
   .stacked-table {
-    @media (width < 40rem) {
+    @variant compact {
       &,
       thead,
       tbody,
