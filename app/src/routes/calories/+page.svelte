@@ -351,6 +351,7 @@
         return (
             active === null ||
             active === document.body ||
+            active === recordsArea ||
             active.matches(":disabled")
         );
     }
@@ -399,7 +400,12 @@
             void tick().then(() => {
                 if (recordsQuery.error || !isFocusUnclaimed()) return;
                 const control = focusRecordsControl();
-                if (recordsQuery.isPlaceholderData) {
+                if (!control && recordsQuery.isFetching)
+                    recordsArea?.focus({ preventScroll: true });
+                if (
+                    recordsQuery.isPlaceholderData ||
+                    (!control && recordsQuery.isFetching)
+                ) {
                     windowChangeOrigin = control;
                     restoreRecordsFocusOnSuccess = true;
                 }
@@ -488,6 +494,7 @@
     <div class="mt-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div
             bind:this={recordsArea}
+            tabindex="-1"
             class="min-w-0"
             onfocusin={rememberRecordsControl}
         >

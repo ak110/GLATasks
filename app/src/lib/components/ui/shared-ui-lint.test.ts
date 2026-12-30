@@ -206,6 +206,9 @@ describe("glatasks/busy-button", () => {
     "isSaving",
     "savingDefaults",
     "requestBusy",
+    "adding",
+    "loadingPeriod",
+    "isFetchingNextPage",
   ])("処理中の式 %s を見つける", async (expression) => {
     for (const component of ["Button", "IconButton", "CancelButton"]) {
       expect(await check(`<${component} disabled={${expression}} />`)).toEqual([
@@ -219,6 +222,7 @@ describe("glatasks/busy-button", () => {
     "<Button disabled={!editingAvailable} {busy} />",
     "<input disabled={busy} />",
     "<Button disabled={name === 'busy day'} />",
+    "<Button disabled={name === 'pending'} />",
     "<Button disabled={!pendingItems.length} />",
   ])("%sを通す", async (markup) => {
     expect(await check(markup)).toEqual([]);

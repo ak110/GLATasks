@@ -101,6 +101,12 @@
         passkeys.some((key) => key.id === editingId),
     );
     $effect.pre(() => {
+        const items = passkeys;
+        const focusedId =
+            document.activeElement?.closest<HTMLElement>("[data-passkey-id]")
+                ?.dataset.passkeyId;
+        if (focusedId && !items.some((key) => key.id === focusedId))
+            addPasskeyButton?.focus();
         if (
             editingId !== undefined &&
             !editingAvailable &&
@@ -377,7 +383,11 @@
                 </QueryError>
             {/if}
             {#each passkeys as key (key.id)}
-                <div class="space-y-2 {rowCardClass}" data-testid="passkey-row">
+                <div
+                    class="space-y-2 {rowCardClass}"
+                    data-testid="passkey-row"
+                    data-passkey-id={key.id}
+                >
                     <div class="flex items-start gap-2">
                         <p
                             class="{nameAreaClass} font-medium"

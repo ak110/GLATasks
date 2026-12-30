@@ -1,7 +1,7 @@
 const processing =
-  /^(?:is)?(?:busy|processing|fetching|submitting|saving|pending|sending|loading|deleting|uploading|preparing|retrying|mutating)$/i;
+  /^(?:is)?(?:adding|busy|processing|fetching|submitting|saving|pending|sending|loading|deleting|uploading|preparing|retrying|mutating)$/i;
 const compound =
-  /(?:Busy|Processing|Fetching|Submitting|Saving|Pending|Sending|Loading|Deleting|Uploading|Preparing|Retrying|Mutating)$|^(?:busy|processing|submitting|saving|sending|deleting|uploading|retrying)[A-Z]/;
+  /(?:Adding|Busy|Processing|Fetching|Submitting|Saving|Pending|Sending|Loading|Deleting|Uploading|Preparing|Retrying|Mutating)$|^(?:isFetching|loading|fetching|adding|busy|processing|submitting|saving|sending|deleting|uploading|retrying)[A-Z]/;
 
 /** pyfltr: allow-comment @type {import("eslint").Rule.RuleModule} */
 export default {
@@ -26,11 +26,14 @@ export default {
               context.sourceCode
                 .getTokens(part.expression)
                 .some(
-                  (token) =>
+                  (token, index, tokens) =>
                     (token.type === "Identifier" &&
                       (processing.test(token.value) ||
                         compound.test(token.value))) ||
                     (token.type === "String" &&
+                      ["kind", "status", "state", "phase"].includes(
+                        tokens[index - 2]?.value,
+                      ) &&
                       processing.test(token.value.slice(1, -1))),
                 ),
           );
