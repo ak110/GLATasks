@@ -56,17 +56,11 @@ AGENTS.mdが指定するスキルのうち、作業に当たるものを読む�
 
 ### ワークスペースと型生成
 
-作業レーンを起動する担当は、起動に使う `atk lane create --help` を開き、
-`--commands-file` の説明に `prepare_outputs` があることを確認する。
-対応していなければ、対応するCLIを起動ホストへ反映する。
-対応を確認したCLIの `atk lane create` に
-`--commands-file <リポジトリの絶対パス>/scripts/lane-commands.json` を追加し、まず隔離レーンで準備と回収を試す。
-隔離レーンで成功した後、選定結果から通常の作業レーンを作る既存のコマンドにも同じ引数を追加する。
-起動ホストにNode.jsとCorepackが必要である。準備は専用worktreeで固定されたpnpmを使い、
-依存を導入して型を生成する。準備で新規に生成した依存・型・専用キャッシュのうち、
-登録時から変わっていないものは共通の回収処理が回収する。1本の回収では
-`atk lane delete --session-id <所有セッションID> --lane <レーン識別子>` のように対象を明示する。
-`--lane` を省くと、そのセッションの全登録が対象になる。
+`atk lane create`で`--commands-file`を省くと、統合先の基点にある`scripts/lane-commands.json`を使う。
+起動ホストにNode.jsとCorepackを用意すると、専用worktreeで依存の導入と型生成が行われる。
+回収時にはGitの無視対象も作業ツリーごと消えるため、必要なファイルは先に退避する。
+1本だけ回収する時は`atk lane delete --lane <レーン識別子>`で対象を指定する。
+`--lane`を省くと全登録が回収の対象になる。
 
 レーン以外の新しいworktreeでは `pnpm install --frozen-lockfile` で依存を導入し、
 `pnpm --dir app exec svelte-kit sync` で型を生成する。
@@ -265,7 +259,7 @@ Dockerを使わずにビルドする場合は`pnpm --dir docs build`を実行す
 サービス構成・環境変数は`compose.yaml` / `.env`を参照。
 DBの接続資格情報はComposeとMakeの設定を使い、各テストとスクリプトで再定義しない。
 
-## DBマイグレーション運用
+## 配備設定
 
 ### パスキーの配備設定
 
@@ -299,6 +293,8 @@ X投稿の取得はX公式のoEmbedとFxTwitter APIを同時に呼び、取得�
 1回の共有でDeepL APIへ送るのは最大1回とし、本文が日本語の場合とFxTwitter APIが先に日本語訳を返した場合はDeepL APIを呼ばない。
 日本語以外の投稿でキーが未設定の場合とDeepL APIが失敗した場合は、FxTwitter APIが日本語訳を返せばその訳を使い、訳が無ければ原文のまま取り込む。
 設定変更後は`make start`で環境変数を反映する（Makeが`COMPOSE_PROFILES`を渡し、設定が変わったサービスだけを作り直す）。
+
+## DBマイグレーション運用
 
 ### 自動適用
 
