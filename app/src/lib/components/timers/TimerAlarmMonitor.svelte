@@ -19,27 +19,16 @@
     } from "#lib/client/timers/time-sync.ts";
     import { SSE_EVENTS } from "#lib/sse-events.ts";
     import { subscribeOnMount } from "#lib/client/sse/sse-subscribe.ts";
-    import type { TimerInfo } from "#lib/types.ts";
-    import { calcTimerRemainingMs } from "#lib/timer-utils.ts";
+
+    import {
+        advanceAlarm,
+        continuesNotification,
+        syncAlarms,
+        type AlarmRun,
+    } from "#lib/client/timers/alarm-run.ts";
+    import { SvelteMap } from "svelte/reactivity";
     import { onMount, onDestroy, untrack } from "svelte";
     import { resolve } from "$app/paths";
-
-    type AlarmRun = {
-        timerId: TimerInfo["id"];
-        runNumber: TimerInfo["runNumber"];
-        timerName: TimerInfo["name"];
-        startedAt: string | null;
-        remainingSeconds: number;
-    } & (
-        | { kind: "reserved"; timeout: ReturnType<typeof setTimeout> }
-        | {
-              kind: "checking";
-              serverTime: string;
-              timeout: ReturnType<typeof setTimeout>;
-          }
-        | { kind: "notifying" }
-        | { kind: "dismissed" }
-    );
 
     const queryClient = useQueryClient();
 
@@ -47,27 +36,66 @@
 
     let runs = $state.raw<AlarmRun[]>([]);
     const alarms = $derived(runs.filter((run) => run.kind === "notifying"));
-    let disposed = false;
+    const timeouts = new WeakMap<AlarmRun, ReturnType<typeof setTimeout>>();
+    const notifications = new SvelteMap<number, Notification>();
 
-    function isCurrent(run: AlarmRun) {
-        return !disposed && runs.includes(run);
+    function clock() {
+        return {
+            now: Date.now(),
+            offset: localOffset,
+            lowerBound: getServerOffsetLowerBound(),
+        };
     }
 
-    function replaceRun(run: AlarmRun, next?: AlarmRun) {
-        if ("timeout" in run) clearTimeout(run.timeout);
-        runs = runs.flatMap((current) =>
-            current === run ? (next ? [next] : []) : [current],
+    function advance(run: AlarmRun) {
+        if (!runs.includes(run)) return;
+        applyRuns(
+            runs.map((current) =>
+                current === run ? advanceAlarm(run, clock()) : current,
+            ),
         );
     }
 
-    onDestroy(() => {
-        disposed = true;
-        for (const run of runs) {
-            if ("timeout" in run) clearTimeout(run.timeout);
-            stopLoopBeep(run.timerId);
+    function applyRuns(next: AlarmRun[]) {
+        const previous = runs;
+        runs = next;
+        for (const run of previous) {
+            if (next.includes(run)) continue;
+            clearTimeout(timeouts.get(run));
+            timeouts.delete(run);
+            if (
+                run.kind === "notifying" &&
+                !next.some((item) => continuesNotification(run, item))
+            ) {
+                stopLoopBeep(run.timer.id);
+                notifications.get(run.timer.id)?.close?.();
+                notifications.delete(run.timer.id);
+            }
         }
-        runs = [];
-    });
+        for (const run of next) {
+            if (previous.includes(run)) continue;
+            if ("due" in run) {
+                timeouts.set(
+                    run,
+                    setTimeout(
+                        () => advance(run),
+                        Math.max(0, run.due - Date.now()),
+                    ),
+                );
+                if (run.kind === "checking")
+                    void queryClient.refetchQueries({
+                        queryKey: queryKeys.timers,
+                    });
+            } else if (
+                run.kind === "notifying" &&
+                !previous.some((item) => continuesNotification(item, run))
+            ) {
+                handleAlarm(run);
+            }
+        }
+    }
+
+    onDestroy(() => applyRuns([]));
 
     let originalFaviconImg = $state.raw<HTMLImageElement | null>(null);
     let badgeFaviconUrl: string | null = null;
@@ -135,12 +163,6 @@
         }
     });
 
-    function dismissAlarm(run: AlarmRun) {
-        if (!isCurrent(run)) return;
-        replaceRun(run, { ...run, kind: "dismissed" });
-        stopLoopBeep(run.timerId);
-    }
-
     const timersQuery = createQuery(() => ({
         ...timersOptions(),
         refetchInterval: 60 * 1000,
@@ -149,11 +171,9 @@
     const latestList = $derived(timersQuery.data);
     const timersUpdatedAt = $derived(timersQuery.dataUpdatedAt);
 
-    function remainingUntilConfirmedExpiryMs(timer: TimerInfo): number {
-        return calcTimerRemainingMs(timer, getServerOffsetLowerBound());
-    }
-
-    function showNotification({ timerId, timerName }: AlarmRun) {
+    function showNotification({
+        timer: { id: timerId, name: timerName },
+    }: AlarmRun) {
         if (
             typeof Notification === "undefined" ||
             Notification.permission !== "granted"
@@ -175,6 +195,7 @@
             );
             return;
         }
+        notifications.set(timerId, notification);
         notification.onclick = () => {
             window.focus();
             // eslint-disable-next-line no-restricted-syntax -- 利用者が通知を押して起こる遷移で、自動処理が表示中の画面を捨てるものではない
@@ -183,28 +204,12 @@
         };
     }
 
-    function handleAlarm(
-        timer: TimerInfo,
-        checking?: AlarmRun,
-        localOnly = false,
-    ) {
-        if (checking && !isCurrent(checking)) return;
-        const run: AlarmRun = {
-            timerId: timer.id,
-            runNumber: timer.runNumber,
-            startedAt: checking?.startedAt ?? timer.startedAt,
-            timerName: timer.name,
-            remainingSeconds: timer.remainingSeconds,
-            kind: "notifying",
-        };
-        if (checking) replaceRun(checking, run);
-        else runs = [...runs, run];
-
-        stopLoopBeep(run.timerId);
-        startLoopBeep(run.timerId, timer.ringSeconds);
+    function handleAlarm(run: Extract<AlarmRun, { kind: "notifying" }>) {
+        const timer = run.timer;
+        startLoopBeep(timer.id, timer.ringSeconds);
         showNotification(run);
 
-        if (localOnly) {
+        if (run.source === "local") {
             console.warn(
                 "タイマーの満了を端末で判定しました。次の一覧取得で状態を同期します。",
             );
@@ -214,12 +219,12 @@
             });
             return;
         }
-        if (!checking) return;
+        if (run.source === "initial") return;
         void trpc.timers.stop
             .mutate({
-                timerId: run.timerId,
-                startedAt: run.startedAt,
-                runNumber: run.runNumber,
+                timerId: timer.id,
+                startedAt: timer.startedAt,
+                runNumber: timer.runNumber,
             })
             .then(() =>
                 queryClient.invalidateQueries({ queryKey: queryKeys.timers }),
@@ -240,7 +245,17 @@
         const list = latestList;
         const updatedAt = timersUpdatedAt;
         if (!list) return;
-        untrack(() => syncRuns(list.timers, list.serverTime, updatedAt));
+        untrack(() =>
+            applyRuns(
+                syncAlarms(
+                    runs,
+                    list.timers,
+                    list.serverTime,
+                    updatedAt,
+                    clock(),
+                ),
+            ),
+        );
     });
 
     $effect(() => {
@@ -250,119 +265,9 @@
         if (!unavailable) return;
         for (const run of runs) {
             if (run.kind !== "checking") continue;
-            checkLocally(run);
+            advance(run);
         }
     });
-
-    function checkLocally(run: AlarmRun) {
-        if (run.kind !== "checking" || !isCurrent(run)) return;
-        const timer = latestList?.timers.find(
-            (item) => item.id === run.timerId,
-        );
-        if (
-            !timer?.running ||
-            timer.runNumber !== run.runNumber ||
-            timer.startedAt !== run.startedAt
-        )
-            return;
-        finishCheck(timer, run, run.serverTime, true);
-    }
-
-    function finishCheck(
-        timer: TimerInfo,
-        run: AlarmRun,
-        serverTime: string,
-        localOnly: boolean,
-    ) {
-        const remaining = remainingUntilConfirmedExpiryMs(timer);
-        if (remaining <= 0) {
-            handleAlarm(timer, run, localOnly);
-            return;
-        }
-        // pyfltr: allow-comment — 推定の満了時刻を過ぎていれば即時の再照会を繰り返さず、確実に満了する時刻まで待つ。
-        const delay = calcTimerRemainingMs(timer, localOffset) || remaining;
-        replaceRun(run, reserveAlarm(timer, serverTime, delay));
-    }
-
-    function syncRuns(
-        timers: TimerInfo[],
-        serverTime: string,
-        updatedAt: number,
-    ) {
-        for (const run of runs) {
-            const timer = timers.find((timer) => timer.id === run.timerId);
-            if (timer && timer.runNumber < run.runNumber) continue;
-            const keep =
-                timer &&
-                timer.runNumber === run.runNumber &&
-                (timer.running
-                    ? timer.startedAt === run.startedAt
-                    : timer.expired);
-            if (
-                !keep ||
-                (timer.running &&
-                    (run.kind === "notifying" || run.kind === "dismissed") &&
-                    timer.remainingSeconds > run.remainingSeconds &&
-                    remainingUntilConfirmedExpiryMs(timer) > 0)
-            ) {
-                replaceRun(run);
-                stopLoopBeep(run.timerId);
-                continue;
-            }
-            if (run.kind === "notifying" && timer.name !== run.timerName) {
-                replaceRun(run, { ...run, timerName: timer.name });
-                continue;
-            }
-            if (run.kind !== "reserved" && run.kind !== "checking") continue;
-            if (timer.expired) {
-                handleAlarm(timer, run);
-            } else if (run.kind === "reserved") {
-                replaceRun(run);
-            } else if (serverTime !== run.serverTime) {
-                finishCheck(timer, run, serverTime, false);
-            }
-        }
-
-        const dataAge = Date.now() - (updatedAt ?? 0);
-        if (dataAge > 5 * 60 * 1000) return;
-
-        for (const timer of timers) {
-            if (runs.some((run) => run.timerId === timer.id)) continue;
-            if (timer.running)
-                runs = [...runs, reserveAlarm(timer, serverTime)];
-            else if (timer.expired && timer.startedHere) handleAlarm(timer);
-        }
-    }
-
-    function reserveAlarm(
-        timer: TimerInfo,
-        serverTime: string,
-        checkDelay = calcTimerRemainingMs(timer, localOffset),
-    ): AlarmRun {
-        const run: AlarmRun = {
-            timerId: timer.id,
-            runNumber: timer.runNumber,
-            timerName: timer.name,
-            remainingSeconds: timer.remainingSeconds,
-            startedAt: timer.startedAt,
-            kind: "reserved",
-            timeout: setTimeout(() => {
-                if (!isCurrent(run)) return;
-                // pyfltr: allow-comment — 通信断をブラウザーが検知できない場合も、満了確認を待つのは1秒までにする。
-                const checking: AlarmRun = {
-                    ...run,
-                    kind: "checking",
-                    serverTime,
-                    timeout: setTimeout(() => checkLocally(checking), 1000),
-                };
-                replaceRun(run, checking);
-                void queryClient.refetchQueries({
-                    queryKey: queryKeys.timers,
-                });
-            }, checkDelay),
-        };
-        return run;
-    }
 </script>
 
 {#if alarms.length > 0}
@@ -370,7 +275,7 @@
         {@attach notificationLayer}
         class="inset-auto bottom-0 left-0 m-0 flex max-h-[25dvh] max-w-full min-w-0 shrink-0 flex-col items-center gap-2 overflow-y-auto border-0 bg-transparent px-3 py-2 {UI_LAYERS.notification}"
     >
-        {#each alarms as alarm (alarm.timerId)}
+        {#each alarms as alarm (alarm.timer.id)}
             <div
                 class="rounded-block bg-danger-fill text-on-danger flex max-w-full shrink-0 items-start gap-2"
             >
@@ -379,8 +284,8 @@
                         href={resolve("/timers")}
                         class="block cursor-pointer px-4 py-3 font-medium wrap-anywhere focus-visible:-outline-offset-2 focus-visible:outline-current"
                     >
-                        {alarm.timerName
-                            ? `${alarm.timerName} 完了`
+                        {alarm.timer.name
+                            ? `${alarm.timer.name} 完了`
                             : "タイマー完了"}
                     </a>
                 </div>
@@ -388,11 +293,11 @@
                     tone="inherit"
                     size="touch"
                     class="sticky top-0 mt-0.5 mr-2 shrink-0"
-                    aria-label={alarm.timerName
-                        ? `タイマー完了の通知を閉じる: ${alarm.timerName}`
+                    aria-label={alarm.timer.name
+                        ? `タイマー完了の通知を閉じる: ${alarm.timer.name}`
                         : "タイマー完了の通知を閉じる"}
                     title="タイマー完了の通知を閉じる"
-                    onclick={() => dismissAlarm(alarm)}
+                    onclick={() => advance(alarm)}
                 >
                     <Icon name="close" />
                 </IconButton>

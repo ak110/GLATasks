@@ -20,7 +20,7 @@ GLATasksの開発担当はタスク・タイマー・アラーム・翻訳・カ
 - Svelte、TypeScript、CSS、tRPC、画面状態、Vitestの編集では`sveltekit`で実装規約を確認する
 - 手続きの追加、スキーマの拡張、新しい場所からの呼び出し、表示範囲や表示種別の意味の変更では`add-trpc-procedure`で入出力と同期をそろえる
 - `app/tests/`の編集とE2Eの診断・再実行では`e2etest`を使い、画面操作と証拠取得では`verify`を使う
-- タイマーの保存状態・並行操作を変える時は`timer-state-check`で有界網羅テストを実行する
+- タイマーの保存状態・満了監視・並行操作を変える時は`timer-state-check`で有界網羅テストを実行する
 - MCPのOAuthコード交換・トークン更新や検証を変える時は`oauth-grant-check`で発行時の権限を確認する
 
 導入・依存更新・DB運用は[開発手順](docs/development/development.md)、ターゲット一覧は`make help`を参照する。

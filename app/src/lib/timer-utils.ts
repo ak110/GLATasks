@@ -3,12 +3,13 @@ import type { TimerInfo } from "#lib/types.ts";
 export function calcTimerRemainingMs(
   timer: TimerInfo,
   offsetMs: number,
+  now = Date.now(),
 ): number {
   if (!timer.running || !timer.startedAt) {
     return timer.remainingSeconds * 1000;
   }
   const startedAtMs = new Date(timer.startedAt).getTime();
-  const elapsedMs = Date.now() + offsetMs - startedAtMs;
+  const elapsedMs = now + offsetMs - startedAtMs;
   return Math.max(0, timer.remainingSeconds * 1000 - elapsedMs);
 }
 

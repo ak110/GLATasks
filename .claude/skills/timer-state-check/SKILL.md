@@ -1,10 +1,15 @@
 ---
-verified-digest: d71922602451cbdc9e8cd9bd4e958260f84ce6cbd7da94521abcae2d2eee94a0
+verified-digest: 60b135b87ca6ca1881987bef12945e5725fabecc4223f04e0a3174c5423883be
 name: timer-state-check
 user-invocable: false
 description: >
-  タイマーの保存状態または並行操作を変更した時に、実装を使って有限個の操作順序と保存契約を検査する。
+  タイマーの保存状態、満了監視または並行操作を変更した時に、実装を使って有限個の操作順序と保存契約を検査する。
 verifies:
+  - app/src/lib/client/timers/alarm-run.ts
+  - app/src/lib/client/timers/alarm-run.test.ts
+  - app/src/lib/components/timers/TimerAlarmMonitor.svelte
+  - app/src/lib/timer-utils.ts
+  - app/src/lib/client/timers/time-sync.ts
   - app/src/lib/server/timer-state.ts
   - app/src/lib/server/api/timers.ts
   - app/src/lib/server/api/timers-concurrency.test.ts
@@ -82,3 +87,21 @@ pnpm --dir app exec vitest run --project node --silent=false src/lib/server/api/
 ```bash
 uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr verification-sync --update .claude/skills/timer-state-check/SKILL.md
 ```
+
+## 画面での満了監視
+
+一覧の到着、確認の期限、通信失敗、手動で閉じる操作をそれぞれ1手として、実装の純粋関数をVitestで呼ぶ。
+`alarm-run.test.ts`で時刻差の推定と下限の4組、確認結果4通り、一覧の到着時点3通り、内容3通り、並び順2通り、手動で閉じるかの2通りを組み合わせる。
+満了後は延長、再開始、停止、削除の影響も確かめる。
+再開始は実行番号が増え、同じ番号の古い実行中の行よりサーバーの満了が優先する。
+端末だけで満了を判定した後に延長が分かった場合は、延長後の期限に改めて通知する。
+実際の通信、ブラウザーの休止、複数のタブからの同時発音は対象外とする。
+
+```bash
+pnpm --dir app exec vitest run --silent=false alarm-run.test.ts TimerAlarmMonitor.svelte.test.ts
+```
+
+「満了監視の到達報告」で576列と予約、確認、通知、閉じ済み、延長後の再予約への到達を確かめる。
+失敗時は入力と時刻を確認し、端末での早鳴り、確認の先送り、通知の重複を調べる。
+追従時は隔離した作業ツリーで`finish`の下限を推定値に変えて早鳴りを検出することを確かめ、元に戻して再実行する。
+保存状態と画面の両方を確認してから「再実行と追従」のコマンドで記録を更新する。
