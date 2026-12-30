@@ -43,6 +43,12 @@ export function advanceAlarm(run: AlarmRun, clock: Clock): AlarmRun {
   }
 }
 
+function deadline(timer: TimerInfo) {
+  return timer.startedAt
+    ? Date.parse(timer.startedAt) + timer.remainingSeconds * 1000
+    : undefined;
+}
+
 export function syncAlarms(
   runs: AlarmRun[],
   timers: TimerInfo[],
@@ -70,7 +76,9 @@ export function syncAlarms(
       run &&
       run.timer.runNumber === timer.runNumber &&
       (timer.expired ||
-        (timer.running && timer.startedAt === run.timer.startedAt));
+        (timer.running &&
+          (timer.startedAt === run.timer.startedAt ||
+            deadline(timer) === deadline(run.timer))));
     if (!same) {
       if (clock.now - updatedAt > 300000) continue;
       if (timer.running) next.push(reserve(timer, serverTime, clock));
@@ -81,6 +89,7 @@ export function syncAlarms(
     if (run.kind === "notifying" || run.kind === "dismissed") {
       if (
         timer.running &&
+        timer.startedAt === run.timer.startedAt &&
         timer.remainingSeconds > run.timer.remainingSeconds &&
         calcTimerRemainingMs(timer, clock.lowerBound, clock.now) > 0
       ) {

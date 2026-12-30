@@ -79,7 +79,7 @@ it("満了監視: 通信と一覧の順にかかわらず、確実な満了後�
       apply(
         syncAlarms(
           runs,
-          reverse ? list.reverse() : list,
+          reverse && runs.length > 0 ? list.reverse() : list,
           new Date(clock.now + lowerBound).toISOString(),
           clock.now,
           clock,
@@ -207,4 +207,149 @@ it("時刻補正前から監視していた予約は5分を過ぎても保持し
   expect(
     syncAlarms(runs, [other, long], timer.startedAt, 0, clock),
   ).toMatchObject([{ kind: "reserved", due: 599900 }]);
+});
+
+it("別タブの変更が予約と通信失敗に割り込んでも古い期限を使わない", () => {
+  const reached = new Set<string>();
+  let count = 0;
+  for (const [offset, lowerBound] of [
+    [0, 0],
+    [500, -500],
+  ] as const)
+    for (const stage of [
+      "reserved",
+      "checking",
+      "notifying",
+      "dismissed",
+    ] as const)
+      for (const action of ["extend", "restart", "stop", "delete"] as const)
+        for (const delayed of [false, true])
+          for (const reverse of [false, true]) {
+            const clock = { now: 0, offset, lowerBound };
+            let runs: AlarmRun[] = [];
+            let notices = 0;
+            const current = () => runs.find((r) => r.timer.id === timer.id);
+            const trace = JSON.stringify({
+              offset,
+              lowerBound,
+              stage,
+              action,
+              delayed,
+              reverse,
+            });
+            function apply(next: AlarmRun[]) {
+              const prev = current();
+              runs = next;
+              const run = current();
+              if (
+                run?.kind === "notifying" &&
+                !(prev && continuesNotification(prev, run))
+              )
+                notices++;
+            }
+            function receive(row?: TimerInfo) {
+              const list = row ? [row, other] : [other];
+              apply(
+                syncAlarms(
+                  runs,
+                  reverse && runs.length ? list.reverse() : list,
+                  new Date(clock.now + lowerBound).toISOString(),
+                  clock.now,
+                  clock,
+                ),
+              );
+            }
+            function fire() {
+              const run = current();
+              if (!run || !("due" in run)) throw new Error(trace);
+              if (run.kind === "reserved" || delayed) clock.now = run.due;
+              apply(
+                runs.map((r) => (r === run ? advanceAlarm(run, clock) : r)),
+              );
+            }
+            function finish() {
+              fire();
+              fire();
+              if (current()?.kind === "reserved") {
+                fire();
+                fire();
+              }
+              expect(current()?.kind, trace).toBe("notifying");
+            }
+            receive(timer);
+            if (stage === "checking") fire();
+            if (stage === "notifying" || stage === "dismissed") {
+              finish();
+              if (stage === "dismissed")
+                apply(
+                  runs.map((r) =>
+                    r === current() ? advanceAlarm(r, clock) : r,
+                  ),
+                );
+            }
+            expect(current()?.kind, trace).toBe(stage);
+            const expected =
+              stage === "reserved" || stage === "checking" ? 0 : 1;
+            const next =
+              action === "extend"
+                ? extended
+                : action === "restart"
+                  ? { ...extended, runNumber: 3 }
+                  : action === "stop"
+                    ? { ...expired, expired: false }
+                    : undefined;
+            receive(next);
+            clock.now = Math.max(clock.now, 2000 - lowerBound);
+            receive(next);
+            expect(notices, trace).toBe(expected);
+            if (next?.running) {
+              expect(current(), trace).toMatchObject({
+                kind: "reserved",
+                due: 60000 - offset,
+              });
+              finish();
+              expect(clock.now + lowerBound, trace).toBeGreaterThanOrEqual(
+                60000,
+              );
+              expect(clock.now + lowerBound, trace).toBeLessThanOrEqual(61000);
+              receive({ ...expired, runNumber: next.runNumber });
+              expect(notices, trace).toBe(expected + 1);
+            } else expect(current(), trace).toBeUndefined();
+            reached.add(stage + ":" + action);
+            count++;
+          }
+  expect(count).toBe(128);
+  expect(reached.size).toBe(16);
+  console.info("満了監視の割り込み", count, [...reached]);
+});
+
+it("同じ期限のまま開始時刻だけ調整された実行は閉じた後に鳴らない", () => {
+  const clock = { now: 0, offset: 500, lowerBound: 0 };
+  const [reserved] = syncAlarms([], [timer], timer.startedAt, 0, clock);
+  clock.now = 1500;
+  const checking = advanceAlarm(reserved, clock);
+  clock.now = 2500;
+  const dismissed = advanceAlarm(advanceAlarm(checking, clock), clock);
+  expect(dismissed.kind).toBe("dismissed");
+  const adjusted = {
+    ...timer,
+    startedAt: new Date(1000).toISOString(),
+    remainingSeconds: 1,
+  };
+  const arriving = syncAlarms(
+    [dismissed],
+    [adjusted],
+    new Date(1500).toISOString(),
+    2500,
+    { ...clock, lowerBound: -1000 },
+  );
+  expect(
+    syncAlarms(
+      arriving,
+      [expired],
+      new Date(3000).toISOString(),
+      3000,
+      clock,
+    )[0].kind,
+  ).toBe("dismissed");
 });
