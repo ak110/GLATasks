@@ -7,6 +7,7 @@ import {
   waitForSuccessfulMutationResponse,
 } from "./helpers/common";
 import { test, expect, type Locator } from "@playwright/test";
+import { expectGroupsReadable } from "./helpers/grouping.ts";
 import { readFile } from "node:fs/promises";
 import { retryEnabledToggle } from "./helpers/enabled-toggle";
 import {
@@ -330,6 +331,61 @@ test.describe("calories", () => {
     ).toBeFocused();
     await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
   });
+
+  for (const auto of [false, true]) {
+    const title = auto ? "自動記録の編集" : "品目の編集";
+    test(`${title}の失敗を復元した欄に表示する`, async ({ page }, testInfo) => {
+      const name = uniqueTestName("牛乳");
+      await addItem(page, name);
+      if (auto) {
+        await page.locator("#calorie-auto-time").fill("08:15");
+        await page.locator("#calorie-auto-item").fill(name);
+        await page
+          .getByRole("button", { name: "自動記録を追加", exact: true })
+          .click();
+      }
+      const kind = auto ? "auto-record" : "item";
+      const row = page
+        .getByTestId(`calorie-${kind}-row`)
+        .filter({ hasText: name });
+      await row.getByTestId(`calorie-${kind}-menu-btn`).click();
+      await row.getByRole("menuitem", { name: "編集" }).click();
+      const dialog = page.getByRole("dialog", { name: title });
+      const field = dialog.getByLabel(auto ? "数量" : "kcal");
+      const procedure = auto
+        ? "calories.updateAutoRecord"
+        : "calories.updateItem";
+      await page.route(
+        (url) => isTrpcUrl(url.href, procedure),
+        (route) => route.fulfill({ status: 500, body: "" }),
+        { times: 1 },
+      );
+      await field.fill("123");
+      await Promise.all([
+        page.waitForResponse((res) => isTrpcUrl(res.url(), procedure)),
+        field.press("Enter"),
+      ]);
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      await expect(field).toHaveValue("123");
+      await page.screenshot({ path: testInfo.outputPath(kind + ".png") });
+      await page.setViewportSize({ width: 320, height: 540 });
+      await page.screenshot({ path: testInfo.outputPath(kind + "-320.png") });
+      await expect(page.getByTestId("toast-error")).toHaveCount(0);
+      await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+      await expectGroupsReadable(page, title);
+      if (auto) await page.keyboard.press("Escape");
+      else {
+        await field.fill("124");
+        await Promise.all([
+          waitForSuccessfulMutationResponse(page, procedure),
+          field.press("Enter"),
+        ]);
+        await expect(row).toContainText("124");
+      }
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId("toast-error")).toHaveCount(0);
+    });
+  }
 
   test("先に送った品目の保存だけが失敗したとき、その品目を示して再送信できる", async ({
     page,

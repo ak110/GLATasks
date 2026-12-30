@@ -386,6 +386,56 @@ describe("overlayRecords", () => {
       ).rows,
     ).toEqual([]);
   });
+  it("再取得を待つ変更も新しい順に並べる", () => {
+    const operationSent = operation({
+      kind: "record.update",
+      target: 1,
+      input: {
+        consumedAt: "2026/01/10 12:00",
+        itemId: 2,
+        quantity: 3,
+        tzOffsetMinutes: 540,
+      },
+      base: recordBase,
+      view,
+    });
+    const shown = overlayRecords(
+      [{ ...record, id: 2 }, record],
+      [{ operation: operationSent, sentId: 1 }],
+      window,
+    );
+    expect(shown.rows).toMatchObject([{ id: 1, quantity: 3 }, { id: 2 }]);
+    expect(shown.unsentIds.size).toBe(0);
+  });
+
+  it("送信済みの追加と仮ID宛ての変更を実IDの1行に重ねる", () => {
+    const input = {
+      consumedAt: "2026/01/09 12:00",
+      itemId: 2,
+      quantity: 1,
+      tzOffsetMinutes: 540,
+    };
+    const add = operation({ kind: "record.create", localId: -5, input, view });
+    const change = operation({
+      kind: "record.update",
+      target: -5,
+      input: { ...input, quantity: 3 },
+      base: recordBase,
+      view,
+    });
+    for (const rows of [[], [record]]) {
+      const shown = overlayRecords(
+        rows,
+        [{ operation: add, sentId: 1 }, { operation: change }],
+        window,
+      );
+      expect(shown.rows).toMatchObject([
+        { id: 1, quantity: 3, totalKcal: 600 },
+      ]);
+      expect([...shown.unsentIds]).toEqual([1]);
+    }
+  });
+
   it("今日より後の未送信の記録は、最新の期間だけに先頭から表示する", () => {
     const entries = [
       {

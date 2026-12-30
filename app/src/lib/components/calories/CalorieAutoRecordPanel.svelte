@@ -233,6 +233,7 @@
 
     <CalorieEntryForm
         editing={editing !== undefined}
+        editError={sender.editError}
         editTitle="自動記録の編集"
         addLabel="自動記録を追加"
         addGridClass="sm:grid-cols-[7rem_minmax(0,1fr)_4rem_auto]"

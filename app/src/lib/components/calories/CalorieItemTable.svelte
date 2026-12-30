@@ -225,6 +225,7 @@
 
     <CalorieEntryForm
         editing={editing !== undefined}
+        editError={sender.editError}
         editTitle="品目の編集"
         addLabel="品目を追加"
         addGridClass="sm:grid-cols-[minmax(0,1fr)_4rem_5rem_auto]"

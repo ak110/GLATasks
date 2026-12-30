@@ -120,16 +120,20 @@ export function overlayRecords(
   const { start, endExclusive } = window.period
     ? periodRange(window.period, window)
     : calculateWindow(window.offset, window, window.now);
+  const sentLocalIds = new Map<number, number>();
+  let changed = false;
   let rows = [...records];
   for (const { operation, sentId } of visibleEntries(entries)) {
     let id: number;
     if (operation.kind === "record.create") {
       id = sentId ?? operation.localId;
+      if (sentId !== undefined) sentLocalIds.set(operation.localId, sentId);
       if (rows.some((record) => record.id === id)) continue;
     } else if (operation.kind === "record.update") {
-      id = operation.target;
+      id = sentLocalIds.get(operation.target) ?? operation.target;
       rows = rows.filter((record) => record.id !== id);
     } else continue;
+    changed = true;
     const row = toRecordRow(operation, id);
     const consumedAt = new Date(row.consumedAt);
     if (
@@ -139,7 +143,7 @@ export function overlayRecords(
       rows.push(row);
     if (sentId === undefined) unsentIds.add(id);
   }
-  if (rows.length !== records.length || unsentIds.size > 0)
+  if (changed)
     rows.sort(
       (a, b) =>
         Date.parse(b.consumedAt) - Date.parse(a.consumedAt) || b.id - a.id,

@@ -1,3 +1,5 @@
+import { showFailureInEditor } from "#lib/client/query-client.ts";
+import { extractErrorMessage } from "#lib/client/ui/extract-error-message.ts";
 import { onDestroy } from "svelte";
 import {
   dropDraft,
@@ -26,6 +28,7 @@ export type PanelJob<Target, Value> = {
   value: Value;
   // pyfltr: allow-comment — 編集の書きかけは、保存に成功した時に消す。
   draft: DraftSubmission | undefined;
+  error?: Error;
 };
 
 interface PanelSenderOptions<
@@ -44,7 +47,7 @@ interface PanelSenderOptions<
   label: (job: Job) => string;
   addDraft: Draft<Value>;
   editDraft: Draft<Value>;
-  editing: () => (Value & { session: symbol }) | undefined;
+  editing: () => (Value & { session: symbol; error?: string }) | undefined;
   openEdit: (target: Target, job: Job) => void;
   closeEdit: () => void;
   fillAdd: (job: Job) => void;
@@ -84,9 +87,13 @@ export function createPanelSender<
   function restoreForm(job: Job): void {
     if (job.target) {
       options.openEdit(job.target, job);
+      const editing = options.editing();
+      if (editing && job.error) {
+        showFailureInEditor(job.error);
+        editing.error = extractErrorMessage(job.error);
+      }
       if (job.draft?.untouched) return;
       editDraft.restore();
-      const editing = options.editing();
       if (editing && !editDraft.conflict) Object.assign(editing, job.value);
     } else {
       addSession = Symbol();
@@ -104,7 +111,14 @@ export function createPanelSender<
     pending++;
     const saved = startRequest(() =>
       target
-        ? updates(target.id, () => options.update(target, job))
+        ? updates(target.id, async () => {
+            try {
+              await options.update(target, job);
+            } catch (error) {
+              job.error = error instanceof Error ? error : undefined;
+              throw error;
+            }
+          })
         : options.create(job),
     );
     const cleared =
@@ -133,6 +147,9 @@ export function createPanelSender<
   }
 
   return {
+    get editError() {
+      return options.editing()?.error;
+    },
     get pending() {
       return pending > 0;
     },

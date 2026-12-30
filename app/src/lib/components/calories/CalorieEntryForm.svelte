@@ -27,7 +27,7 @@
     interface Props {
         editing: boolean;
         editTitle: string;
-        editError?: string;
+        editError: string | undefined;
         addLabel: string;
         addGridClass: string;
         addDraft: Draft<T>;
