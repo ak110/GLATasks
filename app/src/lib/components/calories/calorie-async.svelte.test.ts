@@ -779,17 +779,18 @@ describe("保存されたのに応答を受け取れなかった追加", () => {
           .mockResolvedValue();
         const view = open(onCreate);
         await send();
-        if (scenario.startsWith("次"))
+        const typedNext = scenario.startsWith("次");
+        if (typedNext)
           await fireEvent.input(name(), { target: { value: "飲料" } });
         else view.unmount();
         save.reject(new Error("失敗"));
         await new Promise((resolve) => setTimeout(resolve, 0));
-        view.unmount();
+        if (typedNext) view.unmount();
 
         const reopened = open(onCreate);
         expect(name()).toHaveValue("");
         expect(screen.queryAllByTestId("draft-restore")).toHaveLength(
-          scenario.startsWith("次") ? 1 : 0,
+          typedNext ? 1 : 0,
         );
         expect(screen.getByTestId("calorie-unsaved")).toHaveTextContent("食品");
         await fireEvent.click(
