@@ -111,9 +111,18 @@ export async function insertPasskey(
 
 export async function beginAuthentication(userId?: number) {
   const config = rpConfig();
+  const own = userId
+    ? await getDb().select().from(passkeys).where(eq(passkeys.user_id, userId))
+    : [];
   const options = await generateAuthenticationOptions({
     rpID: config.rpID,
     userVerification: "required",
+    allowCredentials: own.map((key) => ({
+      id: key.id,
+      transports: JSON.parse(
+        key.transports,
+      ) as WebAuthnCredential["transports"],
+    })),
   });
   const generation = userId
     ? (await getDb().select().from(users).where(eq(users.id, userId)))[0]
@@ -154,10 +163,12 @@ export async function authenticate(
     .from(passkeys)
     .where(and(eq(passkeys.id, response.id), eq(passkeys.user_id, user.id)))
     .for("update");
+  const handle = response.response.userHandle;
   if (
     !key ||
     (expectedUser && challenge.generation !== user.session_generation) ||
-    response.response.userHandle !== user.webauthn_handle
+    // pyfltr: allow-comment — 候補を限定した再認証では、認証器がuserHandleを省くことがある（WebAuthn Level 3）。
+    (handle === undefined ? !expectedUser : handle !== user.webauthn_handle)
   )
     throw new ApiError("auth_failed");
   const config = rpConfig();

@@ -421,6 +421,45 @@ test("パスキー: パスワードアカウントの初回追加は認証getな
   }
 });
 
+test("パスキー: 同じブラウザーに別のアカウントのパスキーがあっても、自分のパスキーで本人確認できる", async ({
+  browser,
+}) => {
+  const contexts = [await freshContext(browser), await freshContext(browser)];
+  try {
+    const accounts = [];
+    for (const context of contexts) {
+      const page = await context.newPage();
+      const auth = await virtualAuthenticator(page);
+      await page.clock.install();
+      await registerWithPasskey(page, testUserName("reauth"));
+      accounts.push({ page, auth });
+    }
+    const [{ page, auth }, { auth: otherAuth }] = accounts;
+    const [{ credentialId: ownId }] = await credentials(auth.cdp, auth.id);
+    const [other] = await credentials(otherAuth.cdp, otherAuth.id);
+    // pyfltr: allow-comment — 仮想の認証器は候補が複数あると片方を自動で選ぶため、保存した順を入れ替えて両方を確かめる。
+    for (const ownFirst of [true, false]) {
+      const own = (await credentials(auth.cdp, auth.id)).find(
+        (credential) => credential.credentialId === ownId,
+      )!;
+      await auth.cdp.send("WebAuthn.clearCredentials", {
+        authenticatorId: auth.id,
+      });
+      for (const credential of ownFirst ? [own, other] : [other, own])
+        await auth.cdp.send("WebAuthn.addCredential", {
+          authenticatorId: auth.id,
+          credential,
+        });
+      await page.clock.fastForward(900_001);
+      await securityOperation(page, "codes-reissue", () =>
+        page.getByTestId("verification-submit").click(),
+      );
+      await codes(page);
+    }
+  } finally {
+    for (const context of contexts) await context.close();
+  }
+});
 test("パスキー: 登録・ログイン・管理・パスワード無効化と再有効化・紛失復旧・再ログイン", async ({
   browser,
 }, testInfo) => {

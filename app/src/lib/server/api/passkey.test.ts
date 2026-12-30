@@ -453,6 +453,35 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
       ).rejects.toThrow("auth_failed");
     }
   });
+  it("再認証は本人の資格情報だけを候補にし、user handleの省略を再認証でだけ受理する", async () => {
+    const f = await registered();
+    await registered();
+    const start = await beginAuthentication(f.user.id);
+    expect(start.options.allowCredentials).toEqual([
+      { id: f.key.id, type: "public-key", transports: ["internal"] },
+    ]);
+    f.jar.values.set("__Host-gla-reauth", start.id);
+    await expect(
+      manageSecurity(f.user.id, f.jar.cookies, {
+        action: "codes",
+        proof: {
+          response: f.key.authenticate(start.options.challenge, undefined),
+        },
+      }),
+    ).resolves.toHaveProperty("codes");
+
+    const login = await loginOptions();
+    expect(login.options.allowCredentials ?? []).toEqual([]);
+    await expect(
+      publicPasskey(
+        {
+          action: "finishLogin",
+          response: f.key.authenticate(login.options.challenge, undefined),
+        },
+        login.jar.cookies,
+      ),
+    ).rejects.toThrow("auth_failed");
+  });
   it.each(["並行登録", "再発行"])(
     "同じ復旧コードで始めた登録は先に完了した1件だけを許す: %s",
     async (scenario) => {

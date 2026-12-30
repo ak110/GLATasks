@@ -77,7 +77,7 @@ export function authenticator(aaguid = "00000000-0000-0000-0000-000000000000") {
     },
     authenticate(
       challenge: string,
-      handle: string,
+      handle: string | undefined,
       origin = "https://example.test",
       rp = "example.test",
       flags = USER_PRESENT | USER_VERIFIED,
