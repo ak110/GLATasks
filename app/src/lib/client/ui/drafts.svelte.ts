@@ -30,7 +30,7 @@ const files = new SvelteMap<string, File[]>();
 // pyfltr: allow-comment — 端末に保存できなかった内容。再読み込みするまでは、画面を移っても失わない。
 const unsaved = new SvelteMap<string, object>();
 // pyfltr: allow-comment — 応答を待っている送信。画面を開き直しても二重に送らず、結果が決まるまで書きかけを消さない。
-const inFlight = new SvelteSet<string>();
+const inFlight = new SvelteSet<DraftSubmission>();
 type Outcome = "saved" | "failed";
 let mounted: ((
   key: string,
@@ -111,16 +111,24 @@ export function settleAdoptedDraft(submission: DraftSubmission): void {
     settleDraft(submission);
 }
 
-const requestId = ({ key, value }: DraftSubmission) => `${key}\n${value}`;
+function isSending(key: string | undefined, value?: string): boolean {
+  const resolve = (id: string | undefined) =>
+    id === undefined ? undefined : (aliases.get(id) ?? id);
+  const target = resolve(key);
+  return [...inFlight].some(
+    (pending) =>
+      resolve(pending.key) === target &&
+      (value === undefined || value === pending.value),
+  );
+}
 
 // pyfltr: allow-comment — 書きかけを送り、成功したら消す。同じ内容の応答を待っている間は送らずにfalseを返す。
 export async function submitDraft(
   submission: DraftSubmission,
   send: () => Promise<boolean>,
 ): Promise<boolean> {
-  const id = requestId(submission);
-  if (inFlight.has(id)) return false;
-  inFlight.add(id);
+  if (isSending(submission.key, submission.value)) return false;
+  inFlight.add(submission);
   try {
     const succeeded = await send();
     if (succeeded) settleDraft(submission);
@@ -129,7 +137,7 @@ export async function submitDraft(
         notify(submission.key, submission.value, "failed");
     return succeeded;
   } finally {
-    inFlight.delete(id);
+    inFlight.delete(submission);
   }
 }
 
@@ -277,11 +285,7 @@ export function createDraft<T extends object>({
         base: parse(session.initial),
         value: parse(current),
       });
-    } else if (
-      !offered &&
-      owned &&
-      !inFlight.has(requestId({ key: session.key, value: current }))
-    ) {
+    } else if (!offered && owned && !isSending(session.key, current)) {
       owned = false;
       remove(session.key);
     }
@@ -396,8 +400,7 @@ export function createDraft<T extends object>({
 
   return {
     get sending() {
-      const prefix = requestId({ key: session?.key, value: "" });
-      return [...inFlight].some((id) => id.startsWith(prefix));
+      return isSending(session?.key);
     },
     get dirty() {
       return dirty;
@@ -423,9 +426,7 @@ export function createDraft<T extends object>({
         if (
           found &&
           session.key !== undefined &&
-          inFlight.has(
-            requestId({ key: session.key, value: JSON.stringify(found.value) }),
-          )
+          isSending(session.key, JSON.stringify(found.value))
         ) {
           reserved = false;
           this.restore();

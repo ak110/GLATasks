@@ -174,6 +174,10 @@
         }: RouterInputs["calories"]["createRecord"]) =>
             outbox.submit({
                 kind: "record.create",
+                afterId: recordsView?.records.reduce(
+                    (max, row) => Math.max(max, row.id),
+                    0,
+                ),
                 ...(await createLocalId()),
                 requestId: requestId ?? crypto.randomUUID(),
                 input,
@@ -319,12 +323,17 @@
         return `取得できなかった期間: ${failed}。表示中の記録は、前回取得した${startDate}〜${endDate}のものです。`;
     });
     const recordOverlay = $derived(
-        overlayRecords(recordsView?.records ?? [], outbox.entries, {
-            offset: recordsView?.windowOffset ?? windowOffset,
-            period: recordsView?.period,
-            ...zone,
-            now: new Date(),
-        }),
+        overlayRecords(
+            recordsView?.records ?? [],
+            outbox.entries,
+            {
+                offset: recordsView?.windowOffset ?? windowOffset,
+                period: recordsView?.period,
+                ...zone,
+                now: new Date(),
+            },
+            outbox.createdRecords,
+        ),
     );
     const isLoading = $derived(
         itemsQuery.isLoading ||

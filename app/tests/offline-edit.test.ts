@@ -997,3 +997,36 @@ test("ログアウトして別の利用者でログインすると、前の利�
     await context.close();
   }
 });
+
+test("記録の追加応答より先に一覧が届いても同じ1件だけを表示する", async ({
+  browser,
+}) => {
+  const { context, page } = await openCaloriesAsNewUser(browser);
+  try {
+    await addItem(page, "米", "200");
+    let committed = false;
+    await page.route(
+      (url) => isTrpcUrl(url.href, "calories.createRecord"),
+      async (route) => {
+        if (!committed) {
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          committed = true;
+        }
+        await route.abort();
+      },
+    );
+    await page.locator("#calorie-record-item").fill("米");
+    await page
+      .getByRole("button", { name: "記録を追加", exact: true })
+      .press("Enter");
+    const row = page.getByTestId("calorie-record-row");
+    await expect(row.getByTestId("unsent-icon")).toBeVisible();
+    await openCalories(page);
+    await expect(row.getByTestId("unsent-icon")).toBeVisible();
+    await expect(page.getByTestId("calorie-record-period")).toBeVisible();
+    await expect(row).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});

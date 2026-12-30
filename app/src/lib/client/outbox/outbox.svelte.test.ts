@@ -1,3 +1,4 @@
+import { applyTaskCreate } from "../tasks/task-cache.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SendTimeoutError,
@@ -12,12 +13,14 @@ import {
   type OutboxDependencies,
   type SubmitResult,
 } from "./outbox.svelte.ts";
-import { overlayTasks } from "./overlay.ts";
+import { overlayRecords, overlayTasks } from "./overlay.ts";
 import { retarget, type ResolvedId } from "./store.ts";
 import { draftKeys } from "../ui/draft-keys.ts";
 import {
+  moveDraft,
   readKept,
   recoverMovedDrafts,
+  settleAdoptedDraft,
   setDraftUser,
   writeKept,
 } from "../ui/drafts.svelte.ts";
@@ -806,5 +809,326 @@ describe("送れなかった操作", () => {
     expect(onAdopted).toHaveBeenCalledOnce();
     expect(onAdopted).toHaveBeenCalledWith(expect.objectContaining({ draft }));
     expect(world.server.order).toEqual(["一度目", "二度目"]);
+  });
+});
+describe("有界網羅: 未送信キュー", () => {
+  it("編集、移動、完了切替と一覧取得が応答の前後で重なる", async () => {
+    let count = 0;
+    for (const early of [true, false])
+      for (const before of [true, false])
+        for (const change of [
+          { text: "編集" },
+          { moveTo: 2 },
+          { status: "completed" as const },
+        ]) {
+          const world = createWorld();
+          const ack = Promise.withResolvers<number>();
+          const updateAck = Promise.withResolvers<number>();
+          const refresh = Promise.withResolvers<boolean>();
+          const sent: number[] = [];
+          const { outbox, stop } = world.openPage(1, {
+            send: async (operation, target) => {
+              if (operation.kind === "task.create") {
+                if (operation.state === "sending") throw new Rejection("retry");
+                return ack.promise;
+              }
+              sent.push(target);
+              return updateAck.promise;
+            },
+            refresh: () => refresh.promise,
+          });
+          const cache = applyTaskCreate([], { listId: 1, text: "追加" }, 100);
+          const shown = (loaded: boolean) =>
+            overlayTasks(
+              loaded ? cache : [],
+              outbox.entries,
+              outbox.createdTasks,
+            ).rows;
+          const edit = () =>
+            outbox.submit({
+              kind: "task.update",
+              target: -1,
+              input: { listId: 1, ...change },
+              base: { ...base, text: "追加" },
+            });
+          expect(
+            await outbox.submit({
+              kind: "task.create",
+              localId: -1,
+              input: { listId: 1, text: "追加" },
+              afterId: 1,
+            }),
+          ).toMatchObject({ queued: true });
+          await vi.advanceTimersByTimeAsync(0);
+          if (before) await edit();
+          expect(shown(early)).toMatchObject([{ id: -1, _key: -1 }]);
+          ack.resolve(100);
+          await vi.advanceTimersByTimeAsync(0);
+          expect(outbox.resolveId(-1)).toBe(100);
+          const editing = before ? undefined : edit();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(shown(true)).toMatchObject([
+            {
+              id: 100,
+              _key: -1,
+              title: change.text ?? "追加",
+              listId: change.moveTo ?? 1,
+              status: change.status ?? "active",
+            },
+          ]);
+          expect(sent).toEqual([100]);
+          updateAck.resolve(100);
+          refresh.resolve(true);
+          await editing;
+          await settle();
+          expect(outbox.entries).toEqual([]);
+          expect(world.rows.size).toBe(0);
+          expect(shown(true)).toMatchObject([{ id: 100, _key: -1 }]);
+          stop();
+          count++;
+        }
+    expect(count).toBe(12);
+    console.info("一覧2 × 変更時点2 × 操作3 =", count);
+  });
+
+  it("連続失敗の間に本文を保存しても、完了切替の比較元を復元する", async () => {
+    let count = 0;
+    for (const persist of [true, false])
+      for (const position of [0, 1, 2])
+        for (const failures of [1, 2]) {
+          const seen: string[] = [];
+          const { outbox, stop } = createWorld().openPage(1, {
+            isAvailable: () => persist,
+            send: async (op, target) => {
+              if (op.kind === "task.update" && op.input.status) {
+                seen.push(op.base.status);
+                if (seen.length <= failures) throw new Rejection("server");
+              }
+              return target;
+            },
+          });
+          const states = [
+            "archived",
+            "completed",
+            "active",
+            "running",
+          ] as const;
+          const operations: OperationDraft[] = states
+            .slice(1)
+            .map((status, i) => ({
+              kind: "task.update",
+              target: 7,
+              input: { listId: 1, status },
+              base: { ...base, status: states[i] },
+            }));
+          operations.splice(position, 0, update(7, "編集"));
+          const results = await Promise.allSettled(
+            operations.map((op) => outbox.submit(op)),
+          );
+          expect(
+            results.filter((result) => result.status === "rejected"),
+          ).toHaveLength(failures);
+          expect(seen).toEqual([
+            "archived",
+            "archived",
+            failures === 2 ? "archived" : "active",
+          ]);
+          await settle();
+          expect(outbox.entries).toEqual([]);
+          stop();
+          count++;
+        }
+    expect(count).toBe(12);
+    console.info("比較元: 永続化2 × 本文の順序3 × 失敗数2 =", count);
+  });
+
+  it("別タブの追加確定と一覧取得をまたいで行と追記を保つ", async () => {
+    let count = 0;
+    for (const kind of ["task.create", "record.create"] as const)
+      for (const loaded of [true, false])
+        for (const append of [true, false]) {
+          const world = createWorld();
+          const refresh = Promise.withResolvers<boolean>();
+          const key =
+            kind === "task.create" ? draftKeys.taskEdit : draftKeys.recordEdit;
+          const first = world.openPage(1, {
+            send: async () => {
+              throw new Rejection("retry");
+            },
+            refresh: () => refresh.promise,
+            onResolved: (_, pair) => moveDraft(key(pair.localId), key(pair.id)),
+          });
+          setDraftUser(1);
+          await vi.advanceTimersByTimeAsync(0);
+          const record = {
+            id: 100,
+            itemId: 2,
+            itemName: "米",
+            itemKcal: 200,
+            quantity: 1,
+            totalKcal: 200,
+            temporary: false,
+            consumedAt: "2026-01-09T03:00:00.000Z",
+          };
+          await first.outbox.submit(
+            kind === "task.create"
+              ? create(-1, "追加")
+              : {
+                  kind,
+                  localId: -1,
+                  afterId: 0,
+                  input: {
+                    itemId: 2,
+                    quantity: 1,
+                    consumedAt: "2026/01/09 12:00",
+                    tzOffsetMinutes: 540,
+                  },
+                  view: { itemName: "米", itemKcal: 200 },
+                },
+          );
+          await vi.advanceTimersByTimeAsync(0);
+          writeKept(key(-1), { value: "編集" });
+          const send = vi.fn(async () => 100);
+          const other = world.openPage(1, { send });
+          await vi.advanceTimersByTimeAsync(0);
+          await first.outbox.reload();
+          if (append) writeKept(key(-1), { value: "追記" });
+          expect(readKept(key(100))).toMatchObject({
+            value: append ? "追記" : "編集",
+          });
+          const shown = (ready: boolean) =>
+            kind === "task.create"
+              ? overlayTasks(
+                  ready
+                    ? applyTaskCreate([], { listId: 1, text: "追加" }, 100)
+                    : [],
+                  first.outbox.entries,
+                  first.outbox.createdTasks,
+                ).rows
+              : overlayRecords(
+                  ready ? [record] : [],
+                  first.outbox.entries,
+                  {
+                    offset: 0,
+                    tzOffsetMinutes: 540,
+                    now: new Date(record.consumedAt),
+                  },
+                  first.outbox.createdRecords,
+                ).rows;
+          expect(shown(loaded)).toMatchObject([{ id: 100, _key: -1 }]);
+          refresh.resolve(true);
+          await settle();
+          expect(shown(true)).toMatchObject([{ id: 100, _key: -1 }]);
+          expect(send).toHaveBeenCalledTimes(1);
+          expect(first.outbox.entries).toEqual([]);
+          first.stop();
+          other.stop();
+          setDraftUser(undefined);
+          localStorage.clear();
+          count++;
+        }
+    expect(count).toBe(8);
+    console.info("別タブ: 種類2 × 一覧2 × 追記2 =", count);
+  });
+  it("閉じたタブの操作を引き継ぎ、再送と衝突が重なっても新しい入力を残す", async () => {
+    let count = 0;
+    for (const crash of ["crashBefore", "crashAfter"] as const)
+      for (const write of ["なし", "同じ本文", "別の本文"])
+        for (const conflict of crash === "crashBefore"
+          ? [false, true]
+          : [false]) {
+          const world = createWorld();
+          const first = world.openPage();
+          setDraftUser(1);
+          await vi.advanceTimersByTimeAsync(0);
+          const key = draftKeys.taskEdit(7);
+          const value = { text: "編集" };
+          const draft = { key, value: JSON.stringify(value), revision: "先" };
+          writeKept(key, { value, revision: "先", base: { text: "元" } });
+          world.outcomes.push(crash);
+          void first.outbox.submit({ ...update(7, "編集"), draft });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(first.isAlive()).toBe(false);
+          const next = { text: write === "別の本文" ? "追記" : "編集" };
+          if (write !== "なし")
+            writeKept(key, { value: next, revision: "後", base: value });
+          if (conflict) world.outcomes.push("conflict");
+          const onAdopted = vi.fn((op: Operation) => {
+            if (op.draft) settleAdoptedDraft(op.draft);
+          });
+          const other = world.openPage(1, { onAdopted });
+          await settle();
+          expect(onAdopted).toHaveBeenCalledOnce();
+          if (conflict) {
+            const failed = other.outbox.failures[0].operation;
+            expect(failed).toMatchObject({
+              input: { text: "編集" },
+              failure: { conflict: true },
+            });
+            await other.outbox.retry(failed, true);
+            await settle();
+          }
+          expect(world.server.order).toEqual(["編集"]);
+          expect(world.rows.size).toBe(0);
+          if (write === "なし") expect(readKept(key)).toBeUndefined();
+          else
+            expect(readKept(key)).toMatchObject({
+              value: next,
+              revision: "後",
+            });
+          other.stop();
+          first.stop();
+          localStorage.clear();
+          setDraftUser(undefined);
+          count++;
+        }
+    expect(count).toBe(9);
+    console.info(
+      "書き直し3 × (送信前の終了で衝突の有無2 + 送信後の終了1) =",
+      count,
+    );
+  });
+
+  it("衝突後の再送、破棄と別タブへの引き継ぎ", async () => {
+    let count = 0;
+    for (const handoff of ["なし", "衝突前", "衝突後"])
+      for (const action of ["retry", "discard"] as const)
+        for (const lost of action === "retry" ? [false, true] : [false]) {
+          const world = createWorld();
+          let page = world.openPage();
+          world.outcomes.push("lostRequest", "conflict");
+          await page.outbox.submit(update(7, "編集"));
+          if (handoff === "衝突前") {
+            page.stop();
+            page = world.openPage();
+          }
+          await settle();
+          expect(page.outbox.failures).toHaveLength(1);
+          if (handoff === "衝突後") {
+            page.stop();
+            page = world.openPage();
+            await settle();
+          }
+          const failed = page.outbox.failures[0].operation;
+          expect(failed).toMatchObject({
+            input: { text: "編集" },
+            failure: { conflict: true },
+          });
+          expect(world.server.texts.get(7)).toBe("元");
+          if (lost) world.outcomes.push("lostResponse");
+          if (action === "retry") await page.outbox.retry(failed, true);
+          else await page.outbox.discard(failed);
+          await settle();
+          expect(world.server.order).toEqual(
+            action === "retry" ? ["編集"] : [],
+          );
+          expect(world.outcomes).toEqual([]);
+          expect(world.rows.size).toBe(0);
+          expect(page.outbox.entries).toEqual([]);
+          page.stop();
+          count++;
+        }
+    expect(count).toBe(9);
+    console.info("引き継ぎ3 × (破棄1 + 再送の応答2) =", count);
   });
 });

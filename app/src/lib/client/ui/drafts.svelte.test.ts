@@ -53,6 +53,54 @@ describe("書きかけの保存", () => {
     };
   }
 
+  it("有界網羅: ID確定、画面の開き直し、送信結果と追記の全組み合わせで入力を守る", async () => {
+    let count = 0;
+    for (const kind of ["task", "record"])
+      for (const move of ["送信前", "応答前", "応答後"])
+        for (const reopen of [false, true])
+          for (const saved of [false, true])
+            for (const append of [false, true]) {
+              const from = `${kind}:edit:-${++count}`;
+              const to = `${kind}:edit:${count}`;
+              let form = openForm(from, "元");
+              form.write("送信");
+              if (move === "送信前") moveDraft(from, to);
+              const pending = Promise.withResolvers<boolean>();
+              const send = vi.fn(() => pending.promise);
+              const result = submitDraft(form.draft.submission(), send);
+              if (move === "応答前") moveDraft(from, to);
+              if (reopen) {
+                form.cleanup();
+                form = openForm(move === "応答後" ? from : to, "元");
+              }
+              expect(form.draft.sending).toBe(true);
+              expect(form.text).toBe("送信");
+              const duplicate = vi.fn(async () => true);
+              expect(
+                await submitDraft(form.draft.submission(), duplicate),
+              ).toBe(false);
+              expect(duplicate).not.toHaveBeenCalled();
+              if (append) form.write("追記");
+              pending.resolve(saved);
+              expect(await result).toBe(saved);
+              if (move === "応答後") moveDraft(from, to);
+              flushSync();
+              expect(form.draft.sending).toBe(false);
+              form.cleanup();
+              const restored = openForm(to, saved ? "送信" : "元");
+              expect(restored.draft.offered).toBe(append || !saved);
+              if (restored.draft.offered) restored.draft.restore();
+              expect(restored.draft.conflict).toBeUndefined();
+              expect(restored.text).toBe(append ? "追記" : "送信");
+              restored.cleanup();
+            }
+    expect(count).toBe(48);
+    console.info(
+      "下書き: 種類2 × ID確定3 × 開き直し2 × 成否2 × 追記2 =",
+      count,
+    );
+  });
+
   it("送信が済んだ操作を引き継いでも、同じ内容の新しい入力を残す", async () => {
     const form = openForm("a", "");
     form.draft.open({ text: "" }, "add");

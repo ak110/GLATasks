@@ -36,3 +36,37 @@ it("先の保存中に開いた画面で片方だけ直した時は、もう片�
   });
   expect(rebaser.rebase(5, base, 10, input)).toEqual({ ...base, quantity: 2 });
 });
+
+it("有界網羅: 受け付け前後と編集対象の組み合わせで比較元を選ぶ", () => {
+  let count = 0;
+  for (const accepted of [false, true])
+    for (const opened of [10, 30])
+      for (const id of [5, 6])
+        for (const time of [false, true])
+          for (const quantity of [1, 3]) {
+            const rebaser = createRecordRebaser();
+            if (accepted)
+              rebaser.accept(
+                5,
+                base,
+                { ...input, consumedAt: "2026/01/01 10:00" },
+                20,
+              );
+            const previous = accepted && id === 5 && opened === 10;
+            expect(
+              rebaser.rebase(id, base, opened, {
+                ...input,
+                quantity,
+                consumedAt: time ? "2026/01/01 11:00" : input.consumedAt,
+              }),
+            ).toEqual({
+              ...base,
+              consumedAt:
+                previous && time ? "2026-01-01T01:00:00.000Z" : base.consumedAt,
+              quantity: previous && quantity === 3 ? 2 : 1,
+            });
+            count++;
+          }
+  expect(count).toBe(32);
+  console.info("比較元: 受付2 × 開始2 × 対象2 × 日時2 × 数量2 =", count);
+});

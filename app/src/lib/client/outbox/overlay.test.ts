@@ -408,6 +408,60 @@ describe("overlayRecords", () => {
     expect(shown.unsentIds.size).toBe(0);
   });
 
+  it("有界網羅: 一覧、記録の追加応答、後続の編集と失敗の順序", () => {
+    const input = {
+      consumedAt: "2026/01/09 12:00",
+      itemId: 2,
+      quantity: 1,
+      tzOffsetMinutes: 540,
+    };
+    let count = 0;
+    for (const loaded of [false, true])
+      for (const sent of [false, true])
+        for (const first of ["queued", "failed"] as const)
+          for (const last of ["queued", "failed"] as const) {
+            const add = operation({
+              kind: "record.create",
+              localId: -5,
+              afterId: 1,
+              input,
+              view,
+            });
+            const change = (quantity: number, state: "queued" | "failed") =>
+              operation(
+                {
+                  kind: "record.update",
+                  target: -5,
+                  input: { ...input, quantity },
+                  base: recordBase,
+                  view,
+                },
+                state,
+              );
+            const rows = loaded ? [record, { ...record, id: 2 }] : [record];
+            const shown = overlayRecords(
+              rows,
+              [
+                { operation: add, sentId: sent ? 2 : undefined },
+                { operation: change(2, first) },
+                { operation: change(3, last) },
+              ],
+              window,
+            );
+            const quantity = last === "queued" ? 3 : first === "queued" ? 2 : 1;
+            expect(shown.rows).toHaveLength(2);
+            expect(shown.rows).toContainEqual(record);
+            expect(shown.rows.find((row) => row.id !== 1)).toMatchObject({
+              id: sent ? 2 : -5,
+              quantity,
+              totalKcal: 200 * quantity,
+            });
+            count++;
+          }
+    expect(count).toBe(16);
+    console.info("記録: 一覧2 × 応答2 × 先行と後続の成否4 =", count);
+  });
+
   it("送信済みの追加と仮ID宛ての変更を実IDの1行に重ねる", () => {
     const input = {
       consumedAt: "2026/01/09 12:00",

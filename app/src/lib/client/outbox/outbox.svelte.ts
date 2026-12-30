@@ -103,6 +103,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let retryDelay = RETRY_BASE_MS;
   const resolvedIds = new SvelteMap<number, number>();
+  const createdRecords = new SvelteMap<number, number>();
   const createdTasks = new SvelteMap<number, number>();
   const directByTarget = new SvelteMap<
     string,
@@ -119,6 +120,8 @@ export function createOutbox(dependencies: OutboxDependencies) {
     resolvedIds.set(pair.localId, pair.id);
     if (operation.kind === "task.create")
       createdTasks.set(pair.id, pair.localId);
+    if (operation.kind === "record.create")
+      createdRecords.set(pair.id, pair.localId);
     dependencies.onResolved?.(operation, pair);
   }
 
@@ -169,7 +172,13 @@ export function createOutbox(dependencies: OutboxDependencies) {
     if (changedElsewhere.length) {
       settling = [
         ...settling,
-        ...changedElsewhere.map((operation) => ({ operation })),
+        ...changedElsewhere.map((operation) => ({
+          operation,
+          sentId:
+            "localId" in operation
+              ? resolvedIds.get(operation.localId)
+              : undefined,
+        })),
       ];
       kick();
     }
@@ -520,6 +529,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
       return entries;
     },
     createdTasks,
+    createdRecords,
     get failures() {
       const failed = stored
         .filter(({ state }) => state === "failed")

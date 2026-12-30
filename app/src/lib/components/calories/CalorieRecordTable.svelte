@@ -50,7 +50,7 @@
     type RecordInput = RouterInputs["calories"]["createRecord"];
     interface Props {
         items: Item[];
-        records: RecordRow[];
+        records: (RecordRow & { _key?: number })[];
         unsentIds?: ReadonlySet<number>;
         windowOffset: number;
         period: RouterOutputs["calories"]["records"]["period"];
@@ -668,7 +668,7 @@
             </tr>
         </thead>
         <tbody>
-            {#each visibleRecords as record (record.id)}
+            {#each visibleRecords as record (record._key ?? record.id)}
                 <tr class={tableRowClass} data-testid="calorie-record-row">
                     <td class="p-2 whitespace-nowrap">
                         <span class="flex gap-x-1 sm:hidden">

@@ -14,6 +14,7 @@ import type { RouterOutputs } from "#lib/client/trpc.ts";
 import { formatLocalMinute } from "#lib/date-time.ts";
 import type { TaskListItem } from "#lib/types.ts";
 import {
+  recordBase,
   taskText,
   type CalorieRecordRow,
   type Operation,
@@ -115,7 +116,8 @@ export function overlayRecords(
     now: Date;
     period?: { startDate: string; endDate: string };
   },
-): Overlay<CalorieRecordRow> {
+  createdBy: ReadonlyMap<number, number> = new Map(),
+): Overlay<CalorieRecordRow & { _key?: number }> {
   const unsentIds = new Set<number>();
   const { start, endExclusive } = window.period
     ? periodRange(window.period, window)
@@ -135,6 +137,22 @@ export function overlayRecords(
     } else continue;
     changed = true;
     const row = toRecordRow(operation, id);
+    // pyfltr: allow-comment — 追加の応答より早く届いた一覧では、追加時より新しく、同じ内容の1件だけを仮の行で示す。
+    if (
+      operation.kind === "record.create" &&
+      sentId === undefined &&
+      operation.afterId !== undefined
+    ) {
+      const afterId = operation.afterId;
+      const content = JSON.stringify(recordBase(row));
+      const index = rows.findIndex(
+        (candidate) =>
+          candidate.id > afterId &&
+          !createdBy.has(candidate.id) &&
+          JSON.stringify(recordBase(candidate)) === content,
+      );
+      if (index >= 0) rows.splice(index, 1);
+    }
     const consumedAt = new Date(row.consumedAt);
     if (
       consumedAt >= start &&
@@ -148,7 +166,13 @@ export function overlayRecords(
       (a, b) =>
         Date.parse(b.consumedAt) - Date.parse(a.consumedAt) || b.id - a.id,
     );
-  return { rows, unsentIds };
+  return {
+    rows: rows.map((row) => {
+      const key = createdBy.get(row.id);
+      return key === undefined ? row : { ...row, _key: key };
+    }),
+    unsentIds,
+  };
 }
 
 const CURRENT_STATUS_LABELS = {

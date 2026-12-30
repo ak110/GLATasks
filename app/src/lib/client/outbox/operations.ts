@@ -33,6 +33,7 @@ export type OperationDraft =
     }
   | {
       kind: "record.create";
+      afterId?: number;
       localId: number;
       input: Omit<RouterInputs["calories"]["createRecord"], SendFields>;
       requestId?: string;
