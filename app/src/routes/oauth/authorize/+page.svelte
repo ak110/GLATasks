@@ -38,7 +38,7 @@
             リスト・タスク・タイマー・設定の読み書きと、カロリーの記録と品目の読み取りが可能になります。
             心当たりがない場合は許可しないでください。
         </p>
-        <form method="POST">
+        <form method="POST" data-native-post>
             <DialogActions>
                 <Button
                     type="submit"

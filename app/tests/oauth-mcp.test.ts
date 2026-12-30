@@ -1,3 +1,4 @@
+import { postOnce } from "./helpers/native-post.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import {
@@ -186,7 +187,7 @@ test("OAuth認可の拒否は登録した戻り先へstateとaccess_deniedを返
   const redirectUri = new URL("/?oauth-callback=e2e", BASE_URL);
   const query = await authorizationRequest(page.request, redirectUri.href);
   await page.goto(`/oauth/authorize?${query}`);
-  await page.getByTestId("oauth-deny").click();
+  await postOnce(page, page.getByTestId("oauth-deny"), "/oauth/authorize");
   await page.waitForURL(
     (url) =>
       url.origin === redirectUri.origin &&

@@ -152,3 +152,39 @@ describe("カロリー画面の取得状態", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+it("再試行で記録が先に届いても、品目が届いてから期間の操作へ戻る", async () => {
+  const items = Promise.withResolvers<RouterOutputs["calories"]["items"]>();
+  const records = Promise.withResolvers<typeof currentRecords>();
+  queries.items
+    .mockRejectedValueOnce(new Error("品目"))
+    .mockReturnValue(items.promise);
+  queries.records
+    .mockRejectedValueOnce(new Error("記録"))
+    .mockReturnValue(records.promise);
+  queries.autoRecords.mockResolvedValue([]);
+  queries.summary.mockResolvedValue(summary);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  clients.push(client);
+  render(CaloriePageFixture, { client });
+  for (const label of ["品目", "記録"]) {
+    const error = await screen.findByText(label + "を取得できませんでした。");
+    const button = within(error.parentElement!).getByRole("button", {
+      name: "再試行",
+    });
+    button.focus();
+    await fireEvent.click(button);
+    await waitFor(() => expect(button).not.toBeInTheDocument());
+  }
+  records.resolve(currentRecords);
+  await waitFor(() =>
+    expect(screen.queryByText("記録を取得中")).not.toBeInTheDocument(),
+  );
+  expect(document.body).not.toHaveFocus();
+  items.resolve([]);
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "前の30日" })).toHaveFocus(),
+  );
+});

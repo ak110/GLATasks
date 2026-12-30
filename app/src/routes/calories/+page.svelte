@@ -294,7 +294,12 @@
     const lastRecords = createLastValue(() => recordsQuery.data);
     let restoreRecordsFocusOnSuccess = false;
     $effect(() => {
-        if (!recordsQuery.isSuccess || recordsQuery.isPlaceholderData) return;
+        if (
+            !recordsQuery.isSuccess ||
+            recordsQuery.isPlaceholderData ||
+            !itemsQuery.data
+        )
+            return;
         windowChangeOrigin = undefined;
         if (!restoreRecordsFocusOnSuccess) return;
         restoreRecordsFocusOnSuccess = false;
@@ -382,7 +387,7 @@
         if (!area) return undefined;
         const control =
             findLastRecordsControl(area) ??
-            area.querySelector<HTMLButtonElement>("nav button:enabled");
+            area.querySelector<HTMLButtonElement>("nav button:not(:disabled)");
         control?.focus();
         return control ?? undefined;
     }

@@ -52,18 +52,22 @@ const key = {
   lastUsed: null,
 } satisfies RouterOutputs["security"]["list"]["passkeys"][number];
 let client: QueryClient;
-async function open(passkeys: (typeof key)[], authenticatedUntil: number) {
+async function open(
+  passkeys: (typeof key)[],
+  authenticatedUntil: number,
+  passwordEnabled = true,
+) {
   mocks.list.mockResolvedValue({
     passkeys,
     authenticatedUntil,
-    passwordEnabled: true,
+    passwordEnabled,
   });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(SecurityFixture, {
     client,
     data: {
       authenticatedUntil,
-      passwordEnabled: true,
+      passwordEnabled,
       passkeys,
       passkeysLoadedAt: new Date().toISOString(),
       recovery_user_id: 1,
@@ -186,4 +190,14 @@ it("復旧コードの「続ける」を連打しても、無効化を1回だけ
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(isUserBusy()).toBe(false);
   expect(saveRecoveryDrafts()).toBe(true);
+});
+
+it("別のパスキーが消えて削除できなくなる時は追加へフォーカスを移す", async () => {
+  await open([key, { ...key, id: "key-2" }], 0, false);
+  const remove = screen.getAllByTestId("passkey-delete")[0];
+  remove.focus();
+  expect(remove).toHaveFocus();
+  await changeInAnotherTab([key]);
+  await waitFor(() => expect(remove).toBeDisabled());
+  expect(screen.getByTestId("passkey-add")).toHaveFocus();
 });

@@ -19,6 +19,34 @@
           document.documentElement.classList.add("dark");
       })();
     </script>
+    <script>
+      // pyfltr: allow-comment — 文書の読み込み直後、画面の初期化前に送信された通常のPOSTも二重送信を防ぐ。
+      (function () {
+        const pending = new Set();
+        document.addEventListener("submit", (event) => {
+          const form = event.target;
+          if (event.defaultPrevented || !form.matches("form[data-native-post]"))
+            return;
+          if (pending.has(form)) {
+            event.preventDefault();
+            return;
+          }
+          pending.add(form);
+          for (const button of form.querySelectorAll('button[type="submit"]'))
+            button.setAttribute("aria-disabled", "true");
+        });
+        function reset() {
+          for (const form of pending)
+            for (const button of form.querySelectorAll('button[type="submit"]'))
+              button.removeAttribute("aria-disabled");
+          pending.clear();
+        }
+        window.addEventListener("pageshow", (event) => {
+          if (event.persisted) reset();
+        });
+        window.navigation?.addEventListener("navigateerror", reset);
+      })();
+    </script>
   </head>
   <body data-sveltekit-preload-data="hover">
     <div style="display: contents">%sveltekit.body%</div>

@@ -282,7 +282,6 @@
 
 <ConfirmDialog
     open={importState.kind === "confirm"}
-    confirmDisabled={busy}
     title="記録CSVのインポート"
     message="記録CSVは既存の記録へ追記されます。同じCSVを再度取り込むと記録が重複します。取り込みますか？"
     confirmLabel="取り込む"

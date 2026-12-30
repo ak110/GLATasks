@@ -163,6 +163,7 @@
             event.target instanceof Element
                 ? event.target.closest("button:not(:disabled), a[href]")
                 : null;
+        if (item instanceof HTMLButtonElement && item.type === "submit") return;
         if (item && menuEl?.contains(item)) {
             triggerButton()?.focus({ preventScroll: true });
         }

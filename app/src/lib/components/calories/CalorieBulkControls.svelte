@@ -373,7 +373,6 @@
         : ""}
     confirmLabel="削除"
     variant="danger"
-    confirmDisabled={deleteState.kind === "sending"}
     onConfirm={confirmDelete}
     onCancel={() => {
         if (deleteState.kind === "confirm") deleteState = { kind: "idle" };

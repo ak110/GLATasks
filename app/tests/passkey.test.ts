@@ -24,13 +24,33 @@ async function virtualAuthenticator(page: Page) {
   });
   return { cdp, id: result.authenticatorId };
 }
-async function codes(page: Page) {
+async function codes(page: Page, checkRefresh = false) {
   const text = await page
     .getByTestId("recovery-codes")
     .locator("pre")
     .innerText();
   await page.getByTestId("codes-saved").check();
-  await page.getByTestId("codes-continue").click();
+  if (checkRefresh) {
+    const gate = Promise.withResolvers<void>();
+    const list = (url: URL) => isTrpcUrl(url.href, "security.list");
+    await page.route(list, async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    try {
+      const request = page.waitForRequest((r) => list(new URL(r.url())));
+      await page.getByTestId("codes-continue").press("Enter");
+      await request;
+      const add = page.getByTestId("passkey-add");
+      await expect(add).toBeFocused();
+      await expect(add).toHaveAttribute("aria-disabled", "true");
+      await page.keyboard.press("Enter");
+    } finally {
+      gate.resolve();
+      await expect(page.getByTestId("passkey-add")).toBeEnabled();
+      await page.unroute(list);
+    }
+  } else await page.getByTestId("codes-continue").click();
   await expect(page.getByTestId("recovery-codes")).toHaveCount(0);
   return text.split("\n");
 }
@@ -605,9 +625,9 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
     await securityOperation(page, "codes-reissue");
     await expect(page.getByTestId("codes-saved")).not.toBeChecked();
     await expect(page.getByTestId("codes-continue")).toBeDisabled();
-    await codes(page);
+    await codes(page, true);
     await securityOperation(page, "password-disable");
-    const recovery = await codes(page);
+    const recovery = await codes(page, true);
     await expect(page.getByTestId("current-password")).toHaveCount(0);
     const rejected = await context.request.post("/auth/login", {
       form: { user: name, password: "old-password-123" },

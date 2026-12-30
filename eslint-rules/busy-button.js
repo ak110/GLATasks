@@ -15,10 +15,16 @@ export default {
   create(context) {
     return {
       SvelteElement(node) {
-        if (!["Button", "IconButton", "CancelButton"].includes(node.name.name))
+        const name = node.name.name;
+        const prop = name === "ConfirmDialog" ? "confirmDisabled" : "disabled";
+        if (
+          !["Button", "IconButton", "CancelButton", "ConfirmDialog"].includes(
+            name,
+          )
+        )
           return;
         for (const attr of node.startTag.attributes) {
-          if (attr.type !== "SvelteAttribute" || attr.key.name !== "disabled")
+          if (attr.type !== "SvelteAttribute" || attr.key.name !== prop)
             continue;
           const busy = attr.value.some(
             (part) =>

@@ -1,3 +1,4 @@
+import { postOnce } from "./helpers/native-post.ts";
 import { test, expect } from "@playwright/test";
 import {
   addTask,
@@ -158,10 +159,15 @@ test("パスワードの失敗が続くと残り秒数を示し、待った後�
     await page.fill('[name="user_id"]', name);
     await page.fill('[name="password"]', password);
     await page.fill('[name="password_confirm"]', password);
-    await page.click('form button[type="submit"]');
+    await expect(page.getByTestId("passkey-submit")).toBeEnabled();
+    await postOnce(
+      page,
+      page.locator('form button[type="submit"]'),
+      "/auth/regist_user",
+    );
     await expect(page).toHaveURL((url) => url.pathname === "/");
     await page.getByTestId("account-menu-toggle").click();
-    await page.click('button[type="submit"]:has-text("ログアウト")');
+    await postOnce(page, page.getByTestId("account-logout"), "/auth/logout");
     await expect(page).toHaveURL(/\/auth\/login/);
 
     async function attempt(user: string) {
@@ -182,7 +188,11 @@ test("パスワードの失敗が続くと残り秒数を示し、待った後�
 
     await page.fill('[name="user"]', name);
     await page.fill('[name="password"]', password);
-    await page.click('form button[type="submit"]');
+    await postOnce(
+      page,
+      page.locator('form button[type="submit"]'),
+      "/auth/login",
+    );
     const wait = page.getByTestId("login-wait");
     await expect(wait).toHaveText(/あと\d+秒/);
     await expect(page.getByRole("status")).toHaveText(/あと\d+秒/);

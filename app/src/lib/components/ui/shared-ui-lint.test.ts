@@ -198,6 +198,7 @@ describe("glatasks/busy-button", () => {
     "!selectedTargetId || submitting",
     "!!saving",
     "pending",
+    "deletion.pending",
     "draft.sending",
     "mutation.isPending",
     "createState.kind === 'sending'",
@@ -210,6 +211,9 @@ describe("glatasks/busy-button", () => {
     "loadingPeriod",
     "isFetchingNextPage",
   ])("処理中の式 %s を見つける", async (expression) => {
+    expect(
+      await check(`<ConfirmDialog confirmDisabled={${expression}} />`),
+    ).toEqual([expect.stringContaining("busy")]);
     for (const component of ["Button", "IconButton", "CancelButton"]) {
       expect(await check(`<${component} disabled={${expression}} />`)).toEqual([
         expect.stringContaining("busy"),
@@ -217,6 +221,7 @@ describe("glatasks/busy-button", () => {
     }
   });
   it.each([
+    "<ConfirmDialog confirmDisabled={deletion.confirmDisabled} />",
     "<Button disabled={!ready} />",
     "<Button disabled={!input.trim()} />",
     "<Button disabled={!editingAvailable} {busy} />",

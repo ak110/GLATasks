@@ -97,15 +97,24 @@
             : undefined,
     );
     const passkeys = $derived(latestPasskeyList?.items ?? data.passkeys);
+    const lastRequired = $derived(
+        !data.passwordEnabled && passkeys.length === 1,
+    );
     const editingAvailable = $derived(
         passkeys.some((key) => key.id === editingId),
     );
     $effect.pre(() => {
         const items = passkeys;
+        const required = lastRequired;
         const focusedId =
             document.activeElement?.closest<HTMLElement>("[data-passkey-id]")
                 ?.dataset.passkeyId;
-        if (focusedId && !items.some((key) => key.id === focusedId))
+        if (
+            focusedId &&
+            (!items.some((key) => key.id === focusedId) ||
+                (required &&
+                    document.activeElement?.matches("[data-passkey-delete]")))
+        )
             addPasskeyButton?.focus();
         if (
             editingId !== undefined &&
@@ -293,6 +302,7 @@
                 saved: true,
             });
         disabling = false;
+        addPasskeyButton?.focus();
         codes = [];
         return wasDisabling
             ? "パスワードを無効化しました。パスキーでログインしてください。"
@@ -413,14 +423,13 @@
                             <Button
                                 variant="danger"
                                 {busy}
-                                disabled={editingId === key.id ||
-                                    (!data.passwordEnabled &&
-                                        passkeys.length === 1)}
+                                disabled={editingId === key.id || lastRequired}
                                 onclick={() =>
                                     (deleteTarget = {
                                         id: key.id,
                                         name: key.name,
                                     })}
+                                data-passkey-delete
                                 data-testid="passkey-delete"
                             >
                                 削除

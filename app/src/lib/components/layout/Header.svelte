@@ -178,7 +178,7 @@
             >
                 設定
             </a>
-            <form method="post" action="/auth/logout">
+            <form method="post" action="/auth/logout" data-native-post>
                 <button
                     type="submit"
                     role="menuitem"

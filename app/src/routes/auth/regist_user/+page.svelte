@@ -37,7 +37,7 @@
     {#if !registered}
         <div class="border-line my-5 border-t"></div>
         <h2 class="mb-3 {sectionTitleClass}">パスワードで登録</h2>
-        <form method="POST">
+        <form method="POST" data-native-post>
             <div class="mb-4">
                 <label class={fieldLabelClass} for="user_id">
                     ユーザーID
