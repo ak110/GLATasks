@@ -14,7 +14,7 @@ import {
   type SubmitResult,
 } from "./outbox.svelte.ts";
 import { overlayRecords, overlayTasks } from "./overlay.ts";
-import { retarget, type ResolvedId } from "./store.ts";
+import { afterCreation, retarget, type ResolvedId } from "./store.ts";
 import { draftKeys } from "../ui/draft-keys.ts";
 import {
   moveDraft,
@@ -154,7 +154,8 @@ function createWorld() {
             if (operation.seq !== undefined) rows.delete(operation.seq);
             if (!resolved) return;
             resolvedIds.push(resolved);
-            for (const row of rows.values()) rows.set(row.seq, prepare(row));
+            for (const row of rows.values())
+              rows.set(row.seq, afterCreation(row, operation, resolved));
           }),
       },
       locks: {
@@ -987,6 +988,28 @@ describe("有界網羅: 未送信キュー", () => {
                 },
           );
           await vi.advanceTimersByTimeAsync(0);
+          await first.outbox.submit(
+            kind === "task.create"
+              ? update(-1, "変更", "追加")
+              : {
+                  kind: "record.update",
+                  target: -1,
+                  input: {
+                    itemId: 2,
+                    consumedAt: "2026/01/09 12:00",
+                    tzOffsetMinutes: 540,
+                    quantity: 2,
+                  },
+                  base: {
+                    itemId: 2,
+                    temporaryName: null,
+                    quantity: 1,
+                    consumedAt: record.consumedAt,
+                  },
+                  view: { itemName: "米", itemKcal: 200 },
+                },
+          );
+          await vi.advanceTimersByTimeAsync(0);
           writeKept(key(-1), { value: "編集" });
           const send = vi.fn(async () => 100);
           const other = world.openPage(1, { send });
@@ -1015,11 +1038,17 @@ describe("有界網羅: 未送信キュー", () => {
                   },
                   first.outbox.createdRecords,
                 ).rows;
-          expect(shown(loaded)).toMatchObject([{ id: 100, _key: -1 }]);
+          expect(shown(loaded)).toMatchObject([
+            {
+              id: 100,
+              _key: -1,
+              ...(kind === "task.create" ? { title: "変更" } : { quantity: 2 }),
+            },
+          ]);
           refresh.resolve(true);
           await settle();
           expect(shown(true)).toMatchObject([{ id: 100, _key: -1 }]);
-          expect(send).toHaveBeenCalledTimes(1);
+          expect(send).toHaveBeenCalledTimes(2);
           expect(first.outbox.entries).toEqual([]);
           first.stop();
           other.stop();

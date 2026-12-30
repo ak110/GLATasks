@@ -24,6 +24,23 @@ export function retarget<T extends Operation>(
     : operation;
 }
 
+// pyfltr: allow-comment — 同じ一覧から続けて追加した記録も、再読み込み後に先の確定行を自分の追加と取り違えないようにする。
+export function afterCreation(
+  other: StoredOperation,
+  created: Operation,
+  pair: ResolvedId,
+): StoredOperation {
+  if (
+    created.kind === "record.create" &&
+    other.kind === "record.create" &&
+    other.afterId !== undefined &&
+    created.seq !== undefined &&
+    other.seq > created.seq
+  )
+    return { ...other, afterId: Math.max(other.afterId, pair.id) };
+  return retarget(other, pair);
+}
+
 const DB_NAME = "glatasks-outbox";
 const OPERATIONS = "operations";
 const RESOLVED = "resolvedIds";
@@ -139,7 +156,7 @@ export function createIndexedDbStore(): OutboxStore & {
           IDBKeyRange.lowerBound(-(Date.now() - RESOLVED_TTL_MS)),
         );
         for (const other of await list(operations, operation.userId))
-          operations.put(retarget(other, pair));
+          operations.put(afterCreation(other, operation, pair));
       }),
   };
 }

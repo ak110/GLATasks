@@ -1,3 +1,4 @@
+import { afterCreation } from "./store.ts";
 import { describe, expect, it } from "vitest";
 import type { TaskListItem } from "#lib/types.ts";
 import type {
@@ -460,6 +461,30 @@ describe("overlayRecords", () => {
           }
     expect(count).toBe(16);
     console.info("記録: 一覧2 × 応答2 × 先行と後続の成否4 =", count);
+  });
+
+  it("同じ分に続けて追加した記録を再読み込み後も2件表示する", () => {
+    const createRecord = (seq: number) => ({
+      ...operation({
+        kind: "record.create",
+        localId: -seq,
+        afterId: 0,
+        input: {
+          itemId: 2,
+          quantity: 1,
+          consumedAt: "2026/01/09 12:00",
+          tzOffsetMinutes: 540,
+        },
+        view,
+      }),
+      seq,
+    });
+    const next = afterCreation(createRecord(2), createRecord(1), {
+      localId: -1,
+      id: 1,
+    });
+    const shown = overlayRecords([record], [{ operation: next }], window);
+    expect(shown.rows.map((row) => row.id)).toEqual([1, -2]);
   });
 
   it("送信済みの追加と仮ID宛ての変更を実IDの1行に重ねる", () => {

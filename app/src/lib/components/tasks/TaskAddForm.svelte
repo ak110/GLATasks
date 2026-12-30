@@ -149,9 +149,8 @@
     async function handleSubmit(e: Event) {
         e.preventDefault();
         if (!input.text || draft.sending) return;
-        // pyfltr: allow-comment — 本文だけ確定して応答を失っても、ファイルを選び直した後に同じタスクのIDを受け取る。
-        if ((selectedAttachments.length || missingFiles.length) && !requestId)
-            attempt = { bodyKey, id: crypto.randomUUID() };
+        // pyfltr: allow-comment — 別タブで書きかけを戻して送った時も、同じ追加のIDを受け取る。
+        if (!requestId) attempt = { bodyKey, id: crypto.randomUUID() };
         const submission = draft.submission();
         const ok = await submitDraft(submission, () =>
             onSubmit({

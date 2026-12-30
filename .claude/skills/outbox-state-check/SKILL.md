@@ -1,5 +1,5 @@
 ---
-verified-digest: aba6d4e30c37ae5d334f71d607996cae869c00e141865e779d792b12b522e075
+verified-digest: 49496a8373d1fdf76bfd1b77d3022fff14e4f4d5260e98f113d5ecd6dc6b25ff
 name: outbox-state-check
 user-invocable: false
 description: >
@@ -17,6 +17,7 @@ verifies:
   - app/src/lib/client/tasks/task-cache.ts
   - app/src/lib/client/ui/drafts.svelte.ts
   - app/src/lib/client/ui/drafts.svelte.test.ts
+  - app/src/lib/components/tasks/TaskAddForm.svelte
 ---
 
 # 未送信の操作と下書きの有界網羅テスト

@@ -174,10 +174,7 @@ export function createOutbox(dependencies: OutboxDependencies) {
         ...settling,
         ...changedElsewhere.map((operation) => ({
           operation,
-          sentId:
-            "localId" in operation
-              ? resolvedIds.get(operation.localId)
-              : undefined,
+          sentId: resolvedIds.get(targetOf(operation)),
         })),
       ];
       kick();

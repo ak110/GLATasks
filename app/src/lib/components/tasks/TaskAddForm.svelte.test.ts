@@ -177,6 +177,12 @@ describe("タスクの追加欄の書きかけ", () => {
 
     await fireEvent.submit(body().closest("form")!);
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    const id = onSubmit.mock.calls[0][0].requestId;
+    expect(id).toEqual(expect.any(String));
+    expect(JSON.parse(onSubmit.mock.calls[0][0].draft.value).requestId).toBe(
+      id,
+    );
+    expect(onSubmit.mock.calls[1][0].requestId).toBe(id);
     await fireEvent.input(body(), { target: { value: "次のタスク" } });
     save.resolve(true);
     await save.promise;
