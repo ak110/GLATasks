@@ -36,10 +36,11 @@ beforeEach(() => {
 function makeTranslatorPreparation(
   sourceLanguage = "ja",
   targetLanguage = "en",
+  sourceText = "翻訳する",
 ) {
   return {
     kind: "translator" as const,
-    sourceText: "翻訳する",
+    sourceText,
     nativeLanguage: sourceLanguage,
     foreignLanguage: targetLanguage,
     sourceLanguage,
@@ -570,242 +571,6 @@ describe("translate client availability", () => {
     expect(detectorCreate).not.toHaveBeenCalled();
   });
 
-  it("downloadableのTranslator準備は呼び出しスタック内でcreateを開始する", async () => {
-    let resolveTranslator: ((translator: Translator) => void) | undefined;
-    const translator = {
-      sourceLanguage: "ja",
-      targetLanguage: "en",
-      translate: vi.fn(),
-      translateStreaming: vi.fn(),
-      destroy: vi.fn(),
-    };
-    const translatorCreate = vi.fn(
-      () =>
-        new Promise<Translator>((resolve) => {
-          resolveTranslator = resolve;
-        }),
-    );
-    vi.stubGlobal("Translator", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: translatorCreate,
-    });
-
-    const preparation = {
-      kind: "translator" as const,
-      sourceText: "こんにちは",
-      nativeLanguage: "ja",
-      foreignLanguage: "en",
-      sourceLanguage: "ja",
-      targetLanguage: "en",
-      direction: "native-to-foreign" as const,
-      availability: "downloadable" as const,
-      requiresDirectionChoice: true,
-      requiresUserActivation: true,
-    };
-    const pending = prepareEngine({
-      engine: "translator",
-      preparation: [preparation],
-      onProgress: () => undefined,
-    });
-
-    expect(translatorCreate).toHaveBeenCalledTimes(1);
-    resolveTranslator?.(translator);
-    await expect(pending).resolves.toBeUndefined();
-  });
-
-  it("中断済み要求のAbortSignalで共有Translator作成Promiseを失敗させない", async () => {
-    let resolveTranslator: ((translator: Translator) => void) | undefined;
-    const translator = {
-      sourceLanguage: "ja",
-      targetLanguage: "en",
-      translate: vi.fn(),
-      translateStreaming: vi.fn(),
-      destroy: vi.fn(),
-    };
-    const translatorCreate = vi.fn(
-      () =>
-        new Promise<Translator>((resolve) => {
-          resolveTranslator = resolve;
-        }),
-    );
-    vi.stubGlobal("Translator", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: translatorCreate,
-    });
-    const preparation = {
-      kind: "translator" as const,
-      sourceText: "こんにちは",
-      nativeLanguage: "ja",
-      foreignLanguage: "en",
-      sourceLanguage: "ja",
-      targetLanguage: "en",
-      direction: "native-to-foreign" as const,
-      availability: "downloadable" as const,
-      requiresDirectionChoice: true,
-      requiresUserActivation: true,
-    };
-    const firstController = new AbortController();
-    const first = prepareEngine({
-      engine: "translator",
-      preparation: [preparation],
-      onProgress: () => undefined,
-      signal: firstController.signal,
-    });
-    await vi.waitFor(() => expect(translatorCreate).toHaveBeenCalledTimes(1));
-    firstController.abort();
-
-    const second = prepareEngine({
-      engine: "translator",
-      preparation: [preparation],
-      onProgress: () => undefined,
-    });
-    expect(translatorCreate).toHaveBeenCalledTimes(1);
-    resolveTranslator?.(translator);
-
-    await expect(first).rejects.toMatchObject({ name: "AbortError" });
-    await expect(second).resolves.toBeUndefined();
-  });
-
-  it("共有Translator作成を放棄して新しい作成を開始する", async () => {
-    const translator = makeTranslatorInstance();
-    const translatorResolvers: Array<(translator: Translator) => void> = [];
-    const translatorCreate = vi.fn(
-      () =>
-        new Promise<Translator>((resolve) => {
-          translatorResolvers.push(resolve);
-        }),
-    );
-    vi.stubGlobal("Translator", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: translatorCreate,
-    });
-    const preparation = makeTranslatorPreparation();
-    const first = prepareEngine({
-      engine: "translator",
-      preparation: [preparation],
-      onProgress: () => undefined,
-    });
-    await vi.waitFor(() => expect(translatorCreate).toHaveBeenCalledTimes(1));
-    abandonEngineCreations();
-    await expect(first).rejects.toMatchObject({ name: "AbortError" });
-
-    const second = prepareEngine({
-      engine: "translator",
-      preparation: [preparation],
-      onProgress: () => undefined,
-    });
-    await vi.waitFor(() => expect(translatorCreate).toHaveBeenCalledTimes(2));
-    translatorResolvers[1]?.(translator);
-    await expect(second).resolves.toBeUndefined();
-  });
-
-  it("Translator置換作成の放棄時は既存資源を保持する", async () => {
-    const current = makeTranslatorInstance("ja", "en");
-    const replacement = makeTranslatorInstance("en", "fr");
-    let resolveReplacement: ((translator: Translator) => void) | undefined;
-    const translatorCreate = vi
-      .fn()
-      .mockResolvedValueOnce(current)
-      .mockImplementationOnce(
-        () =>
-          new Promise<Translator>((resolve) => {
-            resolveReplacement = resolve;
-          }),
-      );
-    vi.stubGlobal("Translator", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: translatorCreate,
-    });
-    const currentPreparation = makeTranslatorPreparation("ja", "en");
-    const replacementPreparation = makeTranslatorPreparation("en", "fr");
-    await prepareEngine({
-      engine: "translator",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
-
-    const pending = prepareEngine({
-      engine: "translator",
-      preparation: [replacementPreparation],
-      onProgress: () => undefined,
-    });
-    await vi.waitFor(() => expect(translatorCreate).toHaveBeenCalledTimes(2));
-    abandonEngineCreations();
-    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
-    expect(current.destroy).not.toHaveBeenCalled();
-
-    resolveReplacement?.(replacement);
-    await vi.waitFor(() =>
-      expect(replacement.destroy).toHaveBeenCalledTimes(1),
-    );
-    await prepareEngine({
-      engine: "translator",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
-    expect(translatorCreate).toHaveBeenCalledTimes(2);
-    expect(current.destroy).not.toHaveBeenCalled();
-  });
-
-  it("Translator置換作成の通常失敗時は既存資源を保持する", async () => {
-    const current = makeTranslatorInstance("ja", "en");
-    const translatorCreate = vi
-      .fn()
-      .mockResolvedValueOnce(current)
-      .mockRejectedValueOnce(new Error("replacement failed"));
-    vi.stubGlobal("Translator", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: translatorCreate,
-    });
-    const currentPreparation = makeTranslatorPreparation("ja", "en");
-    await prepareEngine({
-      engine: "translator",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
-
-    await expect(
-      prepareEngine({
-        engine: "translator",
-        preparation: [makeTranslatorPreparation("en", "fr")],
-        onProgress: () => undefined,
-      }),
-    ).rejects.toThrow("replacement failed");
-    await prepareEngine({
-      engine: "translator",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
-    expect(translatorCreate).toHaveBeenCalledTimes(2);
-    expect(current.destroy).not.toHaveBeenCalled();
-  });
-
-  it("Translator置換作成の成功時は既存資源を一度だけ破棄する", async () => {
-    const current = makeTranslatorInstance("ja", "en");
-    const replacement = makeTranslatorInstance("en", "fr");
-    const translatorCreate = vi
-      .fn()
-      .mockResolvedValueOnce(current)
-      .mockResolvedValueOnce(replacement);
-    vi.stubGlobal("Translator", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: translatorCreate,
-    });
-    await prepareEngine({
-      engine: "translator",
-      preparation: [makeTranslatorPreparation("ja", "en")],
-      onProgress: () => undefined,
-    });
-    await prepareEngine({
-      engine: "translator",
-      preparation: [makeTranslatorPreparation("en", "fr")],
-      onProgress: () => undefined,
-    });
-
-    expect(current.destroy).toHaveBeenCalledTimes(1);
-    expect(replacement.destroy).not.toHaveBeenCalled();
-  });
-
   it("検出器の自動経路ではTranslator準備後も入力ごとに方向を再判定する", async () => {
     const detector = {
       detect: vi
@@ -959,240 +724,137 @@ describe("translate client availability", () => {
       ),
     ).toEqual(["ja>en", "en>ja"]);
   });
+});
 
-  it("downloadableのPrompt準備は呼び出しスタック内でcreateを開始する", async () => {
-    let resolvePrompt: ((model: LanguageModel) => void) | undefined;
-    const prompt = {
-      clone: vi.fn(),
-      prompt: vi.fn(),
-      promptStreaming: vi.fn(),
-      destroy: vi.fn(),
-    };
-    const promptCreate = vi.fn(
-      () =>
-        new Promise<LanguageModel>((resolve) => {
-          resolvePrompt = resolve;
-        }),
-    );
-    vi.stubGlobal("LanguageModel", {
+describe.each([
+  {
+    name: "Translator API",
+    api: "Translator",
+    makePreparation: makeTranslatorPreparation,
+    makeInstance: makeTranslatorInstance,
+  },
+  {
+    name: "Prompt API",
+    api: "LanguageModel",
+    makePreparation: makePromptPreparation,
+    makeInstance: makePromptInstance,
+  },
+])("$name のモデル準備", ({ api, makePreparation, makeInstance }) => {
+  function setup() {
+    const create = vi.fn(() => Promise.resolve(makeInstance()));
+    vi.stubGlobal(api, {
       availability: vi.fn().mockResolvedValue("downloadable"),
-      create: promptCreate,
+      create,
     });
 
-    const pending = prepareEngine({
-      engine: "prompt",
-      preparation: [
-        {
-          kind: "prompt" as const,
-          nativeLanguage: "ja",
-          foreignLanguage: "en",
-          options: {
-            expectedInputs: [{ type: "text" as const, languages: ["en"] }],
-            expectedOutputs: [
-              { type: "text" as const, languages: ["ja", "en"] },
-            ],
-          },
-          initialPrompt: "翻訳する",
-          availability: "downloadable" as const,
-          requiresUserActivation: true,
-        },
-      ],
-      onProgress: () => undefined,
-    });
+    function prepare(target = makePreparation(), signal?: AbortSignal) {
+      return prepareEngine({
+        engine: target.kind,
+        preparation: [target],
+        onProgress: () => undefined,
+        signal,
+      });
+    }
 
-    expect(promptCreate).toHaveBeenCalledTimes(1);
-    resolvePrompt?.(prompt);
+    return { create, prepare };
+  }
+
+  it("downloadableなら呼び出しスタック内でcreateを開始する", async () => {
+    const { create, prepare } = setup();
+    const model = Promise.withResolvers<Translator | LanguageModel>();
+    create.mockReturnValueOnce(model.promise);
+
+    const pending = prepare(makePreparation("ja", "en", "こんにちは"));
+    expect(create).toHaveBeenCalledTimes(1);
+    model.resolve(makeInstance());
     await expect(pending).resolves.toBeUndefined();
   });
 
-  it("共有Prompt作成を放棄して新しい作成を開始する", async () => {
-    const prompt = makePromptInstance();
-    const promptResolvers: Array<(model: LanguageModel) => void> = [];
-    const promptCreate = vi.fn(
-      () =>
-        new Promise<LanguageModel>((resolve) => {
-          promptResolvers.push(resolve);
-        }),
-    );
-    vi.stubGlobal("LanguageModel", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: promptCreate,
-    });
-    const preparation = makePromptPreparation();
-    const first = prepareEngine({
-      engine: "prompt",
-      preparation: [preparation],
-      onProgress: () => undefined,
-    });
-    await vi.waitFor(() => expect(promptCreate).toHaveBeenCalledTimes(1));
+  it("一方の要求を中断してももう一方は共有の作成結果を使える", async () => {
+    const { create, prepare } = setup();
+    const model = Promise.withResolvers<Translator | LanguageModel>();
+    create.mockReturnValueOnce(model.promise);
+    const target = makePreparation("ja", "en", "こんにちは");
+    const controller = new AbortController();
+    const first = prepare(target, controller.signal);
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    controller.abort();
+
+    const second = prepare(target);
+    expect(create).toHaveBeenCalledTimes(1);
+    model.resolve(makeInstance());
+
+    await expect(first).rejects.toMatchObject({ name: "AbortError" });
+    await expect(second).resolves.toBeUndefined();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("共有の作成を放棄して新しい作成を開始する", async () => {
+    const { create, prepare } = setup();
+    const retry = Promise.withResolvers<Translator | LanguageModel>();
+    create
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockReturnValueOnce(retry.promise);
+    const target = makePreparation();
+    const first = prepare(target);
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     abandonEngineCreations();
     await expect(first).rejects.toMatchObject({ name: "AbortError" });
 
-    const second = prepareEngine({
-      engine: "prompt",
-      preparation: [preparation],
-      onProgress: () => undefined,
-    });
-    await vi.waitFor(() => expect(promptCreate).toHaveBeenCalledTimes(2));
-    promptResolvers[1]?.(prompt);
+    const second = prepare(target);
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    retry.resolve(makeInstance());
     await expect(second).resolves.toBeUndefined();
   });
 
-  it("Prompt置換作成の放棄時は既存資源を保持する", async () => {
-    const current = makePromptInstance();
-    const replacement = makePromptInstance();
-    let resolveReplacement: ((model: LanguageModel) => void) | undefined;
-    const promptCreate = vi
-      .fn()
-      .mockResolvedValueOnce(current)
-      .mockImplementationOnce(
-        () =>
-          new Promise<LanguageModel>((resolve) => {
-            resolveReplacement = resolve;
-          }),
-      );
-    vi.stubGlobal("LanguageModel", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: promptCreate,
-    });
-    const currentPreparation = makePromptPreparation("ja", "en");
-    await prepareEngine({
-      engine: "prompt",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
+  it("切り替えを取りやめると遅れて届いたモデルだけを破棄する", async () => {
+    const { create, prepare } = setup();
+    const current = makeInstance("ja", "en");
+    const replacement = makeInstance("en", "fr");
+    const delayed = Promise.withResolvers<Translator | LanguageModel>();
+    create.mockResolvedValueOnce(current).mockReturnValueOnce(delayed.promise);
+    const target = makePreparation();
+    await prepare(target);
 
-    const pending = prepareEngine({
-      engine: "prompt",
-      preparation: [makePromptPreparation("en", "fr")],
-      onProgress: () => undefined,
-    });
-    await vi.waitFor(() => expect(promptCreate).toHaveBeenCalledTimes(2));
+    const pending = prepare(makePreparation("en", "fr"));
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
     abandonEngineCreations();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     expect(current.destroy).not.toHaveBeenCalled();
 
-    resolveReplacement?.(replacement);
+    delayed.resolve(replacement);
     await vi.waitFor(() =>
       expect(replacement.destroy).toHaveBeenCalledTimes(1),
     );
-    await prepareEngine({
-      engine: "prompt",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
-    expect(promptCreate).toHaveBeenCalledTimes(2);
+    await prepare(target);
+    expect(create).toHaveBeenCalledTimes(2);
     expect(current.destroy).not.toHaveBeenCalled();
   });
 
-  it("Prompt置換作成の通常失敗時は既存資源を保持する", async () => {
-    const current = makePromptInstance();
-    const promptCreate = vi
-      .fn()
-      .mockResolvedValueOnce(current)
-      .mockRejectedValueOnce(new Error("replacement failed"));
-    vi.stubGlobal("LanguageModel", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: promptCreate,
-    });
-    const currentPreparation = makePromptPreparation("ja", "en");
-    await prepareEngine({
-      engine: "prompt",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
+  it("切り替えに失敗するとエラーを返し、元のモデルを保持する", async () => {
+    const { create, prepare } = setup();
+    const current = makeInstance();
+    const error = new Error("replacement failed");
+    create.mockResolvedValueOnce(current).mockRejectedValueOnce(error);
+    const target = makePreparation();
+    await prepare(target);
 
-    await expect(
-      prepareEngine({
-        engine: "prompt",
-        preparation: [makePromptPreparation("en", "fr")],
-        onProgress: () => undefined,
-      }),
-    ).rejects.toThrow("replacement failed");
-    await prepareEngine({
-      engine: "prompt",
-      preparation: [currentPreparation],
-      onProgress: () => undefined,
-    });
-    expect(promptCreate).toHaveBeenCalledTimes(2);
+    await expect(prepare(makePreparation("en", "fr"))).rejects.toBe(error);
+    await prepare(target);
+    expect(create).toHaveBeenCalledTimes(2);
     expect(current.destroy).not.toHaveBeenCalled();
   });
 
-  it("Prompt置換作成の成功時は既存資源を一度だけ破棄する", async () => {
-    const current = makePromptInstance();
-    const replacement = makePromptInstance();
-    const promptCreate = vi
-      .fn()
-      .mockResolvedValueOnce(current)
-      .mockResolvedValueOnce(replacement);
-    vi.stubGlobal("LanguageModel", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: promptCreate,
-    });
-    await prepareEngine({
-      engine: "prompt",
-      preparation: [makePromptPreparation("ja", "en")],
-      onProgress: () => undefined,
-    });
-    await prepareEngine({
-      engine: "prompt",
-      preparation: [makePromptPreparation("en", "fr")],
-      onProgress: () => undefined,
-    });
+  it("切り替えに成功すると元のモデルだけを一度破棄する", async () => {
+    const { create, prepare } = setup();
+    const current = makeInstance("ja", "en");
+    const replacement = makeInstance("en", "fr");
+    create.mockResolvedValueOnce(current).mockResolvedValueOnce(replacement);
+    await prepare();
+    await prepare(makePreparation("en", "fr"));
 
+    expect(create).toHaveBeenCalledTimes(2);
     expect(current.destroy).toHaveBeenCalledTimes(1);
     expect(replacement.destroy).not.toHaveBeenCalled();
-  });
-
-  it("中断済み要求のAbortSignalで共有Prompt作成Promiseを失敗させない", async () => {
-    let resolvePrompt: ((model: LanguageModel) => void) | undefined;
-    const prompt = {
-      clone: vi.fn(),
-      prompt: vi.fn(),
-      promptStreaming: vi.fn(),
-      destroy: vi.fn(),
-    } as LanguageModel;
-    const promptCreate = vi.fn(
-      () =>
-        new Promise<LanguageModel>((resolve) => {
-          resolvePrompt = resolve;
-        }),
-    );
-    vi.stubGlobal("LanguageModel", {
-      availability: vi.fn().mockResolvedValue("downloadable"),
-      create: promptCreate,
-    });
-    const preparation = {
-      kind: "prompt" as const,
-      nativeLanguage: "ja",
-      foreignLanguage: "en",
-      options: {
-        expectedInputs: [{ type: "text" as const, languages: ["en"] }],
-        expectedOutputs: [{ type: "text" as const, languages: ["ja", "en"] }],
-      },
-      initialPrompt: "翻訳する",
-      availability: "downloadable" as const,
-      requiresUserActivation: true,
-    };
-    const firstController = new AbortController();
-    const first = prepareEngine({
-      engine: "prompt",
-      preparation: [preparation],
-      onProgress: () => undefined,
-      signal: firstController.signal,
-    });
-    await vi.waitFor(() => expect(promptCreate).toHaveBeenCalledTimes(1));
-    firstController.abort();
-
-    const second = prepareEngine({
-      engine: "prompt",
-      preparation: [preparation],
-      onProgress: () => undefined,
-    });
-    expect(promptCreate).toHaveBeenCalledTimes(1);
-    resolvePrompt?.(prompt);
-
-    await expect(first).rejects.toMatchObject({ name: "AbortError" });
-    await expect(second).resolves.toBeUndefined();
   });
 });
