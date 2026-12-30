@@ -21,6 +21,7 @@
 
     let { form }: Props = $props();
 
+    let registered = $state(false);
     let loginQuery = $derived.by(() => {
         const returnTo = page.url.searchParams.get("returnTo");
         return returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
@@ -32,61 +33,72 @@
 </svelte:head>
 
 <CardPage title="GLATasksに登録" error={form?.error}>
-    <PasskeyAuth mode="register" />
-    <div class="border-line my-5 border-t"></div>
-    <h2 class="mb-3 {sectionTitleClass}">パスワードで登録</h2>
-    <form method="POST">
-        <div class="mb-4">
-            <label class={fieldLabelClass} for="user_id"> ユーザーID </label>
-            <input
-                id="user_id"
-                name="user_id"
-                type="text"
-                required
-                defaultValue={form?.user ?? ""}
-                autocomplete="username"
-                class="w-full {inputClass}"
-            />
-        </div>
-        <div class="mb-4">
-            <label class={fieldLabelClass} for="password"> パスワード </label>
-            <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                minlength={MIN_PASSWORD_LENGTH}
-                aria-describedby="password-hint"
-                autocomplete="new-password"
-                class="w-full {inputClass}"
-            />
-            <p id="password-hint" class="mt-1 {hintTextClass}">
-                {MIN_PASSWORD_LENGTH}文字以上で入力してください。
-            </p>
-        </div>
-        <div class="mb-6">
-            <label class={fieldLabelClass} for="password_confirm">
-                パスワード（確認）
-            </label>
-            <input
-                id="password_confirm"
-                name="password_confirm"
-                type="password"
-                required
-                autocomplete="new-password"
-                class="w-full {inputClass}"
-            />
-        </div>
-        <Button type="submit" variant="primary" size="lg" class="w-full">
-            登録
-        </Button>
-    </form>
+    <PasskeyAuth mode="register" onRegistered={() => (registered = true)} />
+    {#if !registered}
+        <div class="border-line my-5 border-t"></div>
+        <h2 class="mb-3 {sectionTitleClass}">パスワードで登録</h2>
+        <form method="POST">
+            <div class="mb-4">
+                <label class={fieldLabelClass} for="user_id">
+                    ユーザーID
+                </label>
+                <input
+                    id="user_id"
+                    name="user_id"
+                    type="text"
+                    required
+                    defaultValue={form?.user ?? ""}
+                    autocomplete="username"
+                    class="w-full {inputClass}"
+                />
+            </div>
+            <div class="mb-4">
+                <label class={fieldLabelClass} for="password">
+                    パスワード
+                </label>
+                <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    required
+                    minlength={MIN_PASSWORD_LENGTH}
+                    aria-describedby="password-hint"
+                    autocomplete="new-password"
+                    class="w-full {inputClass}"
+                />
+                <p id="password-hint" class="mt-1 {hintTextClass}">
+                    {MIN_PASSWORD_LENGTH}文字以上で入力してください。
+                </p>
+            </div>
+            <div class="mb-6">
+                <label class={fieldLabelClass} for="password_confirm">
+                    パスワード（確認）
+                </label>
+                <input
+                    id="password_confirm"
+                    name="password_confirm"
+                    type="password"
+                    required
+                    autocomplete="new-password"
+                    class="w-full {inputClass}"
+                />
+            </div>
+            <Button type="submit" variant="primary" size="lg" class="w-full">
+                登録
+            </Button>
+        </form>
+    {/if}
     {#snippet footer()}
-        <p class={leadTextClass}>
-            アカウントをお持ちの方は
-            <a href="{resolve('/auth/login')}{loginQuery}" class={linkClass}>
-                ログイン
-            </a>
-        </p>
+        {#if !registered}
+            <p class={leadTextClass}>
+                アカウントをお持ちの方は
+                <a
+                    href="{resolve('/auth/login')}{loginQuery}"
+                    class={linkClass}
+                >
+                    ログイン
+                </a>
+            </p>
+        {/if}
     {/snippet}
 </CardPage>

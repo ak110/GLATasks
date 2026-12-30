@@ -24,7 +24,11 @@
     import BusyIndicator from "#lib/components/ui/BusyIndicator.svelte";
     import RecoveryCodes from "./RecoveryCodes.svelte";
 
-    let { mode }: { mode: "login" | "register" | "recover" } = $props();
+    let {
+        mode,
+        onRegistered,
+    }: { mode: "login" | "register" | "recover"; onRegistered?: () => void } =
+        $props();
     let userId = $state("");
     let code = $state("");
     let error = $state("");
@@ -89,7 +93,10 @@
                 name: defaultPasskeyName(navigator.userAgent),
             });
             signalRemovedPasskeys(result.removed);
-            if ("codes" in result && result.codes) codes = result.codes;
+            if ("codes" in result && result.codes) {
+                codes = result.codes;
+                onRegistered?.();
+            }
         } catch (e) {
             error = passkeyError(e);
         } finally {
@@ -115,7 +122,14 @@
             新しいタブで認証する
         </a>
     {:else if codes.length}
-        <RecoveryCodes {codes} onSaved={finish} />
+        <div
+            tabindex="-1"
+            {@attach (panel) => {
+                panel.focus();
+            }}
+        >
+            <RecoveryCodes {codes} onSaved={finish} />
+        </div>
     {:else}
         {#if mode !== "login"}
             <h2 class={sectionTitleClass}>

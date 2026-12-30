@@ -464,6 +464,10 @@
                 </div>
                 <form
                     class="grid w-full gap-3 lg:grid-cols-2"
+                    oninput={() => {
+                        passwordError = "";
+                        passwordErrorField = undefined;
+                    }}
                     onsubmit={(e) => {
                         e.preventDefault();
                         void submitPassword();

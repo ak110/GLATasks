@@ -284,6 +284,7 @@ test("パスキー: パスワードアカウントの初回追加は認証getな
     );
     await page.getByTestId("new-password").fill("");
     await page.getByTestId("new-password-confirm").fill("");
+    await expect(page.getByTestId("new-password-error")).toHaveCount(0);
     await expect(page.getByTestId("new-key-name")).toHaveCount(0);
     const add = page.getByTestId("passkey-add");
     const begin = Promise.withResolvers<void>();
@@ -498,6 +499,11 @@ test("パスキー: 登録・ログイン・管理・パスワード無効化と
     await page.getByTestId("passkey-user").fill(name);
     await page.getByTestId("passkey-submit").click();
     await expect(page.getByTestId("recovery-codes")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "パスワードで登録" }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("codes-saved")).toBeFocused();
     await whenReady(page, () => codes(page));
     await expect(page).toHaveURL(/\/account\/security/);
     await expect(page.getByTestId("passkey-row")).toHaveCount(1);
