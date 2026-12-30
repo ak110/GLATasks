@@ -406,11 +406,15 @@ describeDb("パスキーの認証と復旧の不変条件", () => {
   it("別アカウントの資格情報・user handle・origin・RP IDを拒否する", async () => {
     const a = await registered();
     const b = await registered();
-    for (const response of [
-      a.key.authenticate("wrong-challenge", a.options.user.id),
-      a.key.authenticate("unused", b.options.user.id),
+    for (const [challenge, handle] of [
+      ["wrong-challenge", a.options.user.id],
+      [undefined, b.options.user.id],
     ]) {
       const begin = await beginAuthentication(a.user.id);
+      const response = a.key.authenticate(
+        challenge ?? begin.options.challenge,
+        handle,
+      );
       a.jar.values.set("__Host-gla-reauth", begin.id);
       await expect(
         manageSecurity(a.user.id, a.jar.cookies, {
