@@ -278,11 +278,19 @@ test.describe("calories", () => {
     }
     saving.resolve();
     await expect(
-      page.getByTestId("calorie-item-row").filter({ hasText: names[0] }),
-    ).toContainText("200");
+      page
+        .getByTestId("calorie-item-row")
+        .filter({ hasText: names[0] })
+        .getByRole("cell")
+        .nth(1),
+    ).toHaveText("200");
     await expect(
-      page.getByTestId("calorie-item-row").filter({ hasText: names[1] }),
-    ).toContainText("201");
+      page
+        .getByTestId("calorie-item-row")
+        .filter({ hasText: names[1] })
+        .getByRole("cell")
+        .nth(1),
+    ).toHaveText("201");
 
     const recordRow = page
       .getByTestId("calorie-record-row")
@@ -380,7 +388,7 @@ test.describe("calories", () => {
           waitForSuccessfulMutationResponse(page, procedure),
           field.press("Enter"),
         ]);
-        await expect(row).toContainText("124");
+        await expect(row.getByRole("cell").nth(1)).toHaveText("124");
       }
       await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId("toast-error")).toHaveCount(0);
@@ -537,16 +545,24 @@ test.describe("calories", () => {
     await expect(page.getByTestId("busy-indicator")).toHaveCount(0);
 
     await openCalories(page);
-    await expect(itemRow).toContainText("400");
-    await expect(autoRows.filter({ hasText: itemA })).toContainText("3");
-    await expect(autoRows.filter({ hasText: itemB })).toContainText("4");
+    await expect(itemRow.getByRole("cell").nth(1)).toHaveText("400");
+    await expect(
+      autoRows.filter({ hasText: itemA }).getByRole("cell").nth(2),
+    ).toHaveText("3");
+    await expect(
+      autoRows.filter({ hasText: itemB }).getByRole("cell").nth(2),
+    ).toHaveText("4");
     for (const [item, quantity] of [
       [itemA, "5"],
       [itemB, "6"],
     ])
       await expect(
-        page.getByTestId("calorie-record-row").filter({ hasText: item }),
-      ).toContainText(quantity);
+        page
+          .getByTestId("calorie-record-row")
+          .filter({ hasText: item })
+          .getByRole("cell")
+          .nth(2),
+      ).toHaveText(quantity);
   });
 
   test("応答を受け取れなかった記録の追加と変更を自動で送り直し、記録を重複・後戻りさせない", async ({
@@ -616,7 +632,7 @@ test.describe("calories", () => {
 
     await openCalories(page);
     await expect(rows).toHaveCount(1);
-    await expect(rows).toContainText("3");
+    await expect(rows.getByRole("cell").nth(2)).toHaveText("3");
     expect(created).toBe(2);
   });
 
@@ -937,7 +953,7 @@ test.describe("calories", () => {
       const recordRow = page
         .getByTestId("calorie-record-row")
         .filter({ hasText: itemName });
-      await expect(recordRow).toContainText("240");
+      await expect(recordRow.getByRole("cell").nth(3)).toHaveText("240");
 
       await openRecordMenu(recordRow);
       await recordRow.getByRole("menuitem", { name: "編集" }).click();
@@ -967,7 +983,7 @@ test.describe("calories", () => {
       await recordDialog.getByLabel("数量").fill("9");
       await recordDialog.getByRole("button", { name: "閉じる" }).click();
       await expect(recordDialog).toHaveCount(0);
-      await expect(recordRow).toContainText("240");
+      await expect(recordRow.getByRole("cell").nth(3)).toHaveText("240");
       await openRecordMenu(recordRow);
       await recordRow.getByRole("menuitem", { name: "編集" }).click();
       await expect(recordDialog.getByLabel("数量")).toHaveValue("2");
@@ -982,7 +998,7 @@ test.describe("calories", () => {
         .click();
       await updateRecordResponse;
       await expect(recordDialog).toHaveCount(0);
-      await expect(recordRow).toContainText("360");
+      await expect(recordRow.getByRole("cell").nth(3)).toHaveText("360");
 
       const itemRow = page
         .getByTestId("calorie-item-row")
@@ -1497,7 +1513,7 @@ test.describe("calories", () => {
       .getByRole("button", { name: "保存", exact: true })
       .press("Enter");
     await updated;
-    await expect(row).toContainText("900");
+    await expect(row.getByRole("cell").nth(3)).toHaveText("900");
 
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "記録をエクスポート" }).click();
