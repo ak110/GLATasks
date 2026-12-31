@@ -414,13 +414,7 @@ for (const title of ["タイトルあり", ""]) {
     await setupTestLists(browser, [keyword]);
     try {
       await page.setViewportSize({ width: 1600, height: 900 });
-      await Promise.all([
-        page.goto("/"),
-        page.waitForResponse((response) =>
-          response.url().includes("/api/trpc"),
-        ),
-      ]);
-      await selectList(page, keyword);
+      await openList(page, keyword);
       const errors = await page.evaluateHandle(() => {
         const messages: string[] = [];
         window.addEventListener("error", (event) => {
