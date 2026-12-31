@@ -72,7 +72,7 @@
 </script>
 
 <header
-    class="{UI_LAYERS.header} border-line bg-surface text-body flex min-h-12 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b px-1.5 py-1.5 sm:gap-x-2 sm:px-4"
+    class="{UI_LAYERS.header} border-line bg-surface text-body flex min-h-12 shrink-0 flex-wrap items-center gap-x-0.5 gap-y-1 border-b px-1.5 py-1.5 sm:gap-x-1 sm:px-4 md:gap-x-2"
 >
     {#each navigationItems as item (item.key)}
         {#if item.key !== "tasks"}

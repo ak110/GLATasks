@@ -72,7 +72,7 @@
         <div class="flex flex-col gap-1">
             <span class="text-hint text-sm"> 候補: </span>
             <div
-                class="max-h-32 overflow-y-auto"
+                class="-m-1 max-h-34 overflow-y-auto p-1"
                 data-testid="tag-editor-candidates-list"
             >
                 <div class="flex flex-wrap items-center gap-1">

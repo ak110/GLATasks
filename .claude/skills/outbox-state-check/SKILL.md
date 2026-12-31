@@ -1,5 +1,5 @@
 ---
-verified-digest: 59f88fd82fc5e979bb9c3b91f5e31db5e10394de8bfdea22e3d0f4a1592790d1
+verified-digest: 2cfc7f76244f12569e698fb7a4f2a0c224d4869f319ee534a3daf07ee257545d
 name: outbox-state-check
 user-invocable: false
 description: >

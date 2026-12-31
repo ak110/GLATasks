@@ -85,6 +85,19 @@ test.describe("calories achievement", () => {
         .poll(() => dayList.evaluate((element) => element.scrollLeft))
         .toBeGreaterThan(0);
       await expect(days.nth(27)).toBeInViewport();
+
+      const scrollHint = order.getByText("（横にスクロール）");
+      for (const width of [540, 580, 639, 640, 768]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect
+          .poll(async () => [
+            await scrollHint.isVisible(),
+            await dayList.evaluate(
+              (element) => element.scrollWidth > element.clientWidth,
+            ),
+          ])
+          .toEqual(width === 540 ? [true, true] : [false, false]);
+      }
     } finally {
       await context.close();
     }

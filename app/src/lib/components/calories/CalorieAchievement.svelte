@@ -48,7 +48,7 @@
 
 <section
     aria-labelledby="calorie-achievement-title"
-    class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 {achieved
+    class="@container mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 {achieved
         ? 'rounded-block border-success/40 bg-success-quiet text-body border p-4'
         : cardClass}"
     data-testid="calorie-achievement"
@@ -79,7 +79,9 @@
             class="text-sub mb-1 text-right text-sm"
             data-testid="calorie-achievement-order"
         >
-            昨日 → 28日前<span class="sm:hidden">（横にスクロール）</span>
+            昨日 → 28日前<span class="@min-[31.125rem]:hidden">
+                （横にスクロール）
+            </span>
         </p>
         <ol
             class="flex max-w-full gap-1.5 overflow-x-auto"

@@ -767,7 +767,7 @@
         bind:this={mainEl}
         tabindex="-1"
         data-retry-focus
-        class="flex-1 flex-col overflow-y-auto sm:flex {isSearching
+        class="flex-1 scroll-py-3 flex-col overflow-y-auto sm:flex {isSearching
             ? 'bg-surface'
             : 'bg-page'}"
         class:flex={shownView === "tasks"}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { revealFocusOnTab } from "#lib/actions/keep-focus-visible.ts";
     import type { Snippet } from "svelte";
 
     interface Props {
@@ -14,7 +15,8 @@
     この場合はsr-onlyのような要素がスクロール領域の外側へ出て、文書ルートの高さを増やす。
 -->
 <div
-    class="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
+    {@attach revealFocusOnTab}
+    class="relative flex min-h-0 flex-1 scroll-py-3 flex-col overflow-y-auto"
     data-testid="page-scroll-area"
 >
     {@render children()}

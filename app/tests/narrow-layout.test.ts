@@ -15,6 +15,7 @@ import {
   requireBoundingBox,
   uniqueTestName,
 } from "./helpers/common";
+import { expectTabStopsVisible } from "./helpers/focus-visibility";
 import {
   getRootOverflow,
   openPage,
@@ -267,6 +268,46 @@ test.describe("狭い画面の共通ヘッダー", () => {
       await expectHeaderActionsReachable(page, "tasks");
     }
   });
+});
+
+test.describe("配置が切り替わる幅の前後", () => {
+  test("ナビの名前が出る640pxでも、タスクのほかの画面ではヘッダーが1行に収まる", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 640, height: 800 });
+    for (const name of PAGE_NAMES) {
+      if (name === "tasks") continue;
+      await openPage(page, name);
+      const [navigation, account] = await Promise.all(
+        [`header-nav-${name}`, "account-menu-toggle"].map((id) =>
+          requireBoundingBox(page.getByTestId(id)),
+        ),
+      );
+      expect
+        .soft(
+          Math.abs(
+            navigation.y +
+              navigation.height / 2 -
+              account.y -
+              account.height / 2,
+          ),
+          name,
+        )
+        .toBeLessThan(2);
+    }
+  });
+
+  for (const name of ["translate", "calories"] as const) {
+    test(`${name}で、TabとShift+Tabで移った部品が輪まで見える`, async ({
+      page,
+    }) => {
+      await openPage(page, name);
+      for (const width of [390, 639, 640, 768, 896]) {
+        await page.setViewportSize({ width, height: 600 });
+        await expectTabStopsVisible(page, `${name} ${width}px`);
+      }
+    });
+  }
 });
 
 test.describe("狭い画面の長い名前", () => {

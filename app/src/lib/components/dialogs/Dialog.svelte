@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+    import { revealFocusOnTab } from "#lib/actions/keep-focus-visible.ts";
     import Icon from "#lib/components/ui/Icon.svelte";
     import { UI_LAYERS, sectionTitleClass } from "#lib/components/ui/styles.ts";
     import { provideDialogClose } from "./dialog-context.ts";
@@ -222,8 +223,9 @@
         {:else}
             <div
                 data-dialog-body
+                {@attach revealFocusOnTab}
                 class={[
-                    "min-h-0 overflow-y-auto px-6 pb-6",
+                    "min-h-0 scroll-py-3 overflow-y-auto px-6 pb-6",
                     title ? "pt-1" : "pt-6",
                 ]}
             >
