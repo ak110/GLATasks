@@ -85,6 +85,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.BASE_URL ?? "https://localhost:38180",
     ignoreHTTPSErrors: true,
+    // pyfltr: allow-comment — 既定は上限なしのため、test.setTimeoutで試験を延ばすと、見つからない部品の操作も延ばした上限まで止まる。
+    actionTimeout: 30_000,
     trace: "retain-on-failure",
     video: "retain-on-failure",
     screenshot: "only-on-failure",
