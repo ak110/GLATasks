@@ -8,31 +8,34 @@ const storageState = path.resolve(
 );
 
 const shard = process.env.E2E_SHARD || undefined;
-const shards = ["1/3", "2/3", "3/3"];
+const shards = ["1/4", "2/4", "3/4", "4/4"];
 if (shard !== undefined && !shards.includes(shard)) {
   throw new Error(
     `不明な E2E_SHARD: ${JSON.stringify(shard)}。${shards.join("、")}のいずれかを指定してください。未指定の場合は全件を実行します。`,
   );
 }
 
-// pyfltr: allow-comment — 所要の長いファイルだけを1番目と2番目に置く。ここにないファイルは、新しく足したものも含めて3番目で動く。
-const longFileShards: Record<string, "1/3" | "2/3"> = {
-  auth: "1/3",
-  calories: "1/3",
-  drafts: "1/3",
-  offline: "1/3",
-  passkey: "1/3",
-  share: "1/3",
-  translate: "1/3",
-  "list-sync-recovery": "2/3",
-  "narrow-layout": "2/3",
-  "notification-dialog": "2/3",
-  "offline-edit": "2/3",
-  "page-scroll": "2/3",
-  "query-error-notifications": "2/3",
-  search: "2/3",
-  "task-scroll": "2/3",
-  timers: "2/3",
+// pyfltr: allow-comment — 所要の長いファイルだけを1番目から3番目に置く。ここにないファイルは、新しく足したものも含めて4番目で動く。
+const longFileShards: Record<string, "1/4" | "2/4" | "3/4"> = {
+  calories: "1/4",
+  drafts: "1/4",
+  lists: "1/4",
+  search: "1/4",
+  share: "1/4",
+  "list-sync-recovery": "2/4",
+  passkey: "2/4",
+  "task-optimistic": "2/4",
+  "task-scroll": "2/4",
+  timers: "2/4",
+  translate: "2/4",
+  attachment: "3/4",
+  auth: "3/4",
+  "narrow-layout": "3/4",
+  "notification-dialog": "3/4",
+  offline: "3/4",
+  "offline-edit": "3/4",
+  "page-scroll": "3/4",
+  "query-error-notifications": "3/4",
 };
 
 function filePattern(names: string[]): string {
@@ -43,7 +46,7 @@ const longFiles = Object.keys(longFileShards);
 const shardIgnore =
   shard === undefined
     ? []
-    : shard === "3/3"
+    : shard === "4/4"
       ? [new RegExp(filePattern(longFiles))]
       : [
           new RegExp(
