@@ -493,7 +493,7 @@
     {/if}
 {/snippet}
 
-<!-- pyfltr: allow-comment(判断の理由) — 利用者の決定: 題名と1日目標は、幅が足りれば1行に置く（20261230-230157-602.md） -->
+<!-- pyfltr: allow-comment(判断の理由) — 利用者の指定: 題名と1日目標は、幅が足りれば1行に置く（20261230-230157-602.md） -->
 <PageBody title="カロリー" actions={goalForm}>
     {@render queryStatus(
         "カロリー集計",
@@ -516,7 +516,7 @@
         />
         <CalorieAchievement achievement={summaryQuery.data.achievement} />
     {/if}
-    <!-- pyfltr: allow-comment(判断の理由) — 利用者の決定: 記録と品目は、1024pxより狭い幅でも横に並べる（20261230-230157-602.md） -->
+    <!-- pyfltr: allow-comment(判断の理由) — 利用者の指定: 記録と品目は、1024pxより狭い幅でも横に並べる（20261230-230157-602.md） -->
     <div class="mt-5 grid gap-5 md:grid-cols-[1.4fr_1fr]">
         <div
             bind:this={recordsArea}
