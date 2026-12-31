@@ -27,7 +27,7 @@
 
 {#if attachments && attachments.length > 0}
     <ul
-        class="mb-2 flex max-h-48 flex-col gap-1 overflow-y-auto"
+        class="-mx-1 -mt-1 mb-1 flex max-h-50 scroll-py-1 flex-col gap-1 overflow-y-auto p-1"
         data-testid="selected-attachments"
     >
         {#each attachments as file, i (i)}

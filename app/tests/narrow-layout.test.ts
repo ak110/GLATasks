@@ -308,6 +308,51 @@ test.describe("配置が切り替わる幅の前後", () => {
       }
     });
   }
+
+  test("タグと添付が一覧の中でスクロールする件数でも、TabとShift+Tabで移った操作が輪まで見える", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const listName = uniqueTestName("一覧の輪");
+    await openPage(page, "tasks");
+    try {
+      await createListFromPage(page, listName);
+      const form = page.getByTestId("task-add-form");
+      await form.locator("textarea").click();
+      const tagInput = form.getByTestId("tag-editor-input");
+      for (let index = 0; index < 20; index++) {
+        await tagInput.fill(`タグの名前${index}`);
+        await tagInput.press("Enter");
+      }
+      const row = await addTask(page, "タグの多いタスク");
+      await form.locator("textarea").fill("添付の多いタスク");
+      await form.locator('input[type="file"]').setInputFiles(
+        Array.from({ length: 6 }, (_, index) => ({
+          name: `添付${index}.txt`,
+          mimeType: "text/plain",
+          buffer: Buffer.from("本文"),
+        })),
+      );
+      await expect(form.getByTestId("tag-editor-candidate")).toHaveCount(20);
+      for (const width of [390, 640, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await form.locator("textarea").focus();
+        await expectTabStopsVisible(page, `追加欄 ${width}px`);
+      }
+      await row.getByTestId("task-edit-btn").click();
+      await expect(
+        page.getByRole("dialog").getByTestId("tag-editor-current"),
+      ).toHaveCount(20);
+      for (const width of [390, 640, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expectTabStopsVisible(page, `編集 ${width}px`);
+      }
+      await page.keyboard.press("Escape");
+    } finally {
+      await cleanupTestList(browser, listName);
+    }
+  });
 });
 
 test.describe("狭い画面の長い名前", () => {

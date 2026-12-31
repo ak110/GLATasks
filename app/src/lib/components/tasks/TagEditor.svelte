@@ -46,7 +46,7 @@
 <div class="flex flex-col gap-1.5" data-testid="tag-editor">
     {#if tags.length > 0}
         <div
-            class="flex max-h-32 flex-wrap gap-1 overflow-y-auto"
+            class="-m-1 flex max-h-34 scroll-py-1 flex-wrap gap-1 overflow-y-auto p-1"
             data-testid="tag-editor-current-list"
         >
             {#each tags as tag (tag.name)}
@@ -72,7 +72,7 @@
         <div class="flex flex-col gap-1">
             <span class="text-hint text-sm"> 候補: </span>
             <div
-                class="-m-1 max-h-34 overflow-y-auto p-1"
+                class="-m-1 max-h-34 scroll-py-1 overflow-y-auto p-1"
                 data-testid="tag-editor-candidates-list"
             >
                 <div class="flex flex-wrap items-center gap-1">
