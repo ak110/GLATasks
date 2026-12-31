@@ -286,7 +286,7 @@
                 内容のみ
             </button>
         </ActionMenu>
-        {#if notesClamped || notesExpanded}
+        {#if task.notes && (notesClamped || notesExpanded)}
             <NotesExpandButton
                 expanded={notesExpanded}
                 onclick={() => (notesExpanded = !notesExpanded)}

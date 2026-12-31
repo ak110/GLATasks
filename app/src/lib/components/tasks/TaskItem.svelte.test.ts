@@ -207,6 +207,29 @@ describe("TaskItem", () => {
     expect(realOnDragStart).toHaveBeenCalledOnce();
   });
 
+  it("長いメモが空に変わると、展開のボタンも消える", async () => {
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockReturnValue(100);
+    try {
+      const props = {
+        task: makeTask({ notes: "長いメモ" }),
+        onToggle: vi.fn(),
+        onEdit: vi.fn(),
+      };
+      const { rerender } = render(TaskItem, { props });
+      expect(
+        await screen.findByRole("button", { name: "notesを展開" }),
+      ).toBeInTheDocument();
+      await rerender({ ...props, task: makeTask({ notes: "" }) });
+      expect(
+        screen.queryByRole("button", { name: "notesを展開" }),
+      ).not.toBeInTheDocument();
+    } finally {
+      scrollHeight.mockRestore();
+    }
+  });
+
   it("title と notes が両方空のとき（空のタスク）が表示される", () => {
     render(TaskItem, {
       props: {

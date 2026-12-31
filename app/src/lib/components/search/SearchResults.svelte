@@ -148,7 +148,7 @@
                         {/if}
                     {/if}
                 </div>
-                {#if clampedNotes.has(task.id) || expandedNotes.has(task.id)}
+                {#if task.notes && (clampedNotes.has(task.id) || expandedNotes.has(task.id))}
                     <NotesExpandButton
                         expanded={expandedNotes.has(task.id)}
                         onclick={() => toggleExpand(task.id)}
