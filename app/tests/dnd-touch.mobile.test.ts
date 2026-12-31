@@ -4,6 +4,7 @@ import {
   addTask,
   cleanupTestLists,
   setupTestLists,
+  openList,
 } from "./helpers/common";
 import { test, expect, type Page, type Request } from "@playwright/test";
 
@@ -63,15 +64,7 @@ test.describe("dnd task reorder (mobile viewport)", () => {
   test("タッチ操作のD&Dはリスト内の並び替えだけを行い、リスト一覧へ切り替えない", async ({
     page,
   }) => {
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((res) => res.url().includes("/api/trpc")),
-    ]);
-    await page
-      .getByTestId("list-select-btn")
-      .filter({ hasText: sourceListName })
-      .click();
-    await page.getByTestId("task-add-form").waitFor({ timeout: 15000 });
+    await openList(page, sourceListName);
 
     const firstTitle = `タッチ並び替えA_${uniqueTestName("e2e")}`;
     const secondTitle = `タッチ並び替えB_${uniqueTestName("e2e")}`;
@@ -144,15 +137,7 @@ test.describe("dnd task reorder (mobile viewport)", () => {
   test("表示範囲を超える一覧でも、端付近で保持すると自動スクロールして末尾・先頭へ移せる", async ({
     page,
   }) => {
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((res) => res.url().includes("/api/trpc")),
-    ]);
-    await page
-      .getByTestId("list-select-btn")
-      .filter({ hasText: longListName })
-      .click();
-    await page.getByTestId("task-add-form").waitFor({ timeout: 15000 });
+    await openList(page, longListName);
 
     const titles: string[] = [];
     for (let i = 0; i < 14; i++) {

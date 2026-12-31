@@ -11,6 +11,7 @@ import {
   waitForPersistedTask,
   waitForSuccessfulMutationResponse,
   waitForTaskUpdateResponse,
+  openList,
 } from "./helpers/common";
 import { test, expect, type Request } from "@playwright/test";
 
@@ -31,17 +32,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
     try {
       const page = await ctx.newPage();
 
-      await Promise.all([
-        page.goto("/"),
-        page.waitForResponse((res) => res.url().includes("/api/trpc")),
-      ]);
-
-      await page.click(
-        `[data-testid="list-select-btn"]:has-text("${listAName}")`,
-      );
-      await page
-        .locator('[data-testid="task-add-form"]')
-        .waitFor({ timeout: 15000 });
+      await openList(page, listAName);
       await addTask(page, taskATitle);
       await expect(
         page
@@ -119,17 +110,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
     try {
       const page = await ctx.newPage();
 
-      await Promise.all([
-        page.goto("/"),
-        page.waitForResponse((res) => res.url().includes("/api/trpc")),
-      ]);
-
-      await page.click(
-        `[data-testid="list-select-btn"]:has-text("${listName}")`,
-      );
-      await page
-        .locator('[data-testid="task-add-form"]')
-        .waitFor({ timeout: 15000 });
+      await openList(page, listName);
 
       const responding = Promise.withResolvers<void>();
       await ctx.route("**/api/trpc/**", async (route) => {
@@ -242,17 +223,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
     try {
       const page = await ctx.newPage();
 
-      await Promise.all([
-        page.goto("/"),
-        page.waitForResponse((res) => res.url().includes("/api/trpc")),
-      ]);
-
-      await page.click(
-        `[data-testid="list-select-btn"]:has-text("${listName}")`,
-      );
-      await page
-        .locator('[data-testid="task-add-form"]')
-        .waitFor({ timeout: 15000 });
+      await openList(page, listName);
       await addTask(page, taskTitle);
 
       const taskRow = page
@@ -309,16 +280,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
 
     try {
       const pageA = await ctxA.newPage();
-      await Promise.all([
-        pageA.goto("/"),
-        pageA.waitForResponse((res) => res.url().includes("/api/trpc")),
-      ]);
-      await pageA.click(
-        `[data-testid="list-select-btn"]:has-text("${listName}")`,
-      );
-      await pageA
-        .locator('[data-testid="task-add-form"]')
-        .waitFor({ timeout: 15000 });
+      await openList(pageA, listName);
       await addTask(pageA, taskByCtxA);
       const taskARow = pageA
         .locator('[data-testid="task-item"]')
@@ -329,16 +291,7 @@ test.describe("activeTasks 差分sync・楽観的更新", () => {
       await ctxA.setOffline(true);
 
       const pageB = await ctxB.newPage();
-      await Promise.all([
-        pageB.goto("/"),
-        pageB.waitForResponse((res) => res.url().includes("/api/trpc")),
-      ]);
-      await pageB.click(
-        `[data-testid="list-select-btn"]:has-text("${listName}")`,
-      );
-      await pageB
-        .locator('[data-testid="task-add-form"]')
-        .waitFor({ timeout: 15000 });
+      await openList(pageB, listName);
       await addTask(pageB, taskByCtxB);
       const taskBRow = pageB
         .locator('[data-testid="task-item"]')

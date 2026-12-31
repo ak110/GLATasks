@@ -12,6 +12,7 @@
 - `advanceClockUntilVisible(page, target, stepMs)`は`page.clock.install()`の後に、再送や再確認の間隔を待たずに画面の時計を進め、対象が表示されるまで繰り返す。サーバーの時計で決まる待ち（タイマーの満了、ログインの待ち時間）は進められない
 - `requireBoundingBox(locator)`は要素の位置と寸法を取得し、取得できなければ失敗する
 - `createListFromPage(page, listName, select = true)`は画面からリストを作成し、必要に応じて選択する
+- `openList(page, listName)`はトップ画面を開いて最初のtRPC応答を待ち、指定したリストを選んでタスクの追加フォームが出るまで待つ。時計の停止や通信の横取りは、必要なら呼び出しの前に始める
 - `addTask(page, text, { todo?, openEdit? })`はタスクを追加し、その行のLocatorを返す
 - `isTrpcUrl(url, procedure)`は指定手続きへのtRPC通信か判定する
 - `STORAGE_STATE_PATH`は認証状態ファイルの絶対パス（`import.meta.dirname`基準）

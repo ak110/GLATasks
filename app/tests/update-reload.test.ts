@@ -4,6 +4,7 @@ import {
   setupTestList,
   uniqueTestName,
   waitForMutationResponse,
+  openList,
 } from "./helpers/common";
 import {
   expectCalorieRecordPeriod,
@@ -100,11 +101,7 @@ test("タスク追加フォームに未保存の入力が残る間は、フォ�
 }) => {
   await page.clock.install();
   const version = await routeNewVersion(page);
-  await openTasks(page);
-  await page
-    .getByTestId("list-select-btn")
-    .filter({ hasText: LIST_NAME })
-    .click();
+  await openList(page, LIST_NAME);
   const textarea = page.getByTestId("task-add-form").locator("textarea");
   await expect(textarea).toBeVisible();
   const marker = await placeReloadMarker(page);
@@ -245,11 +242,7 @@ test("検索を始めてやめても、未保存の入力が残る間は再読�
 }) => {
   await page.clock.install();
   const version = await routeNewVersion(page);
-  await openTasks(page);
-  await page
-    .getByTestId("list-select-btn")
-    .filter({ hasText: LIST_NAME })
-    .click();
+  await openList(page, LIST_NAME);
   const textarea = page.getByTestId("task-add-form").locator("textarea");
   await expect(textarea).toBeVisible();
   const marker = await placeReloadMarker(page);

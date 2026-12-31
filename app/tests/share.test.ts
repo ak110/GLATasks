@@ -9,6 +9,7 @@ import {
   waitForSuccessfulMutationResponse,
   setupTestList,
   cleanupTestList,
+  openList,
 } from "./helpers/common";
 import { contextMenuPath, popupPath } from "./helpers/chrome-extension";
 import { expectGroupsReadable } from "./helpers/grouping";
@@ -530,16 +531,7 @@ test.describe("share/ingest", () => {
 
     try {
       const pageView = await ctxView.newPage();
-      await Promise.all([
-        pageView.goto("/"),
-        pageView.waitForResponse((res) => res.url().includes("/api/trpc")),
-      ]);
-      await pageView.click(
-        `[data-testid="list-select-btn"]:has-text("${listName}")`,
-      );
-      await pageView
-        .locator('[data-testid="task-add-form"]')
-        .waitFor({ timeout: 15000 });
+      await openList(pageView, listName);
 
       const pageShare = await ctxShare.newPage();
       await pageShare.goto(

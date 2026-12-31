@@ -5,6 +5,7 @@ import {
   setupTestList,
   cleanupTestList,
   toggleTaskAndWaitForUpdate,
+  openList,
 } from "./helpers/common";
 import { expectEmptyStateContrast } from "./helpers/empty-state-contrast";
 import { test, expect } from "@playwright/test";
@@ -15,14 +16,7 @@ test.describe("todo-badge", () => {
   test.beforeEach(async ({ page, browser }) => {
     listName = `TODOバッジテスト_${uniqueTestName("e2e")}`;
     await setupTestList(browser, listName);
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((res) => res.url().includes("/api/trpc")),
-    ]);
-    await page.click(`[data-testid="list-select-btn"]:has-text("${listName}")`);
-    await page
-      .locator('[data-testid="task-add-form"]')
-      .waitFor({ timeout: 15000 });
+    await openList(page, listName);
   });
 
   test.afterEach(async ({ browser }) => {

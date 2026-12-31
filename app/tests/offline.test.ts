@@ -4,6 +4,7 @@ import {
   restoreDraftButton,
   setupTestList,
   uniqueTestName,
+  openList,
 } from "./helpers/common";
 import {
   expectCalorieRecordPeriod,
@@ -280,16 +281,7 @@ test.describe("入力中の応答の横取り", () => {
         context,
       }) => {
         await page.clock.install();
-        await Promise.all([
-          page.goto("/"),
-          page.waitForResponse((res) => res.url().includes("/api/trpc")),
-        ]);
-        await page.click(
-          `[data-testid="list-select-btn"]:has-text("${listName}")`,
-        );
-        await page
-          .locator('[data-testid="task-add-form"]')
-          .waitFor({ timeout: 15_000 });
+        await openList(page, listName);
         const input = page.locator('textarea[placeholder*="タスクを追加"]');
         const typed = `入力中_${uniqueTestName("e2e")}`;
         await input.fill(typed);

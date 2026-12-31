@@ -7,6 +7,7 @@ import {
   setupTestList,
   uniqueTestName,
   waitForSuccessfulMutationResponse,
+  openList,
 } from "./helpers/common";
 
 const LIST_NAME = `通知とダイアログ_${uniqueTestName("e2e")}`;
@@ -16,17 +17,6 @@ const SIZES = [
   { width: 393, height: 800 },
   { width: 320, height: 640 },
 ];
-
-async function openList(page: Page) {
-  await Promise.all([
-    page.goto("/"),
-    page.waitForResponse((response) => response.url().includes("/api/trpc")),
-  ]);
-  await page
-    .getByTestId("list-select-btn")
-    .filter({ hasText: LIST_NAME })
-    .click();
-}
 
 async function openSchedules(page: Page) {
   const row = page.getByTestId("list-item").filter({ hasText: LIST_NAME });
@@ -99,7 +89,7 @@ test.describe("ダイアログを開いている時の通知", () => {
     page,
   }) => {
     const title = uniqueTestName("編集");
-    await openList(page);
+    await openList(page, LIST_NAME);
     const row = await addTask(page, title);
     await failRequests(page, "tasks.update");
     await row.getByTestId("task-edit-btn").click();
@@ -130,7 +120,7 @@ test.describe("ダイアログを開いている時の通知", () => {
   test("定期TODOの保存に失敗した通知を、入力を保ったまま閉じられる", async ({
     page,
   }) => {
-    await openList(page);
+    await openList(page, LIST_NAME);
     await openSchedules(page);
     await failRequests(page, "schedules.create");
     await page.getByTestId("schedule-add-btn").click();
@@ -167,7 +157,7 @@ test.describe("ダイアログを開いている時の通知", () => {
     const card = page.getByTestId("timer-card").filter({ hasText: timer });
     try {
       await expect(card).toBeVisible();
-      await openList(page);
+      await openList(page, LIST_NAME);
       await openSchedules(page);
       await page.getByTestId("schedule-add-btn").click();
       await page.getByTestId("schedule-title-input").fill("重ねる予定");

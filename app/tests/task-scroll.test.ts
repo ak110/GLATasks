@@ -5,6 +5,7 @@ import {
   cleanupTestList,
   setupTestList,
   toggleTaskAndWaitForUpdate,
+  openList,
 } from "./helpers/common";
 import { test, expect } from "@playwright/test";
 import {
@@ -29,16 +30,7 @@ test.describe("task-scroll", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((res) => res.url().includes("/api/trpc")),
-    ]);
-    await page.click(
-      `[data-testid="list-select-btn"]:has-text("${LIST_NAME}")`,
-    );
-    await page
-      .locator('[data-testid="task-add-form"]')
-      .waitFor({ timeout: 15000 });
+    await openList(page, LIST_NAME);
   });
 
   test("タスク一覧だけをスクロールし見出しと追加フォームを表示したままにする", async ({

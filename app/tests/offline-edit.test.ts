@@ -21,6 +21,7 @@ import {
   toggleTaskAndWaitForUpdate,
   uniqueTestName,
   waitForSuccessfulMutationResponse,
+  openList,
 } from "./helpers/common";
 import {
   addItem,
@@ -34,18 +35,6 @@ const SENT_TIMEOUT = { timeout: 30_000 };
 
 const taskRow = (page: Page, text: string) =>
   page.getByTestId("task-item").filter({ hasText: text });
-
-async function openList(page: Page, listName: string): Promise<void> {
-  await Promise.all([
-    page.goto("/"),
-    page.waitForResponse((response) => response.url().includes("/api/trpc")),
-  ]);
-  await page
-    .getByTestId("list-select-btn")
-    .filter({ hasText: listName })
-    .click();
-  await expect(page.getByTestId("task-add-form")).toBeVisible();
-}
 
 async function submitTask(page: Page, text: string): Promise<void> {
   const form = page.getByTestId("task-add-form");

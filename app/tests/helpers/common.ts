@@ -214,6 +214,18 @@ export async function createListFromPage(
   }
 }
 
+export async function openList(page: Page, listName: string): Promise<void> {
+  await Promise.all([
+    page.goto("/"),
+    page.waitForResponse((response) => response.url().includes("/api/trpc")),
+  ]);
+  await page
+    .getByTestId("list-select-btn")
+    .filter({ hasText: listName })
+    .click();
+  await page.getByTestId("task-add-form").waitFor({ timeout: 15_000 });
+}
+
 export async function addTask(
   page: Page,
   text: string,

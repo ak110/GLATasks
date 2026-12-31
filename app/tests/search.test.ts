@@ -6,6 +6,7 @@ import {
   waitForSuccessfulMutationResponse,
   cleanupTestLists,
   setupTestLists,
+  openList,
 } from "./helpers/common";
 import {
   expectEmptyStateContrast,
@@ -73,11 +74,7 @@ test("検索の表示種別と選択リスト優先表示が反映される", as
 
   try {
     await setupTestLists(browser, [activeListName, archivedListName]);
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((response) => response.url().includes("/api/trpc")),
-    ]);
-    await selectList(page, activeListName);
+    await openList(page, activeListName);
     await addTask(page, activeTask);
     await addTask(page, activeArchivedTask);
     await archiveMatchingTasks(page, activeArchivedTask);
@@ -255,11 +252,7 @@ test("アーカイブと検索をページ巡回し、条件変更とページ�
         WHERE l.title = ?`,
       [...data.flat(), title],
     );
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((response) => response.url().includes("/api/trpc")),
-    ]);
-    await selectList(page, title);
+    await openList(page, title);
     const showType = page.locator("header select");
     for (const width of [1280, 360]) {
       await page.setViewportSize({ width, height: width === 360 ? 740 : 720 });

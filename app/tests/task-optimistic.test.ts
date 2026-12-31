@@ -7,6 +7,7 @@ import {
   setupTestList,
   toggleTaskAndWaitForUpdate,
   waitForPersistedTask,
+  openList,
 } from "./helpers/common";
 import { test, expect, type Request, type Response } from "@playwright/test";
 import { createConnection } from "mysql2/promise";
@@ -24,16 +25,7 @@ test.describe("task-optimistic", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await Promise.all([
-      page.goto("/"),
-      page.waitForResponse((res) => res.url().includes("/api/trpc")),
-    ]);
-    await page.click(
-      `[data-testid="list-select-btn"]:has-text("${LIST_NAME}")`,
-    );
-    await page
-      .locator('[data-testid="task-add-form"]')
-      .waitFor({ timeout: 15000 });
+    await openList(page, LIST_NAME);
   });
 
   test("仮ID中は更新操作を抑止し、実ID確定後に解除する", async ({ page }) => {
