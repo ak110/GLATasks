@@ -262,5 +262,19 @@ describe("他端末更新の印の判定", () => {
     });
     await mocks.handlers["tasks:updated"].fallback();
     expect([...state.updatedTaskIds]).toEqual([30]);
+
+    state.updatedTaskIds.clear();
+    client.setQueryData(queryKeys.activeTasks, {
+      tasks: [makeTask(20, "自分の追加", "completed")],
+      serverTime: "2026-01-01T00:00:03.000Z",
+    });
+    mocks.invalidate.mockImplementationOnce(async () => {
+      client.setQueryData(queryKeys.activeTasks, {
+        tasks: [makeTask(20, "自分の追加", "active")],
+        serverTime: "2026-01-01T00:00:04.000Z",
+      });
+    });
+    await mocks.handlers["tasks:updated"].fallback();
+    expect([...state.updatedTaskIds]).toEqual([20]);
   });
 });

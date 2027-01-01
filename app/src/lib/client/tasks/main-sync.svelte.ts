@@ -114,7 +114,8 @@ export function subscribeMainSync(
       const matchesRaw = rawOldMap.get(task.id) === newKey;
       const matchesOverlay =
         overlayOldMap.get(task.id) === newKey ||
-        (createdLocalId !== undefined &&
+        (!rawOldMap.has(task.id) &&
+          createdLocalId !== undefined &&
           (overlayOldByKey.get(createdLocalId) === newKey ||
             pendingKeys.get(createdLocalId) === newKey));
       if (!matchesRaw && !matchesOverlay) {
