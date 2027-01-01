@@ -16,6 +16,9 @@ comment-check = true
 comment-check-fast = true
 # JS/TS 系ツール（eslint / prettier / vitest / oxlint / biome）を一括で有効化する。
 javascript = true
+# 2回目以降とfix後の再検証で未変更ファイルのESLint解析を省く。
+# 保存先は.gitignore・extend-exclude・eslint.config.jsで除外済みの.cache/配下に置く。
+eslint-extend-args = ["--cache", "--cache-location", ".cache/eslintcache"]
 # JS 系ツールは package.json で管理するため pnpm runner を使う。
 # node_modules/.bin の実行ファイルを pnpm exec 経由で呼び出す。
 js-runner = "pnpm"

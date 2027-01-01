@@ -1,3 +1,7 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
 import ts from "typescript-eslint";
 import svelte from "eslint-plugin-svelte";
@@ -7,6 +11,8 @@ import irreversibleAction from "./eslint-rules/irreversible-action.js";
 import sharedUi from "./eslint-rules/shared-ui.js";
 
 const glatasks = {
+  // pyfltr: allow-comment — ESLintのキャッシュは設定のJSON化で無効化を判定するため、カスタムルール実装の変更を反映する。
+  meta: { name: "glatasks", version: hashCustomRules() },
   rules: {
     "busy-button": busyButton,
     "shared-ui": sharedUi,
@@ -140,4 +146,20 @@ function fullNavigationSelectors() {
     `CallExpression > MemberExpression.callee${isLocation}[property.name=/^(reload|assign|replace)$/]`,
     `AssignmentExpression > MemberExpression.left${isLocation}[property.name='href']`,
   ];
+}
+
+function hashCustomRules() {
+  const rulesDir = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "eslint-rules",
+  );
+  const hash = crypto.createHash("sha256");
+  for (const name of fs.readdirSync(rulesDir).sort()) {
+    const filePath = path.join(rulesDir, name);
+    if (!fs.statSync(filePath).isFile()) continue;
+    const content = fs.readFileSync(filePath);
+    hash.update(`${name}\0${content.length}\0`);
+    hash.update(content);
+  }
+  return hash.digest("hex");
 }
