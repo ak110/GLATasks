@@ -130,10 +130,10 @@ test.describe("狭い画面の共通ヘッダー", () => {
     }
   });
 
-  test("全画面でナビゲーション・設定・ログアウトが画面内で操作でき、本文がヘッダーの下にある", async ({
-    page,
-  }) => {
-    for (const viewport of [NARROW, DESKTOP]) {
+  for (const viewport of [NARROW, DESKTOP]) {
+    test(`${viewport.width}pxの全画面でナビゲーション・設定・ログアウトが画面内で操作でき、本文がヘッダーの下にある`, async ({
+      page,
+    }) => {
       await page.setViewportSize(viewport);
       for (const name of PAGE_NAMES) {
         await openPage(page, name);
@@ -161,8 +161,8 @@ test.describe("狭い画面の共通ヘッダー", () => {
         );
         expect(await getRootOverflow(page), name).toBeLessThanOrEqual(0);
       }
-    }
-  });
+    });
+  }
 
   for (const [name, width] of [
     ["tasks", 320],
@@ -298,15 +298,15 @@ test.describe("配置が切り替わる幅の前後", () => {
   });
 
   for (const name of ["translate", "calories"] as const) {
-    test(`${name}で、TabとShift+Tabで移った部品が輪まで見える`, async ({
-      page,
-    }) => {
-      await openPage(page, name);
-      for (const width of [390, 639, 640, 768, 896]) {
+    for (const width of [390, 639, 640, 768, 896]) {
+      test(`${name}の${width}pxで、TabとShift+Tabで移った部品が輪まで見える`, async ({
+        page,
+      }) => {
         await page.setViewportSize({ width, height: 600 });
+        await openPage(page, name);
         await expectTabStopsVisible(page, `${name} ${width}px`);
-      }
-    });
+      });
+    }
   }
 
   test("タグと添付が一覧の中でスクロールする件数でも、TabとShift+Tabで移った操作が輪まで見える", async ({
