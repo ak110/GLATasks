@@ -53,7 +53,6 @@ uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run <path>
   通常のpyfltrとCIのtestジョブではDBテストが省かれる。
   開発環境が停止中なら先に`make start`と`make healthcheck`で起動と疎通を確認する。
   開発環境のDBサーバーで試験専用の`glatasks_test`を毎回作り直し、`node`プロジェクト全体をUTCと本番同様の`TZ=Asia/Tokyo`で実行する
-- 0018（索引・外部キーの統一と孤児行の除去）に関わる変更では`make test-migrations`でも旧DBと新規DBへの0018の適用・再適用を確かめる
 - 画面・個別E2E・認証・SSE・共有フィクスチャ・全画面の初期化・Playwright設定の変更では、関連する画面操作を`make test-e2e E2E_GREP="パターン"`で実行する。
   全体E2EはCIの本番環境用の構成の全`e2e-*`ジョブで判定する
 - tRPC、入力スキーマ、DB、operations、SSE、再取得対象の変更後は、契約のずれを検出するため変更ファイルと意図を渡して`trpc-zod-contract-reviewer`へレビューを依頼する

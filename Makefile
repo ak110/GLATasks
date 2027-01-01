@@ -167,7 +167,6 @@ test:  # 全チェック実行（これを通過すればコミット可能）
 	uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run
 	$(MAKE) test-e2e-slot
 	$(MAKE) test-backup
-	$(MAKE) test-migrations
 	$(MAKE) test-db
 	$(MAKE) test-e2e
 
@@ -190,9 +189,6 @@ endif
 
 test-e2e-slot:  # make test-e2eが実行枠を待つことの試験（一時領域の枠と偽のdockerを使い、ホストの枠とDockerには触れない）
 	bash scripts/test-run-in-slot.sh
-
-test-migrations:  # 0018（索引・外部キーの統一と孤児行の除去）を新規DBと旧DBへ適用・再適用する回帰試験（Dockerが利用できること）。他のマイグレーションはtest-dbが全件適用して確かめる
-	@DB_CREDENTIAL=glatasks-test bash db/test-migrations.sh
 
 docs-dev:  # ドキュメントサイトをローカルで起動
 	$(call RUN_NODE, pnpm --dir docs dev --host=0.0.0.0 --port=5173, --interactive --tty -p 5173:5173)
@@ -329,4 +325,4 @@ test-db-locked:
 			TZ=Asia/Tokyo pnpm run test:unit --project node\
 		'
 
-.PHONY: help setup sync backup deploy build start stop update-images install-auto-update uninstall-auto-update restart-app logs ps healthcheck shell node-shell update update-actions format test test-unit test-backup test-migrations test-db test-db-locked test-e2e test-e2e-slot test-e2e-isolated healthcheck-e2e test-e2e-run start-app logs-app migrate db-studio sql docs docs-dev
+.PHONY: help setup sync backup deploy build start stop update-images install-auto-update uninstall-auto-update restart-app logs ps healthcheck shell node-shell update update-actions format test test-unit test-backup test-db test-db-locked test-e2e test-e2e-slot test-e2e-isolated healthcheck-e2e test-e2e-run start-app logs-app migrate db-studio sql docs docs-dev

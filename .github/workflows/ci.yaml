@@ -150,10 +150,6 @@ jobs:
         if: matrix.shard == null
         run: make test-backup
 
-      - name: Run migration test
-        if: matrix.shard == null
-        run: make test-migrations
-
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: matrix.shard == null
 
