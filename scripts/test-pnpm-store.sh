@@ -16,15 +16,22 @@ fi
 run_node=$(make --no-print-directory -n docs)
 grep -Fq -- "--env=pnpm_config_store_dir=$GLATASKS_PNPM_STORE " <<<"$run_node"
 grep -Fq -- "--volume=$GLATASKS_PNPM_STORE:$GLATASKS_PNPM_STORE " <<<"$run_node"
-COMPOSE_PROFILE=development DATA_DIR="$PWD/.cache/test-data" docker compose -f compose.yaml --profile development config --format json |
-  node --input-type=module -e '
-    import assert from "node:assert/strict";
-    import { readFileSync } from "node:fs";
-    const { services } = JSON.parse(readFileSync(0, "utf8"));
-    const store = process.env.GLATASKS_PNPM_STORE;
-    for (const name of ["app", "migrate-dev", "playwright"]) {
-      const { environment, volumes } = services[name];
-      assert.equal(environment.pnpm_config_store_dir, store, name);
-      assert.ok(volumes.some(v => v.source === store && v.target === store), name);
-    }
-  '
+check_services() {
+  env UID="$1" GID="$2" COMPOSE_PROFILE=development DATA_DIR="$PWD/.cache/test-data" \
+    docker compose -f compose.yaml -f compose.ci.yaml -f compose.e2e.yaml --profile development config --format json |
+    node --input-type=module -e '
+      import assert from "node:assert/strict";
+      import { readFileSync } from "node:fs";
+      const { services } = JSON.parse(readFileSync(0, "utf8"));
+      const store = process.env.GLATASKS_PNPM_STORE;
+      for (const name of ["app", "migrate-dev", "playwright"]) {
+        const { environment, volumes, user } = services[name];
+        assert.equal(user, process.argv[1], name);
+        assert.equal(environment.pnpm_config_store_dir, store, name);
+        assert.ok(volumes.some(v => v.source === store && v.target === store), name);
+      }
+    ' "$3"
+}
+check_services "" "" "$(id -u):$(id -g)"
+check_services 12345 23456 12345:23456
+check_services "" 23456 "$(id -u):23456"

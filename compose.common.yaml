@@ -51,7 +51,7 @@ services:
           create_host_path: false
       - ${PWD}:${PWD}
     working_dir: ${PWD}
-    user: ${UID}:${GID}
+    user: ${UID:-${GLATASKS_HOST_UID}}:${GID:-${GLATASKS_HOST_GID}}
   migrate-dev:
     extends: pnpm
     environment: *database-environment

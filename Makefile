@@ -31,7 +31,9 @@ endif
 endif
 export DB_CREDENTIAL
 
-RUN_ARGS += --user=$(shell id --user):$(shell id --group) --ulimit="core=0"
+export GLATASKS_HOST_UID := $(shell id --user)
+export GLATASKS_HOST_GID := $(shell id --group)
+RUN_ARGS += --user=$(GLATASKS_HOST_UID):$(GLATASKS_HOST_GID) --ulimit="core=0"
 
 export DOCKER_BUILDKIT=1
 
