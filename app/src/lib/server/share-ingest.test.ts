@@ -199,69 +199,47 @@ describe("buildShareInitialText", () => {
     );
   });
 
-  it("oEmbedのlang=jaは漢字だけの短文でもFxTwitterを待たずに採用する", async () => {
-    let fxSignal: AbortSignal | undefined;
-    const logs: string[] = [];
-    const fetch: FetchLike = async (input, init) => {
-      if (input.startsWith(OEMBED_PREFIX)) {
-        return new Response(
-          JSON.stringify({
-            author_name: "Kaelig",
-            html: '<blockquote class="twitter-tweet"><p lang="ja" dir="ltr">本日休業</p></blockquote>',
-          }),
-          { status: 200 },
-        );
-      }
-      if (input === FX_URL) {
-        fxSignal = init?.signal;
-        return await new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () =>
-            reject(new DOMException("aborted", "AbortError")),
+  it.each([
+    ["漢字だけの短文", "本日休業", "本日休業"],
+    [
+      "末尾に短縮リンクがある投稿",
+      "日本語の投稿… https://t.co/abc",
+      "日本語の投稿…",
+    ],
+  ])(
+    "oEmbedのlang=ja（%s）が先に届いたらFxTwitterの通信を中断する",
+    async (_label, inputText, expected) => {
+      let fxSignal: AbortSignal | undefined;
+      const logs: string[] = [];
+      const fetch: FetchLike = async (input, init) => {
+        if (input.startsWith(OEMBED_PREFIX)) {
+          return new Response(
+            JSON.stringify({
+              author_name: "Kaelig",
+              html: `<blockquote class="twitter-tweet"><p lang="ja" dir="ltr">${inputText}</p></blockquote>`,
+            }),
+            { status: 200 },
           );
-        });
-      }
-      throw new TypeError("unexpected");
-    };
-    const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
-      fetch,
-      log: (msg) => logs.push(msg),
-    });
-    expect(text).toBe(`Kaelig (@kaelig): 本日休業\n\n${POST_URL}`);
-    expect(fxSignal?.aborted).toBe(true);
-    expect(logs).toEqual([]);
-  });
-
-  it("oEmbedが先に揃ったらFxTwitterを待たずに返し、FxTwitterの通信を中断する", async () => {
-    let fxSignal: AbortSignal | undefined;
-    const logs: string[] = [];
-    const fetch: FetchLike = async (input, init) => {
-      if (input.startsWith(OEMBED_PREFIX)) {
-        return new Response(
-          JSON.stringify({
-            author_name: "Kaelig",
-            html: '<blockquote class="twitter-tweet"><p lang="ja" dir="ltr">日本語の投稿… https://t.co/abc</p></blockquote>',
-          }),
-          { status: 200 },
-        );
-      }
-      if (input === FX_URL) {
-        fxSignal = init?.signal;
-        return await new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () =>
-            reject(new DOMException("aborted", "AbortError")),
-          );
-        });
-      }
-      throw new TypeError("unexpected");
-    };
-    const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
-      fetch,
-      log: (message) => logs.push(message),
-    });
-    expect(text).toBe(`Kaelig (@kaelig): 日本語の投稿…\n\n${POST_URL}`);
-    expect(fxSignal?.aborted).toBe(true);
-    expect(logs).toEqual([]);
-  });
+        }
+        if (input === FX_URL) {
+          fxSignal = init?.signal;
+          return await new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          });
+        }
+        throw new TypeError("unexpected");
+      };
+      const text = await buildShareInitialText(shared({ text: SHARED_URL }), {
+        fetch,
+        log: (msg) => logs.push(msg),
+      });
+      expect(text).toBe(`Kaelig (@kaelig): ${expected}\n\n${POST_URL}`);
+      expect(fxSignal?.aborted).toBe(true);
+      expect(logs).toEqual([]);
+    },
+  );
 
   it("oEmbedが遅くFxTwitterが先に揃ったらFxTwitterを使い、oEmbedの通信を中断する", async () => {
     let oembedSignal: AbortSignal | undefined;
