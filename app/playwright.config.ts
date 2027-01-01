@@ -24,6 +24,7 @@ const longFileShards: Record<string, "1/4" | "2/4" | "3/4"> = {
   share: "1/4",
   "list-sync-recovery": "2/4",
   passkey: "2/4",
+  "query-error-notifications": "2/4",
   "task-optimistic": "2/4",
   "task-scroll": "2/4",
   timers: "2/4",
@@ -35,7 +36,6 @@ const longFileShards: Record<string, "1/4" | "2/4" | "3/4"> = {
   offline: "3/4",
   "offline-edit": "3/4",
   "page-scroll": "3/4",
-  "query-error-notifications": "3/4",
 };
 
 function filePattern(names: string[]): string {
