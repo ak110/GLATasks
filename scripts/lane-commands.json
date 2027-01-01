@@ -5,7 +5,6 @@
     "app/node_modules",
     "docs/node_modules",
     "app/.svelte-kit",
-    ".cache/lane-prepare/corepack",
     ".cache/lane-prepare/state"
   ]
 }
