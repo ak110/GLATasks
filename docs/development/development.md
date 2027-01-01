@@ -112,7 +112,7 @@ CI（`CI=true`）では実行枠を取らず、新しいデータ置き場で起
 - Dockerが作業ツリーのパスを読める（`/tmp`配下のworktreeではバインドマウントが権限エラーになった事例がある）
 - 公開ポートとDBの保存先が稼働中の環境と衝突するため、`make start`や`make deploy`など開発環境を操作するコマンドは主作業ツリーで実行する
 
-準備として、worktreeの最上位で最小の`.env`を作る。
+試験の準備として、worktreeの最上位で最小の`.env`を作る（`make update`は`.env`なしで動く）。
 主作業ツリーの`.env`は`DATA_DIR`などの稼働環境の値を含むため複製しない（`DATA_DIR`と`DB_CREDENTIAL`は試験が専用の値を使う）。
 
 ```bash

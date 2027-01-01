@@ -31,7 +31,7 @@ GLATasksの開発担当はタスク・タイマー・アラーム・翻訳・カ
 
 稼働中の環境と公開ポートやDBの保存先が衝突するため、主作業ツリーの`.env`をworktreeへ複製しない。
 開発環境を操作する`docker compose`と`make`（`make start`、`make deploy`、`make migrate`など）は主作業ツリーで実行する。
-`make test-db`、`make test-backup`、`make test-e2e`、`verify`、`make update`は開発環境に触れないので、[worktreeで試験と依存更新を動かす](docs/development/development.md#worktreeで試験と依存更新を動かす)の準備をして、統合前のworktreeで実行する。
+`make test-db`、`make test-backup`、`make test-e2e`、`verify`、`make update`は開発環境に触れないので、[worktreeで試験と依存更新を動かす](docs/development/development.md#worktreeで試験と依存更新を動かす)の条件を満たす統合前のworktreeで実行する（試験は同節の手順で準備する）。
 worktreeでは`pnpm install --frozen-lockfile`後に[開発環境の構築手順](docs/development/development.md#開発環境の構築手順)に沿ってアプリの型を生成し、対象のpyfltrと文書ビルドを実行する。
 
 ## 変更範囲の検証とレビュー
