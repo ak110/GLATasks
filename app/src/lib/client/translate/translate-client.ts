@@ -17,6 +17,7 @@ import {
   resolveLanguageTag,
   type PromptLanguageOptions,
   type TranslateEngine,
+  type TranslationDirection,
 } from "#lib/client/translate/translate.ts";
 
 const CHANGE_LANGUAGE =
@@ -275,36 +276,6 @@ function getDetectedLanguage(
   return first.detectedLanguage;
 }
 
-function makeTranslatorPreparation(
-  sourceText: string,
-  nativeLanguage: string,
-  foreignLanguage: string,
-  sourceLanguage: string,
-  targetLanguage: string,
-  direction: TranslationDirectionChoice,
-  availability: Availability,
-  requiresDirectionChoice = false,
-  requiresUserActivation = true,
-): TranslationPreparationResult {
-  return {
-    status: "prepare",
-    preparation: [
-      {
-        kind: "translator",
-        sourceText,
-        nativeLanguage,
-        foreignLanguage,
-        sourceLanguage,
-        targetLanguage,
-        direction,
-        availability,
-        requiresDirectionChoice,
-        requiresUserActivation,
-      },
-    ],
-  };
-}
-
 async function makeDirectionPreparations(
   sourceText: string,
   nativeLanguage: string,
@@ -426,43 +397,15 @@ export async function runTranslation(
     );
   }
 
-  const nativeTag = resolveLanguageTag(nativeLanguage);
-  const foreignTag = resolveLanguageTag(foreignLanguage);
-  if (nativeTag === null || foreignTag === null) {
-    return {
-      status: "unavailable",
-      message:
-        "母語・相手言語を解決できません。言語名または言語タグ（en・fr）を入力してください",
-    };
-  }
-  if (!getModelApi("translator") || !getModelApi("detector")) {
-    return {
-      status: "unavailable",
-      message: `このブラウザはTranslator APIに対応していません。${USE_PROMPT_INSTEAD}`,
-    };
-  }
-  return directionChoice
-    ? runDirectedTranslation(
-        text,
-        nativeLanguage,
-        foreignLanguage,
-        signal,
-        onChunk,
-        generation,
-        nativeTag,
-        foreignTag,
-        directionChoice,
-      )
-    : runDetectedTranslation(
-        text,
-        nativeLanguage,
-        foreignLanguage,
-        signal,
-        onChunk,
-        generation,
-        nativeTag,
-        foreignTag,
-      );
+  return runTranslator(
+    text,
+    nativeLanguage,
+    foreignLanguage,
+    signal,
+    onChunk,
+    generation,
+    directionChoice,
+  );
 }
 
 async function runPromptTranslation(
@@ -541,21 +484,81 @@ async function runPromptTranslation(
   }
 }
 
-async function runDirectedTranslation(
+async function runTranslator(
   text: string,
   nativeLanguage: string,
   foreignLanguage: string,
   signal: AbortSignal,
   onChunk: (chunk: string) => void,
   generation: number,
-  nativeTag: string,
-  foreignTag: string,
-  directionChoice: TranslationDirectionChoice,
+  directionChoice?: TranslationDirectionChoice,
 ): Promise<TranslationResult> {
-  const direction =
-    directionChoice === "native-to-foreign"
-      ? { sourceLanguage: nativeTag, targetLanguage: foreignTag }
-      : { sourceLanguage: foreignTag, targetLanguage: nativeTag };
+  const nativeTag = resolveLanguageTag(nativeLanguage);
+  const foreignTag = resolveLanguageTag(foreignLanguage);
+  if (nativeTag === null || foreignTag === null) {
+    return {
+      status: "unavailable",
+      message:
+        "母語・相手言語を解決できません。言語名または言語タグ（en・fr）を入力してください",
+    };
+  }
+  if (!getModelApi("translator") || !getModelApi("detector")) {
+    return {
+      status: "unavailable",
+      message: `このブラウザはTranslator APIに対応していません。${USE_PROMPT_INSTEAD}`,
+    };
+  }
+
+  let direction: TranslationDirection;
+  if (directionChoice) {
+    direction =
+      directionChoice === "native-to-foreign"
+        ? { sourceLanguage: nativeTag, targetLanguage: foreignTag }
+        : { sourceLanguage: foreignTag, targetLanguage: nativeTag };
+  } else {
+    if (!modelSlots.detector.resource?.instance) {
+      const availability = await getModelApi("detector")!.availability();
+      ensurePreparationActive(generation, signal);
+      if (availability === "unavailable") {
+        return {
+          status: "unavailable",
+          message: `このブラウザはLanguage Detector APIに対応していません。${USE_PROMPT_INSTEAD}`,
+        };
+      }
+      if (availability === "downloadable") {
+        return makeDirectionPreparations(
+          text,
+          nativeLanguage,
+          foreignLanguage,
+          nativeTag,
+          foreignTag,
+          generation,
+          signal,
+        );
+      }
+      await createDetector(() => undefined, generation, signal);
+    }
+
+    ensurePreparationActive(generation, signal);
+    if (!modelSlots.detector.resource?.instance) {
+      return {
+        status: "unavailable",
+        message: MODEL_UNAVAILABLE.detector,
+      };
+    }
+    const detections = await modelSlots.detector.resource.instance.detect(
+      text,
+      {
+        signal,
+      },
+    );
+    ensurePreparationActive(generation, signal);
+    direction = decideDirection(
+      getDetectedLanguage(detections),
+      nativeTag,
+      foreignTag,
+    );
+  }
   const pairKey = makePairKey(
     direction.sourceLanguage,
     direction.targetLanguage,
@@ -572,16 +575,27 @@ async function runDirectedTranslation(
       };
     }
     if (availability === "downloadable") {
-      return makeTranslatorPreparation(
-        text,
-        nativeLanguage,
-        foreignLanguage,
-        direction.sourceLanguage,
-        direction.targetLanguage,
-        directionChoice,
-        availability,
-        true,
-      );
+      return {
+        status: "prepare",
+        preparation: [
+          {
+            kind: "translator",
+            sourceText: text,
+            nativeLanguage: directionChoice ? nativeLanguage : nativeTag,
+            foreignLanguage: directionChoice ? foreignLanguage : foreignTag,
+            ...direction,
+            direction:
+              directionChoice ??
+              (direction.sourceLanguage === nativeTag &&
+              direction.targetLanguage === foreignTag
+                ? "native-to-foreign"
+                : "foreign-to-native"),
+            availability,
+            requiresDirectionChoice: directionChoice !== undefined,
+            requiresUserActivation: true,
+          },
+        ],
+      };
     }
     await createTranslator(
       direction.sourceLanguage,
@@ -595,116 +609,8 @@ async function runDirectedTranslation(
   ensurePreparationActive(generation, signal);
   if (
     !modelSlots.translator.resource ||
-    modelSlots.translator.resource.key !== pairKey
+    (directionChoice && modelSlots.translator.resource.key !== pairKey)
   ) {
-    return {
-      status: "unavailable",
-      message: MODEL_UNAVAILABLE.translator,
-    };
-  }
-  await consumeStream(
-    await modelSlots.translator.resource.instance.translateStreaming(text, {
-      signal,
-    }),
-    onChunk,
-  );
-  return { status: "translated" };
-}
-
-async function runDetectedTranslation(
-  text: string,
-  nativeLanguage: string,
-  foreignLanguage: string,
-  signal: AbortSignal,
-  onChunk: (chunk: string) => void,
-  generation: number,
-  nativeTag: string,
-  foreignTag: string,
-): Promise<TranslationResult> {
-  if (!modelSlots.detector.resource?.instance) {
-    const availability = await getModelApi("detector")!.availability();
-    ensurePreparationActive(generation, signal);
-    if (availability === "unavailable") {
-      return {
-        status: "unavailable",
-        message: `このブラウザはLanguage Detector APIに対応していません。${USE_PROMPT_INSTEAD}`,
-      };
-    }
-    if (availability === "downloadable") {
-      return makeDirectionPreparations(
-        text,
-        nativeLanguage,
-        foreignLanguage,
-        nativeTag,
-        foreignTag,
-        generation,
-        signal,
-      );
-    }
-    await createDetector(() => undefined, generation, signal);
-  }
-
-  ensurePreparationActive(generation, signal);
-  if (!modelSlots.detector.resource?.instance) {
-    return {
-      status: "unavailable",
-      message: MODEL_UNAVAILABLE.detector,
-    };
-  }
-  const detections = await modelSlots.detector.resource?.instance.detect(text, {
-    signal,
-  });
-  ensurePreparationActive(generation, signal);
-  const direction = decideDirection(
-    getDetectedLanguage(detections),
-    nativeTag,
-    foreignTag,
-  );
-  const pairKey = makePairKey(
-    direction.sourceLanguage,
-    direction.targetLanguage,
-  );
-  if (
-    !modelSlots.translator.resource ||
-    modelSlots.translator.resource.key !== pairKey
-  ) {
-    const availability = await getModelApi("translator")!.availability({
-      sourceLanguage: direction.sourceLanguage,
-      targetLanguage: direction.targetLanguage,
-    });
-    ensurePreparationActive(generation, signal);
-    if (availability === "unavailable") {
-      return {
-        status: "unavailable",
-        message: `この言語ペア（${direction.sourceLanguage}→${direction.targetLanguage}）は翻訳できません。${CHANGE_LANGUAGE}`,
-      };
-    }
-    if (availability === "downloadable") {
-      const preparation = makeTranslatorPreparation(
-        text,
-        nativeTag,
-        foreignTag,
-        direction.sourceLanguage,
-        direction.targetLanguage,
-        direction.sourceLanguage === nativeTag &&
-          direction.targetLanguage === foreignTag
-          ? "native-to-foreign"
-          : "foreign-to-native",
-        availability,
-      );
-      return preparation;
-    }
-    await createTranslator(
-      direction.sourceLanguage,
-      direction.targetLanguage,
-      () => undefined,
-      generation,
-      signal,
-    );
-  }
-
-  ensurePreparationActive(generation, signal);
-  if (!modelSlots.translator.resource) {
     return {
       status: "unavailable",
       message: MODEL_UNAVAILABLE.translator,

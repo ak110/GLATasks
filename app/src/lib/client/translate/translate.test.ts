@@ -232,51 +232,63 @@ describe("translate client availability", () => {
     ]);
   });
 
-  it("availableのTranslator APIは検出器と翻訳器を自動作成する", async () => {
-    const detector = {
-      detect: vi
-        .fn()
-        .mockResolvedValue([{ detectedLanguage: "ja", confidence: 1 }]),
-      destroy: vi.fn(),
-    };
-    const translator = {
-      translateStreaming: vi.fn().mockImplementation(
-        () =>
-          new ReadableStream<string>({
-            start(controller) {
-              controller.enqueue("translated");
-              controller.close();
-            },
-          }),
-      ),
-      destroy: vi.fn(),
-    };
-    const detectorCreate = vi.fn().mockResolvedValue(detector);
-    const translatorCreate = vi.fn().mockResolvedValue(translator);
-    vi.stubGlobal("LanguageDetector", {
-      availability: vi.fn().mockResolvedValue("available"),
-      create: detectorCreate,
-    });
-    vi.stubGlobal("Translator", {
-      availability: vi.fn().mockResolvedValue("available"),
-      create: translatorCreate,
-    });
+  it.each([
+    ["こんにちは", "ja", "en"],
+    ["Bonjour", "fr", "ja"],
+  ])(
+    "availableのTranslator APIは「%s」の検出結果に合わせて%sから%sへの翻訳器を自動作成する",
+    async (text, detectedLanguage, targetLanguage) => {
+      const detector = {
+        detect: vi
+          .fn()
+          .mockResolvedValue([{ detectedLanguage, confidence: 1 }]),
+        destroy: vi.fn(),
+      };
+      const translator = {
+        translateStreaming: vi.fn().mockImplementation(
+          () =>
+            new ReadableStream<string>({
+              start(controller) {
+                controller.enqueue("translated");
+                controller.close();
+              },
+            }),
+        ),
+        destroy: vi.fn(),
+      };
+      const detectorCreate = vi.fn().mockResolvedValue(detector);
+      const translatorCreate = vi.fn().mockResolvedValue(translator);
+      vi.stubGlobal("LanguageDetector", {
+        availability: vi.fn().mockResolvedValue("available"),
+        create: detectorCreate,
+      });
+      vi.stubGlobal("Translator", {
+        availability: vi.fn().mockResolvedValue("available"),
+        create: translatorCreate,
+      });
 
-    const chunks: string[] = [];
-    await expect(
-      runTranslation(
-        "こんにちは",
-        "ja",
-        "en",
-        "translator",
-        new AbortController().signal,
-        (chunk) => chunks.push(chunk),
-      ),
-    ).resolves.toEqual({ status: "translated" });
-    expect(detectorCreate).toHaveBeenCalledTimes(1);
-    expect(translatorCreate).toHaveBeenCalledTimes(1);
-    expect(chunks).toEqual(["translated"]);
-  });
+      const chunks: string[] = [];
+      await expect(
+        runTranslation(
+          text,
+          "ja",
+          "en",
+          "translator",
+          new AbortController().signal,
+          (chunk) => chunks.push(chunk),
+        ),
+      ).resolves.toEqual({ status: "translated" });
+      expect(detectorCreate).toHaveBeenCalledTimes(1);
+      expect(translatorCreate).toHaveBeenCalledTimes(1);
+      expect(translatorCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceLanguage: detectedLanguage,
+          targetLanguage,
+        }),
+      );
+      expect(chunks).toEqual(["translated"]);
+    },
+  );
 
   it("準備中の原文変更で検出器を重複作成しない", async () => {
     let resolveDetector: ((detector: LanguageDetector) => void) | undefined;
