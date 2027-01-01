@@ -43,7 +43,7 @@
 
     let registerQuery = $derived.by(() => {
         const returnTo = page.url.searchParams.get("returnTo");
-        return returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
+        return returnTo ? new URLSearchParams({ returnTo }).toString() : "";
     });
 </script>
 
@@ -53,7 +53,12 @@
 
 <CardPage title="GLATasksにログイン" error={form?.error}>
     <PasskeyAuth mode="login" />
-    <a href="{resolve('/auth/recover')}{registerQuery}" class={linkClass}>
+    <a
+        href={registerQuery
+            ? `${resolve("/auth/recover")}?${registerQuery}`
+            : resolve("/auth/recover")}
+        class={linkClass}
+    >
         パスキーを失った場合の復旧
     </a>
     <div class="border-line my-5 border-t"></div>
@@ -108,7 +113,9 @@
         <p class={leadTextClass}>
             アカウントをお持ちでない方は
             <a
-                href="{resolve('/auth/regist_user')}{registerQuery}"
+                href={registerQuery
+                    ? `${resolve("/auth/regist_user")}?${registerQuery}`
+                    : resolve("/auth/regist_user")}
                 class={linkClass}
             >
                 登録

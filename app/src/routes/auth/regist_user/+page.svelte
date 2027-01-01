@@ -24,7 +24,7 @@
     let registered = $state(false);
     let loginQuery = $derived.by(() => {
         const returnTo = page.url.searchParams.get("returnTo");
-        return returnTo ? `?${new URLSearchParams({ returnTo })}` : "";
+        return returnTo ? new URLSearchParams({ returnTo }).toString() : "";
     });
 </script>
 
@@ -93,7 +93,9 @@
             <p class={leadTextClass}>
                 アカウントをお持ちの方は
                 <a
-                    href="{resolve('/auth/login')}{loginQuery}"
+                    href={loginQuery
+                        ? `${resolve("/auth/login")}?${loginQuery}`
+                        : resolve("/auth/login")}
                     class={linkClass}
                 >
                     ログイン

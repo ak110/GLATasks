@@ -14,7 +14,9 @@
     <p>登録済みのパスキーと以前の復旧コードは使えなくなります。</p>
     <PasskeyAuth mode="recover" />
     {#snippet footer()}<a
-            href="{resolve('/auth/login')}{page.url.search}"
+            href={page.url.search
+                ? `${resolve("/auth/login")}?${page.url.search.slice(1)}`
+                : resolve("/auth/login")}
             class={linkClass}
         >
             ログインへ戻る
