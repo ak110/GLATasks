@@ -41,6 +41,9 @@ export function subscribeMainSync(
 
   async function syncTasks(fromOwnTab: boolean): Promise<void> {
     debugLog("sync", "tasks", { fromOwnTab });
+    if (fromOwnTab) {
+      return invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
+    }
     const oldCache = queryClient.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );
@@ -61,7 +64,6 @@ export function subscribeMainSync(
       overlayRows.map((t) => [t._key, keyOf(t)]),
     );
     await invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
-    if (fromOwnTab) return;
     const newCache = queryClient.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );

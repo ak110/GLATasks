@@ -70,6 +70,40 @@ beforeEach(() => {
 });
 
 describe("他端末更新の印の判定", () => {
+  it("同じタブの編集と追加も取り直し、別タブの変更だけに印を付ける", async () => {
+    const client = new QueryClient();
+    const state = createMainState();
+    subscribeMainSync(client, state, async () => {});
+    const { handler } = mocks.handlers["tasks:updated"];
+    client.setQueryData(queryKeys.activeTasks, {
+      tasks: [makeTask(1, "元")],
+      serverTime: "2026-01-01T00:00:00.000Z",
+    });
+
+    const own = {
+      tasks: [makeTask(1, "編集"), makeTask(2, "追加")],
+      serverTime: "2026-01-01T00:00:01.000Z",
+    };
+    mocks.invalidate.mockImplementationOnce(async () => {
+      client.setQueryData(queryKeys.activeTasks, own);
+    });
+    handler(new MessageEvent("tasks:updated", { data: "own-tab" }));
+    await vi.waitFor(() =>
+      expect(client.getQueryData(queryKeys.activeTasks)).toEqual(own),
+    );
+    expect([...state.updatedTaskIds]).toEqual([]);
+
+    mocks.invalidate.mockImplementationOnce(async () => {
+      client.setQueryData(queryKeys.activeTasks, {
+        tasks: [...own.tasks, makeTask(3, "別タブ")],
+        serverTime: "2026-01-01T00:00:02.000Z",
+      });
+    });
+    handler(new MessageEvent("tasks:updated", { data: "other-tab" }));
+    await vi.waitFor(() => expect([...state.updatedTaskIds]).toEqual([3]));
+    client.clear();
+  });
+
   it("自分の更新が保存前でも保存後でも、他端末の通知で自分の行に印を付けず他端末の行だけ印を付ける", async () => {
     const client = new QueryClient();
     const state = createMainState();
