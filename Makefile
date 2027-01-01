@@ -78,7 +78,7 @@ backup:  # デプロイ前バックアップ（DB・鍵・MCP登録情報）
 		bash db/backup.sh
 
 # 本番とステージングで未適用のDB移行がある時は、書き込みを止めて退避してから移行する（deploy/deploy.sh）
-deploy start:
+deploy start start-app:
 	@COMPOSE_PROFILE="$(COMPOSE_PROFILE)" DATA_DIR="$(DATA_DIR)" bash deploy/deploy.sh $@
 
 build:
@@ -121,10 +121,6 @@ ps:
 healthcheck: export GLATASKS_IMAGE := $(GLATASKS_IMAGE)
 healthcheck:
 	@bash deploy/healthcheck.sh
-
-start-app:
-	docker compose down app
-	$(MAKE) start
 
 logs-app:
 	docker compose logs -ft app

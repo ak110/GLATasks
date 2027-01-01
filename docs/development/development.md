@@ -413,10 +413,11 @@ DBコンテナが停止中の場合はエラー終了する。初回デプロイ
 
 この間、`make update-images`（自動更新）は終わるまで待つ。
 この世代は、次の移行が成功するまで`BACKUP_KEEP`の整理で消えない。
-移行に失敗したまま再実行した時は、失敗した回の世代も全部残る。
+失敗した回の世代も、次の移行が成功するまで残る。
 
 `pre-migration/`には次を入れる。`.env`と秘密鍵を含むので、配備先の外へ出さない。
 
+- `app-state`: 退避を始めた時に`app`が動いていれば`running`、止まっていれば`stopped`
 - `commit`: 動いていた構成のコミット。特定できなければ「不明」と書く
 - `images`: `app`、`web`、`db`のイメージの参照、ID、ダイジェスト付きの参照
 - `migrations.tsv`: 移行前の移行履歴（`id`、`hash`、`created_at`）
@@ -427,7 +428,9 @@ DBコンテナが停止中の場合はエラー終了する。初回デプロイ
 ステージングでは、この節の例の`production`を`staging`に替える。
 
 移行前へ戻す場合は、再配備と自動更新を止め、移行前の世代を選ぶ。
-`pre-migration/`がある世代のうち、失敗した移行で最初に作られたものを使う（再実行で作られた世代のSQLは、移行が途中まで反映されていることがある）。
+`pre-migration/app-state`が`running`の世代のうち、最も新しいものを使う。
+`stopped`の世代は、失敗した移行が途中まで反映されたDBのことがある。
+`running`の世代がなければ（`make stop`の後に更新した時など）、失敗した更新で最初に作られた世代を使う。
 その`pre-migration/`の`commit`のコミットと、`.env`、`ssl/`（`web/ssl`に置く）を復旧先に用意する。
 `latest`は失敗した移行を含む可能性があるので、シェルの`GLATASKS_IMAGE`を解除し、`.env`の`GLATASKS_IMAGE`に`images`の`app`のダイジェスト付き参照を指定する。
 DBを入れ替える前に`docker compose --profile production config`のappとmigrateそれぞれの`image`がこの参照と一致することを確認する（出力に資格情報を含むので保存・共有しない）。
