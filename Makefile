@@ -36,6 +36,8 @@ export GLATASKS_HOST_GID := $(shell id --group)
 RUN_ARGS += --user=$(GLATASKS_HOST_UID):$(GLATASKS_HOST_GID) --ulimit="core=0"
 
 export DOCKER_BUILDKIT=1
+# 非シェル起動や別ディレクトリからの呼び出しでもcompose*.yamlの${PWD}がこの作業ツリーを指すようにそろえる。
+export PWD := $(CURDIR)
 
 # pnpm実行用の共通コマンド（プロジェクトルートで実行）
 # サプライチェーン攻撃対策として `pnpm install --frozen-lockfile` で
@@ -54,14 +56,14 @@ $(GLATASKS_PNPM_STORE):
 endif
 
 RUN_NODE = docker run --rm $(2) \
-    --env=HOME=${PWD}/.cache \
+    --env=HOME=$(CURDIR)/.cache \
 	--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 	--env=DB_CREDENTIAL \
 	--env=pnpm_config_store_dir=$(GLATASKS_PNPM_STORE) \
 	--env=pnpm_config_cache_dir=$(GLATASKS_PNPM_STORE)/glatasks-cache \
 	--volume=$(GLATASKS_PNPM_STORE):$(GLATASKS_PNPM_STORE) \
-	--volume=${PWD}:${PWD} \
-	--workdir=${PWD} \
+	--volume=$(CURDIR):$(CURDIR) \
+	--workdir=$(CURDIR) \
 	$(RUN_ARGS) \
 	node:lts \
 	bash -exc 'source scripts/install-container-deps.sh; $(1)'
