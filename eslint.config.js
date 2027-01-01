@@ -156,7 +156,6 @@ function hashCustomRules() {
   const hash = crypto.createHash("sha256");
   for (const name of fs.readdirSync(rulesDir).sort()) {
     const filePath = path.join(rulesDir, name);
-    if (!fs.statSync(filePath).isFile()) continue;
     const content = fs.readFileSync(filePath);
     hash.update(`${name}\0${content.length}\0`);
     hash.update(content);
