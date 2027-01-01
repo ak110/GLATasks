@@ -13,6 +13,8 @@ if [[ "$COMPOSE_PROFILE" == development ]]; then
         docker compose down
     elif [[ "$action" == start-app ]]; then
         docker compose down app
+        docker compose up -d app
+        exit
     fi
     docker compose up -d
     exit
@@ -125,6 +127,24 @@ db_query() {
     docker compose exec -T db bash -s -- app mariadb glatasks --batch --skip-column-names -e "$1" <db/client.sh
 }
 
+finished=()
+find_finished() {
+    local mark
+    finished=()
+    for mark in "$DATA_DIR"/backups/*/.keep-unfinished; do
+        if [[ -f "$mark" ]] && (($(<"${mark%/*}/pre-migration/migration-target") <= applied)); then
+            finished+=("$mark")
+        fi
+    done
+}
+
+mark_finished() {
+    local mark
+    for mark in "${finished[@]}"; do
+        mv -- "$mark" "${mark%-unfinished}"
+    done
+}
+
 pending=false
 has_history=0
 applied=0
@@ -169,12 +189,21 @@ back_up_before_migration() {
     app="$(docker compose ps --quiet app)"
     migrate="$(docker compose ps --quiet migrate)"
     # pyfltr: allow-comment — webを止めて起動し直すと、更新後の作業ツリーの設定を読んで起動に失敗しうるため、一時停止にする。
-    if [[ -n "$web" && "$(docker inspect --format '{{.State.Paused}}' "$web")" != true ]]; then
-        docker pause "$web"
+    if [[ -n "$web" ]]; then
+        case "$(docker inspect --format '{{.State.Status}}' "$web")" in
+            running) docker pause "$web" ;;
+            paused) ;;
+            # pyfltr: allow-comment — 再起動を繰り返すwebは一時停止できず、応答もしていないので、戻す対象にしない。
+            *) web="" ;;
+        esac
     fi
     if [[ -n "$app$migrate" ]]; then
         docker stop ${app:+"$app"} ${migrate:+"$migrate"}
     fi
+
+    # pyfltr: allow-comment — 移行に成功済みの世代が、今回の移行に失敗した世代と同じ印のまま並ばないようにする。
+    find_finished
+    mark_finished
 
     mkdir "$work/pre-migration"
     if [[ -n "$app" ]]; then
@@ -207,27 +236,23 @@ if [[ "$action" == deploy || "$pending" == true ]]; then
     docker compose down
     app=""
     web=""
+    docker compose up -d
 elif [[ "$action" == start-app ]]; then
     docker compose down app
+    docker compose up -d app
+else
+    docker compose up -d
 fi
-docker compose up -d
 record_running true
 
 # pyfltr: allow-comment — 移行の後に疎通の確認だけが失敗した回の印は、移行のない次の配備で付け替える。
 if [[ "$pending" == true ]]; then
     applied="$latest"
 fi
-finished=()
-for mark in "$DATA_DIR"/backups/*/.keep-unfinished; do
-    if [[ -f "$mark" ]] && (($(<"${mark%/*}/pre-migration/migration-target") <= applied)); then
-        finished+=("$mark")
-    fi
-done
+find_finished
 if ((${#finished[@]} > 0)); then
     make healthcheck
     # pyfltr: allow-comment — 失敗した回の世代も、途中まで移行したDBより前のデータを持ちうるため、次の移行の成功まで残す。
     rm -f -- "$DATA_DIR"/backups/*/.keep
-    for mark in "${finished[@]}"; do
-        mv -- "$mark" "${mark%-unfinished}"
-    done
+    mark_finished
 fi

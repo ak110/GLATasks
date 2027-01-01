@@ -428,9 +428,11 @@ DBコンテナが停止中の場合はエラー終了する。初回デプロイ
 ステージングでは、この節の例の`production`を`staging`に替える。
 
 移行前へ戻す場合は、再配備と自動更新を止め、移行前の世代を選ぶ。
-`pre-migration/app-state`が`running`の世代のうち、最も新しいものを使う。
+失敗した移行の世代には、`.keep-unfinished`が付く（成功すると`.keep`に替わる）。
+`.keep-unfinished`の付いた世代だけを見て、`pre-migration/app-state`が`running`のもののうち最も新しいものを使う。
+`running`のものがなければ（`make stop`の後に更新した時など）、最も古いものを使う。
 `stopped`の世代は、失敗した移行が途中まで反映されたDBのことがある。
-`running`の世代がなければ（`make stop`の後に更新した時など）、失敗した更新で最初に作られた世代を使う。
+成功した移行の前へ戻す場合は、`.keep`の付いた世代から同じように選ぶ。
 その`pre-migration/`の`commit`のコミットと、`.env`、`ssl/`（`web/ssl`に置く）を復旧先に用意する。
 `latest`は失敗した移行を含む可能性があるので、シェルの`GLATASKS_IMAGE`を解除し、`.env`の`GLATASKS_IMAGE`に`images`の`app`のダイジェスト付き参照を指定する。
 DBを入れ替える前に`docker compose --profile production config`のappとmigrateそれぞれの`image`がこの参照と一致することを確認する（出力に資格情報を含むので保存・共有しない）。
