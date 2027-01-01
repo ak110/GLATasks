@@ -1,26 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 
-import type { TaskListItem } from "#lib/types.ts";
+import { makeTask } from "#lib/client/tasks/task-test-fixture.ts";
 import TaskItem from "./TaskItem.svelte";
-
-function makeTask(overrides: Partial<TaskListItem> = {}): TaskListItem {
-  const id = overrides.id ?? 1;
-  return {
-    _key: id,
-    id,
-    listId: 1,
-    title: "テストタスク",
-    notes: "",
-    status: "active",
-    kind: "normal",
-    tags: [],
-    sortOrder: 0,
-    updated: "2024-01-01T00:00:00.000Z",
-    attachments: [],
-    ...overrides,
-  };
-}
 
 describe("TaskItem", () => {
   it("タスクのタイトルとチェックボックスが表示される", () => {

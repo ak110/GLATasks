@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TaskListItem } from "#lib/types.ts";
+import { makeTask } from "#lib/client/tasks/task-test-fixture.ts";
 import {
   mergeActiveTasks,
   sortByTaskOrder,
@@ -10,24 +10,6 @@ import {
   writingTaskIds,
   type ActiveTasksCache,
 } from "#lib/client/tasks/task-cache.ts";
-
-function makeTask(overrides: Partial<TaskListItem> = {}): TaskListItem {
-  const id = overrides.id ?? 1;
-  return {
-    _key: id,
-    id,
-    listId: 1,
-    title: "テストタスク",
-    notes: "",
-    status: "active",
-    kind: "normal",
-    tags: [],
-    sortOrder: 0,
-    updated: "2024-01-01T00:00:00.000Z",
-    attachments: [],
-    ...overrides,
-  };
-}
 
 describe("仮ID", () => {
   it.each([
