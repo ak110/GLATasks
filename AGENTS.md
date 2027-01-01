@@ -55,4 +55,4 @@ uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run <path>
   開発環境のDBサーバーで試験専用の`glatasks_test`を毎回作り直し、`node`プロジェクト全体をUTCと本番同様の`TZ=Asia/Tokyo`で実行する
 - 画面・個別E2E・認証・SSE・共有フィクスチャ・全画面の初期化・Playwright設定の変更では、関連する画面操作を`make test-e2e E2E_GREP="パターン"`で実行する。
   全体E2EはCIの本番環境用の構成の全`e2e-*`ジョブで判定する
-- tRPC、入力スキーマ、DB、operations、SSE、再取得対象の変更後は、契約のずれを検出するため変更ファイルと意図を渡して`trpc-zod-contract-reviewer`へレビューを依頼する
+- tRPC、入力スキーマ、DB、operations、SSE、再取得対象の変更後は、契約のずれを検出するため実装とは別の担当に`.claude/agents/trpc-zod-contract-reviewer.md`を読ませ、変更ファイルと意図を渡してレビューを依頼する

@@ -487,20 +487,18 @@ MCP未使用の世代では`.mcp_clients.json`がなく、復旧先に以前の�
 
 ## リリース手順
 
-リリースの認可を受けてからこの手順を使う。
-手順の確認や試験のためには実行しない。
+リリースの認可を受けてから、`releaser`でリリースする。
+これは作者の[dotfiles](https://github.com/ak110/dotfiles)が提供するコマンドで、本リポジトリの`make setup`には含まれない。
+GitHub CLI（`gh`）をインストールし、`gh auth login`で本リポジトリへ書き込めるアカウントに認証しておく。
 
-1. GitHub CLI（`gh`）をインストールし、GLATasksのリポジトリーで`gh auth login`を実行する。
-2. [GitHub Actions](https://github.com/ak110/GLATasks/actions)で`master`上の対象コミットのCI成功を確認し、そのコミットの小文字40桁のSHAを控える。
-3. DBの移行を伴う場合は、[バックアップ](#バックアップ)の手順で書き込みを止め、構成とデータを退避する。
-4. 次のコマンドの`VERIFIED_SHA`を控えたSHAに置き換えて起動する。
+1. DBの移行を伴う場合は、[バックアップ](#バックアップ)の手順で書き込みを止め、構成とデータを退避する。
+2. `master`に未コミットの変更がないことを確認し、更新種別を1つ選んで実行する。
 
 ```bash
-gh workflow run release.yaml --ref master --field bump=PATCH --field expected_sha=VERIFIED_SHA
+releaser patch
 ```
 
-採番に応じて`PATCH`を`MINOR`または`MAJOR`に替える。
-起動後は同じGitHub Actionsのページで進捗を確認する。
+更新種別は`patch`、`minor`、`major`から選ぶ。
+未プッシュのコミットがあれば`releaser`がプッシュし、CIの完了を待ってからリリースのワークフローを起動して結果を監視する。
 
-起動した時点の`master`が検収したSHAと異なる場合、リリースはタグの作成や配備に進まず停止する。新しい対象のCIを確認する手順に戻る。
-`bump`だけでの起動、タグや旧ブランチを指定した起動は使わない。
+`releaser`がPATHにない環境では、dotfilesを取得し、本リポジトリのルートで`uv run --project <dotfilesのパス> --frozen --no-dev releaser patch`を実行する。
