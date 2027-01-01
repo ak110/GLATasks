@@ -69,11 +69,8 @@ services:
       db:
         condition: service_healthy
     command: >
-      bash -xc '
-        npm install --global --prefix="${PWD}/.cache/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&
-        export PATH="${PWD}/.cache/corepack/bin:$$PATH" &&
-        corepack enable pnpm &&
-        RAYON_NUM_THREADS=2 pnpm install --frozen-lockfile &&
+      bash -exc '
+        source scripts/install-container-deps.sh
         pnpm run db:migrate
       '
 

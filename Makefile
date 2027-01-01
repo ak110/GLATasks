@@ -62,13 +62,7 @@ RUN_NODE = docker run --rm $(2) \
 	--workdir=${PWD} \
 	$(RUN_ARGS) \
 	node:lts \
-	bash -xc '\
-        npm install --global --prefix="${PWD}/.cache/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&\
-        export PATH="${PWD}/.cache/corepack/bin:$$PATH" &&\
-        corepack enable pnpm &&\
-		RAYON_NUM_THREADS=2 pnpm install --frozen-lockfile &&\
-		$(1)\
-	'
+	bash -exc 'source scripts/install-container-deps.sh; $(1)'
 
 help:
 	@cat Makefile
@@ -210,13 +204,6 @@ docs-dev:  # ドキュメントサイトをローカルで起動
 docs:  # ドキュメントサイトをビルド
 	$(call RUN_NODE, pnpm --dir docs build)
 
-# playwrightサービスのコンテナー内で使うPATHと、pnpm・依存の導入手順（test-e2eとtest-dbで共有）
-# 配布イメージのCorepack同梱に依存せず、公開から1日以上経過したバージョンをroot以外のユーザーでも書ける専用ディレクトリへ導入する。
-PLAYWRIGHT_PATH = export PATH="${PWD}/.cache/playwright/corepack/bin:$$PATH"
-PLAYWRIGHT_INSTALL = npm install --global --prefix="${PWD}/.cache/playwright/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&\
-	corepack enable pnpm &&\
-	RAYON_NUM_THREADS=2 pnpm install --frozen-lockfile
-
 # ローカルのE2Eは、開発環境とは別のComposeプロジェクトを空のDB（tmpfs）と空のデータ置き場で起動して実行する。
 # 開発用DBに残ったデータが試験自身の準備不足を補い、CIで初めて失敗する手戻りを防ぐためである。
 # 開発用DB・添付ファイル・鍵と公開ポートは分離され（compose.e2e.yaml）、成功・失敗とも終了時に資源を回収する。
@@ -297,11 +284,8 @@ test-e2e-run:
 		--env=E2E_SHARD \
 		--env=E2E_SKIP_INSTALL=$(E2E_SKIP_INSTALL) \
 		playwright \
-		bash -xc '\
-			$(PLAYWRIGHT_PATH) &&\
-			if [ "$$E2E_SKIP_INSTALL" != "1" ]; then\
-				$(PLAYWRIGHT_INSTALL);\
-			fi &&\
+		bash -exc '\
+			source scripts/install-container-deps.sh;\
 			pnpm run test:e2e $(if $(filter 1,$(E2E_VERIFY)),--trace on) $(if $(E2E_GREP),-g "$(E2E_GREP)")\
 		'
 
@@ -335,9 +319,8 @@ test-db-run:
 		--env=CI=$(CI) \
 		--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 		playwright \
-		bash -xc '\
-			$(PLAYWRIGHT_PATH) &&\
-			$(PLAYWRIGHT_INSTALL) &&\
+		bash -exc '\
+			source scripts/install-container-deps.sh;\
 			node app/scripts/migrate.mjs &&\
 			TZ=UTC pnpm run test:unit --project node &&\
 			TZ=Asia/Tokyo pnpm run test:unit --project node\

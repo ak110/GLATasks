@@ -7,11 +7,9 @@ services:
     image: node:lts
     restart: always
     command: >
-      bash -xc '
-        npm install --global --prefix="${PWD}/.cache/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&
-        export PATH="${PWD}/.cache/corepack/bin:${PWD}/node_modules/.bin:$$PATH" &&
-        corepack enable pnpm &&
-        RAYON_NUM_THREADS=2 pnpm install --frozen-lockfile &&
+      bash -exc '
+        export PATH="$$PWD/node_modules/.bin:$$PATH"
+        source scripts/install-container-deps.sh
         exec pnpm run dev
       '
     environment:
