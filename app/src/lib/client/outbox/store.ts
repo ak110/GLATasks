@@ -147,8 +147,10 @@ export function createIndexedDbStore(): OutboxStore & {
         resolved.delete(
           IDBKeyRange.lowerBound(-(Date.now() - RESOLVED_TTL_MS)),
         );
-        for (const other of await list(operations, operation.userId))
-          operations.put(retarget(other, pair));
+        for (const other of await list(operations, operation.userId)) {
+          const changed = retarget(other, pair);
+          if (changed !== other) operations.put(changed);
+        }
       }),
   };
 }
