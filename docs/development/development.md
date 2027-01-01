@@ -492,7 +492,8 @@ MCP未使用の世代では`.mcp_clients.json`がなく、復旧先に以前の�
 
 1. GitHub CLI（`gh`）をインストールし、GLATasksのリポジトリーで`gh auth login`を実行する。
 2. [GitHub Actions](https://github.com/ak110/GLATasks/actions)で`master`上の対象コミットのCI成功を確認し、そのコミットの小文字40桁のSHAを控える。
-3. 次のコマンドの`VERIFIED_SHA`を控えたSHAに置き換えて起動する。
+3. DBの移行を伴う場合は、[バックアップ](#バックアップ)の手順で書き込みを止め、構成とデータを退避する。
+4. 次のコマンドの`VERIFIED_SHA`を控えたSHAに置き換えて起動する。
 
 ```bash
 gh workflow run release.yaml --ref master --field bump=PATCH --field expected_sha=VERIFIED_SHA
