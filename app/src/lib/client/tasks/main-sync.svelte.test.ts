@@ -163,10 +163,10 @@ describe("他端末更新の印の判定", () => {
     expect([...state.updatedTaskIds]).toEqual([3]);
   });
 
-  it.each(["別タブ通知", "定期取得"])(
-    "%sの後に追加の応答が届いても同じ本文の他端末の行だけに印を残す",
+  it.each(["別タブ通知", "定期取得", "定期取得中に追加"])(
+    "追加の応答より一覧が先に届いても同じ本文の他端末の行だけに印を残す（%s）",
     async (source) => {
-      mocks.entries = [
+      const entries: OutboxEntry[] = [
         {
           operation: {
             kind: "task.create",
@@ -198,14 +198,16 @@ describe("他端末更新の印の判定", () => {
           },
         },
       ];
+      if (source !== "定期取得中に追加") mocks.entries = entries;
       mocks.invalidate.mockImplementationOnce(async () => {
+        mocks.entries = entries;
         client.setQueryData(queryKeys.activeTasks, {
           tasks: [makeTask(10, "同じ本文"), makeTask(20, "同じ本文")],
           serverTime: "2026-01-01T00:00:01.000Z",
         });
       });
       const sync = mocks.handlers["tasks:updated"];
-      if (source === "定期取得") await sync.fallback();
+      if (source !== "別タブ通知") await sync.fallback();
       else
         sync.handler(new MessageEvent("tasks:updated", { data: "other-tab" }));
       await vi.waitFor(() => expect(state.updatedTaskIds.has(10)).toBe(true));

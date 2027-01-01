@@ -74,9 +74,10 @@ export function subscribeMainSync(
     const rawOldMap = new SvelteMap(
       (oldCache?.tasks ?? []).map((t) => [t.id, keyOf(t)]),
     );
+    const oldEntries = outbox.entries;
     const overlayRows = overlayTasks(
       oldCache?.tasks ?? [],
-      outbox.entries,
+      oldEntries,
       outbox.createdTasks,
     ).rows;
     const overlayOldMap = new SvelteMap(
@@ -85,9 +86,15 @@ export function subscribeMainSync(
     const overlayOldByKey = new SvelteMap(
       overlayRows.map((t) => [t._key, keyOf(t)]),
     );
+    await invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
     const pendingKeys = new SvelteMap<number, string>();
-    for (const { operation, sentId } of outbox.entries) {
-      if (operation.kind !== "task.create" || sentId !== undefined) continue;
+    for (const { operation } of [...oldEntries, ...outbox.entries]) {
+      if (
+        operation.kind !== "task.create" ||
+        operation.state === "failed" ||
+        pendingKeys.has(operation.localId)
+      )
+        continue;
       const { text } = operation.input;
       pendingKeys.set(
         operation.localId,
@@ -98,7 +105,6 @@ export function subscribeMainSync(
         }),
       );
     }
-    await invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
     const newCache = queryClient.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
     );
