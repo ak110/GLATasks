@@ -37,8 +37,8 @@ AGENTS.mdが指定するスキルのうち、作業に当たるものを読む�
 
    `COMPOSE_PROFILE`・`DATA_DIR`・`UID`・`GID`を環境に合わせて編集する。
    `COMPOSE_PROFILE=development`ならMakeが開発用の`DB_CREDENTIAL`を補う。
-   開発でComposeを直接使う場合は`.env`で`DB_CREDENTIAL`を指定し、`docker compose --profile development`で実行する。
-   ホストでpnpmを使う場合は`export GLATASKS_PNPM_STORE="$(dirname "$(pnpm store path)")"`でホストの保存先を指定する。
+   開発でComposeを直接使う場合は、`.env`で`DB_CREDENTIAL`を指定し、pnpmの保存先を準備する。
+   ホストでpnpmを使う場合は`export GLATASKS_PNPM_STORE="$(dirname "$(pnpm store path)")"`で保存先を指定する。
    初回は`mkdir -p "${GLATASKS_PNPM_STORE:-$HOME/.local/share/pnpm/store}"`で作成する。
    コピーしたままの`production`や`staging`を使う場合は、起動前に
    [デプロイガイドの手順](../guide/getting-started.md#デプロイ)で、新規か既存かに応じた値を設定する
@@ -55,6 +55,8 @@ AGENTS.mdが指定するスキルのうち、作業に当たるものを読む�
    ```bash
    make deploy
    ```
+
+   手順2でComposeを直接使う準備をした開発環境では、`docker compose --profile development up -d`でも起動できる
 
 ### ワークスペースと型生成
 
