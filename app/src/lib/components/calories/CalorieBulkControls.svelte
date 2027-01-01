@@ -86,9 +86,18 @@
         return item;
     }
 
+    function clearCreateSuccess() {
+        if (createState.kind === "success") createState = { kind: "idle" };
+    }
+
+    function clearDeleteSuccess() {
+        if (deleteState.kind === "success") deleteState = { kind: "idle" };
+    }
+
     async function submitCreate(event: SubmitEvent) {
         event.preventDefault();
         if (createState.kind === "sending") return;
+        clearCreateSuccess();
         const item = validateItem(createForm);
         const quantity = Number(createQuantity);
         if (!item || !Number.isInteger(quantity) || quantity < 0) return;
@@ -133,6 +142,7 @@
     function submitDelete(event: SubmitEvent) {
         event.preventDefault();
         if (deleteState.kind === "sending") return;
+        clearDeleteSuccess();
         const item = validateItem(deleteForm);
         if (!item) return;
         deleteState = {
@@ -255,6 +265,7 @@
     <form
         class="mb-4 grid gap-2 sm:grid-cols-2"
         onsubmit={submitCreate}
+        oninvalidcapture={clearCreateSuccess}
         data-testid="calorie-bulk-create-form"
     >
         {@render dateFields(createForm, savedCreate)}
@@ -307,6 +318,7 @@
     <form
         class="grid gap-2 sm:grid-cols-2"
         onsubmit={submitDelete}
+        oninvalidcapture={clearDeleteSuccess}
         data-testid="calorie-bulk-delete-form"
     >
         {@render dateFields(deleteForm, savedDelete)}

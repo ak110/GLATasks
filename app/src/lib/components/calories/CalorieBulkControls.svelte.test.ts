@@ -143,6 +143,26 @@ describe("一括操作の最後に完了した結果", () => {
 });
 
 describe("送信後も欄に残る条件の、未保存の入力が無いとみなす値", () => {
+  it.each(["create", "delete"] as const)(
+    "%sの再送をブラウザーが止めた時は前の成功件数を消す",
+    async (kind) => {
+      render(CalorieBulkControls, {
+        items: [{ id: 1, name: "食品" }],
+        onBulkCreate: vi.fn().mockResolvedValue({ added: 1 }),
+        onBulkDelete: vi.fn().mockResolvedValue({ deleted: 1 }),
+      });
+      await submit(kind);
+      if (kind === "delete") await confirmDelete();
+      const form = within(screen.getByTestId(`calorie-bulk-${kind}-form`));
+      expect(await form.findByRole("status")).toBeVisible();
+      const field = form.getByLabelText("開始日");
+      await fireEvent.input(field, { target: { value: "" } });
+      await fireEvent.invalid(field);
+      expect(form.queryByRole("status")).not.toBeInTheDocument();
+      expect(field).toHaveAttribute("data-clean-value", "2026-08-01");
+    },
+  );
+
   function cleanValues(kind: "create" | "delete") {
     const form = screen.getByTestId(`calorie-bulk-${kind}-form`);
     return ["開始日", "終了日", "品目"].map((label) => {
@@ -170,9 +190,13 @@ describe("送信後も欄に残る条件の、未保存の入力が無いとみ�
         ]),
       );
       const form = screen.getByTestId(`calorie-bulk-${kind}-form`);
+      expect(within(form).getByRole("status")).toBeVisible();
       await fireEvent.input(within(form).getByLabelText("品目"), {
         target: { value: "書きかけ" },
       });
+      await fireEvent.submit(form);
+      expect(within(form).getByRole("alert")).toBeVisible();
+      expect(within(form).queryByRole("status")).not.toBeInTheDocument();
       expect(cleanValues(kind)[2]).toEqual(["書きかけ", "食品"]);
     },
   );
