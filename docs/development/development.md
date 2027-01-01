@@ -200,12 +200,12 @@ docker run --rm --net "container:<Playwrightのコンテナー>" --cap-add NET_A
 TypeScriptのバージョンを6系に留める。
 `typescript-eslint`がTypeScript 7を未サポートであり、
 `svelte-check`もTypeScript 7では6系との併存インストールと専用フラグを要求するためである。
-`pnpm-workspace.yaml`の`updateConfig.ignoreDependencies`に`typescript`を指定し、`make update`の一括更新の対象から外している。
+`pnpm-workspace.yaml`の`update.ignoreDeps`に`typescript`を指定し、`make update`の一括更新の対象から外している。
 上流の対応待ちでバージョンを据え置く依存は、手順書だけで管理せず、同じ設定で一括更新の対象から外す。
 
 この指定が適用されずに7系へ上がった場合は、ルートを`pnpm add -D -w 'typescript@^6.0.3'`、appを`pnpm --dir app add -D 'typescript@^6.0.3'`で戻す。
 ルートへの追加は`-w`を付けないとpnpmが`ERR_PNPM_ADDING_TO_ROOT`で拒否する。
-両ツールがTypeScript 7へ対応した時点で本運用を解除し、TypeScript 7へ移行するときに`updateConfig.ignoreDependencies`から`typescript`を取り除く。
+両ツールがTypeScript 7へ対応した時点で本運用を解除し、TypeScript 7へ移行するときに`update.ignoreDeps`から`typescript`を取り除く。
 公開版で次の2点が両方成り立つかで対応状況を判定する。
 上流のIssueの終了や、版確認のスクリプトが例外を送出しないことだけでは対応済みと判定しない。
 
@@ -242,15 +242,16 @@ npm / PyPIレジストリへの悪意あるパッケージ公開に対し、次�
 - `pnpm install`は`--frozen-lockfile`を明示してロックファイル乖離時の再解決を禁止する
 - GitHub Actionsの`uses:`はコミットSHAとバージョンコメントで固定する（`.github/workflows/`配下全ファイル）
 
-依存更新は`make update`を使う。
+依存の一括更新は`make update`を使う。
 
 `master` 宛てのPRでは、追加・更新される依存の既知の脆弱性をGitHub ActionsのDependency Reviewで確認する。
 GitHubはマージ競合がある間は起動しない。競合を解消してから結果を確認する。
 このチェックはマージ条件には加えない。導入後に公表される脆弱性は既存の定期監査で確認する。
 
-推移的依存（直接インストールしていない依存の依存）の脆弱性は、上記の自動更新対策だけでは解消されない場合がある。
-脆弱性はDependabotアラートと`.github/workflows/audit.yaml`の定期監査で検知し、
-`pnpm-workspace.yaml`の`overrides`で安全なバージョンへ引き上げて対処する。
+推移的依存（依存先が使う別のパッケージ）の脆弱性は、Dependabotアラートと`.github/workflows/audit.yaml`の定期監査で検知する。
+依存元の要求範囲に修正済みバージョンがあれば、`pnpm update -r <パッケージ名>`で`pnpm-lock.yaml`だけを更新する。
+修正済みバージョンが範囲外にしかない場合は、`pnpm-workspace.yaml`の`overrides`で要求範囲を上書きし、撤去できる条件をコメントに書く。
+どちらの場合も`pnpm audit`で結果を確認する。
 
 GitHubリポジトリ設定のDependabot security updates（自動修正PRの作成）は無効にしている。
 Dependabotのアップデーターが本リポジトリのpnpmロックファイル環境では推移的依存を
