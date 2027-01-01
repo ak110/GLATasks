@@ -1,8 +1,15 @@
 # .envが無いとincludeが失敗し、原因の分からないエラーになるため、先に有無を確かめて作り方を示す。
+# 依存の更新は.envの値を要さないため、update系だけを頼まれた時は開発用の既定で進める。
+ENV_OPTIONAL_TARGETS := update update-actions
 ifeq ($(wildcard .env),)
+ifneq ($(and $(MAKECMDGOALS),$(if $(filter-out $(ENV_OPTIONAL_TARGETS),$(MAKECMDGOALS)),,1)),)
+COMPOSE_PROFILE := development
+else
 $(error .envがありません。主作業ツリーでは cp .env-example .env の後に値を設定してください（docs/development/development.md の「セットアップ手順」）。worktreeでは、docs/development/development.md の「worktreeで試験と依存更新を動かす」の手順で最小の.envを作ってください)
 endif
+else
 include .env
+endif
 ifndef COMPOSE_PROFILE
 $(error COMPOSE_PROFILE が定義されていません。.envへCOMPOSE_PROFILE=development（開発）かCOMPOSE_PROFILE=production（本番）を書いてから再実行してください)
 endif
