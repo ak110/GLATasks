@@ -13,8 +13,6 @@ const env = {
     COREPACK_HOME: path.join(cache, "corepack"),
     COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
     COREPACK_ENABLE_PROJECT_SPEC: "1",
-    pnpm_config_store_dir: path.join(cache, "store"),
-    pnpm_config_cache_dir: path.join(cache, "cache"),
     pnpm_config_state_dir: path.join(cache, "state"),
     // ソースを参照するリンクは準備出力の回収範囲に入れない。  // pyfltr: allow-comment
     pnpm_config_hoist_workspace_packages: "false",

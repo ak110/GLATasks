@@ -1,7 +1,8 @@
 packages:
   - app
   - docs
-storeDir: .cache/pnpm-store
+storeDir: ${HOME}/.cache/glatasks/pnpm-store
+cacheDir: ${HOME}/.cache/glatasks/pnpm-cache
 minimumReleaseAge: 1440
 # `make update`の`pnpm update --latest`は`package.json`の範囲を超えて最新バージョンへ上げるため、
 # 上流の対応待ちで据え置く依存はここで一括更新の対象から外す。

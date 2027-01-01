@@ -31,10 +31,14 @@ export DOCKER_BUILDKIT=1
 # pnpm実行用の共通コマンド（プロジェクトルートで実行）
 # サプライチェーン攻撃対策として `pnpm install --frozen-lockfile` で
 # 再解決を禁止し、`pnpm-lock.yaml` をそのまま使う。
+PNPM_DIR := ${HOME}/.cache/glatasks
 RUN_NODE = docker run --rm $(2) \
     --env=HOME=${PWD}/.cache \
 	--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 	--env=DB_CREDENTIAL \
+	--env=pnpm_config_store_dir=$(PNPM_DIR)/pnpm-store \
+	--env=pnpm_config_cache_dir=$(PNPM_DIR)/pnpm-cache \
+	--volume=$(PNPM_DIR):$(PNPM_DIR) \
 	--volume=${PWD}:${PWD} \
 	--workdir=${PWD} \
 	$(RUN_ARGS) \
@@ -43,7 +47,7 @@ RUN_NODE = docker run --rm $(2) \
         npm install --global --prefix="${PWD}/.cache/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&\
         export PATH="${PWD}/.cache/corepack/bin:$$PATH" &&\
         corepack enable pnpm &&\
-		pnpm install --frozen-lockfile &&\
+		RAYON_NUM_THREADS=2 pnpm install --frozen-lockfile &&\
 		$(1)\
 	'
 
@@ -133,6 +137,14 @@ sql:  # DBへの問い合わせ（対話用途。SQL=... 指定時は非対話�
 shell:
 	docker compose exec app bash
 
+node-shell update test-unit docs-dev docs db-studio test-e2e-isolated test-e2e-run test-db-run: | $(PNPM_DIR)
+ifeq ($(COMPOSE_PROFILE),development)
+deploy start start-app: | $(PNPM_DIR)
+endif
+
+$(PNPM_DIR):
+	mkdir -p "$@"
+
 node-shell:
 	$(call RUN_NODE, bash, --interactive --tty)
 
@@ -140,7 +152,7 @@ node-shell:
 # SvelteKit・Viteのメジャー更新が含まれる場合、古い生成物が新バージョンの公開モジュール群と
 # 整合せず開発サーバーのSSRが500を返すため、削除して`pnpm run sync`で再生成する。
 update:
-	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && pnpm store prune && rm -rf app/.svelte-kit && pnpm run sync)
+	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && rm -rf app/.svelte-kit && pnpm run sync)
 	$(MAKE) update-actions
 
 # GitHub Actionsのアクションをハッシュピンで最新化（mise未導入時はスキップ）
@@ -178,6 +190,7 @@ ifeq ($(GITHUB_ACTIONS),true)
 endif
 
 test-e2e-slot:  # make test-e2eが実行枠を待つことの試験（一時領域の枠と偽のdockerを使い、ホストの枠とDockerには触れない）
+	bash scripts/test-pnpm-store.sh
 	bash scripts/test-run-in-slot.sh
 
 docs-dev:  # ドキュメントサイトをローカルで起動
@@ -191,7 +204,7 @@ docs:  # ドキュメントサイトをビルド
 PLAYWRIGHT_PATH = export PATH="${PWD}/.cache/playwright/corepack/bin:$$PATH"
 PLAYWRIGHT_INSTALL = npm install --global --prefix="${PWD}/.cache/playwright/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&\
 	corepack enable pnpm &&\
-	pnpm install --frozen-lockfile
+	RAYON_NUM_THREADS=2 pnpm install --frozen-lockfile
 
 # ローカルのE2Eは、開発環境とは別のComposeプロジェクトを空のDB（tmpfs）と空のデータ置き場で起動して実行する。
 # 開発用DBに残ったデータが試験自身の準備不足を補い、CIで初めて失敗する手戻りを防ぐためである。

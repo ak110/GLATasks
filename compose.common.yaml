@@ -39,5 +39,26 @@ services:
     logging: *logging
   migrate:
     environment: *database-environment
+  pnpm:
+    environment:
+      pnpm_config_store_dir: ${HOME}/.cache/glatasks/pnpm-store
+      pnpm_config_cache_dir: ${HOME}/.cache/glatasks/pnpm-cache
+    volumes:
+      - type: bind
+        source: ${HOME}/.cache/glatasks
+        target: ${HOME}/.cache/glatasks
+        bind:
+          create_host_path: false
+      - ${PWD}:${PWD}
+    working_dir: ${PWD}
+    user: ${UID}:${GID}
+  migrate-dev:
+    extends: pnpm
+    environment: *database-environment
+  app-dev:
+    extends: pnpm
+    environment: *app-environment
+    logging: *logging
   playwright:
+    extends: pnpm
     environment: *database-environment

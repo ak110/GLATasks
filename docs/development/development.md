@@ -37,7 +37,7 @@ AGENTS.mdが指定するスキルのうち、作業に当たるものを読む�
 
    `COMPOSE_PROFILE`・`DATA_DIR`・`UID`・`GID`を環境に合わせて編集する。
    `COMPOSE_PROFILE=development`ならMakeが開発用の`DB_CREDENTIAL`を補う。
-   開発で`docker compose`を直接使う場合は`.env`で指定する。
+   開発で`docker compose`を直接使う場合は、`.env`で`DB_CREDENTIAL`を指定し、初回の起動前に`mkdir -p ~/.cache/glatasks`でpnpmの保存先を作る。
    コピーしたままの`production`や`staging`を使う場合は、起動前に
    [デプロイガイドの手順](../guide/getting-started.md#デプロイ)で、新規か既存かに応じた値を設定する
 

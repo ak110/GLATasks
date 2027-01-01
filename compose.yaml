@@ -55,18 +55,14 @@ services:
   migrate-dev:
     extends:
       file: compose.common.yaml
-      service: migrate
+      service: migrate-dev
     profiles:
       - development
     image: node:lts
     restart: "no"
-    user: ${UID}:${GID}
     environment:
       - HOME=${PWD}/.cache
       - COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-    volumes:
-      - ${PWD}:${PWD}
-    working_dir: ${PWD}
     networks:
       - network
     depends_on:
@@ -77,7 +73,7 @@ services:
         npm install --global --prefix="${PWD}/.cache/corepack" --before="$$(date -u -d yesterday +%Y-%m-%dT%H:%M:%SZ)" corepack &&
         export PATH="${PWD}/.cache/corepack/bin:$$PATH" &&
         corepack enable pnpm &&
-        pnpm install --frozen-lockfile &&
+        RAYON_NUM_THREADS=2 pnpm install --frozen-lockfile &&
         pnpm run db:migrate
       '
 
@@ -96,13 +92,9 @@ services:
     ipc: host
     # ゾンビプロセス防止のためのinitプロセス採用も同ガイドの推奨事項である。
     init: true
-    user: ${UID}:${GID}
     environment:
       - HOME=${PWD}/.cache/playwright
       - PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-    volumes:
-      - ${PWD}:${PWD}
-    working_dir: ${PWD}
     networks:
       - network
 
