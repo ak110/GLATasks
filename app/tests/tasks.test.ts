@@ -70,63 +70,8 @@ test.describe("tasks", () => {
   }) => {
     const title = `マルチライン_${uniqueTestName("e2e")}`;
     const notes = "これはメモです";
-    await page.fill(
-      'textarea[placeholder*="タスクを追加"]',
-      `${title}\n${notes}`,
-    );
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: title });
-    await expect(taskRow).toBeVisible({ timeout: 15000 });
+    const taskRow = await addTask(page, `${title}\n${notes}`);
     await expect(taskRow.locator(`p:has-text("${notes}")`)).toBeVisible({
-      timeout: 15000,
-    });
-  });
-
-  test("チェックボックスをオンにすると打ち消し線が表示される", async ({
-    page,
-  }) => {
-    const taskTitle = `チェックテスト_${uniqueTestName("e2e")}`;
-    await page.fill('textarea[placeholder*="タスクを追加"]', taskTitle);
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: taskTitle });
-    await taskRow.waitFor({ timeout: 15000 });
-    await waitForPersistedTask(taskRow);
-    const checkbox = taskRow.locator('input[type="checkbox"]');
-    await toggleTaskAndWaitForUpdate(page, checkbox);
-    await toggleTaskAndWaitForUpdate(page, checkbox);
-    await expect(
-      taskRow.locator('[data-testid="task-text"].line-through'),
-    ).toBeVisible({
-      timeout: 15000,
-    });
-  });
-
-  test("チェックボックスをオフにすると打ち消し線が消える", async ({ page }) => {
-    const taskTitle = `アンチェックテスト_${uniqueTestName("e2e")}`;
-    await page.fill('textarea[placeholder*="タスクを追加"]', taskTitle);
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: taskTitle });
-    await taskRow.waitFor({ timeout: 15000 });
-    await waitForPersistedTask(taskRow);
-    const checkbox = taskRow.locator('input[type="checkbox"]');
-    await toggleTaskAndWaitForUpdate(page, checkbox);
-    await toggleTaskAndWaitForUpdate(page, checkbox);
-    await expect(
-      taskRow.locator('[data-testid="task-text"].line-through'),
-    ).toBeVisible({
-      timeout: 15000,
-    });
-    await waitForPersistedTask(taskRow);
-    await toggleTaskAndWaitForUpdate(page, checkbox);
-    await expect(
-      taskRow.locator('[data-testid="task-text"].line-through'),
-    ).not.toBeVisible({
       timeout: 15000,
     });
   });
@@ -196,12 +141,7 @@ test.describe("tasks", () => {
     page,
   }) => {
     const taskTitle = `旧状態テスト_${uniqueTestName("e2e")}`;
-    await page.fill('textarea[placeholder*="タスクを追加"]', taskTitle);
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-    const taskRow = page
-      .getByTestId("task-item")
-      .filter({ hasText: taskTitle });
-    await waitForPersistedTask(taskRow);
+    const taskRow = await addTask(page, taskTitle);
     const taskId = Number(await taskRow.getAttribute("data-reorder-id"));
     expect(taskId).toBeGreaterThan(0);
 
@@ -270,12 +210,7 @@ test.describe("tasks", () => {
     page,
   }) => {
     const taskTitle = `実行中テスト_${uniqueTestName("e2e")}`;
-    await page.fill('textarea[placeholder*="タスクを追加"]', taskTitle);
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: taskTitle });
-    await taskRow.waitFor({ timeout: 15000 });
+    const taskRow = await addTask(page, taskTitle);
     const checkbox = taskRow.locator('input[type="checkbox"]');
 
     await toggleTaskAndWaitForUpdate(page, checkbox);
@@ -295,6 +230,7 @@ test.describe("tasks", () => {
 
     await toggleTaskAndWaitForUpdate(page, checkbox);
     await expect(checkbox).toBeChecked();
+    await expect(taskRow.getByTestId("task-text")).toBeVisible();
     await expect(taskRow.locator('[data-testid="task-text"]')).toHaveClass(
       /line-through/,
     );
@@ -310,16 +246,7 @@ test.describe("tasks", () => {
   test("コピーメニューでタイトルのみをコピーできる", async ({ page }) => {
     const title = `コピーテスト_${uniqueTestName("e2e")}`;
     const notes = "ノート部分";
-    await page.fill(
-      'textarea[placeholder*="タスクを追加"]',
-      `${title}\n${notes}`,
-    );
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: title });
-    await taskRow.waitFor({ timeout: 15000 });
+    const taskRow = await addTask(page, `${title}\n${notes}`);
 
     await page
       .context()
@@ -362,16 +289,7 @@ test.describe("tasks", () => {
   }) => {
     const title = `全体コピー_${uniqueTestName("e2e")}`;
     const notes = "ノート部分";
-    await page.fill(
-      'textarea[placeholder*="タスクを追加"]',
-      `${title}\n${notes}`,
-    );
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: title });
-    await taskRow.waitFor({ timeout: 15000 });
+    const taskRow = await addTask(page, `${title}\n${notes}`);
 
     await page
       .context()
@@ -440,21 +358,16 @@ test.describe("tasks", () => {
     ).toBeVisible({ timeout: 15000 });
   });
 
-  test("編集ダイアログでタグを追加できる", async ({ page }) => {
+  test("編集ダイアログでテキストを変更し、タグを追加できる", async ({
+    page,
+  }) => {
     const title = `タグ編集_${uniqueTestName("e2e")}`;
     const tagName = `編集タグ_${uniqueTestName("e2e")}`;
 
-    await page.fill('textarea[placeholder*="タスクを追加"]', title);
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: title });
-    await taskRow.waitFor({ timeout: 15000 });
-    await waitForPersistedTask(taskRow);
-    await taskRow
-      .locator('[data-testid="task-edit-btn"]')
-      .dispatchEvent("click");
+    const edited = uniqueTestName("編集後");
+    const taskRow = await addTask(page, title);
+    await taskRow.getByTestId("task-edit-btn").click();
+    await page.locator("#edit-text").fill(edited);
 
     await page
       .locator('[role="dialog"] [data-testid="tag-editor-input"]')
@@ -469,37 +382,10 @@ test.describe("tasks", () => {
     await page.getByTestId("task-edit-save-btn").click();
     await updateResponsePromise;
 
+    const updated = page.getByTestId("task-item").filter({ hasText: edited });
+    await expect(updated).toBeVisible();
     await expect(
-      taskRow.locator('[data-testid="task-tags"]').filter({ hasText: tagName }),
+      updated.locator('[data-testid="task-tags"]').filter({ hasText: tagName }),
     ).toBeVisible({ timeout: 15000 });
-  });
-
-  test("編集ダイアログでテキストを変更できる", async ({ page }) => {
-    const original = `編集前_${uniqueTestName("e2e")}`;
-    const edited = `編集後_${uniqueTestName("e2e")}`;
-    await page.fill('textarea[placeholder*="タスクを追加"]', original);
-    await page.click('[data-testid="task-add-form"] button[type="submit"]');
-
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: original });
-    await taskRow.waitFor({ timeout: 15000 });
-    await waitForPersistedTask(taskRow);
-    await taskRow
-      .locator('[data-testid="task-edit-btn"]')
-      .dispatchEvent("click");
-    await page.locator("#edit-text").waitFor({ timeout: 15000 });
-    await page.locator("#edit-text").fill(edited);
-    const updateResponsePromise = waitForSuccessfulMutationResponse(
-      page,
-      "tasks.update",
-    );
-    await page.getByTestId("task-edit-save-btn").click();
-    await updateResponsePromise;
-    await expect(
-      page.locator('[data-testid="task-item"]').filter({ hasText: edited }),
-    ).toBeVisible({
-      timeout: 15000,
-    });
   });
 });

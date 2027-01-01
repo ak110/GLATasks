@@ -185,30 +185,6 @@ test.describe("lists", () => {
     }
   });
 
-  test("リストを追加するとサイドバーに表示される", async ({ page }) => {
-    const listName = `テストリスト_${uniqueTestName("e2e")}`;
-    await createListFromPage(page, listName, false);
-    await expect(
-      page.locator(`[data-testid="list-select-btn"]:has-text("${listName}")`),
-    ).toBeVisible({
-      timeout: 15000,
-    });
-    await deleteListFromMenu(page, listName);
-  });
-
-  test("リストを選択するとサイドバーで選択状態になる", async ({ page }) => {
-    const listName = `選択テスト_${uniqueTestName("e2e")}`;
-    await createListFromPage(page, listName, false);
-    await page
-      .locator(`[data-testid="list-select-btn"]:has-text("${listName}")`)
-      .waitFor({ timeout: 15000 });
-    await page.click(`[data-testid="list-select-btn"]:has-text("${listName}")`);
-    await expect(page.locator('[data-testid="task-add-form"]')).toBeVisible({
-      timeout: 15000,
-    });
-    await deleteListFromMenu(page, listName);
-  });
-
   test("⋮ メニューから名前変更できる", async ({ page }) => {
     const originalName = `名変テスト_${uniqueTestName("e2e")}`;
     const newName = `名変後_${uniqueTestName("e2e")}`;

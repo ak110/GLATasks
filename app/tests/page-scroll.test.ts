@@ -15,17 +15,13 @@ import {
 const UNREACHABLE_RECHECK_INTERVAL_MS = 2_000;
 
 test.describe("page scroll", () => {
-  test("4画面で文書ルートが縦スクロールしない", async ({ page }) => {
-    for (const name of PAGE_NAMES) {
-      await openPage(page, name);
-      expect(await getRootOverflow(page), name).toBeLessThanOrEqual(0);
-    }
-  });
-
-  test("ヘッダー右端の操作の横位置が4画面で一致する", async ({ page }) => {
+  test("4画面で文書ルートが縦に動かずヘッダー右端の操作の横位置が一致する", async ({
+    page,
+  }) => {
     let expectedX: number | undefined;
     for (const name of PAGE_NAMES) {
       await openPage(page, name);
+      expect(await getRootOverflow(page), name).toBeLessThanOrEqual(0);
       const box = await requireBoundingBox(
         page.getByTestId("account-menu-toggle"),
       );
@@ -148,9 +144,11 @@ test.describe("page scroll", () => {
         const otherName = name === "tasks" ? "timers" : "tasks";
         await openPage(page, otherName);
         await page.getByTestId(`header-nav-${name}`).click();
-        await expect
-          .poll(() => new URL(page.url()).pathname)
-          .toBe(name === "tasks" ? "/" : `/${name}`);
+        if (name === "tasks") await expect(page).toHaveURL("/");
+        else
+          await expect
+            .poll(() => new URL(page.url()).pathname)
+            .toBe(`/${name}`);
         if (name === "translate") await expectStubbedPageReady(page);
         const timerDialog = page.getByRole("dialog", {
           name: /^(?:一時)?タイマーの追加$/,

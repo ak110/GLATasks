@@ -88,10 +88,4 @@ test.describe("ヘッダーのナビゲーション", () => {
       }
     }
   });
-
-  test("タスク項目からタスク画面へ遷移できる", async ({ page }) => {
-    await openPage(page, "timers");
-    await page.getByTestId("header-nav-tasks").click();
-    await expect(page).toHaveURL(/\/$/);
-  });
 });

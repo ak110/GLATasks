@@ -106,47 +106,15 @@ test.describe("attachments", () => {
     );
   });
 
-  test("添付アイコンのtitle属性でファイル名を確認できる", async ({ page }) => {
-    const title = `添付title確認_${uniqueTestName("e2e")}`;
-    const filename = `title確認_${uniqueTestName("e2e")}.txt`;
-    const taskRow = await addTask(page, title, { openEdit: true });
-
-    const attachmentObservation = observeMutationResponses(
-      page,
-      "attachments.create",
-    );
-    await page.locator('[role="dialog"] input[type="file"]').setInputFiles({
-      name: filename,
-      mimeType: "text/plain",
-      buffer: Buffer.from("title確認用の内容"),
-    });
-    await expectAttachmentUiResult(
-      attachmentObservation,
-      async () => {
-        await page
-          .locator('[role="dialog"] li')
-          .filter({ hasText: filename })
-          .waitFor({ timeout: MUTATION_UI_DEADLINE_MS });
-        await page.keyboard.press("Escape");
-
-        await expect(
-          taskRow.locator('[data-testid="task-attachment-icon"]'),
-        ).toHaveAttribute("title", filename, {
-          timeout: MUTATION_UI_DEADLINE_MS,
-        });
-      },
-      "ok",
-    );
-  });
-
   test("添付アイコンをクリックするとダウンロードが発火し内容が復元される", async ({
     page,
   }) => {
     const title = `ダウンロード_${uniqueTestName("e2e")}`;
-    const filename = `download_${uniqueTestName("e2e")}.txt`;
+    const filename = `ダウンロード_${uniqueTestName("e2e")}.txt`;
     const content = `ダウンロード内容_${uniqueTestName("e2e")}`;
     const taskRow = await addTask(page, title, { openEdit: true });
 
+    const icon = taskRow.getByTestId("task-attachment-icon");
     const attachmentObservation = observeMutationResponses(
       page,
       "attachments.create",
@@ -165,15 +133,14 @@ test.describe("attachments", () => {
           .waitFor({ timeout: MUTATION_UI_DEADLINE_MS });
         await page.keyboard.press("Escape");
 
-        await expect(
-          taskRow.locator('[data-testid="task-attachment-icon"]'),
-        ).toHaveCount(1, { timeout: MUTATION_UI_DEADLINE_MS });
+        await expect(icon).toHaveCount(1, { timeout: MUTATION_UI_DEADLINE_MS });
+        await expect(icon).toHaveAttribute("title", filename, {
+          timeout: MUTATION_UI_DEADLINE_MS,
+        });
       },
       "ok",
     );
 
-    const icon = taskRow.locator('[data-testid="task-attachment-icon"]');
-    await icon.waitFor({ timeout: MUTATION_UI_DEADLINE_MS });
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       icon.click(),

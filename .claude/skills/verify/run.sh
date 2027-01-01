@@ -31,7 +31,7 @@ head=$(git rev-parse HEAD)
     "\"\$PWD/.cache/verify-01\" のように、.cache直下で verify- から始まる未使用の名前を渡してください。"
 case "$3" in
   task-create) pattern='タスクを追加すると一覧に表示される' ;;
-  task-edit) pattern='編集ダイアログでテキストを変更できる' ;;
+  task-edit) pattern='編集ダイアログでテキストを変更し、タグを追加できる' ;;
   timer) pattern='タイマーを開始・一時停止できる' ;;
   auth) pattern='正しい資格情報でログインすると / へリダイレクト' ;;
   *) fail "機能 $3 は対象外です。" "task-create、task-edit、timer、auth のいずれかを渡してください。" ;;

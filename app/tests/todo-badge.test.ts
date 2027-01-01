@@ -50,31 +50,13 @@ test.describe("todo-badge", () => {
     }
   });
 
-  test("TODOタスク完了でバッジ件数が減少し0件で非表示になる", async ({
-    page,
-  }) => {
-    const title = `TODO完了_${uniqueTestName("e2e")}`;
-    await addTask(page, title, { todo: true });
-    await expect(badgeLocator(page)).toBeVisible({ timeout: 15000 });
-
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: title });
-    const checkbox = taskRow.locator('input[type="checkbox"]');
-    await toggleTaskAndWaitForUpdate(page, checkbox);
-    await toggleTaskAndWaitForUpdate(page, checkbox);
-    await expect(badgeLocator(page)).not.toBeVisible({ timeout: 15000 });
-  });
-
   test("完了済みTODOタスクのチェックを外すとバッジが復活する", async ({
     page,
   }) => {
     const title = `TODO復活_${uniqueTestName("e2e")}`;
-    await addTask(page, title, { todo: true });
-    const taskRow = page
-      .locator('[data-testid="task-item"]')
-      .filter({ hasText: title });
-    const checkbox = taskRow.locator('input[type="checkbox"]');
+    const taskRow = await addTask(page, title, { todo: true });
+    await expect(badgeLocator(page)).toBeVisible({ timeout: 15000 });
+    const checkbox = taskRow.getByRole("checkbox");
     await toggleTaskAndWaitForUpdate(page, checkbox);
     await toggleTaskAndWaitForUpdate(page, checkbox);
     await expect(badgeLocator(page)).not.toBeVisible({ timeout: 15000 });
