@@ -5,6 +5,7 @@ import { afterAll, expect, it, vi } from "vitest";
 import { ApiError } from "../api-errors";
 import {
   cleanupFixtures,
+  createFixtureUser,
   createFixtureTask,
   createFixtureList,
   describeDb,
@@ -14,7 +15,14 @@ import { getDb } from "../db";
 import { attachments, lists, schedules, tasks } from "../schema";
 import { createAttachment, downloadAttachment } from "./attachments";
 import { createSchedule, listSchedules } from "./schedules";
-import { clearList, deleteList, mergeLists, renameList } from "./lists";
+import {
+  clearList,
+  createList,
+  deleteList,
+  listLists,
+  mergeLists,
+  renameList,
+} from "./lists";
 import {
   createTask,
   listActiveTasks,
@@ -30,6 +38,28 @@ const rrule = "DTSTART;TZID=Asia/Tokyo:20260101T090000\nRRULE:FREQ=DAILY";
 describeDb("リストの更新・削除・統合", () => {
   const userIds: number[] = [];
   afterAll(async () => cleanupFixtures(userIds));
+
+  it("タスク追加後のリストとタスク一覧が同じUTCの更新日時を返す", async () => {
+    const userId = await createFixtureUser();
+    userIds.push(userId);
+    const listId = await createList(userId, "更新日時");
+    const before = await listTasks(userId, listId, "active");
+    expect.assert(before.status === 200);
+    const start = Date.now();
+    const taskId = await createTask(userId, listId, "追加");
+    const end = Date.now();
+    const [list] = await listLists(userId, "active");
+    const updated = Date.parse(list.lastUpdated);
+    expect(updated).toBeGreaterThanOrEqual(start - 1000);
+    expect(updated).toBeLessThanOrEqual(end + 1000);
+    await expect(
+      listTasks(userId, listId, "active", before.lastModified),
+    ).resolves.toMatchObject({
+      status: 200,
+      data: [{ id: taskId }],
+      lastModified: list.lastUpdated,
+    });
+  });
 
   it("リストの行ロックを待った並べ替えも、先に確定した更新日時を指定して取得できる", async () => {
     const { userId, listId } = await createFixtureList();

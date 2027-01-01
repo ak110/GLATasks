@@ -91,7 +91,7 @@ export async function touchListUpdated(
     .update(lists)
     .set({
       // pyfltr: allow-comment — 同じ秒でも304を返さないよう、行ロック取得後の値から最低1秒進める。
-      last_updated: sql`GREATEST(CURRENT_TIMESTAMP, ${lists.last_updated} + INTERVAL 1 SECOND)`,
+      last_updated: sql`GREATEST(UTC_TIMESTAMP, ${lists.last_updated} + INTERVAL 1 SECOND)`,
     })
     .where(eq(lists.id, listId));
 }
