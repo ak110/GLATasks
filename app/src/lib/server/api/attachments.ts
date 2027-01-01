@@ -35,22 +35,20 @@ export async function createAttachment(params: {
   }
 
   return await getDb().transaction(async (tx) => {
-    const taskRows = await tx
-      .select()
+    const [task] = await tx
+      .select({ id: tasks.id, listId: tasks.list_id })
       .from(tasks)
       .where(eq(tasks.id, params.taskId))
       .for("update")
       .limit(1);
-    if (taskRows.length === 0) throw new ApiError("task_not_found");
-    const task = taskRows[0]!;
+    if (!task) throw new ApiError("task_not_found");
 
-    const listRows = await tx
-      .select()
+    const [list] = await tx
+      .select({ id: lists.id })
       .from(lists)
-      .where(and(eq(lists.id, task.list_id), eq(lists.user_id, params.userId)))
+      .where(and(eq(lists.id, task.listId), eq(lists.user_id, params.userId)))
       .limit(1);
-    if (listRows.length === 0) throw new ApiError("task_not_found");
-    const list = listRows[0]!;
+    if (!list) throw new ApiError("task_not_found");
 
     const [{ existingCount }] = await tx
       .select({ existingCount: count() })
