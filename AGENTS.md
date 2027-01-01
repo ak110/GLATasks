@@ -30,8 +30,8 @@ GLATasksの開発担当はタスク・タイマー・アラーム・翻訳・カ
 ## 作業ツリーの分離
 
 稼働中の環境と公開ポートやDBの保存先が衝突するため、主作業ツリーの`.env`をworktreeへ複製しない。
-Docker ComposeとDockerを使う`make`は主作業ツリーで実行する。
-例外として、[worktreeで画面操作テストを動かす](docs/development/development.md#worktreeで画面操作テストを動かす)の条件を満たせば、統合前のworktreeでも`make test-e2e`と`verify`を実行できる。
+開発環境を操作する`docker compose`と`make`（`make start`、`make deploy`、`make migrate`など）は主作業ツリーで実行する。
+`make test-db`、`make test-backup`、`make test-e2e`、`verify`、`make update`は開発環境に触れないので、[worktreeで試験と依存更新を動かす](docs/development/development.md#worktreeで試験と依存更新を動かす)の準備をして、統合前のworktreeで実行する。
 worktreeでは`pnpm install --frozen-lockfile`後に[開発環境の構築手順](docs/development/development.md#開発環境の構築手順)に沿ってアプリの型を生成し、対象のpyfltrと文書ビルドを実行する。
 
 ## 変更範囲の検証とレビュー
@@ -48,11 +48,10 @@ uvx --exclude-newer-package pyfltr2=false --from pyfltr2 pyfltr run <path>
 修正後の再実行も重複を省くため失敗したコマンドに限定し、コミット時はフックの`pyfltr fast`を通す。
 手元でも全体を確かめたい場合は`make test`を使ってよい。
 
-- バックアップを変えたら主作業ツリーで（worktreeの変更は統合後に）`make test-backup`を実行する
-- DBアクセスの変更やマイグレーションの追加・変更では`make test-db`を実行し、全マイグレーションの適用も確かめる。
+- バックアップの変更やマイグレーションの追加・変更では、変更を渡す前に`make test-backup`を実行する
+- DBアクセスの変更やマイグレーションの追加・変更では、変更を渡す前に`make test-db`を実行し、全マイグレーションの適用も確かめる。
   通常のpyfltrとCIのtestジョブではDBテストが省かれる。
-  開発環境が停止中なら先に`make start`と`make healthcheck`で起動と疎通を確認する。
-  開発環境のDBサーバーで試験専用の`glatasks_test`を毎回作り直し、`node`プロジェクト全体をUTCと本番同様の`TZ=Asia/Tokyo`で実行する
+  毎回空の試験用DBを起動し、`node`プロジェクト全体をUTCと本番同様の`TZ=Asia/Tokyo`で実行するので、DBを別に用意しない
 - 画面・個別E2E・認証・SSE・共有フィクスチャ・全画面の初期化・Playwright設定の変更では、関連する画面操作を`make test-e2e E2E_GREP="パターン"`で実行する。
   全体E2EはCIの本番環境用の構成の全`e2e-*`ジョブで判定する
 - tRPC、入力スキーマ、DB、operations、SSE、再取得対象の変更後は、契約のずれを検出するため実装とは別の担当に`.claude/agents/trpc-zod-contract-reviewer.md`を読ませ、変更ファイルと意図を渡してレビューを依頼する

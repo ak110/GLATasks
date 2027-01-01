@@ -89,26 +89,33 @@ e2eテスト（`make test-e2e`）は開発環境とは別のComposeプロジェ�
 重い検証が並んでホストのCPUが足りなくなるのを防ぐため、pyfltrとホスト全体で共有する実行枠（同時に2つまで）が空くのを待ってからコンテナーを起動し、資源の回収が終わると枠を空ける。
 成功・失敗とも終了時に試験用の資源を回収し、途中で止まった前回の資源も次回の開始時に回収する。
 CI（`CI=true`）では実行枠を取らず、新しいデータ置き場で起動済みの本番用の構成へそのまま接続する。
-開始時に自己署名証明書（`web/ssl/server.crt`と`server.key`）が無いか、同じプロジェクト名のコンテナーを別の作業ツリーが使っている場合は、`docker compose`を呼ぶ前に原因と直し方を示して止まる。
+`make test-db`も同じ隔離の仕組みを使い、空の試験用DBだけを`<作業ツリーのディレクトリ名>-test-db`で起動する。
+どちらも、同じプロジェクト名のコンテナーを別の作業ツリーが使っている場合は、`docker compose`を呼ぶ前に原因と直し方を示して止まる。
+`make test-e2e`は、自己署名証明書（`web/ssl/server.crt`と`server.key`）が無い場合も同じように止まる。
 
-### worktreeで画面操作テストを動かす
+### worktreeで試験と依存更新を動かす
 
-統合前の変更を画面で確かめる時は、次の条件を満たすworktreeで`make test-e2e`とverifyスキル（`.claude/skills/verify/`）を実行してよい。
-試験用のComposeプロジェクト、DB（tmpfs）、データ置き場、直列化のロック（`.cache/test-e2e.lock`）は作業ツリーごとに分かれ、webの公開ポートも外れるため、稼働中の開発環境と衝突しない。
+統合前の変更は、次の条件を満たすworktreeで`make test-db`、`make test-backup`、`make test-e2e`、verifyスキル（`.claude/skills/verify/`）を実行して確かめ、依存は`make update`で更新する。
+試験用のコンテナー、DB（tmpfs）、データ置き場、直列化のロックは作業ツリーか実行ごとに分かれ、ポートも公開しないため、稼働中の開発環境や別のworktreeの試験と衝突しない。
 
 - 作業ツリーのディレクトリ名が、同じホストの他の作業ツリー（主作業ツリーの`glatasks`を含む）と重ならない。
   同名だとComposeのプロジェクト名が同じになり、開始時の`down --volumes`が互いの試験用の資源を消す。
   `atk lane create`の既定の作成先（`.claude/worktrees/process-wi-<番号>`）は満たす
 - Dockerが作業ツリーのパスを読める（`/tmp`配下のworktreeではバインドマウントが権限エラーになった事例がある）
-- worktreeで実行するのは`make test-e2e`とそれを使うverifyスキルに限る。
-  公開ポートとDBの保存先が稼働中の環境と衝突するため、`make start`、`make deploy`、`make test-db`、`make test-backup`などは主作業ツリーで実行する
+- 公開ポートとDBの保存先が稼働中の環境と衝突するため、`make start`や`make deploy`など開発環境を操作するコマンドは主作業ツリーで実行する
 
-準備として、worktreeの最上位で最小の`.env`と使い捨ての自己署名証明書を作る。
-主作業ツリーの`.env`は`DATA_DIR`などの稼働環境の値を含むため複製しない（`DATA_DIR`は`make test-e2e`が専用の値へ差し替え、`DB_CREDENTIAL`は開発プロファイルでMakeが補う）。
-証明書はCIと同じ手順で作る。
+準備として、worktreeの最上位で最小の`.env`を作る。
+主作業ツリーの`.env`は`DATA_DIR`などの稼働環境の値を含むため複製しない（`DATA_DIR`と`DB_CREDENTIAL`は試験が専用の値を使う）。
 
 ```bash
 printf 'COMPOSE_PROFILE=development\nUID=%s\nGID=%s\n' "$(id -u)" "$(id -g)" > .env
+make test-db
+make test-backup
+```
+
+`make test-e2e`とverifyスキルでは、使い捨ての自己署名証明書もCIと同じ手順で作る。
+
+```bash
 cp web/openssl.cnf-example web/openssl.cnf
 bash web/keygen.sh
 make test-e2e E2E_GREP="<試験名の一部>"
@@ -176,8 +183,8 @@ docker run --rm --net "container:<Playwrightのコンテナー>" --cap-add NET_A
 ### 依存更新後の追随作業
 
 `make update`は`pnpm update --latest`により`package.json`の指定範囲を超えて更新する。
-稼働中の開発サーバーは更新前のモジュールを保持したまま動き続けるため、`make update`は依存更新後に`app`を再起動し、疎通を確認する。
-`RUN_NODE`相当のコンテナーで`pnpm add`などを実行して手動で依存を入れ替えた場合も、開発サーバーで確認する前に`make restart-app`、`make healthcheck`の順に実行する。
+稼働中の開発サーバーは更新前のモジュールを保持したまま動き続ける。
+主作業ツリーの依存を入れ替えた後は、[稼働中の開発環境を更新する](#稼働中の開発環境を更新する)の手順で`app`を再起動する。
 実行後は次の3点を確認する。
 
 #### TypeScriptのバージョン

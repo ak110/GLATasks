@@ -42,7 +42,7 @@ locks="$PYFLTR_CACHE_DIR/locks"
 
 mkdir -p "$work/web/ssl" "$work/scripts" "$root/bin"
 cp "$repo_root/Makefile" "$work/"
-cp "$repo_root/scripts/check-e2e-prerequisites.sh" "$repo_root/scripts/run_in_slot.py" "$work/scripts/"
+cp "$repo_root"/scripts/{check-e2e-prerequisites.sh,check-compose-project.sh,run_in_slot.py} "$work/scripts/"
 printf 'COMPOSE_PROFILE=development\n' >"$work/.env"
 touch "$work/web/ssl/server.crt" "$work/web/ssl/server.key" "$calls"
 cat >"$root/bin/docker" <<'DOCKER'

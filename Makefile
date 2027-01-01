@@ -1,6 +1,6 @@
 # .envが無いとincludeが失敗し、原因の分からないエラーになるため、先に有無を確かめて作り方を示す。
 ifeq ($(wildcard .env),)
-$(error .envがありません。主作業ツリーでは cp .env-example .env の後に値を設定してください（docs/development/development.md の「セットアップ手順」）。worktreeで画面操作テストを動かす場合は、docs/development/development.md の「worktreeで画面操作テストを動かす」の手順で最小の.envを作ってください)
+$(error .envがありません。主作業ツリーでは cp .env-example .env の後に値を設定してください（docs/development/development.md の「セットアップ手順」）。worktreeでは、docs/development/development.md の「worktreeで試験と依存更新を動かす」の手順で最小の.envを作ってください)
 endif
 include .env
 ifndef COMPOSE_PROFILE
@@ -150,8 +150,6 @@ node-shell:
 update:
 	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && pnpm store prune && rm -rf app/.svelte-kit && pnpm run sync)
 	$(MAKE) update-actions
-	$(MAKE) restart-app
-	$(MAKE) healthcheck
 
 # GitHub Actionsのアクションをハッシュピンで最新化（mise未導入時はスキップ）
 update-actions:
@@ -208,10 +206,13 @@ PLAYWRIGHT_INSTALL = npm install --global --prefix="${PWD}/.cache/playwright/cor
 # 開発用DB・添付ファイル・鍵と公開ポートは分離され（compose.e2e.yaml）、成功・失敗とも終了時に資源を回収する。
 # 前回の実行が途中で止まって資源が残っていても、開始時に回収してから空の状態で起動する。
 # CIは新しいDATA_DIRで起動した本番用の構成が既に空のDBを持つため、起動・初期化を重ねずその構成へ接続する。
-E2E_PROJECT = $(notdir $(CURDIR))-e2e
+# Composeのプロジェクト名は小文字に限られるため、ディレクトリ名を小文字にする。
+ISOLATED_PROJECT_PREFIX := $(shell printf '%s' '$(notdir $(CURDIR))' | LC_ALL=C tr '[:upper:]' '[:lower:]')
+E2E_PROJECT = $(ISOLATED_PROJECT_PREFIX)-e2e
 E2E_DATA_DIR = $(CURDIR)/.cache/e2e-data
 E2E_CREDENTIAL = $(if $(filter true,$(CI)),$(DB_CREDENTIAL),glatasks-e2e)
-E2E_COMPOSE = DB_APP_USER= DB_APP_PASSWORD= DB_ROOT_PASSWORD= DB_CREDENTIAL=$(E2E_CREDENTIAL) WEBAUTHN_RP_ID=web WEBAUTHN_ORIGINS=https://web DATA_DIR=$(E2E_DATA_DIR) docker compose --project-name=$(E2E_PROJECT) --file=compose.yaml --file=compose.ci.yaml --file=compose.e2e.yaml
+ISOLATED_COMPOSE = DB_APP_USER= DB_APP_PASSWORD= DB_ROOT_PASSWORD= DB_CREDENTIAL=$(E2E_CREDENTIAL) WEBAUTHN_RP_ID=web WEBAUTHN_ORIGINS=https://web DATA_DIR=$(E2E_DATA_DIR) docker compose --project-name=$(1) --file=compose.yaml --file=compose.ci.yaml --file=compose.e2e.yaml
+E2E_COMPOSE = $(call ISOLATED_COMPOSE,$(E2E_PROJECT))
 E2E_LOCK = .cache/test-e2e.lock
 # 失敗時の診断用ログ。終了時に試験用の資源を回収するため、回収の前にここへ保存する
 E2E_FAILURE_LOG = $(CURDIR)/.cache/test-e2e-failure.log
@@ -226,7 +227,8 @@ test-e2e:  # E2Eテスト（E2E_GREP=... 指定で対象限定実行）。ロー
 ifeq ($(CI),true)
 	$(MAKE) --no-print-directory test-e2e-run
 else
-	bash scripts/check-e2e-prerequisites.sh $(E2E_PROJECT) $(CURDIR)
+	bash scripts/check-e2e-prerequisites.sh
+	bash scripts/check-compose-project.sh $(E2E_PROJECT) $(CURDIR)
 	mkdir -p $(dir $(E2E_LOCK))
 	flock --no-fork $(E2E_LOCK) $(RUN_IN_SLOT) test-e2e $(MAKE) --no-print-directory test-e2e-isolated
 endif
@@ -235,7 +237,8 @@ endif
 # 前提の確認は、枠を待つ間に同名の作業ツリーが試験を始めた場合に備えて、ここでも行う。
 # 中断のシグナルではシェルを終わらせず、資源の回収を終えるまで実行枠を持つ
 test-e2e-isolated:
-	bash scripts/check-e2e-prerequisites.sh $(E2E_PROJECT) $(CURDIR)
+	bash scripts/check-e2e-prerequisites.sh
+	bash scripts/check-compose-project.sh $(E2E_PROJECT) $(CURDIR)
 	$(E2E_COMPOSE) down --volumes --remove-orphans
 	rm -rf "$(E2E_DATA_DIR)" "$(E2E_FAILURE_LOG)"
 	mkdir -p "$(E2E_DATA_DIR)"
@@ -288,32 +291,31 @@ test-e2e-run:
 
 # `describeDb`のテストは`DATABASE_URL`があるときだけ実行されるため、DBと同じネットワークのplaywrightサービスから
 # `node`プロジェクト全体を実行する。対象ファイルを列挙しないため、`describeDb`を新設したファイルも登録なしで実行される。
-# 接続先は試験専用のデータベース（TEST_DB_NAME）とし、実行のたびにrootで作成し直してマイグレーションを適用する。
-# アプリと同じデータベースを使うと、稼働中のアプリの定期処理がテストのフィクスチャへ実時刻の分を書き込み、
-# テストもアプリの開発用データを処理するためである。
+# 画面操作テストと同じ隔離の構成で、空のDB（tmpfs）だけを専用のComposeプロジェクトに起動し、全マイグレーションを適用する。
+# アプリを起動しないため、アプリの定期処理がテストのフィクスチャを書き換えることもない。
 # 本番イメージは`TZ=Asia/Tokyo`で動くため、プロセスの時刻帯に依存する計算を検出できるよう、UTCと本番の時刻帯の両方で実行する
-# 試験専用のデータベースは名前が固定のため、同時に2つの実行が使うと、後の実行の作り直しと
-# 定期処理の試験（全リストの有効な予定を走査して更新する`processSchedules`）が先の実行のフィクスチャへ交差する。
-# 回収中の行が別の実行に更新されると、MariaDBのスナップショット分離で回収が失敗する（ER_CHECKREAD）。
-# このため手順全体をホスト上のファイルロックで直列化し、後から起動した実行は先の実行の終了を待つ。
-TEST_DB_NAME = glatasks_test
+# 同じ作業ツリーで同時に動かすと互いのDBを消すため、手順全体をファイルロックで直列化する。
+TEST_DB_PROJECT = $(ISOLATED_PROJECT_PREFIX)-test-db
+TEST_DB_COMPOSE = $(call ISOLATED_COMPOSE,$(TEST_DB_PROJECT))
 TEST_DB_LOCK = .cache/test-db.lock
 
-test-db:  # DBへ実接続する統合テスト（Docker環境が起動していること）。試験専用DBで動き、開発用データと稼働中のアプリの定期処理に影響しない
+test-db:  # DBへ実接続する統合テスト。毎回空の試験用DBで動き、開発環境のDBとコンテナーに影響しない
 	mkdir -p $(dir $(TEST_DB_LOCK))
-	flock $(TEST_DB_LOCK) $(MAKE) --no-print-directory test-db-locked
+	flock --no-fork $(TEST_DB_LOCK) $(if $(filter true,$(CI)),,$(RUN_IN_SLOT) test-db) $(MAKE) --no-print-directory test-db-isolated
 
-# test-dbがロックを取得した後に実行する本体。直接呼ぶと同時実行の直列化を経ない
-test-db-locked:
-	docker compose exec -T db bash -ec '\
-		: "$${MARIADB_USER:?試験DBのユーザー名を指定してください}"; \
-		printf -v quote "\047"; \
-		user=$${MARIADB_USER//$$quote/$$quote$$quote}; \
-		printf "SET SESSION sql_mode=\047NO_BACKSLASH_ESCAPES\047; DROP DATABASE IF EXISTS %s; CREATE DATABASE %s; GRANT ALL PRIVILEGES ON %s.* TO \047%s\047@\047%%\047;\n" \
-			"$(TEST_DB_NAME)" "$(TEST_DB_NAME)" "$(TEST_DB_NAME)" "$$user" \
-			| bash /usr/local/bin/glatasks-db-client root mariadb'
-	docker compose run --rm \
-		--env=DATABASE_URL=mysql://db/$(TEST_DB_NAME) \
+# test-dbがロックと実行枠を取得した後に実行する本体。直接呼ぶと同時実行の直列化と枠の待機を経ない
+test-db-isolated:
+	bash scripts/check-compose-project.sh $(TEST_DB_PROJECT) $(CURDIR)
+	$(TEST_DB_COMPOSE) down --volumes --remove-orphans
+	@status=0; trap 'status=143' HUP INT TERM; \
+	{ $(TEST_DB_COMPOSE) up --detach --wait db || { $(TEST_DB_COMPOSE) logs --no-color db >&2; false; }; } && \
+		$(MAKE) --no-print-directory test-db-run || status=$$?; \
+	$(TEST_DB_COMPOSE) down --volumes --remove-orphans || status=1; \
+	exit $$status
+
+test-db-run:
+	$(TEST_DB_COMPOSE) run --rm \
+		--env=DATABASE_URL=mysql://db/glatasks \
 		--env=CI=$(CI) \
 		--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 		playwright \
@@ -325,4 +327,4 @@ test-db-locked:
 			TZ=Asia/Tokyo pnpm run test:unit --project node\
 		'
 
-.PHONY: help setup sync backup deploy build start stop update-images install-auto-update uninstall-auto-update restart-app logs ps healthcheck shell node-shell update update-actions format test test-unit test-backup test-db test-db-locked test-e2e test-e2e-slot test-e2e-isolated healthcheck-e2e test-e2e-run start-app logs-app migrate db-studio sql docs docs-dev
+.PHONY: help setup sync backup deploy build start stop update-images install-auto-update uninstall-auto-update restart-app logs ps healthcheck shell node-shell update update-actions format test test-unit test-backup test-db test-db-isolated test-db-run test-e2e test-e2e-slot test-e2e-isolated healthcheck-e2e test-e2e-run start-app logs-app migrate db-studio sql docs docs-dev
