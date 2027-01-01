@@ -31,14 +31,26 @@ export DOCKER_BUILDKIT=1
 # pnpm実行用の共通コマンド（プロジェクトルートで実行）
 # サプライチェーン攻撃対策として `pnpm install --frozen-lockfile` で
 # 再解決を禁止し、`pnpm-lock.yaml` をそのまま使う。
-PNPM_DIR := ${HOME}/.cache/glatasks
+.DEFAULT_GOAL := help
+PNPM_TARGETS := node-shell update test-unit docs-dev docs db-studio test-e2e-isolated test-e2e-run test-db-run
+ifeq ($(COMPOSE_PROFILE),development)
+PNPM_TARGETS += deploy start start-app
+endif
+ifneq ($(filter $(PNPM_TARGETS) test-e2e-slot,$(MAKECMDGOALS)),)
+PNPM_STORE_PATH := $(shell command -v pnpm >/dev/null && pnpm store path)
+export GLATASKS_PNPM_STORE := $(if $(PNPM_STORE_PATH),$(patsubst %/,%,$(dir $(PNPM_STORE_PATH))),$(HOME)/.local/share/pnpm/store)
+$(PNPM_TARGETS): | $(GLATASKS_PNPM_STORE)
+$(GLATASKS_PNPM_STORE):
+	mkdir -p "$@"
+endif
+
 RUN_NODE = docker run --rm $(2) \
     --env=HOME=${PWD}/.cache \
 	--env=COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
 	--env=DB_CREDENTIAL \
-	--env=pnpm_config_store_dir=$(PNPM_DIR)/pnpm-store \
-	--env=pnpm_config_cache_dir=$(PNPM_DIR)/pnpm-cache \
-	--volume=$(PNPM_DIR):$(PNPM_DIR) \
+	--env=pnpm_config_store_dir=$(GLATASKS_PNPM_STORE) \
+	--env=pnpm_config_cache_dir=$(GLATASKS_PNPM_STORE)/glatasks-cache \
+	--volume=$(GLATASKS_PNPM_STORE):$(GLATASKS_PNPM_STORE) \
 	--volume=${PWD}:${PWD} \
 	--workdir=${PWD} \
 	$(RUN_ARGS) \
@@ -136,14 +148,6 @@ sql:  # DBへの問い合わせ（対話用途。SQL=... 指定時は非対話�
 
 shell:
 	docker compose exec app bash
-
-node-shell update test-unit docs-dev docs db-studio test-e2e-isolated test-e2e-run test-db-run: | $(PNPM_DIR)
-ifeq ($(COMPOSE_PROFILE),development)
-deploy start start-app: | $(PNPM_DIR)
-endif
-
-$(PNPM_DIR):
-	mkdir -p "$@"
 
 node-shell:
 	$(call RUN_NODE, bash, --interactive --tty)

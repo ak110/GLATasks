@@ -41,12 +41,12 @@ services:
     environment: *database-environment
   pnpm:
     environment:
-      pnpm_config_store_dir: ${HOME}/.cache/glatasks/pnpm-store
-      pnpm_config_cache_dir: ${HOME}/.cache/glatasks/pnpm-cache
+      pnpm_config_store_dir: &store ${GLATASKS_PNPM_STORE:-${HOME}/.local/share/pnpm/store}
+      pnpm_config_cache_dir: ${GLATASKS_PNPM_STORE:-${HOME}/.local/share/pnpm/store}/glatasks-cache
     volumes:
       - type: bind
-        source: ${HOME}/.cache/glatasks
-        target: ${HOME}/.cache/glatasks
+        source: *store
+        target: *store
         bind:
           create_host_path: false
       - ${PWD}:${PWD}
