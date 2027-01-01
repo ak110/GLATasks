@@ -139,6 +139,21 @@ describeDb("カロリー計算API", () => {
     expect(items.map((item) => rank(item.name))).toEqual([
       0, 0, 0, 1, 2, 3, 3, 3,
     ]);
+
+    await importCalorieRecords(
+      userId,
+      ["Apple", "apple"].map((item_name, index) => ({
+        consumed_at: `2026/09/01 1${index}:00`,
+        item_name,
+        quantity: 1,
+        temporary: false,
+      })),
+      { tzOffsetMinutes: 0 },
+    );
+    expect(await getAllCalorieRecords(userId)).toMatchObject([
+      { itemName: "apple", totalKcal: 300 },
+      { itemName: "Apple", totalKcal: 100 },
+    ]);
   });
 
   it("品目名変更後も記録が同じ品目を参照する", async () => {
@@ -412,7 +427,9 @@ describeDb("カロリー計算API", () => {
 
   it("未知品目を含む記録CSVは1行も反映しない", async () => {
     const userId = await createFixtureUser();
-    userIds.push(userId);
+    const otherUserId = await createFixtureUser();
+    userIds.push(userId, otherUserId);
+    await createFixtureItem(otherUserId, "未知");
     await createCalorieItem(userId, { name: "既知", kcal: 10, note: "" });
 
     await expect(

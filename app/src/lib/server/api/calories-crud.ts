@@ -558,7 +558,10 @@ export async function importCalorieRecords(
   rows: CalorieRecordCsvRow[],
   zone: { timeZone?: string; tzOffsetMinutes: number },
 ): Promise<{ added: number }> {
-  const items = await getCalorieItems(userId);
+  const items = await getDb()
+    .select({ id: calorieItems.id, name: calorieItems.name })
+    .from(calorieItems)
+    .where(eq(calorieItems.user_id, userId));
   const itemIds = new Map(items.map((item) => [item.name, item.id]));
   const clock = createZonedClock(resolveTimeZone(zone));
   const values = rows.map((row) => {
