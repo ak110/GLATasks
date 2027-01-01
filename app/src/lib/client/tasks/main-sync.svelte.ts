@@ -9,6 +9,7 @@ import { debugLog } from "#lib/client/debug-log.ts";
 import { outbox } from "#lib/client/outbox/index.ts";
 import { overlayTasks } from "#lib/client/outbox/overlay.ts";
 import type { ActiveTasksCache } from "#lib/client/tasks/task-cache.ts";
+import { splitTitle, splitNotes } from "#lib/text-split.ts";
 import type { MainState } from "./main-state.svelte.ts";
 
 export function subscribeMainSync(
@@ -39,6 +40,27 @@ export function subscribeMainSync(
     }
   }
 
+  // pyfltr: allow-comment — 追加の応答より再取得が先に届いたときは、同じ内容の行のうち、確定IDで自分の追加と分かった行だけ印を外す。
+  const pendingCreates = new SvelteMap<number, number[]>();
+  $effect(() => {
+    for (const [id, candidates] of pendingCreates) {
+      const localId = outbox.createdTasks.get(id);
+      if (localId !== undefined && candidates.includes(localId)) {
+        state.updatedTaskIds.delete(id);
+      }
+      if (
+        localId !== undefined ||
+        !outbox.entries.some(
+          ({ operation, sentId }) =>
+            operation.kind === "task.create" &&
+            sentId === undefined &&
+            candidates.includes(operation.localId),
+        )
+      )
+        pendingCreates.delete(id);
+    }
+  });
+
   async function syncTasks(fromOwnTab: boolean): Promise<void> {
     debugLog("sync", "tasks", { fromOwnTab });
     if (fromOwnTab) {
@@ -63,6 +85,19 @@ export function subscribeMainSync(
     const overlayOldByKey = new SvelteMap(
       overlayRows.map((t) => [t._key, keyOf(t)]),
     );
+    const pendingKeys = new SvelteMap<number, string>();
+    for (const { operation, sentId } of outbox.entries) {
+      if (operation.kind !== "task.create" || sentId !== undefined) continue;
+      const { text } = operation.input;
+      pendingKeys.set(
+        operation.localId,
+        keyOf({
+          title: splitTitle(text),
+          notes: splitNotes(text),
+          status: "active",
+        }),
+      );
+    }
     await invalidateEventQueries(queryClient, SSE_EVENTS.tasksUpdated);
     const newCache = queryClient.getQueryData<ActiveTasksCache>(
       queryKeys.activeTasks,
@@ -74,8 +109,22 @@ export function subscribeMainSync(
       const matchesOverlay =
         overlayOldMap.get(task.id) === newKey ||
         (createdLocalId !== undefined &&
-          overlayOldByKey.get(createdLocalId) === newKey);
+          (overlayOldByKey.get(createdLocalId) === newKey ||
+            pendingKeys.get(createdLocalId) === newKey));
       if (!matchesRaw && !matchesOverlay) {
+        pendingCreates.delete(task.id);
+        if (
+          pendingKeys.size &&
+          createdLocalId === undefined &&
+          !rawOldMap.has(task.id)
+        ) {
+          const candidates = [...pendingKeys.keys()].filter(
+            (id) =>
+              pendingKeys.get(id) === newKey ||
+              overlayOldByKey.get(id) === newKey,
+          );
+          if (candidates.length) pendingCreates.set(task.id, candidates);
+        }
         state.updatedTaskIds.add(task.id);
       }
     }

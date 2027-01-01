@@ -1,5 +1,7 @@
 import { QueryClient } from "@tanstack/svelte-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushSync } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "#lib/client/query-options.ts";
 import { createMainState } from "./main-state.svelte.ts";
 import type { TaskListItem } from "#lib/types.ts";
@@ -66,14 +68,28 @@ beforeEach(() => {
   mocks.handlers = {};
   mocks.invalidate.mockReset();
   mocks.entries = [];
-  mocks.createdTasks = new Map();
+  mocks.createdTasks = new SvelteMap();
 });
 
 describe("他端末更新の印の判定", () => {
+  let cleanup: () => void;
+  let client: QueryClient;
+  let state: ReturnType<typeof createMainState>;
+
+  beforeEach(() => {
+    client = new QueryClient();
+    state = createMainState();
+    cleanup = $effect.root(() => {
+      subscribeMainSync(client, state, async () => {});
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    client.clear();
+  });
+
   it("同じタブの編集と追加も取り直し、別タブの変更だけに印を付ける", async () => {
-    const client = new QueryClient();
-    const state = createMainState();
-    subscribeMainSync(client, state, async () => {});
     const { handler } = mocks.handlers["tasks:updated"];
     client.setQueryData(queryKeys.activeTasks, {
       tasks: [makeTask(1, "元")],
@@ -101,14 +117,9 @@ describe("他端末更新の印の判定", () => {
     });
     handler(new MessageEvent("tasks:updated", { data: "other-tab" }));
     await vi.waitFor(() => expect([...state.updatedTaskIds]).toEqual([3]));
-    client.clear();
   });
 
   it("自分の更新が保存前でも保存後でも、他端末の通知で自分の行に印を付けず他端末の行だけ印を付ける", async () => {
-    const client = new QueryClient();
-    const state = createMainState();
-    subscribeMainSync(client, state, async () => {});
-
     const baseTask = makeTask(1, "元", "active");
     const otherTask = makeTask(2, "他端末の新規", "active");
     client.setQueryData(queryKeys.activeTasks, {
@@ -150,14 +161,61 @@ describe("他端末更新の印の判定", () => {
     });
     await mocks.handlers["tasks:updated"].fallback();
     expect([...state.updatedTaskIds]).toEqual([3]);
-    client.clear();
   });
 
-  it("自分の追加が保存前でも保存後でも、他端末の通知で自分の行に印を付けず他端末の行だけ印を付ける", async () => {
-    const client = new QueryClient();
-    const state = createMainState();
-    subscribeMainSync(client, state, async () => {});
+  it.each(["別タブ通知", "定期取得"])(
+    "%sの後に追加の応答が届いても同じ本文の他端末の行だけに印を残す",
+    async (source) => {
+      mocks.entries = [
+        {
+          operation: {
+            kind: "task.create",
+            localId: -1,
+            input: { listId: 1, text: "同じ本文" },
+            requestId: "r3",
+            userId: 1,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            state: "sending",
+            attempts: 0,
+          },
+        },
+        {
+          operation: {
+            kind: "task.update",
+            target: -1,
+            input: { listId: 1, status: "completed" },
+            base: {
+              text: "同じ本文",
+              status: "active",
+              tags: [],
+              kind: "normal",
+            },
+            requestId: "r4",
+            userId: 1,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            state: "queued",
+            attempts: 0,
+          },
+        },
+      ];
+      mocks.invalidate.mockImplementationOnce(async () => {
+        client.setQueryData(queryKeys.activeTasks, {
+          tasks: [makeTask(10, "同じ本文"), makeTask(20, "同じ本文")],
+          serverTime: "2026-01-01T00:00:01.000Z",
+        });
+      });
+      const sync = mocks.handlers["tasks:updated"];
+      if (source === "定期取得") await sync.fallback();
+      else
+        sync.handler(new MessageEvent("tasks:updated", { data: "other-tab" }));
+      await vi.waitFor(() => expect(state.updatedTaskIds.has(10)).toBe(true));
+      mocks.createdTasks.set(20, -1);
+      flushSync();
+      expect([...state.updatedTaskIds]).toEqual([10]);
+    },
+  );
 
+  it("自分の追加が保存前でも保存後でも、他端末の通知で自分の行に印を付けず他端末の行だけ印を付ける", async () => {
     client.setQueryData(queryKeys.activeTasks, {
       tasks: [],
       serverTime: "2026-01-01T00:00:00.000Z",
@@ -202,6 +260,5 @@ describe("他端末更新の印の判定", () => {
     });
     await mocks.handlers["tasks:updated"].fallback();
     expect([...state.updatedTaskIds]).toEqual([30]);
-    client.clear();
   });
 });
