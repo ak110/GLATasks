@@ -161,7 +161,7 @@ node-shell:
 # SvelteKit・Viteのメジャー更新が含まれる場合、古い生成物が新バージョンの公開モジュール群と
 # 整合せず開発サーバーのSSRが500を返すため、削除して`pnpm run sync`で再生成する。
 update:
-	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && rm -rf app/.svelte-kit && pnpm run sync)
+	$(call RUN_NODE, corepack use pnpm@latest && pnpm update --latest --recursive && rm -rf app/.svelte-kit && pnpm run sync && node scripts/sync-playwright-image.mjs)
 	$(MAKE) update-actions
 
 # GitHub Actionsのアクションをハッシュピンで最新化（mise未導入時はスキップ）

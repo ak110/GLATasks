@@ -213,9 +213,9 @@ TypeScriptのバージョンを6系に留める。
 
 #### Playwrightのイメージのタグ
 
-Playwrightのイメージのタグを揃える。
-`@playwright/test`が更新された場合は、`compose.yaml`の`playwright`サービスが指す
-`mcr.microsoft.com/playwright`のタグを同じバージョンへ更新する。
+`make update`は更新後の`app/package.json`の`@playwright/test`のバージョンに合わせて、
+`compose.yaml`の`playwright`サービスが指す`mcr.microsoft.com/playwright`のタグを自動で更新する。
+`@playwright/test`を個別に更新した場合は、このタグも同じバージョンへ揃える。
 イメージ同梱のブラウザバイナリはパッケージのバージョンごとに配置が変わるため、
 一致しないと`make test-e2e`がブラウザ起動時に失敗する。
 
