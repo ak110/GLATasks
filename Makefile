@@ -77,19 +77,15 @@ backup:  # デプロイ前バックアップ（DB・鍵・MCP登録情報）
 		SKIP_DB_DUMP="$(SKIP_DB_DUMP)" BACKUP_DB_CONTAINER="$(BACKUP_DB_CONTAINER)" \
 		bash db/backup.sh
 
-deploy:
-	$(MAKE) build
-	$(MAKE) stop
-	$(MAKE) start
+# 本番とステージングで未適用のDB移行がある時は、書き込みを止めて退避してから移行する（deploy/deploy.sh）
+deploy start:
+	@COMPOSE_PROFILE="$(COMPOSE_PROFILE)" DATA_DIR="$(DATA_DIR)" bash deploy/deploy.sh $@
 
 build:
 	docker compose pull
 ifeq ($(COMPOSE_PROFILE), development)
 	docker compose --progress=plain build --pull
 endif
-
-start:
-	docker compose up -d
 
 stop:
 	docker compose down
@@ -128,7 +124,7 @@ healthcheck:
 
 start-app:
 	docker compose down app
-	docker compose up -d app
+	$(MAKE) start
 
 logs-app:
 	docker compose logs -ft app

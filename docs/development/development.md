@@ -308,7 +308,7 @@ X投稿の取得はX公式のoEmbedとFxTwitter APIを同時に呼び、取得�
 `make deploy`（`docker compose up`）の起動時にマイグレーションが自動適用される。
 稼働中のappが移行後のDBでも動く場合は、`make migrate`で即座にマイグレーションを反映できる。
 開発環境で旧アプリが使う列を削除する場合は、移行前に[開発環境の更新](#稼働中の開発環境を更新する)の手順で書き込みを止めてDBを退避する。
-本番とステージングでは、DBを移行するたびに[バックアップ](#バックアップ)の手順で書き込みを止め、構成とデータを退避してから配備する。
+本番とステージングでは、`make deploy`と`make start`が書き込みを止めて[退避](#バックアップ)してから移行する。
 Composeのmigrate、migrate-devとMakeは同じマイグレーションスクリプトを使う。
 そのスクリプトは本番イメージへも含める。
 
@@ -404,29 +404,34 @@ MCP登録ファイルが無い場合も成功する。存在するファイル�
 DBコンテナが停止中の場合はエラー終了する。初回デプロイなどDBがない状態では`SKIP_DB_DUMP=1`でスキップできるが、その世代にはSQLが入らない。
 `BACKUP_DB_CONTAINER`で別のDBコンテナーを指定できる。この場合は、実行環境に用意した`DB_APP_USER`と`DB_APP_PASSWORD`を優先する。実行環境に指定がなければコンテナーの設定を使う。コマンド引数には値を渡さない。
 
-本番とステージングでDBを移行する場合は、`git pull`や配備の前に次を行う。
-ステージングでは、退避とリストアの例の`production`を`staging`に替える。
+本番とステージングで既存のDBに未適用の移行がある時は、`make deploy`と`make start`が移行の前に次を行う。
 
-自動更新を止め、実行中の配備が終わってから、コミットと稼働中のappのイメージ参照とIDを記録する。
-タグで起動している場合は、最後のコマンドでダイジェスト付きの参照も控える。
+1. `web`と`app`と`migrate`の書き込みを止める。
+2. `make backup`で退避し、直前まで動いていた構成の控えを同じ世代の`pre-migration/`に入れる。
+   退避に失敗した時は移行に進まず、元のバージョンで動かし直してエラー終了する。
+3. 移行して起動し、`make healthcheck`で疎通を確認する。
 
-```bash
-git rev-parse HEAD
-app="$(docker compose --profile production ps -q app)"
-docker inspect --format '{{.Config.Image}} {{.Image}}' "$app"
-docker image inspect --format '{{.RepoDigests}}' "$(docker inspect --format '{{.Image}}' "$app")"
-```
+この間、`make update-images`（自動更新）は終わるまで待つ。
+この世代は、次の移行が成功するまで`BACKUP_KEEP`の整理で消えない。
+移行に失敗したまま再実行した時は、失敗した回の世代も全部残る。
 
-書き込みを止め、`docker compose --profile production stop web app migrate`でDBだけを残す。
-`make sql SQL='SELECT created_at FROM __drizzle_migrations ORDER BY created_at'`で移行履歴を控え、`make backup`を実行する。
-空でないSQLを含む世代を、記録、Composeの設定、`.env`、`web/ssl`と一緒に世代整理の対象外の安全な場所にコピーする。
+`pre-migration/`には次を入れる。`.env`と秘密鍵を含むので、配備先の外へ出さない。
+
+- `commit`: 動いていた構成のコミット。特定できなければ「不明」と書く
+- `images`: `app`、`web`、`db`のイメージの参照、ID、ダイジェスト付きの参照
+- `migrations.tsv`: 移行前の移行履歴（`id`、`hash`、`created_at`）
+- Composeの設定（`compose*.yaml`）、`.env`、`ssl/`（`web/ssl`の写し）
 
 ### リストア
 
-移行前へ戻す場合は、再配備と自動更新を止め、退避したコミットと設定を復旧先に用意する。
-`latest`は失敗した移行を含む可能性があるので、シェルの`GLATASKS_IMAGE`を解除し、`.env`で退避時のダイジェスト付き参照を指定する。
+ステージングでは、この節の例の`production`を`staging`に替える。
+
+移行前へ戻す場合は、再配備と自動更新を止め、移行前の世代を選ぶ。
+`pre-migration/`がある世代のうち、失敗した移行で最初に作られたものを使う（再実行で作られた世代のSQLは、移行が途中まで反映されていることがある）。
+その`pre-migration/`の`commit`のコミットと、`.env`、`ssl/`（`web/ssl`に置く）を復旧先に用意する。
+`latest`は失敗した移行を含む可能性があるので、シェルの`GLATASKS_IMAGE`を解除し、`.env`の`GLATASKS_IMAGE`に`images`の`app`のダイジェスト付き参照を指定する。
 DBを入れ替える前に`docker compose --profile production config`のappとmigrateそれぞれの`image`がこの参照と一致することを確認する（出力に資格情報を含むので保存・共有しない）。
-次の例のダイジェスト付き参照を退避時の値に替え、取得したイメージのIDが記録と一致することを確かめる。
+次の例のダイジェスト付き参照を退避時の値に替え、取得したイメージのIDが`images`の記録と一致することを確かめる。
 構成やイメージを特定できない場合はDBを入れ替えない。
 
 ```bash
@@ -434,7 +439,7 @@ docker compose --profile production pull app migrate
 docker image inspect --format '{{.Id}}' ダイジェスト付き参照
 ```
 
-復旧先のリポジトリルートで、`.env`と`web/ssl`を用意する。これらはバックアップに含まれない。
+復旧先のリポジトリルートで、`.env`と`web/ssl`を用意する。これらは、移行前の世代以外には含まれない。
 `.env`の`DATA_DIR`を復旧先の絶対パスへ設定し、次の例の`DATA_DIR`にも同じ値を指定する。
 `COMPOSE_PROFILES`には`.env`の`COMPOSE_PROFILE`と同じ値を指定する。
 開発環境では次の例の`migrate`を`migrate-dev`に替える。
@@ -498,8 +503,7 @@ MCP未使用の世代では`.mcp_clients.json`がなく、復旧先に以前の�
 これは作者の[dotfiles](https://github.com/ak110/dotfiles)が提供するコマンドで、本リポジトリの`make setup`には含まれない。
 GitHub CLI（`gh`）をインストールし、`gh auth login`で本リポジトリへ書き込めるアカウントに認証しておく。
 
-1. DBの移行を伴う場合は、[バックアップ](#バックアップ)の手順で書き込みを止め、構成とデータを退避する。
-2. `master`に未コミットの変更がないことを確認し、更新種別を1つ選んで実行する。
+`master`に未コミットの変更がないことを確認し、更新種別を1つ選んで実行する。
 
 ```bash
 releaser patch

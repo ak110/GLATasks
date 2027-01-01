@@ -2,6 +2,10 @@
 # Composeのプロファイル指定（COMPOSE_PROFILES）をMakefileから受け取るため、`make update-images`から実行する。
 set -euo pipefail
 
+# pyfltr: allow-comment — `deploy/deploy.sh`と同じロックで、退避と移行の間にwebやdbを作り直さない。
+exec 8<.
+flock 8
+
 services=("$@")
 docker compose pull --quiet "${services[@]}"
 

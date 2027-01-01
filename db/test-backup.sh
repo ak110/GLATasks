@@ -149,6 +149,26 @@ generations=("$data_dir"/backups/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][
 [[ ! -e "$first_backup" ]]
 [[ -f "${generations[1]}/.mcp_clients.json" ]]
 
+echo "移行前の世代は、構成の控えと一緒に保存し、印を外すまで整理しません"
+mkdir -- "$test_root/records"
+echo 控え >"$test_root/records/commit"
+pinned_dir="$test_root/pinned"
+mkdir -- "$pinned_dir"
+data_dir="$pinned_dir" BACKUP_RECORDS_DIR="$test_root/records" backup
+pinned=("$pinned_dir"/backups/2*)
+cmp -- "$test_root/records/commit" "${pinned[0]}/pre-migration/commit"
+for _ in 1 2 3; do
+    sleep 1
+    data_dir="$pinned_dir" backup
+done
+[[ -s "${pinned[0]}/glatasks.sql" ]]
+generations_left=("$pinned_dir"/backups/2*)
+[[ "${#generations_left[@]}" == 3 ]]
+rm -- "${pinned[0]}/.keep-unfinished"
+sleep 1
+data_dir="$pinned_dir" backup
+[[ ! -e "${pinned[0]}" ]]
+
 (
     echo "同じ秒に保存した2件のうち1件だけを確定します"
     concurrent="$test_root/concurrent"

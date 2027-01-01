@@ -65,6 +65,12 @@ for filename in .encrypt_key .secret_key .mcp_clients.json; do
     fi
 done
 
+# pyfltr: allow-comment — 印を外すのは、次の移行に成功した`deploy/deploy.sh`。
+if [[ -n "${BACKUP_RECORDS_DIR:-}" ]]; then
+    cp -rp -- "$BACKUP_RECORDS_DIR" "$staging/pre-migration"
+    : >"$staging/.keep-unfinished"
+fi
+
 generation="$(date +%Y%m%d_%H%M%S)"
 destination="$backup_root/$generation"
 if [[ -e "$destination" || -L "$destination" ]]; then
@@ -83,7 +89,10 @@ for ((index = ${#generations[@]} - 1; index >= 0; index--)); do
     dir="${generations[index]}"
     if ((keep > 0)) && [[ "$saved_sql" == false && -s "$dir/glatasks.sql" ]]; then
         saved_sql=true
-    elif ((index < ${#generations[@]} - keep)); then
+        continue
+    fi
+    keep_marks=("$dir"/.keep*)
+    if ((${#keep_marks[@]} == 0 && index < ${#generations[@]} - keep)); then
         rm -r -- "$dir"
     fi
 done
