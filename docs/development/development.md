@@ -251,6 +251,7 @@ GitHubはマージ競合がある間は起動しない。競合を解消して�
 推移的依存（依存先が使う別のパッケージ）の脆弱性は、Dependabotアラートと`.github/workflows/audit.yaml`の定期監査で検知する。
 依存元の要求範囲に修正済みバージョンがあれば、`pnpm update -r <パッケージ名>`で`pnpm-lock.yaml`だけを更新する。
 修正済みバージョンが範囲外にしかない場合は、`pnpm-workspace.yaml`の`overrides`で要求範囲を上書きし、撤去できる条件をコメントに書く。
+上書きしたら、`pnpm install --lockfile-only`で設定を`pnpm-lock.yaml`に反映する。
 どちらの場合も`pnpm audit`で結果を確認する。
 
 GitHubリポジトリ設定のDependabot security updates（自動修正PRの作成）は無効にしている。
