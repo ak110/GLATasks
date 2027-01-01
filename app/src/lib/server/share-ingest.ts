@@ -16,7 +16,7 @@ export type XPostContent = {
   name: string;
   screenName: string;
   text: string;
-  isJapanese?: boolean;
+  isJapanese: boolean;
 };
 
 export type ShareIngestOptions = {
@@ -258,7 +258,8 @@ export function parseOEmbed(
   return { name, screenName, text, isJapanese };
 }
 
-type SourceName = "oembed" | "fxtwitter";
+const sources = ["oembed", "fxtwitter"] as const;
+type SourceName = (typeof sources)[number];
 
 type SourceOutcome =
   | { kind: "ready"; source: SourceName; content: XPostContent }
@@ -279,7 +280,7 @@ async function finalizeSourceContent(
   content: XPostContent,
   context: SourceContext,
 ): Promise<SourceOutcome> {
-  if (content.isJapanese ?? JAPANESE_CHAR_PATTERN.test(content.text)) {
+  if (content.isJapanese) {
     return { kind: "ready", source, content };
   }
   if (!context.deeplApiKey || !context.tryClaimDeepL()) {
@@ -303,56 +304,39 @@ async function finalizeSourceContent(
   return { kind: "fallback", source, content };
 }
 
-async function fetchFromOEmbed(
+async function fetchFromSource(
+  source: SourceName,
   post: XPostRef,
   context: SourceContext,
 ): Promise<SourceOutcome> {
-  const canonical = `https://x.com/${post.screenName}/status/${post.id}`;
-  const oembedUrl = `https://publish.x.com/oembed?url=${encodeURIComponent(canonical)}&omit_script=1`;
+  const isOEmbed = source === "oembed";
+  const label = isOEmbed ? "X公式のoEmbed" : "FxTwitter API";
+  const path = `${post.screenName}/status/${post.id}`;
+  const url = isOEmbed
+    ? `https://publish.x.com/oembed?url=${encodeURIComponent(`https://x.com/${path}`)}&omit_script=1`
+    : `https://api.fxtwitter.com/${path}/ja`;
   try {
     const { status, body } = await fetchJson(
       context.fetch,
-      oembedUrl,
+      url,
       context.timeoutMs,
-      { signal: context.signal },
+      {
+        signal: context.signal,
+      },
     );
     if (context.signal.aborted) return undefined;
-    const content =
-      status === 200 ? parseOEmbed(body, post.screenName) : undefined;
-    if (content) return finalizeSourceContent("oembed", content, context);
-    context.log(
-      `X公式のoEmbedから投稿内容を取得できなかった（対応不要、HTTP ${status}）`,
-    );
-  } catch {
-    if (!context.signal.aborted) {
-      context.log(`X公式のoEmbedの取得に失敗した（対応不要）`);
+    if (status === 200) {
+      const content = isOEmbed
+        ? parseOEmbed(body, post.screenName)
+        : parseFxTwitter(body, context.log);
+      if (content) return finalizeSourceContent(source, content, context);
     }
-  }
-  return undefined;
-}
-
-async function fetchFromFxTwitter(
-  post: XPostRef,
-  context: SourceContext,
-): Promise<SourceOutcome> {
-  const fxUrl = `https://api.fxtwitter.com/${post.screenName}/status/${post.id}/ja`;
-  try {
-    const { status, body } = await fetchJson(
-      context.fetch,
-      fxUrl,
-      context.timeoutMs,
-      { signal: context.signal },
-    );
-    if (context.signal.aborted) return undefined;
-    const content =
-      status === 200 ? parseFxTwitter(body, context.log) : undefined;
-    if (content) return finalizeSourceContent("fxtwitter", content, context);
     context.log(
-      `FxTwitter APIから投稿内容を取得できなかった（対応不要、HTTP ${status}）`,
+      `${label}から投稿内容を取得できなかった（対応不要、HTTP ${status}）`,
     );
   } catch {
     if (!context.signal.aborted) {
-      context.log(`FxTwitter APIの取得に失敗した（対応不要）`);
+      context.log(`${label}の取得に失敗した（対応不要）`);
     }
   }
   return undefined;
@@ -360,12 +344,7 @@ async function fetchFromFxTwitter(
 
 export async function fetchXPost(
   post: XPostRef,
-  options: {
-    fetch: FetchLike;
-    timeoutMs?: number;
-    log?: (message: string) => void;
-    deeplApiKey?: string;
-  },
+  options: ShareIngestOptions,
 ): Promise<XPostContent | undefined> {
   const timeoutMs = options.timeoutMs ?? X_FETCH_TIMEOUT_MS;
   const log = options.log ?? (() => {});
@@ -384,8 +363,8 @@ export async function fetchXPost(
     },
   };
 
-  let fallback: { source: SourceName; content: XPostContent } | undefined;
-  let remaining = 2;
+  let fallback: XPostContent | undefined;
+  let remaining: number = sources.length;
   let settled = false;
 
   return await new Promise<XPostContent | undefined>((resolve) => {
@@ -395,33 +374,24 @@ export async function fetchXPost(
       controller.abort();
       resolve(result);
     };
-    const track = (promise: Promise<SourceOutcome>) => {
-      void promise.then(
-        (outcome) => {
-          if (settled) return;
-          if (outcome?.kind === "ready") {
-            finish(outcome.content);
-            return;
-          }
-          if (
-            outcome?.kind === "fallback" &&
-            (!fallback || outcome.source === "fxtwitter")
-          ) {
-            fallback = { source: outcome.source, content: outcome.content };
-          }
-          remaining -= 1;
-          if (remaining === 0) finish(fallback?.content);
-        },
-        () => {
-          if (settled) return;
-          remaining -= 1;
-          if (remaining === 0) finish(fallback?.content);
-        },
-      );
+    const onOutcome = (outcome: SourceOutcome) => {
+      if (settled) return;
+      if (outcome?.kind === "ready") {
+        finish(outcome.content);
+        return;
+      }
+      if (outcome && (!fallback || outcome.source === "fxtwitter")) {
+        fallback = outcome.content;
+      }
+      remaining -= 1;
+      if (remaining === 0) finish(fallback);
     };
 
-    track(fetchFromOEmbed(post, context));
-    track(fetchFromFxTwitter(post, context));
+    for (const source of sources) {
+      void fetchFromSource(source, post, context).then(onOutcome, () =>
+        onOutcome(undefined),
+      );
+    }
   });
 }
 
