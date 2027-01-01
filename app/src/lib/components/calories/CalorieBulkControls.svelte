@@ -34,18 +34,18 @@
     }
 
     let { items, onBulkCreate, onBulkDelete }: Props = $props();
-    let createStart = $state("");
-    let createEnd = $state("");
+    type BulkFields = { start: string; end: string; itemName: string };
+    type BulkForm = BulkFields & {
+        itemError: string;
+        itemEl?: HTMLInputElement;
+    };
+    function emptyForm(): BulkForm {
+        return { start: "", end: "", itemName: "", itemError: "" };
+    }
+    const createForm = $state(emptyForm());
+    const deleteForm = $state(emptyForm());
     let createTime = $state("");
-    let createItemName = $state("");
     let createQuantity = $state("1");
-    let deleteStart = $state("");
-    let deleteEnd = $state("");
-    let deleteItemName = $state("");
-    let createItemError = $state("");
-    let deleteItemError = $state("");
-    let createItemEl = $state<HTMLInputElement>();
-    let deleteItemEl = $state<HTMLInputElement>();
     const ITEM_ERROR = "品目表にある品目を選んでください。";
     let savedCreate = $state({
         start: "",
@@ -60,7 +60,7 @@
     type DeleteRequest = {
         input: BulkDeleteInput;
         itemName: string;
-        fields: { start: string; end: string; itemName: string };
+        fields: BulkFields;
     };
     let createState = $state<
         ResultState | { kind: "sending"; id: symbol; input: BulkCreateInput }
@@ -77,31 +77,34 @@
         return value.replaceAll("-", "/");
     }
 
-    function findItem(name: string): Item | undefined {
-        return items.find((candidate) => candidate.name === name);
+    function validateItem(form: BulkForm) {
+        const item = items.find(
+            (candidate) => candidate.name === form.itemName,
+        );
+        form.itemError = item ? "" : ITEM_ERROR;
+        if (!item) form.itemEl?.focus();
+        return item;
     }
 
     async function submitCreate(event: SubmitEvent) {
         event.preventDefault();
         if (createState.kind === "sending") return;
-        const item = findItem(createItemName);
+        const item = validateItem(createForm);
         const quantity = Number(createQuantity);
-        createItemError = item ? "" : ITEM_ERROR;
-        if (!item) createItemEl?.focus();
         if (!item || !Number.isInteger(quantity) || quantity < 0) return;
         const input = {
-            startDate: toApiDate(createStart),
-            endDate: toApiDate(createEnd),
+            startDate: toApiDate(createForm.start),
+            endDate: toApiDate(createForm.end),
             timeOfDay: createTime,
             itemId: item.id,
             quantity,
             ...getDeviceTimeZone(),
         };
         const fields = {
-            start: createStart,
-            end: createEnd,
+            start: createForm.start,
+            end: createForm.end,
             time: createTime,
-            itemName: createItemName,
+            itemName: createForm.itemName,
             quantity: createQuantity,
         };
         createState = { kind: "sending", id: Symbol(), input };
@@ -130,23 +133,19 @@
     function submitDelete(event: SubmitEvent) {
         event.preventDefault();
         if (deleteState.kind === "sending") return;
-        const item = findItem(deleteItemName);
-        deleteItemError = item ? "" : ITEM_ERROR;
-        if (!item) {
-            deleteItemEl?.focus();
-            return;
-        }
+        const item = validateItem(deleteForm);
+        if (!item) return;
         deleteState = {
             kind: "confirm",
-            itemName: deleteItemName,
+            itemName: deleteForm.itemName,
             fields: {
-                start: deleteStart,
-                end: deleteEnd,
-                itemName: deleteItemName,
+                start: deleteForm.start,
+                end: deleteForm.end,
+                itemName: deleteForm.itemName,
             },
             input: {
-                startDate: toApiDate(deleteStart),
-                endDate: toApiDate(deleteEnd),
+                startDate: toApiDate(deleteForm.start),
+                endDate: toApiDate(deleteForm.end),
                 itemId: item.id,
                 ...getDeviceTimeZone(),
             },
@@ -180,6 +179,56 @@
     }
 </script>
 
+{#snippet dateFields(form: BulkForm, saved: BulkFields)}
+    <label class="grid gap-1 {labelTextClass}">
+        開始日
+        <input
+            bind:value={form.start}
+            data-clean-value={saved.start}
+            type="date"
+            required
+            class="w-full {inputClass}"
+        />
+    </label>
+    <label class="grid gap-1 {labelTextClass}">
+        終了日
+        <input
+            bind:value={form.end}
+            data-clean-value={saved.end}
+            type="date"
+            required
+            class="w-full {inputClass}"
+        />
+    </label>
+{/snippet}
+
+{#snippet itemField(form: BulkForm, saved: BulkFields, errorId: string)}
+    <div>
+        <label class="grid gap-1 {labelTextClass}">
+            品目
+            <input
+                bind:value={form.itemName}
+                bind:this={form.itemEl}
+                oninput={() => (form.itemError = "")}
+                aria-invalid={form.itemError ? "true" : undefined}
+                aria-describedby={form.itemError ? errorId : undefined}
+                data-clean-value={saved.itemName}
+                list="calorie-bulk-item-options"
+                required
+                autocomplete="off"
+                class="w-full {inputClass}"
+            />
+        </label>
+        {#if form.itemError}<p
+                id={errorId}
+                role="alert"
+                class="mt-1 {errorTextClass}"
+            >
+                {form.itemError}
+            </p>{/if}
+    </div>
+{/snippet}
+
 {#snippet result(state: ResultState | { kind: "sending" | "confirm" })}
     {#if state.kind === "success" || state.kind === "failure"}
         <p
@@ -208,26 +257,7 @@
         onsubmit={submitCreate}
         data-testid="calorie-bulk-create-form"
     >
-        <label class="grid gap-1 {labelTextClass}">
-            開始日
-            <input
-                bind:value={createStart}
-                data-clean-value={savedCreate.start}
-                type="date"
-                required
-                class="w-full {inputClass}"
-            />
-        </label>
-        <label class="grid gap-1 {labelTextClass}">
-            終了日
-            <input
-                bind:value={createEnd}
-                data-clean-value={savedCreate.end}
-                type="date"
-                required
-                class="w-full {inputClass}"
-            />
-        </label>
+        {@render dateFields(createForm, savedCreate)}
         <label class="grid content-start gap-1 {labelTextClass}">
             時刻
             <input
@@ -238,32 +268,11 @@
                 class="w-full {inputClass}"
             />
         </label>
-        <div>
-            <label class="grid gap-1 {labelTextClass}">
-                品目
-                <input
-                    bind:value={createItemName}
-                    bind:this={createItemEl}
-                    oninput={() => (createItemError = "")}
-                    aria-invalid={createItemError ? "true" : undefined}
-                    aria-describedby={createItemError
-                        ? "calorie-bulk-create-item-error"
-                        : undefined}
-                    data-clean-value={savedCreate.itemName}
-                    list="calorie-bulk-item-options"
-                    required
-                    autocomplete="off"
-                    class="w-full {inputClass}"
-                />
-            </label>
-            {#if createItemError}<p
-                    id="calorie-bulk-create-item-error"
-                    role="alert"
-                    class="mt-1 {errorTextClass}"
-                >
-                    {createItemError}
-                </p>{/if}
-        </div>
+        {@render itemField(
+            createForm,
+            savedCreate,
+            "calorie-bulk-create-item-error",
+        )}
         <label class="grid gap-1 {labelTextClass}">
             数量
             <input
@@ -300,52 +309,12 @@
         onsubmit={submitDelete}
         data-testid="calorie-bulk-delete-form"
     >
-        <label class="grid gap-1 {labelTextClass}">
-            開始日
-            <input
-                bind:value={deleteStart}
-                data-clean-value={savedDelete.start}
-                type="date"
-                required
-                class="w-full {inputClass}"
-            />
-        </label>
-        <label class="grid gap-1 {labelTextClass}">
-            終了日
-            <input
-                bind:value={deleteEnd}
-                data-clean-value={savedDelete.end}
-                type="date"
-                required
-                class="w-full {inputClass}"
-            />
-        </label>
-        <div>
-            <label class="grid gap-1 {labelTextClass}">
-                品目
-                <input
-                    bind:value={deleteItemName}
-                    bind:this={deleteItemEl}
-                    oninput={() => (deleteItemError = "")}
-                    aria-invalid={deleteItemError ? "true" : undefined}
-                    aria-describedby={deleteItemError
-                        ? "calorie-bulk-delete-item-error"
-                        : undefined}
-                    data-clean-value={savedDelete.itemName}
-                    list="calorie-bulk-item-options"
-                    required
-                    autocomplete="off"
-                    class="w-full {inputClass}"
-                />
-            </label>
-            {#if deleteItemError}<p
-                    id="calorie-bulk-delete-item-error"
-                    role="alert"
-                    class="mt-1 {errorTextClass}"
-                >
-                    {deleteItemError}
-                </p>{/if}
-        </div>
+        {@render dateFields(deleteForm, savedDelete)}
+        {@render itemField(
+            deleteForm,
+            savedDelete,
+            "calorie-bulk-delete-item-error",
+        )}
         <div class="flex items-start gap-2 sm:pt-7">
             <Button
                 type="submit"

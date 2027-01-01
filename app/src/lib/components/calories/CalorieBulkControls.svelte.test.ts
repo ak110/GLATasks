@@ -169,6 +169,11 @@ describe("送信後も欄に残る条件の、未保存の入力が無いとみ�
           ["食品", "食品"],
         ]),
       );
+      const form = screen.getByTestId(`calorie-bulk-${kind}-form`);
+      await fireEvent.input(within(form).getByLabelText("品目"), {
+        target: { value: "書きかけ" },
+      });
+      expect(cleanValues(kind)[2]).toEqual(["書きかけ", "食品"]);
     },
   );
 
@@ -204,7 +209,28 @@ describe("品目表にない品目名の送信", () => {
         onBulkCreate,
         onBulkDelete: vi.fn(),
       });
+      const other = within(
+        screen.getByTestId(
+          kind === "create"
+            ? "calorie-bulk-delete-form"
+            : "calorie-bulk-create-form",
+        ),
+      );
+      const draft = {
+        開始日: "2026-09-01",
+        終了日: "2026-09-03",
+        品目: "別の食品",
+      };
+      for (const [label, value] of Object.entries(draft)) {
+        await fireEvent.input(other.getByLabelText(label), {
+          target: { value },
+        });
+      }
       await submit(kind);
+      for (const [label, value] of Object.entries(draft)) {
+        expect(other.getByLabelText(label)).toHaveValue(value);
+      }
+      expect(other.queryByRole("alert")).not.toBeInTheDocument();
       const form = screen.getByTestId(`calorie-bulk-${kind}-form`);
       const field = within(form).getByLabelText("品目");
       expect(within(form).getByRole("alert")).toHaveTextContent(
