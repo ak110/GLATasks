@@ -50,7 +50,11 @@ AGENTS.mdが指定するスキルのうち、作業に当たるものを読む�
    make setup
    ```
 
-4. 起動
+4. [デプロイガイドの証明書の準備](../guide/getting-started.md#証明書の準備)に従い、`web/ssl/server.crt`と`web/ssl/server.key`を用意する。
+   Composeを直接使う場合もこの手順が必要になる。
+   どちらも起動後はそのまま残す
+
+5. 起動
 
    ```bash
    make deploy
@@ -125,7 +129,7 @@ bash web/keygen.sh
 make test-e2e E2E_GREP="<試験名の一部>"
 ```
 
-確かめ終わったら、作ったファイルを消す。
+確かめ終わったら、試験用のworktreeで作った使い捨てのファイルだけを消す。
 いずれもgitignore済みで統合の差分には含まれないが、残すと次の担当が手順外の状態を前提にする。
 試験の起動で作られる`node_modules`と`app/.svelte-kit`はworktreeの通常の準備でも作るため、残してよい。
 
